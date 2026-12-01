@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Coinshop</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="root" class="root">
+    <div class="tablet" id="tablet">
+        <!-- Sidebar -->
+        <aside class="side">
+            <div class="brand">
+                <div class="brand-mark" id="brandLogo">M</div>
+                <div class="brand-text"><strong id="brandName">MATRISV</strong><small id="brandTag">ROLEPLAY</small></div>
+            </div>
+
+            <div class="wallet">
+                <div class="wallet-glow"></div>
+                <small class="wallet-label" id="walletLabel">DEIN GUTHABEN</small>
+                <div class="wallet-amount"><span class="coin" data-coin></span><strong id="balance">0</strong></div>
+                <button class="wallet-btn" data-goto="coins"><i data-icon="plus"></i>Aufladen</button>
+            </div>
+
+            <nav class="nav" id="nav"></nav>
+
+            <div class="side-bottom">
+                <button class="nav-item admin-only" id="openAdmin"><i data-icon="shield"></i><span>Administration</span></button>
+                <div class="user">
+                    <div class="avatar" id="userAvatar">?</div>
+                    <div><strong id="userName">Spieler</strong><small><span class="dot"></span>Online</small></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Shop -->
+        <main class="main">
+            <header class="top">
+                <div class="top-title">
+                    <small id="crumb">COINSHOP</small>
+                    <h1 id="pageTitle">Übersicht</h1>
+                </div>
+                <label class="search">
+                    <i data-icon="search"></i>
+                    <input id="search" type="text" placeholder="Artikel suchen…" autocomplete="off" spellcheck="false">
+                </label>
+                <button class="icon-btn close-btn" id="closeBtn" title="Schließen (ESC)"><i data-icon="x"></i></button>
+            </header>
+            <div class="scroll" id="view"></div>
+        </main>
+
+        <!-- Admin -->
+        <section class="admin" id="admin" aria-hidden="true">
+            <aside class="admin-side">
+                <div class="admin-brand"><i data-icon="shield"></i><div><strong>Admin-Panel</strong><small>Coinshop Control</small></div></div>
+                <nav class="admin-nav" id="adminNav">
+                    <button class="active" data-tab="players"><i data-icon="users"></i>Spieler &amp; Coins</button>
+                    <button data-tab="items"><i data-icon="box"></i>Artikel</button>
+                    <button data-tab="packages"><i data-icon="coin"></i>Coin-Pakete</button>
+                    <button data-tab="design"><i data-icon="palette"></i>Design</button>
+                    <button data-tab="logs"><i data-icon="list"></i>Logs</button>
+                </nav>
+                <div class="admin-info" id="adminInfo"></div>
+                <button class="ghost-btn" id="closeAdmin"><i data-icon="back"></i>Zurück zum Shop</button>
+            </aside>
+            <div class="admin-main">
+                <header class="admin-top">
+                    <div><small>ADMINISTRATION</small><h2 id="adminTitle">Spieler &amp; Coins</h2></div>
+                    <button class="icon-btn" id="adminRefresh" title="Aktualisieren"><i data-icon="refresh"></i></button>
+                </header>
+                <div class="admin-scroll" id="adminView"></div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Kauf-Dialog -->
+    <div class="modal" id="modal" aria-hidden="true">
+        <div class="modal-card" id="modalCard"></div>
+    </div>
+
+    <div class="toasts" id="toasts"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
