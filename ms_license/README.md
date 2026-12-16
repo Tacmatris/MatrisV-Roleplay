@@ -40,6 +40,17 @@ nur die Karte selbst, links am Bildschirmrand wie bei `jsfour-idcard`
 Unterstützt **ESX** (esx_identity), **QBCore** und **Qbox**; ohne Framework wird
 der FiveM-Name verwendet.
 
+## Passfoto
+
+Jede Karte bekommt beim Ausstellen ein Foto vom Inhaber:
+
+- Für das Foto werden **Maske, Brille, Hut/Helm und Ohr-Accessoires** kurz abgenommen
+  und danach sofort wieder angezogen (`Config.Photo`).
+- Das Foto wird **pro Karte** auf dem Server gespeichert (Resource-KVP). Ein geklauter
+  Ausweis zeigt also weiter das Gesicht des echten Inhabers.
+- Alte Karten ohne Foto: Benutzt der Inhaber selbst die Karte, wird das Foto nachgeholt.
+- Neues Foto = neue Karte ausstellen.
+
 ## Führerschein + esx_dmvschool / esx_license
 
 Bei ESX liest der Führerschein die Klassen direkt aus `esx_license` (Tabelle

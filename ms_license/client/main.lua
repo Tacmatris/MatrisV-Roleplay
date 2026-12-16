@@ -94,6 +94,80 @@ end)
 
 exports('closeLicense', closeCard)
 
+-- ===================== Passfoto =====================
+-- Der Server fragt beim Ausstellen ein Foto an. Maske, Brille usw. werden kurz
+-- abgenommen, ein Headshot gemacht, in der NUI zu einem Bild umgewandelt und
+-- danach alles wieder angezogen.
+local pendingPhoto
+
+RegisterNUICallback('photoCaptured', function(data, cb)
+    if pendingPhoto then
+        pendingPhoto:resolve(data and data.image or false)
+        pendingPhoto = nil
+    end
+    cb('ok')
+end)
+
+local function stripFace(ped)
+    local saved = { props = {}, comps = {} }
+    for _, prop in ipairs(Config.Photo.RemoveProps) do
+        saved.props[prop] = { GetPedPropIndex(ped, prop), GetPedPropTextureIndex(ped, prop) }
+        ClearPedProp(ped, prop)
+    end
+    for _, comp in ipairs(Config.Photo.RemoveComponents) do
+        saved.comps[comp] = { GetPedDrawableVariation(ped, comp), GetPedTextureVariation(ped, comp), GetPedPaletteVariation(ped, comp) }
+        SetPedComponentVariation(ped, comp, 0, 0, 0)
+    end
+    return saved
+end
+
+local function restoreFace(ped, saved)
+    for prop, v in pairs(saved.props) do
+        if v[1] == -1 then
+            ClearPedProp(ped, prop)
+        else
+            SetPedPropIndex(ped, prop, v[1], v[2], true)
+        end
+    end
+    for comp, v in pairs(saved.comps) do
+        SetPedComponentVariation(ped, comp, v[1], v[2], v[3])
+    end
+end
+
+lib.callback.register('ms_license:takePhoto', function()
+    if not Config.Photo.Enabled then return false end
+    local ped = cache.ped
+    local saved = stripFace(ped)
+    Wait(250) -- Kleidung muss erst gestreamt werden
+
+    local handle = RegisterPedheadshotTransparent(ped)
+    local timeout = GetGameTimer() + 4000
+    while not (IsPedheadshotReady(handle) and IsPedheadshotValid(handle)) and GetGameTimer() < timeout do
+        Wait(50)
+    end
+
+    local ready = IsPedheadshotReady(handle) and IsPedheadshotValid(handle)
+    local txd = ready and GetPedheadshotTxdString(handle)
+    restoreFace(ped, saved)
+
+    local image = false
+    if txd then
+        local p = promise.new()
+        pendingPhoto = p
+        SendNUIMessage({ action = 'capture', txd = txd })
+        SetTimeout(4000, function()
+            if pendingPhoto == p then
+                pendingPhoto = nil
+                p:resolve(false)
+            end
+        end)
+        image = Citizen.Await(p)
+    end
+
+    UnregisterPedheadshot(handle)
+    return image
+end)
+
 AddEventHandler('onResourceStop', function(res)
     if res == GetCurrentResourceName() then closeCard() end
 end)

@@ -70,6 +70,9 @@ local function buildMetadata(src, itemName, base, classes)
             meta.classes = classes or meta.classes or cfg.classes
         end
     end
+    if Photo.Enabled() and not meta.photo then
+        meta.photo = Photo.NewId() -- Foto selbst wird vom Aufrufer gemacht (Photo.Capture)
+    end
     meta.description = ('Inhaber: %s %s  \nNr.: %s%s  \nGültig bis: %s'):format(first, last, cfg.prefix or '', meta.number, meta.expiry)
     return meta
 end
@@ -79,6 +82,7 @@ local function cardData(meta)
         firstname = meta.firstname, lastname = meta.lastname, dob = meta.dob, sex = meta.sex,
         nationality = meta.nationality, expiry = meta.expiry, number = meta.number,
         signature = meta.signature, classes = meta.classes,
+        photo = Photo.Get(meta.photo),
     }
 end
 
@@ -96,7 +100,9 @@ if Config.AutoStamp then
         if type(inv) ~= 'number' then return end
         local meta = payload.metadata or {}
         if meta.owner then return end
-        return buildMetadata(inv, payload.item.name, meta)
+        local stamped = buildMetadata(inv, payload.item.name, meta)
+        if stamped then Photo.CaptureAsync(inv, stamped.photo) end
+        return stamped
     end, { itemFilter = filter })
 end
 
@@ -123,10 +129,21 @@ RegisterNetEvent('ms_license:server:use', function(slotId, target)
         meta = stamped
     end
 
+    local char = Bridge.GetCharacter(src)
+    local isOwner = char and meta.owner == char.identifier
+
+    -- Eigene Karte ohne Foto (alte Karte / Foto fehlgeschlagen): jetzt Foto machen
+    if isOwner and Photo.Enabled() and not Photo.Get(meta.photo) then
+        if not meta.photo then
+            meta.photo = Photo.NewId()
+            ox:SetMetadata(src, slotId, meta)
+        end
+        Photo.Capture(src, meta.photo)
+    end
+
     -- Eigener Führerschein: Klassen mit esx_license abgleichen
     if cfg.type == 'driver' and Driver.Enabled() and Config.DriverSync.UpdateCards then
-        local char = Bridge.GetCharacter(src)
-        if char and meta.owner == char.identifier then
+        if isOwner then
             local classes = Driver.FetchClasses(src)
             if not Driver.SameClasses(meta.classes, classes) then
                 meta.classes = classes
@@ -177,6 +194,7 @@ local function GiveLicense(src, nameOrType, opts)
 
     if not ox:CanCarryItem(src, itemName, 1, meta) then return false, 'inv_full' end
     local ok = ox:AddItem(src, itemName, 1, meta)
+    if ok then Photo.CaptureAsync(src, meta.photo) end
     if ok then notify(src, 'success', Config.Locale.received:format(Config.Licenses[itemName].label)) end
     return ok and true or false, ok and nil or 'inv_full'
 end

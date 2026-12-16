@@ -28,6 +28,14 @@ Config.AutoStamp = true
 
 Config.Nationality = 'SAN ANDREAS'
 
+-- Passfoto auf den Karten (wird beim Ausstellen vom Inhaber gemacht)
+Config.Photo = {
+    Enabled = true,
+    -- Für das Foto kurz abgenommen und danach wieder angezogen:
+    RemoveProps      = { 0, 1, 2 }, -- 0 = Hut/Helm, 1 = Brille, 2 = Ohr-Accessoires
+    RemoveComponents = { 1 },       -- 1 = Maske
+}
+
 -- Führerschein <-> esx_dmvschool / esx_license
 -- Auf dem Führerschein stehen nur die Klassen, die der Spieler wirklich bestanden hat.
 Config.DriverSync = {

@@ -23,6 +23,7 @@ client_scripts {
 
 server_scripts {
     'server/bridge.lua',
+    'server/photo.lua',
     'server/main.lua',
     'server/driver.lua',
 }
