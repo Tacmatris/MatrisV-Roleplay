@@ -22,11 +22,13 @@ client_scripts {
     'client/main.lua',
     'client/office.lua',
     'client/doj.lua',
+    'client/nationality.lua',
 }
 
 server_scripts {
     'server/bridge.lua',
     'server/photo.lua',
+    'server/nationality.lua',
     'server/main.lua',
     'server/driver.lua',
     'server/office.lua',

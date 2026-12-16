@@ -65,7 +65,8 @@ function Bridge.GetCharacter(src)
             lastname    = last,
             dob         = x.get('dateofbirth'),
             sex         = normalizeSex(x.get('sex')),
-            nationality = nil,
+            -- aus users.nationality (siehe server/nationality.lua)
+            nationality = Nationality and Nationality.Get(x.identifier) or x.get('nationality'),
         }
     end
 
@@ -152,3 +153,4 @@ function Bridge.AddMoney(src, account, amount)
 end
 
 function Bridge.IsESX() return ESX ~= nil end
+function Bridge.GetESXPlayer(src) return ESX and ESX.GetPlayerFromId(src) end

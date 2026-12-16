@@ -4,6 +4,16 @@ MS = {}
 -- Mindestversionen (Item-Buttons, Hooks, lib.points, lib.callback)
 lib.checkDependency('ox_lib', '3.0.0', true)
 lib.checkDependency('ox_inventory', '2.20.0', true)
+-- Großschreibung inkl. Umlaute (string.upper kennt nur ASCII)
+local UPPER_MAP = { ['ä'] = 'Ä', ['ö'] = 'Ö', ['ü'] = 'Ü', ['é'] = 'É', ['è'] = 'È', ['á'] = 'Á', ['à'] = 'À',
+    ['í'] = 'Í', ['ó'] = 'Ó', ['ú'] = 'Ú', ['ñ'] = 'Ñ', ['ç'] = 'Ç', ['ğ'] = 'Ğ', ['ş'] = 'Ş', ['ı'] = 'I',
+    ['ć'] = 'Ć', ['č'] = 'Č', ['š'] = 'Š', ['ž'] = 'Ž', ['đ'] = 'Đ', ['ł'] = 'Ł', ['ę'] = 'Ę', ['ą'] = 'Ą' }
+local function upper(s)
+    s = tostring(s or ''):upper()
+    return (s:gsub('[\xC3-\xC5][\x80-\xBF]', function(c) return UPPER_MAP[c] or c end))
+end
+MS.upper = upper
+
 local MONTHS = { 'JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ' }
 
 local function fmtDate(d, m, y)
@@ -58,12 +68,13 @@ local function buildMetadata(src, itemName, base, classes)
     local last  = tostring(char.lastname or '')
 
     meta.owner       = char.identifier or ('src:' .. src)
-    meta.firstname   = first:upper()
-    meta.lastname    = last:upper()
+    meta.firstname   = upper(first)
+    meta.lastname    = upper(last)
     meta.signature   = (first .. ' ' .. last):gsub('^%s+', ''):gsub('%s+$', '')
     meta.dob         = formatDob(char.dob)
     meta.sex         = char.sex or ''
-    meta.nationality = (char.nationality and char.nationality ~= '' and tostring(char.nationality) or Config.Nationality):upper()
+    meta.nationality = (char.nationality and char.nationality ~= '' and tostring(char.nationality) or Config.Nationality)
+    meta.nationality = upper(meta.nationality)
     meta.number      = meta.number or ('%06d'):format(math.random(1, 999999))
     meta.expiry      = meta.expiry or expiryDate(cfg.validYears)
     if cfg.type == 'driver' then
@@ -109,7 +120,9 @@ if Config.AutoStamp then
         if meta.owner then return end
         if Config.Licenses[payload.item.name].dojOnly then return end -- Waffenscheine nur über das DOJ
         local stamped = buildMetadata(inv, payload.item.name, meta)
-        if stamped then Photo.CaptureAsync(inv, stamped.photo) end
+        -- Neuer Charakter (z.B. Starter-Item aus um-multicharacter): Foto erst nach der
+        -- Nationalitäts-Auswahl machen, damit der Charakter fertig gestylt ist.
+        if stamped and not Nationality.IsPending(inv) then Photo.CaptureAsync(inv, stamped.photo) end
         return stamped
     end, { itemFilter = filter })
 end

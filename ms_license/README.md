@@ -69,6 +69,30 @@ bei QBCore/Qbox nur im Dienst). Admins können weiterhin `/givelicense` nutzen.
 - Leere Waffenschein-Items (z.B. per `/giveitem`) werden **nicht** automatisch
   ausgefüllt und gelten als ungültig.
 
+## Nationalität (um-multicharacter / ESX)
+
+um-multicharacter (v4.7.3-esx) speichert **keine** Nationalität: Das Erstellungsformular
+sendet nur Vorname, Nachname, Geburtsdatum, Geschlecht und Größe. Deshalb:
+
+- Nach dem ersten Spawn eines **neuen Charakters** erscheint einmalig das Fenster
+  **„Deine Nationalität“** (Liste mit Suche, `Config.NationalitySelect.Options`).
+- Gespeichert wird in der Tabelle `users`, Spalte `nationality` (wird beim Start
+  automatisch angelegt). Sie steht danach auf allen Ausweisen.
+- Bestehende Charaktere ohne Nationalität werden beim nächsten Login einmal gefragt
+  (`AskExisting`).
+- Nur das Team kann sie danach ändern: `/setnationality [id] [Land]`.
+- QBCore/Qbox: `charinfo.nationality` wird automatisch benutzt.
+
+**Tipp – Personalausweis als Starter-Item:** In `um-multicharacter/config.lua` bei
+`Config.StarterItems` den Eintrag `identitycard` durch `ms_id_card` ersetzen:
+
+```lua
+{ item = 'ms_id_card', amount = 1 },
+```
+
+Der Ausweis wird dann automatisch mit den Charakterdaten ausgefüllt. Foto und
+Nationalität kommen dazu, sobald der Spieler seine Nationalität gewählt hat.
+
 ## Passfoto
 
 Jede Karte bekommt beim Ausstellen ein Foto vom Inhaber:

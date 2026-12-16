@@ -28,6 +28,26 @@ Config.AutoStamp = true
 
 Config.Nationality = 'SAN ANDREAS'
 
+-- Nationalität (ESX / um-multicharacter)
+-- um-multicharacter speichert keine Nationalität. Nach dem ersten Spawn eines neuen
+-- Charakters wählt der Spieler sie einmalig aus; gespeichert in users.<Column>.
+-- QBCore/Qbox nutzen automatisch charinfo.nationality.
+Config.NationalitySelect = {
+    Enabled = true,
+    Column = 'nationality',   -- Spalte in der Tabelle users
+    AutoCreateColumn = true,  -- Spalte beim Start automatisch anlegen
+    AllowCustom = false,      -- true = eigene Eingabe erlaubt, false = nur aus der Liste
+    AskExisting = true,       -- auch bestehende Charaktere ohne Nationalität einmal fragen
+    Options = {
+        'San Andreas', 'Deutschland', 'Österreich', 'Schweiz', 'USA', 'Kanada', 'Mexiko',
+        'Vereinigtes Königreich', 'Frankreich', 'Italien', 'Spanien', 'Niederlande', 'Belgien',
+        'Polen', 'Tschechien', 'Kroatien', 'Serbien', 'Bosnien und Herzegowina', 'Albanien',
+        'Kosovo', 'Griechenland', 'Türkei', 'Russland', 'Ukraine', 'Rumänien', 'Bulgarien',
+        'Portugal', 'Schweden', 'Norwegen', 'Dänemark', 'Brasilien', 'Kolumbien', 'Kuba',
+        'Japan', 'China', 'Südkorea', 'Indien', 'Marokko', 'Ägypten', 'Nigeria', 'Australien',
+    },
+}
+
 -- Passfoto auf den Karten (wird beim Ausstellen vom Inhaber gemacht)
 Config.Photo = {
     Enabled = true,
