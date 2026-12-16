@@ -6,6 +6,11 @@ let purchaseHistoryTotalPages = 1;
 let activePurchase = null;
 let purchaseHoldStartedAt = 0;
 let purchaseHoldFrame = 0;
+let editorDirty = false;
+let brandingDirty = false;
+let pendingBannerImage;
+let activeCategory = 'all';
+let captureDepth = 0;
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -36,7 +41,82 @@ window.addEventListener('message', (event) => {
         window.invokeNative('openUrl', message.url);
     }
     if (message.action === 'purchaseHistory') renderPurchaseHistory(message.data);
+    if (message.action === 'images') receiveImages(message.images || {});
 });
+
+/* ---------- Bilder (db:<id> aus der Datenbank, mit lokalem Cache) ---------- */
+const imageStore = new Map();
+const imageRequested = new Map();
+const imageMissing = new Set();
+let imageRequestTimer = 0;
+
+function imageRefId(ref) {
+    const match = /^db:([0-9a-f]{1,32})$/i.exec(ref || '');
+    return match ? match[1] : null;
+}
+
+function cachedImage(id) {
+    if (imageStore.has(id)) return imageStore.get(id);
+    try {
+        const stored = localStorage.getItem(`nximg:${id}`);
+        if (stored) {
+            imageStore.set(id, stored);
+            return stored;
+        }
+    } catch (error) { /* Speicher nicht verfügbar */ }
+    return null;
+}
+
+function queueImageRequest(id) {
+    if (imageMissing.has(id)) return;
+    const last = imageRequested.get(id);
+    if (last && Date.now() - last < 5000) return;
+    imageRequested.set(id, Date.now());
+    clearTimeout(imageRequestTimer);
+    imageRequestTimer = setTimeout(() => {
+        const ids = [...imageRequested.entries()]
+            .filter(([key, time]) => !imageStore.has(key) && Date.now() - time < 5000)
+            .map(([key]) => key)
+            .slice(0, 40);
+        if (ids.length && window.location.protocol !== 'file:') postNui('requestImages', { ids });
+    }, 80);
+}
+
+function resolveImage(ref) {
+    if (!ref) return '';
+    const id = imageRefId(ref);
+    if (!id) return ref;
+    const data = cachedImage(id);
+    if (data) return data;
+    queueImageRequest(id);
+    return '';
+}
+
+function applyImage(element, ref) {
+    if (!element) return;
+    element.dataset.imageRef = ref || '';
+    const url = resolveImage(ref);
+    if (url) {
+        if (element.getAttribute('src') !== url) element.src = url;
+        element.hidden = false;
+    } else {
+        element.removeAttribute('src');
+        element.hidden = true;
+    }
+    element.parentElement?.classList.toggle('has-image', !element.hidden);
+}
+
+function receiveImages(images) {
+    Object.entries(images).forEach(([id, data]) => {
+        if (typeof data !== 'string' || !data.startsWith('data:image/')) {
+            imageMissing.add(id);
+            return;
+        }
+        imageStore.set(id, data);
+        try { localStorage.setItem(`nximg:${id}`, data); } catch (error) { /* Cache voll – egal */ }
+        $$(`[data-image-ref="db:${id}"]`).forEach(element => applyImage(element, `db:${id}`));
+    });
+}
 
 function fetchData() {
     if (window.location.protocol === 'file:') {
@@ -57,8 +137,15 @@ function fetchData() {
                 text: '#f8fafc',
                 muted: '#9aa3b2'
             },
-            packages: [],
-            categories: [],
+            packages: [
+                { id:'p1', name:'Sultan RS', description:'Tuning-Klassiker mit Allradantrieb.', coins:2500, price:'9,99 €', rewardType:'vehicle', vehicleModel:'sultanrs', category:'c1', featured:true, tebexPackageId:'111' },
+                { id:'p2', name:'Reparaturkit', description:'Repariert dein Fahrzeug unterwegs.', coins:150, rewardType:'item', itemName:'repairkit', itemCount:3, category:'c2', image:'logo.png', autoImage:true },
+                { id:'p3', name:'Charakter-Slot', description:'Schaltet einen weiteren Charakter frei.', coins:1000, price:'4,99 €', rewardType:'charslot', itemCount:1, tebexPackageId:'222' },
+                { id:'p4', name:'VIP Gold (30 Tage)', description:'+3 Slots, 15 % Rabatt, Gehaltsbonus und mehr.', coins:0, price:'14,99 €', rewardType:'vip', vipTier:'gold', vipDays:30, tebexPackageId:'333' }
+            ],
+            categories: [{ id:'c1', name:'Fahrzeuge' }, { id:'c2', name:'Items' }],
+            oxItems: [{ name:'repairkit', label:'Reparaturkit', image:'logo.png' }],
+            vehiclePhoto: true,
             logs: [],
             slots: { base:2, purchased:0, vip:0, legacy:0, total:2, maxExtra:3, free:3, max:5 },
             vip: null,
@@ -74,7 +161,7 @@ function fetchData() {
                 tagline:'Roleplay',
                 priceDisplay:'coins'
             },
-            tebex:{ enabled:false, synced:false }
+            tebex:{ enabled:true, storeUrl:'https://example.tebex.io', synced:false }
         });
         return;
     }
@@ -232,23 +319,14 @@ function render(data) {
         const synced = data.tebex.synced ? new Date(Number(data.tebex.synced) * 1000).toLocaleString('de-DE') : 'noch nie';
         $('#tebexWebhookInfo').textContent = `Webhook (optional): https://DEINE-DOMAIN${data.tebex.webhookUrlPath} – per Reverse-Proxy an FiveM weiterleiten und das Secret mit "set nx_tebex_webhook_secret" setzen. Tebex-Pakete zuletzt geladen: ${synced} (${(data.tebexPackages || []).length} Pakete).`;
     }
-    applyTheme(data.theme);
-    if (data.branding) {
+    if (!brandingDirty) applyTheme(data.theme);
+    if (data.branding && !brandingDirty) {
         if ($('#bannerTitle')) $('#bannerTitle').value = data.branding.title || '';
         if ($('#bannerDescription')) $('#bannerDescription').value = data.branding.description || '';
         if ($('#bannerText')) $('#bannerText').textContent = data.branding.description || '';
         if ($('#bannerCopyVisible')) $('#bannerCopyVisible').checked = data.branding.copyVisible !== false;
         document.querySelector('.featured-banner')?.classList.toggle('copy-hidden', data.branding.copyVisible === false);
-        const bannerImage = $('#bannerImage');
-        if (bannerImage) {
-            if (data.branding.image) {
-                bannerImage.src = data.branding.image;
-                bannerImage.hidden = false;
-            } else {
-                bannerImage.removeAttribute('src');
-                bannerImage.hidden = true;
-            }
-        }
+        applyImage($('#bannerImage'), data.branding.image);
         if ($('#bannerImageFilename')) {
             $('#bannerImageFilename').textContent = data.branding.image
                 ? 'Gespeichertes Bannerbild'
@@ -272,7 +350,28 @@ function render(data) {
     renderLogs(data.logs || []);
     renderOxItems(data.oxItems || []);
     renderPackageEditor(data.packages || []);
-    fillThemeInputs(data.theme);
+    if (!brandingDirty) fillThemeInputs(data.theme);
+    renderVehiclePhotoState();
+    updateSavedState();
+}
+
+function updateSavedState() {
+    const element = $('#savedState');
+    if (!element) return;
+    const dirty = editorDirty || brandingDirty;
+    element.textContent = dirty ? 'Ungespeicherte Änderungen' : 'Alles gespeichert';
+    element.classList.toggle('is-dirty', dirty);
+}
+
+function renderVehiclePhotoState() {
+    const available = state.vehiclePhoto === true;
+    $('#captureVehiclePhoto').disabled = !available;
+    $('#vehiclePhotoHint').textContent = available
+        ? 'Das Fahrzeug wird vor einem Greenscreen fotografiert, freigestellt und automatisch als Produktbild eingefügt.'
+        : 'Nicht verfügbar: Die Ressource „screenshot-basic“ muss gestartet sein (ensure screenshot-basic).';
+    const missing = (state.packages || []).filter(item => rewardTypeOf(item) === 'vehicle' && !item.image && item.vehicleModel).length;
+    $('#captureMissingVehicles').hidden = !available || missing === 0;
+    $('#captureMissingVehicles').textContent = `Fehlende Fahrzeugbilder erstellen (${missing})`;
 }
 
 function renderAccount(data) {
@@ -370,6 +469,95 @@ function applyTheme(theme) {
     root.style.setProperty('--shop-scale', String(scale / 100));
 }
 
+const REWARD_MARKS = { vehicle:'FAHRZEUG', item:'ITEM', charslot:'SLOT', vip:'VIP' };
+
+function oxImageFor(itemName) {
+    if (!itemName) return '';
+    const item = (state.oxItems || []).find(entry => entry.name === itemName);
+    return item?.image || `nui://ox_inventory/web/images/${itemName}.png`;
+}
+
+function buildStoreCard(item, options = {}) {
+    const card = document.createElement('article');
+    const rewardType = rewardTypeOf(item);
+    card.className = `store-card ${item.featured ? 'featured' : ''}`;
+    card.dataset.category = item.category || '';
+    const price = effectiveCoins(item);
+    const coins = price < Number(item.coins || 0)
+        ? `${price.toLocaleString('de-DE')} Coins (VIP −${state.vip.discount} %)`
+        : `${Number(item.coins || 0).toLocaleString('de-DE')} Coins`;
+    const cash = (item.price || '').trim();
+    const priceMode = state.branding?.priceDisplay || 'coins';
+    const hasCoinPrice = Number(item.coins) > 0;
+    const displayedPrice = !hasCoinPrice
+        ? (cash || 'Über Tebex erhältlich')
+        : priceMode === 'cash'
+            ? (cash || coins)
+            : priceMode === 'both' && cash
+                ? `${coins} · ${cash}`
+                : coins;
+
+    const media = document.createElement('div');
+    media.className = `store-card-media is-${rewardType || 'coins'}`;
+    const image = document.createElement('img');
+    image.className = 'store-card-image';
+    image.alt = '';
+    image.classList.toggle('is-contain', rewardType === 'item' || rewardType === 'vehicle');
+    image.addEventListener('error', () => { image.hidden = true; });
+    applyImage(image, item.image);
+    const mark = document.createElement('span');
+    mark.className = 'store-card-mark';
+    mark.textContent = REWARD_MARKS[rewardType] || 'COINS';
+    media.append(image, mark);
+    if (rewardType === 'item' && Number(item.itemCount) > 1) {
+        const amount = document.createElement('span');
+        amount.className = 'store-card-amount';
+        amount.textContent = `${Number(item.itemCount).toLocaleString('de-DE')}×`;
+        media.appendChild(amount);
+    }
+    card.appendChild(media);
+
+    const content = document.createElement('div');
+    content.className = 'store-card-content';
+    content.innerHTML = `
+        <small>${item.featured ? 'EMPFOHLEN' : (REWARD_MARKS[rewardType] || 'COIN SHOP')}</small>
+        <h3>${escapeHtml(item.name || 'Produktname')}</h3>
+        <p>${escapeHtml(item.description || '')}</p>
+        <strong>${escapeHtml(displayedPrice)}</strong>`;
+    card.appendChild(content);
+
+    const slotsFull = rewardType === 'charslot' && Number(state.slots?.free ?? 0) < Number(item.itemCount || 1);
+    if (rewardType === 'charslot' && state.slots) {
+        const meta = document.createElement('span');
+        meta.className = 'store-card-meta';
+        meta.textContent = slotsFull ? 'Maximum erreicht' : `Deine Slots: ${state.slots.total}/${state.slots.max}`;
+        card.appendChild(meta);
+    }
+    const actions = document.createElement('div');
+    actions.className = 'store-card-actions';
+    if (hasCoinPrice) {
+        const coinButton = document.createElement('button');
+        coinButton.type = 'button';
+        coinButton.className = 'store-buy-button';
+        coinButton.textContent = slotsFull ? 'Maximum erreicht' : 'Mit Coins kaufen';
+        coinButton.disabled = options.preview || !rewardType || slotsFull;
+        coinButton.title = !rewardType ? 'Für dieses Produkt ist keine Lieferung eingerichtet' : 'Produkt mit Coins kaufen';
+        if (!options.preview) coinButton.addEventListener('click', () => openPurchaseExperience(item.id, 'coins'));
+        actions.appendChild(coinButton);
+    }
+    if (options.preview ? Boolean(item.tebexPackageId) : tebexAvailable(item)) {
+        const tebexButton = document.createElement('button');
+        tebexButton.type = 'button';
+        tebexButton.className = 'store-tebex-button';
+        tebexButton.textContent = cash ? `Kaufen · ${cash}` : 'Über Tebex kaufen';
+        tebexButton.disabled = options.preview === true;
+        if (!options.preview) tebexButton.addEventListener('click', () => openPurchaseExperience(item.id, 'tebex'));
+        actions.appendChild(tebexButton);
+    }
+    card.appendChild(actions);
+    return card;
+}
+
 function renderPackages(packages) {
     const grid = $('#packages');
     grid.innerHTML = '';
@@ -382,69 +570,31 @@ function renderPackages(packages) {
         grid.appendChild(empty);
         return;
     }
-    packages.forEach((item) => {
-        const card = document.createElement('article');
-        card.className = `store-card ${item.featured ? 'featured' : ''}`;
-        card.dataset.category = item.category || '';
-        const price = effectiveCoins(item);
-        const coins = price < Number(item.coins || 0)
-            ? `${price.toLocaleString('de-DE')} Coins (VIP −${state.vip.discount} %)`
-            : `${Number(item.coins || 0).toLocaleString('de-DE')} Coins`;
-        const cash = (item.price || '').trim();
-        const priceMode = state.branding?.priceDisplay || 'coins';
-        const hasCoinPrice = Number(item.coins) > 0;
-        const displayedPrice = !hasCoinPrice
-            ? (cash || 'Über Tebex erhältlich')
-            : priceMode === 'cash'
-                ? (cash || coins)
-                : priceMode === 'both' && cash
-                    ? `${coins} · ${cash}`
-                    : coins;
-        card.innerHTML = `
-            <div class="store-card-content">
-                <small>${item.featured ? 'EMPFOHLEN' : 'COIN SHOP'}</small>
-                <h3>${escapeHtml(item.name)}</h3>
-                <p>${escapeHtml(item.description || '')}</p>
-                <strong>${escapeHtml(displayedPrice)}</strong>
-            </div>`;
-        const image = document.createElement('img');
-        image.className = 'store-card-image';
-        image.alt = '';
-        image.loading = 'lazy';
-        image.addEventListener('error', () => image.remove(), { once:true });
-        if (item.image) image.src = item.image;
-        card.prepend(image);
-        const actions = document.createElement('div');
-        actions.className = 'store-card-actions';
-        const rewardType = rewardTypeOf(item);
-        const slotsFull = rewardType === 'charslot' && Number(state.slots?.free ?? 0) < Number(item.itemCount || 1);
-        if (rewardType === 'charslot' && state.slots) {
-            const meta = document.createElement('span');
-            meta.className = 'store-card-meta';
-            meta.textContent = slotsFull ? 'Maximum erreicht' : `Deine Slots: ${state.slots.total}/${state.slots.max}`;
-            card.appendChild(meta);
-        }
-        if (Number(item.coins) > 0) {
-            const coinButton = document.createElement('button');
-            coinButton.type = 'button';
-            coinButton.className = 'store-buy-button';
-            coinButton.textContent = slotsFull ? 'Maximum erreicht' : 'Mit Coins kaufen';
-            coinButton.disabled = !rewardType || slotsFull;
-            coinButton.title = !rewardType ? 'Für dieses Produkt ist keine Lieferung eingerichtet' : 'Produkt mit Coins kaufen';
-            coinButton.addEventListener('click', () => openPurchaseExperience(item.id, 'coins'));
-            actions.appendChild(coinButton);
-        }
-        if (tebexAvailable(item)) {
-            const tebexButton = document.createElement('button');
-            tebexButton.type = 'button';
-            tebexButton.className = 'store-tebex-button';
-            tebexButton.textContent = 'Tebex';
-            tebexButton.addEventListener('click', () => openPurchaseExperience(item.id, 'tebex'));
-            actions.appendChild(tebexButton);
-        }
-        card.appendChild(actions);
-        grid.appendChild(card);
+    packages.forEach(item => grid.appendChild(buildStoreCard(item)));
+    applyCategoryFilter();
+}
+
+function applyCategoryFilter() {
+    const known = activeCategory === 'all' || (state.categories || []).some(category => category.id === activeCategory);
+    if (!known) activeCategory = 'all';
+    $$('#shopNav .shop-nav-item').forEach(item => item.classList.toggle('active', item.dataset.category === activeCategory));
+    let visible = 0;
+    $$('#packages .store-card').forEach(card => {
+        const show = activeCategory === 'all' || card.dataset.category === activeCategory;
+        card.style.display = show ? '' : 'none';
+        if (show) visible += 1;
     });
+    let empty = $('#packages .empty-category');
+    if (!visible && $$('#packages .store-card').length) {
+        if (!empty) {
+            empty = document.createElement('div');
+            empty.className = 'empty-catalog empty-category';
+            empty.textContent = 'In dieser Kategorie gibt es noch keine Produkte.';
+            $('#packages').appendChild(empty);
+        }
+    } else if (empty) {
+        empty.remove();
+    }
 }
 
 function renderLogs(logs) {
@@ -454,11 +604,11 @@ function renderLogs(logs) {
         table.innerHTML = '<div class="log-row"><span>-</span><span>leer</span><span>Keine Ereignisse</span><span>-</span></div>';
         return;
     }
-    [...logs].reverse().slice(0, 12).forEach(log => {
+    [...logs].reverse().slice(0, 50).forEach(log => {
         const date = new Date((log.time || 0) * 1000);
         const row = document.createElement('div');
         row.className = 'log-row';
-        row.innerHTML = `<span>${date.toLocaleDateTimeString ? date.toLocaleDateTimeString('de-DE') : date.toLocaleString('de-DE')}</span><span>${escapeHtml(log.action)}</span><span>${escapeHtml(log.actor)}</span><span>${escapeHtml(log.details)}</span>`;
+        row.innerHTML = `<span>${date.toLocaleString('de-DE')}</span><span>${escapeHtml(log.action)}</span><span>${escapeHtml(log.actor)}</span><span>${escapeHtml(log.details)}</span>`;
         table.appendChild(row);
     });
 }
@@ -478,6 +628,12 @@ function renderPackageEditor(packages) {
         option.textContent = item.name;
         select.appendChild(option);
     });
+    if (editorDirty) {
+        // Ungespeicherte Eingaben nicht überschreiben
+        select.value = creatingPackage ? '' : (packages.some(item => item.id === previous) ? previous : '');
+        select.disabled = creatingPackage || packages.length === 0;
+        return;
+    }
     select.disabled = packages.length === 0;
     $('#deletePackage').hidden = packages.length === 0;
     creatingPackage = false;
@@ -594,7 +750,7 @@ function renderCategories(categories) {
     const nav = $('#shopNav');
     nav.innerHTML = '';
     const allButton = document.createElement('button');
-    allButton.className = 'shop-nav-item active';
+    allButton.className = 'shop-nav-item';
     allButton.dataset.category = 'all';
     allButton.innerHTML = '<span>◆</span>';
     allButton.append(document.createTextNode('Alle Produkte'));
@@ -613,16 +769,17 @@ function renderCategories(categories) {
     const categorySelect = $('#packageCategory');
     const currentValue = categorySelect.value;
     categorySelect.innerHTML = '';
+    const noCategory = document.createElement('option');
+    noCategory.value = '';
+    noCategory.textContent = 'Ohne Kategorie';
+    categorySelect.appendChild(noCategory);
     categories.forEach(category => {
         const option = document.createElement('option');
         option.value = category.id;
         option.textContent = category.name;
         categorySelect.appendChild(option);
     });
-    categorySelect.disabled = categories.length === 0;
-    if (categories.some(category => category.id === currentValue)) {
-        categorySelect.value = currentValue;
-    }
+    categorySelect.value = categories.some(category => category.id === currentValue) ? currentValue : '';
 
     const list = $('#adminCategories');
     list.innerHTML = '';
@@ -679,17 +836,17 @@ function loadPackageEditor(packageId) {
     $('#packageVipTier').value = item.vipTier || ($('#packageVipTier').options[0]?.value || '');
     $('#packageVipDays').value = item.vipDays ?? 30;
     if ($('#packageDescription')) $('#packageDescription').value = item.description || '';
-    if ($('#packageImage')) $('#packageImage').value = item.image || '';
-    $('#packageImageFilename').textContent = item.image
-        ? (item.image.startsWith('data:image/') ? 'Gespeichertes Bild' : 'Bild-URL / Inventarbild')
-        : 'Keine Datei ausgewählt';
-    if ($('#oxItemSelect')) $('#oxItemSelect').value = item.image || '';
+    const ownImage = item.autoImage ? '' : (item.image || '');
+    $('#packageImage').value = ownImage;
+    $('#oxItemSelect').value = [...$('#oxItemSelect').options].some(option => option.value === ownImage) ? ownImage : '';
     $('#packageRewardType').value = rewardTypeOf(item);
     $('#packageRewardItem').value = item.itemName || '';
     $('#packageVehicleModel').value = item.vehicleModel || '';
     $('#packageRewardCount').value = item.itemCount || 1;
     $('#packageRewardType').dispatchEvent(new Event('change'));
     updateItemPreview();
+    editorDirty = false;
+    updateSavedState();
 }
 
 function clearPackageEditor() {
@@ -707,10 +864,11 @@ function clearPackageEditor() {
     $('#packageCategory').value = '';
     $('#packageDescription').value = '';
     $('#packageImage').value = '';
-    $('#packageImageFilename').textContent = 'Keine Datei ausgewählt';
     $('#oxItemSelect').value = '';
     $('#packageRewardType').dispatchEvent(new Event('change'));
     updateItemPreview();
+    editorDirty = false;
+    updateSavedState();
 }
 
 function fillThemeInputs(theme) {
@@ -785,26 +943,25 @@ $('#bannerImageFile')?.addEventListener('change', event => {
         const source = new Image();
         source.onload = () => {
             const canvas = document.createElement('canvas');
-            const scale = Math.min(1, 960 / Math.max(source.naturalWidth, source.naturalHeight));
+            const scale = Math.min(1, 1280 / Math.max(source.naturalWidth, source.naturalHeight));
             canvas.width = Math.max(1, Math.round(source.naturalWidth * scale));
             canvas.height = Math.max(1, Math.round(source.naturalHeight * scale));
             const context = canvas.getContext('2d');
             context.drawImage(source, 0, 0, canvas.width, canvas.height);
             let imageData = '';
-            for (const quality of [0.82, 0.68, 0.54, 0.42, 0.32]) {
+            for (const quality of [0.86, 0.76, 0.66, 0.54, 0.42]) {
                 imageData = canvas.toDataURL('image/jpeg', quality);
-                if (imageData.length <= 45000) break;
+                if (imageData.length <= 300000) break;
             }
-            if (imageData.length > 50000) {
+            if (imageData.length > 300000) {
                 toast('Das Bannerbild konnte nicht klein genug komprimiert werden.', 'error');
                 event.target.value = '';
                 return;
             }
-            state.branding = { ...(state.branding || {}), image: imageData };
-            const preview = $('#bannerImage');
-            preview.src = imageData;
-            preview.hidden = false;
-            $('#bannerImageFilename').textContent = file.name;
+            pendingBannerImage = imageData;
+            markBrandingDirty();
+            applyImage($('#bannerImage'), imageData);
+            $('#bannerImageFilename').textContent = `${file.name} (wird beim Speichern hochgeladen)`;
             event.target.value = '';
         };
         source.onerror = () => toast('Das Bannerbild konnte nicht gelesen werden.', 'error');
@@ -813,12 +970,26 @@ $('#bannerImageFile')?.addEventListener('change', event => {
     reader.readAsDataURL(file);
 });
 $('#removeBannerImage')?.addEventListener('click', () => {
-    state.branding = { ...(state.branding || {}), image: '' };
-    const preview = $('#bannerImage');
-    preview.removeAttribute('src');
-    preview.hidden = true;
+    pendingBannerImage = '';
+    markBrandingDirty();
+    applyImage($('#bannerImage'), '');
     $('#bannerImageFilename').textContent = 'Kein Bannerbild ausgewählt';
 });
+
+function markBrandingDirty() {
+    brandingDirty = true;
+    updateSavedState();
+}
+$('#admin-branding').addEventListener('input', event => { if (event.isTrusted) markBrandingDirty(); });
+$('#admin-branding').addEventListener('change', event => { if (event.isTrusted) markBrandingDirty(); });
+$('#admin-catalog .catalog-editor').addEventListener('input', markEditorDirty);
+$('#admin-catalog .catalog-editor').addEventListener('change', markEditorDirty);
+
+function markEditorDirty(event) {
+    if (!event.isTrusted || event.target.id === 'packageIndex' || event.target.id === 'packageImageFile') return;
+    editorDirty = true;
+    updateSavedState();
+}
 
 $('#openAdmin')?.addEventListener('click', () => {
     if (!state.admin) {
@@ -840,6 +1011,7 @@ $$('[data-admin-view]').forEach(button => button.addEventListener('click', () =>
     button.classList.add('active');
     $$('.admin-view').forEach(view => view.classList.remove('active'));
     $(`#admin-${button.dataset.adminView}`)?.classList.add('active');
+    $('.admin-workspace').scrollTop = 0;
     const titles = { catalog:'Katalog verwalten', coins:'Coins verwalten', purchases:'Kaufhistorie', branding:'Branding & Design', tebex:'Tebex & Testkauf', logs:'Aktivitäts-Logs' };
     $('#adminTitle').textContent = titles[button.dataset.adminView];
     if (button.dataset.adminView === 'purchases') requestPurchaseHistory();
@@ -848,10 +1020,9 @@ $$('[data-admin-view]').forEach(button => button.addEventListener('click', () =>
 $('#shopNav').addEventListener('click', event => {
     const button = event.target.closest('.shop-nav-item[data-category]');
     if (!button) return;
-    $$('#shopNav .shop-nav-item').forEach(item => item.classList.toggle('active', item === button));
-    $$('.store-card').forEach(card => {
-        card.style.display = button.dataset.category === 'all' || card.dataset.category === button.dataset.category ? '' : 'none';
-    });
+    activeCategory = button.dataset.category;
+    applyCategoryFilter();
+    $('#packages').scrollTop = 0;
 });
 $('#priceDisplay').addEventListener('change', event => {
     state.branding = { ...state.branding, priceDisplay:event.target.value };
@@ -867,12 +1038,16 @@ $('#deletePackage').addEventListener('click', () => {
 });
 $('#closeApp').addEventListener('click', () => invoke('close'));
 $('#newPackage').addEventListener('click', () => {
-    creatingPackage = true;
-    $('#packageIndex').value = '';
-    $('#packageIndex').disabled = true;
-    $('#deletePackage').hidden = true;
-    clearPackageEditor();
-    $('#packageName').focus();
+    const startNewPackage = () => {
+        creatingPackage = true;
+        $('#packageIndex').value = '';
+        $('#packageIndex').disabled = true;
+        $('#deletePackage').hidden = true;
+        clearPackageEditor();
+        $('#packageName').focus();
+    };
+    if (editorDirty) showConfirmation('Ungespeicherte Änderungen verwerfen und ein neues Produkt anlegen?', startNewPackage);
+    else startNewPackage();
 });
 $('#addCategory').addEventListener('click', () => {
     const name = $('#newCategoryName').value.trim();
@@ -902,17 +1077,14 @@ $('#packageRewardType').addEventListener('change', event => {
     $('#packageRewardCountLabel').textContent = rewardType === 'charslot' ? 'Anzahl Slots' : 'Anzahl';
     $('#packageVipTierField').hidden = rewardType !== 'vip';
     $('#packageVipDaysField').hidden = rewardType !== 'vip';
+    $('#vehiclePhotoField').hidden = rewardType !== 'vehicle';
+    updateItemPreview();
 });
 $('#packageRewardItem').addEventListener('change', event => {
     if (event.target.value) {
-        const item = (state.oxItems || []).find(entry => entry.name === event.target.value);
-        if (item && !$('#packageImage').value) {
-            $('#packageImage').value = item.image;
-            $('#packageImageFilename').textContent = 'Inventarbild ausgewählt';
-        }
         $('#packageRewardCount').value = '1';
-        updateItemPreview();
     }
+    updateItemPreview();
 });
 $('#packageRewardCount').addEventListener('input', updateItemPreview);
 $('#runTestPurchase').addEventListener('click', () => {
@@ -922,18 +1094,34 @@ $('#runTestPurchase').addEventListener('click', () => {
         toast('Bitte ein gültiges Produkt auswählen.', 'error');
         return;
     }
-    const coins = Number(item.tebexCoins ?? item.coins);
+    const coins = Number(item.tebexCoins || 0);
+    const parts = [coins > 0 ? `${coins.toLocaleString('de-DE')} Coins` : '', rewardTypeOf(item) ? (REWARD_MARKS[rewardTypeOf(item)] || '').toLowerCase() : ''].filter(Boolean);
     showConfirmation(
-        `Der Testkauf schreibt ${coins.toLocaleString('de-DE')} Coins für „${item.name}“ auf dein Admin-Konto. Es wird keine Zahlung über Tebex ausgelöst.`,
+        `Der Testkauf liefert „${item.name}“ (${parts.join(' + ') || 'Lieferung'}) an dein Admin-Konto. Es wird keine Zahlung über Tebex ausgelöst.`,
         () => invoke('testPurchase', { packageId })
     );
 });
-$('#packageIndex').addEventListener('change', event => loadPackageEditor(event.target.value));
-$('#oxItemSelect').addEventListener('change', event => {
-    if (event.target.value) {
-        $('#packageImage').value = event.target.value;
-        $('#packageImageFilename').textContent = 'Inventarbild ausgewählt';
+$('#packageIndex').addEventListener('change', event => {
+    const packageId = event.target.value;
+    if (!editorDirty) {
+        loadPackageEditor(packageId);
+        return;
     }
+    event.target.value = renderPackageEditor.selected || '';
+    showConfirmation('Ungespeicherte Änderungen verwerfen?', () => {
+        event.target.value = packageId;
+        loadPackageEditor(packageId);
+    });
+});
+$('#oxItemSelect').addEventListener('change', event => {
+    if (event.target.value) $('#packageImage').value = event.target.value;
+    updateItemPreview();
+});
+$('#clearPackageImage').addEventListener('click', () => {
+    $('#packageImage').value = '';
+    $('#oxItemSelect').value = '';
+    editorDirty = true;
+    updateSavedState();
     updateItemPreview();
 });
 $('#packageImageFile').addEventListener('change', event => {
@@ -974,7 +1162,7 @@ $('#packageImageFile').addEventListener('change', event => {
                 { type:'image/jpeg', qualities:[0.82, 0.7, 0.58, 0.46] },
                 { type:'image/png', qualities:[undefined] }
             ];
-            for (const maxDimension of [512, 384, 256]) {
+            for (const maxDimension of [720, 512, 384]) {
                 const scale = Math.min(1, maxDimension / source.width, maxDimension / source.height);
                 canvas.width = Math.max(1, Math.round(source.width * scale));
                 canvas.height = Math.max(1, Math.round(source.height * scale));
@@ -983,7 +1171,7 @@ $('#packageImageFile').addEventListener('change', event => {
                 for (const format of formats) {
                     for (const quality of format.qualities) {
                         const candidate = canvas.toDataURL(format.type, quality);
-                        if (candidate.startsWith(`data:${format.type};base64,`) && candidate.length <= 48000) {
+                        if (candidate.startsWith(`data:${format.type};base64,`) && candidate.length <= 300000) {
                             imageData = candidate;
                             break;
                         }
@@ -1000,8 +1188,10 @@ $('#packageImageFile').addEventListener('change', event => {
             }
             $('#packageImage').value = imageData;
             $('#oxItemSelect').value = '';
-            $('#packageImageFilename').textContent = file.name;
+            editorDirty = true;
+            updateSavedState();
             updateItemPreview();
+            $('#packageImageFilename').textContent = `${file.name} (wird beim Speichern hochgeladen)`;
         };
         source.onerror = () => {
             event.target.value = '';
@@ -1018,14 +1208,14 @@ $('#packageImageFile').addEventListener('change', event => {
     reader.readAsDataURL(file);
     event.target.value = '';
 });
-$('#savePackage').addEventListener('click', () => {
-    invoke('adminUpdate', {
+function collectPackageForm() {
+    return {
         type:creatingPackage ? 'packageCreate' : 'package',
         packageId:$('#packageIndex').value,
         tebexPackageId:$('#packageTebexId').value.trim(),
         vipTier:$('#packageVipTier').value,
         vipDays:Number($('#packageVipDays').value),
-        name:$('#packageName').value,
+        name:$('#packageName').value.trim(),
         description:$('#packageDescription').value,
         coins:Number($('#packageCoins').value),
         price:$('#packagePrice').value,
@@ -1033,12 +1223,231 @@ $('#savePackage').addEventListener('click', () => {
         rewardType:$('#packageRewardType').value,
         itemName:$('#packageRewardItem').value,
         itemCount:Number($('#packageRewardCount').value),
-        vehicleModel:$('#packageVehicleModel').value,
+        vehicleModel:$('#packageVehicleModel').value.trim(),
         featured:$('#packageFeatured').checked,
         category:$('#packageCategory').value,
-        image:$('#packageImage').value
+        image:$('#packageImage').value.trim()
+    };
+}
+
+function setPackageImage(image) {
+    $('#packageImage').value = image;
+    $('#oxItemSelect').value = '';
+    editorDirty = true;
+    updateSavedState();
+    updateItemPreview();
+}
+
+async function savePackage() {
+    const payload = collectPackageForm();
+    if (!payload.name) {
+        toast('Bitte einen Produktnamen eingeben.', 'error');
+        $('#packageName').focus();
+        return;
+    }
+    if (!creatingPackage && !payload.packageId) {
+        toast('Bitte ein Produkt auswählen oder „Neues Produkt“ anlegen.', 'error');
+        return;
+    }
+    // Fahrzeug ohne Bild: automatisch vor dem Greenscreen fotografieren
+    if (payload.rewardType === 'vehicle' && !payload.image && payload.vehicleModel && state.vehiclePhoto) {
+        try {
+            payload.image = await captureVehiclePhoto(payload.vehicleModel);
+            setPackageImage(payload.image);
+        } catch (error) {
+            toast(`Kein Fahrzeugfoto: ${error.message} Das Produkt wird ohne Bild gespeichert.`, 'error');
+        }
+    }
+    if (payload.type === 'packageCreate') renderPackageEditor.selected = null;
+    editorDirty = false;
+    updateSavedState();
+    $('#savePackage').disabled = true;
+    setTimeout(() => { $('#savePackage').disabled = false; }, 800);
+    invoke('adminUpdate', payload);
+}
+
+$('#savePackage').addEventListener('click', savePackage);
+
+/* ---------- Fahrzeugfoto (Greenscreen) ---------- */
+// Nur für die Browser-Vorschau: simuliert einen Greenscreen-Screenshot
+function mockNuiRequest(endpoint) {
+    if (endpoint !== 'captureVehicle') return Promise.resolve({ ok:false, message:'Nur auf dem Server verfügbar.' });
+    const canvas = document.createElement('canvas');
+    canvas.width = 1280;
+    canvas.height = 720;
+    const context = canvas.getContext('2d');
+    context.fillStyle = 'rgb(18,232,34)';
+    context.fillRect(0, 0, 1280, 720);
+    context.fillStyle = '#b3122e';
+    context.beginPath();
+    context.moveTo(360, 420); context.lineTo(470, 330); context.lineTo(760, 320); context.lineTo(900, 400);
+    context.lineTo(930, 470); context.lineTo(340, 480); context.closePath(); context.fill();
+    context.fillStyle = '#20314a';
+    context.fillRect(500, 340, 220, 60);
+    context.fillStyle = '#111';
+    [[450, 480], [820, 480]].forEach(([x, y]) => { context.beginPath(); context.arc(x, y, 48, 0, Math.PI * 2); context.fill(); });
+    return new Promise(resolve => setTimeout(() => resolve({ ok:true, image:canvas.toDataURL('image/png') }), 600));
+}
+
+function nuiRequest(endpoint, payload) {
+    if (window.location.protocol === 'file:') return mockNuiRequest(endpoint, payload);
+    return fetch(`https://${GetParentResourceName()}/${endpoint}`, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json' },
+        body:JSON.stringify(payload)
+    }).then(response => response.json());
+}
+
+function setCaptureOverlay(active, text = '') {
+    captureDepth = Math.max(0, captureDepth + (active ? 1 : -1));
+    document.body.classList.toggle('is-capturing', captureDepth > 0);
+    if (text) $('#captureStatus').textContent = text;
+}
+
+function loadImage(source) {
+    return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error('Das Foto konnte nicht gelesen werden.'));
+        image.src = source;
     });
+}
+
+// Entfernt den grünen Hintergrund, schneidet das Fahrzeug aus und verkleinert es
+async function chromaKeyVehicle(dataUrl) {
+    const source = await loadImage(dataUrl);
+    const width = source.naturalWidth;
+    const height = source.naturalHeight;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently:true });
+    context.drawImage(source, 0, 0);
+    const frame = context.getImageData(0, 0, width, height);
+    const pixels = frame.data;
+
+    // Schlüsselfarbe am Bildrand messen (Tonemapping verändert das Grün leicht)
+    let keyR = 0, keyG = 0, keyB = 0, samples = 0;
+    const sample = (x, y) => {
+        const index = (y * width + x) * 4;
+        const r = pixels[index], g = pixels[index + 1], b = pixels[index + 2];
+        if (g > r + 40 && g > b + 40) {
+            keyR += r; keyG += g; keyB += b; samples += 1;
+        }
+    };
+    for (let x = 0; x < width; x += 6) { sample(x, 0); sample(x, height - 1); }
+    for (let y = 0; y < height; y += 6) { sample(0, y); sample(width - 1, y); }
+    if (samples < 20) throw new Error('Kein Greenscreen auf dem Foto erkannt.');
+    keyR /= samples; keyG /= samples; keyB /= samples;
+
+    const inner = 60;
+    const outer = 140;
+    let minX = width, minY = height, maxX = -1, maxY = -1;
+    for (let index = 0, pixel = 0; index < pixels.length; index += 4, pixel += 1) {
+        const r = pixels[index], g = pixels[index + 1], b = pixels[index + 2];
+        const distance = Math.sqrt((r - keyR) ** 2 + (g - keyG) ** 2 + (b - keyB) ** 2);
+        let alpha = 255;
+        if (distance <= inner) alpha = 0;
+        else if (distance < outer) alpha = Math.round(255 * (distance - inner) / (outer - inner));
+        if (alpha < 255) {
+            const limit = Math.max(r, b);
+            if (g > limit) pixels[index + 1] = limit;
+        }
+        pixels[index + 3] = alpha;
+        if (alpha > 24) {
+            const x = pixel % width;
+            const y = (pixel / width) | 0;
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+        }
+    }
+    if (maxX < 0) throw new Error('Auf dem Foto wurde kein Fahrzeug erkannt.');
+    context.putImageData(frame, 0, 0);
+
+    const padding = Math.round(Math.max(maxX - minX, maxY - minY) * 0.04);
+    minX = Math.max(0, minX - padding);
+    minY = Math.max(0, minY - padding);
+    maxX = Math.min(width - 1, maxX + padding);
+    maxY = Math.min(height - 1, maxY + padding);
+    const cropWidth = maxX - minX + 1;
+    const cropHeight = maxY - minY + 1;
+    const scale = Math.min(1, 720 / cropWidth, 480 / cropHeight);
+    const output = document.createElement('canvas');
+    output.width = Math.max(1, Math.round(cropWidth * scale));
+    output.height = Math.max(1, Math.round(cropHeight * scale));
+    const outputContext = output.getContext('2d');
+    outputContext.imageSmoothingQuality = 'high';
+    outputContext.drawImage(canvas, minX, minY, cropWidth, cropHeight, 0, 0, output.width, output.height);
+    for (const quality of [0.9, 0.8, 0.7, 0.6, 0.5]) {
+        const result = output.toDataURL('image/webp', quality);
+        if (result.startsWith('data:image/webp') && result.length <= 300000) return result;
+    }
+    const png = output.toDataURL('image/png');
+    if (png.length <= 390000) return png;
+    throw new Error('Das Fahrzeugbild ist zu groß.');
+}
+
+async function captureVehiclePhoto(model, label = model) {
+    if (!state.vehiclePhoto) throw new Error('screenshot-basic ist nicht gestartet.');
+    setCaptureOverlay(true, `Fahrzeug: ${label}`);
+    try {
+        const result = await nuiRequest('captureVehicle', { model });
+        if (!result?.ok || !result.image) throw new Error(result?.message || 'Das Foto ist fehlgeschlagen.');
+        return await chromaKeyVehicle(result.image);
+    } finally {
+        setCaptureOverlay(false);
+    }
+}
+
+$('#captureVehiclePhoto').addEventListener('click', async () => {
+    const model = $('#packageVehicleModel').value.trim();
+    if (!model) {
+        toast('Bitte zuerst ein Fahrzeugmodell eingeben.', 'error');
+        $('#packageVehicleModel').focus();
+        return;
+    }
+    try {
+        const image = await captureVehiclePhoto(model);
+        setPackageImage(image);
+        if (!creatingPackage && $('#packageIndex').value && $('#packageName').value.trim()) {
+            toast('Fahrzeugfoto erstellt und gespeichert.', 'success');
+            savePackage();
+        } else {
+            toast('Fahrzeugfoto eingefügt – jetzt das Produkt speichern.', 'success');
+        }
+    } catch (error) {
+        toast(error.message, 'error');
+    }
 });
+
+$('#captureMissingVehicles').addEventListener('click', async () => {
+    const targets = (state.packages || []).filter(item => rewardTypeOf(item) === 'vehicle' && !item.image && item.vehicleModel);
+    if (!targets.length) {
+        toast('Alle Fahrzeugprodukte haben bereits ein Bild.', 'info');
+        return;
+    }
+    let created = 0;
+    setCaptureOverlay(true);
+    try {
+        for (const [index, item] of targets.entries()) {
+            try {
+                const image = await captureVehiclePhoto(item.vehicleModel, `${item.name} (${index + 1}/${targets.length})`);
+                invoke('adminUpdate', { ...item, type:'package', packageId:item.id, image });
+                created += 1;
+                await new Promise(resolve => setTimeout(resolve, 500));
+            } catch (error) {
+                toast(`${item.name}: ${error.message}`, 'error');
+                await new Promise(resolve => setTimeout(resolve, 1500));
+            }
+        }
+    } finally {
+        setCaptureOverlay(false);
+    }
+    toast(`${created} von ${targets.length} Fahrzeugbildern erstellt.`, created ? 'success' : 'error');
+});
+
 $('#saveTheme').addEventListener('click', () => {
     const theme = {
         name:$('#themeName').value,
@@ -1051,12 +1460,15 @@ $('#saveTheme').addEventListener('click', () => {
         theme,
         bannerTitle: $('#bannerTitle')?.value || '',
         bannerDescription: $('#bannerDescription')?.value || '',
-        bannerImage: state.branding?.image || '',
+        bannerImage: pendingBannerImage ?? state.branding?.image ?? '',
         bannerCopyVisible: $('#bannerCopyVisible')?.checked !== false,
         serverName: $('#serverName')?.value || '',
         serverTagline: $('#serverTagline')?.value || '',
         priceDisplay: $('#priceDisplay')?.value || 'coins'
     });
+    brandingDirty = false;
+    pendingBannerImage = undefined;
+    updateSavedState();
 });
 
 function openPurchaseExperience(packageId, method) {
@@ -1068,10 +1480,11 @@ function openPurchaseExperience(packageId, method) {
     activePurchase = { item, method, step:'review', timeout:null };
     const rewardType = item.rewardType || (item.itemName ? 'item' : (item.vehicleModel ? 'vehicle' : ''));
     const image = $('#purchaseImage');
-    image.hidden = !item.image;
-    image.src = item.image || '';
+    image.classList.toggle('is-contain', ['item', 'vehicle'].includes(rewardTypeOf(item)));
+    applyImage(image, item.image);
     image.onerror = () => {
         image.hidden = true;
+        $('#purchaseArt').classList.remove('has-image');
         image.removeAttribute('src');
     };
     activePurchase.mark = rewardType === 'vehicle'
@@ -1320,17 +1733,22 @@ $('#acceptConfirm').addEventListener('click', () => {
 });
 
 function updateItemPreview() {
-    if (!$('#previewTitle')) return;
-    $('#previewTitle').textContent = $('#packageName')?.value || 'Produktname';
-    $('#previewDescription').textContent = $('#packageDescription')?.value || '';
-    $('#previewPrice').textContent = (($('#packageCoins')?.value || '0') + ' Coins');
-    const image = $('#packageImage')?.value || '';
-    $('#itemPreview').style.backgroundImage = image
-        ? `linear-gradient(180deg,transparent 35%,rgba(8,12,18,.9)),url("${image}")`
-        : '';
+    const preview = $('#itemPreview');
+    if (!preview) return;
+    const form = collectPackageForm();
+    const ownImage = form.image;
+    const autoImage = !ownImage && form.rewardType === 'item' ? oxImageFor(form.itemName) : '';
+    const item = { ...form, image:ownImage || autoImage };
+    preview.replaceChildren(buildStoreCard(item, { preview:true }));
+    $('#packageImageFilename').textContent = !ownImage
+        ? (autoImage ? 'Automatisch: Bild aus ox_inventory' : (form.rewardType === 'vehicle' ? 'Kein Bild – wird beim Speichern automatisch fotografiert' : 'Kein Bild'))
+        : ownImage.startsWith('db:') ? 'Gespeichertes Bild'
+            : ownImage.startsWith('data:') ? 'Neues Bild (wird beim Speichern hochgeladen)'
+                : ownImage.startsWith('nui://') ? 'Bild aus ox_inventory'
+                    : 'Bild-URL';
 }
 
-['packageName','packageDescription','packageCoins','packageImage'].forEach(id => {
+['packageName','packageDescription','packageCoins','packageImage','packagePrice','packageVehicleModel','packageFeatured','packageTebexId'].forEach(id => {
     $(`#${id}`)?.addEventListener('input', updateItemPreview);
 });
 
@@ -1412,6 +1830,13 @@ window.addEventListener('keydown', event => {
     }
     if (!$('#redeemDialog').classList.contains('is-hidden')) {
         closeRedeemDialog();
+        return;
+    }
+    if (document.body.classList.contains('is-capturing')) return;
+    if (!$('#adminPanel').classList.contains('is-hidden')) {
+        if ($('#adminPanel').contains(document.activeElement)) document.activeElement.blur();
+        $('#adminPanel').classList.add('is-hidden');
+        $('#adminPanel').setAttribute('aria-hidden', 'true');
         return;
     }
     if ($('#app').contains(document.activeElement) || $('#adminPanel').contains(document.activeElement)) document.activeElement.blur();

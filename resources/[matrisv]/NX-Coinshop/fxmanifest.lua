@@ -5,7 +5,7 @@ lua54 'yes'
 name 'NX-Coinshop'
 description 'Coinshop mit Tebex, Charakter-Slots und VIP'
 author 'Tilu / MatrisV'
-version '2.0.0'
+version '2.1.0'
 
 client_scripts {
     'client/config.lua',

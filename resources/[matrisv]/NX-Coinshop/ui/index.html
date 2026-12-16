@@ -30,7 +30,7 @@
         <main class="shop-content">
             <header class="shop-topbar">
                 <div class="server-status"><span></span> ONLINE</div>
-                <button id="closeApp" title="Schliessen">ESC</button>
+                <button id="closeApp" title="Schließen">ESC · Schließen</button>
             </header>
 
             <section class="featured-banner">
@@ -76,7 +76,10 @@
                     <article class="catalog-editor">
                         <div class="editor-heading">
                             <div><small>PRODUKTVERWALTUNG</small><h3>Produkt bearbeiten</h3></div>
-                            <button class="admin-secondary" id="newPackage">+ Neues Produkt</button>
+                            <div class="editor-heading-actions">
+                                <button class="admin-secondary" id="captureMissingVehicles" type="button" hidden>Fehlende Fahrzeugbilder erstellen</button>
+                                <button class="admin-secondary" id="newPackage" type="button">+ Neues Produkt</button>
+                            </div>
                         </div>
                         <label>Produkt auswählen<select id="packageIndex"></select></label>
                         <div class="editor-grid">
@@ -87,18 +90,24 @@
                             <label>Coins bei Tebex-Kauf<input id="packageTebexCoins" type="number" min="0" max="100000000"></label>
                             <label>Tebex-Paket-ID<input id="packageTebexId" type="text" inputmode="numeric" maxlength="20" list="tebexPackageList" placeholder="Leer = nicht über Tebex"></label>
                             <datalist id="tebexPackageList"></datalist>
-                            <label>Bild-URL / Bilddaten<input id="packageImage" type="text" placeholder="https://..."></label>
+                            <label>Bild (URL – leer = automatisch)<input id="packageImage" type="text" placeholder="leer = automatisch (Item-Bild / Fahrzeugfoto)"></label>
                             <label>Bild aus ox_inventory<select id="oxItemSelect"><option value="">Kein Inventar-Item</option></select></label>
                             <label>Lieferart<select id="packageRewardType"><option value="">Keine</option><option value="item">ox_inventory-Item</option><option value="vehicle">Fahrzeug</option><option value="charslot">Charakter-Slot</option><option value="vip">VIP-Status</option></select></label>
                             <label id="packageRewardItemField">Lieferbares Item<select id="packageRewardItem"><option value="">Kein Item ausgewählt</option></select></label>
-                            <label id="packageVehicleField" hidden>Fahrzeug-Modell<input id="packageVehicleModel" type="text" maxlength="64" placeholder="z. B. sultan"></label>
+                            <label id="packageVehicleField" hidden>Fahrzeug-Modell (Spawnname)<input id="packageVehicleModel" type="text" maxlength="64" placeholder="z. B. sultan"></label>
+                            <div id="vehiclePhotoField" class="vehicle-photo-field" hidden>
+                                <span class="field-title">Fahrzeugbild</span>
+                                <button class="admin-primary" id="captureVehiclePhoto" type="button">Fahrzeugfoto erstellen</button>
+                                <small id="vehiclePhotoHint"></small>
+                            </div>
                             <label id="packageRewardCountField"><span id="packageRewardCountLabel">Anzahl</span><input id="packageRewardCount" type="number" min="1" max="1000" value="1"></label>
                             <label id="packageVipTierField" hidden>VIP-Stufe<select id="packageVipTier"></select></label>
                             <label id="packageVipDaysField" hidden>VIP-Laufzeit in Tagen (0 = dauerhaft)<input id="packageVipDays" type="number" min="0" max="3650" value="30"></label>
                             <div class="file-picker">
                                 <label for="packageImageFile">Bild von Festplatte</label>
                                 <input class="file-picker-input" id="packageImageFile" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="packageImageFilename">
-                                <span id="packageImageFilename" aria-live="polite">Keine Datei ausgewählt</span>
+                                <span id="packageImageFilename" aria-live="polite">Kein Bild</span>
+                                <button class="admin-secondary image-clear" id="clearPackageImage" type="button">Bild entfernen</button>
                             </div>
                             <label class="toggle-row"><input id="packageFeatured" type="checkbox"><span>Beliebtes Item</span></label>
                         </div>
@@ -108,9 +117,8 @@
                     </article>
                     <article class="item-preview">
                         <small>LIVE VORSCHAU</small>
-                        <div class="preview-card" id="itemPreview">
-                            <div class="preview-content"><h3 id="previewTitle">Produktname</h3><p id="previewDescription">Produktbeschreibung</p><strong id="previewPrice">0 Coins</strong><button>Vorschau</button></div>
-                        </div>
+                        <div class="preview-card" id="itemPreview"></div>
+                        <p class="preview-hint">So sehen Spieler das Produkt im Shop.</p>
                     </article>
                 </div>
                 <article class="category-editor">
@@ -272,7 +280,12 @@
         </section>
     </div>
 
-    <div id="toast" class="toast"></div>
+    <div id="captureOverlay" class="capture-overlay" aria-live="polite">
+        <span class="capture-spinner" aria-hidden="true"></span>
+        <div><strong>Fahrzeugfoto wird erstellt …</strong><small id="captureStatus"></small></div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
     <script src="app.js"></script>
 </body>
 </html>

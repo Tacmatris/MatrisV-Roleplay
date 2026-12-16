@@ -22,6 +22,7 @@ local SLOT_TABLE = 'nx_coinshop_slots'
 local VIP_TABLE = 'nx_coinshop_vip'
 local TEBEX_TABLE = 'nx_coinshop_tebex'
 local SUBSCRIPTION_TABLE = 'nx_coinshop_subscriptions'
+local IMAGE_TABLE = 'nx_coinshop_images'
 local USERS_TABLE = safeTableName(Config.CharacterSlots.UsersTable, 'users')
 local USERS_ID_COLUMN = safeTableName(Config.CharacterSlots.IdentifierColumn, 'identifier')
 local MAX_BALANCE = math.min(2147483647, math.floor(tonumber(Config.MaxBalance) or 2147483647))
@@ -650,36 +651,162 @@ local function uniqueId(prefix, rows)
     return id
 end
 
+---------------------------------------------------------------------------
+-- Bilder: hochgeladene Bilder und Fahrzeugfotos liegen in der Datenbank
+-- (Produkt speichert nur "db:<id>"), damit nicht jedes Datenpaket alle Bilder enthält.
+---------------------------------------------------------------------------
+
+local MAX_IMAGE_LENGTH = 400000
+local OX_IMAGE_PATH = GetConvar('inventory:imagepath', 'nui://ox_inventory/web/images')
+local imageCache = {}
+local IMAGE_EXTENSIONS = { png = true, webp = true, jpg = true, jpeg = true }
+
+local function isDataImage(value)
+    if type(value) ~= 'string' or #value > MAX_IMAGE_LENGTH then return false end
+    local mime, payload = value:match('^data:image/(%w+);base64,([A-Za-z0-9+/=]+)$')
+    return payload ~= nil and (mime == 'png' or mime == 'jpeg' or mime == 'webp')
+end
+
+local function imageExists(id)
+    if imageCache[id] then return true end
+    if not dbReady then return false end
+    return MySQL.scalar.await(('SELECT 1 FROM `%s` WHERE `id` = ?'):format(IMAGE_TABLE), { id }) ~= nil
+end
+
+local function storeImage(dataUri)
+    local id
+    repeat
+        id = ('%08x%06x'):format(os.time(), math.random(0, 0xffffff))
+    until not imageCache[id]
+    MySQL.insert.await(('INSERT INTO `%s` (`id`, `data`) VALUES (?, ?)'):format(IMAGE_TABLE), { id, dataUri })
+    imageCache[id] = dataUri
+    return 'db:' .. id
+end
+
+local function isLocalImagePath(value)
+    if #value > 300 or value:find('..', 1, true) then return false end
+    local path = value:match('^nui://ox_inventory/([%w_%-%./]+)$')
+    local ext = path and path:match('%.(%a+)$')
+    return ext ~= nil and IMAGE_EXTENSIONS[ext:lower()] == true
+end
+
+-- Gibt einen gültigen Bildwert zurück (https-URL, ox_inventory-Bild oder db:<id>).
+-- Data-URIs werden dabei in der Datenbank abgelegt.
 local function cleanImage(value)
     if type(value) ~= 'string' or value == '' then return nil end
     if #value <= 500 and value:match('^https://[%w%-%._~:/%?#%[%]@!%$&%*%+,;=%%]+$') then return value end
-    if #value <= 500 and value:match('^nui://ox_inventory/web/images/[%w_%-]+%.png$') then return value end
-    if #value <= 50000 then
-        local mime, payload = value:match('^data:image/(%w+);base64,([A-Za-z0-9+/=]+)$')
-        if payload and (mime == 'png' or mime == 'jpeg' or mime == 'webp') then return value end
-    end
+    if isLocalImagePath(value) then return value end
+    local id = value:match('^db:(%x+)$')
+    if id then return (#id <= 32 and imageExists(id)) and value or nil end
+    if dbReady and isDataImage(value) then return storeImage(value) end
     return nil
 end
 
-local function oxItemExists(name)
-    if type(name) ~= 'string' or not name:match('^[%w_%-]+$') or GetResourceState('ox_inventory') ~= 'started' then
-        return false
+local function referencedImages()
+    local used = {}
+    local function mark(value)
+        local id = type(value) == 'string' and value:match('^db:(%x+)$')
+        if id then used[id] = true end
     end
-    local items = exports.ox_inventory:Items()
-    return type(items) == 'table' and items[name] ~= nil
+    for _, item in ipairs(currentPackages()) do mark(item.image) end
+    mark(kvGet('NX_COINSHOP:banner_image', ''))
+    return used
+end
+
+-- Entfernt nicht mehr verwendete Bilder (erst nach 10 Minuten, damit laufende Speichervorgänge sicher sind)
+local function collectUnusedImages()
+    if not dbReady then return end
+    local used = referencedImages()
+    local rows = MySQL.query.await(('SELECT `id` FROM `%s` WHERE `created_at` < (NOW() - INTERVAL 10 MINUTE)'):format(IMAGE_TABLE)) or {}
+    for _, row in ipairs(rows) do
+        if not used[row.id] then
+            MySQL.update.await(('DELETE FROM `%s` WHERE `id` = ?'):format(IMAGE_TABLE), { row.id })
+            imageCache[row.id] = nil
+        end
+    end
+end
+
+-- Ältere Versionen speicherten Bilder direkt im Katalog
+local function migrateInlineImages()
+    local packages, changed = currentPackages(), false
+    for _, item in ipairs(packages) do
+        if type(item.image) == 'string' and item.image:sub(1, 5) == 'data:' then
+            item.image = isDataImage(item.image) and storeImage(item.image) or nil
+            changed = true
+        end
+    end
+    if changed then kvSet(PACKAGES_KEY, packages) end
+    local banner = kvGet('NX_COINSHOP:banner_image', '')
+    if type(banner) == 'string' and banner:sub(1, 5) == 'data:' then
+        kvSet('NX_COINSHOP:banner_image', isDataImage(banner) and storeImage(banner) or '')
+    end
+end
+
+local function loadImages(ids)
+    local result, count = {}, 0
+    for _, id in ipairs(ids) do
+        if count >= 40 then break end
+        if type(id) == 'string' and #id <= 32 and id:match('^%x+$') and not result[id] then
+            count = count + 1
+            local data = imageCache[id]
+            if not data and dbReady then
+                data = MySQL.scalar.await(('SELECT `data` FROM `%s` WHERE `id` = ?'):format(IMAGE_TABLE), { id })
+                if data then imageCache[id] = data end
+            end
+            result[id] = data or false
+        end
+    end
+    return result
+end
+
+---------------------------------------------------------------------------
+-- ox_inventory
+---------------------------------------------------------------------------
+
+local oxItemsCache, oxItemsCachedAt = nil, 0
+
+local function oxItems()
+    if GetResourceState('ox_inventory') ~= 'started' then return nil end
+    if not oxItemsCache or GetGameTimer() - oxItemsCachedAt > 60000 then
+        local ok, items = pcall(function() return exports.ox_inventory:Items() end)
+        oxItemsCache = ok and type(items) == 'table' and items or nil
+        oxItemsCachedAt = GetGameTimer()
+    end
+    return oxItemsCache
+end
+
+local function oxItemLabel(name)
+    local items = oxItems()
+    local item = items and items[name]
+    return cleanText(tostring(type(item) == 'table' and item.label or name), 64)
+end
+
+-- Bild eines ox_inventory-Items (berücksichtigt client.image und inventory:imagepath)
+local function oxItemImage(name, item)
+    local image = type(item) == 'table' and type(item.client) == 'table' and item.client.image or nil
+    if type(image) == 'string' and image ~= '' then
+        if image:match('^https://') or image:match('^nui://') then return image end
+        if image:match('^[%w_%-%.]+$') and not image:find('..', 1, true) then return ('%s/%s'):format(OX_IMAGE_PATH, image) end
+    end
+    return ('%s/%s.png'):format(OX_IMAGE_PATH, name)
+end
+
+local function oxItemExists(name)
+    if type(name) ~= 'string' or not name:match('^[%w_%-]+$') then return false end
+    local items = oxItems()
+    return items ~= nil and items[name] ~= nil
 end
 
 local function oxInventoryItems()
-    if GetResourceState('ox_inventory') ~= 'started' then return {} end
-    local items = exports.ox_inventory:Items()
-    if type(items) ~= 'table' then return {} end
+    local items = oxItems()
+    if not items then return {} end
     local result = {}
     for name, item in pairs(items) do
         if type(name) == 'string' and name:match('^[%w_%-]+$') and type(item) == 'table' then
             result[#result + 1] = {
                 name = name,
                 label = cleanText(tostring(item.label or name), 80),
-                image = ('nui://ox_inventory/web/images/%s.png'):format(name)
+                image = oxItemImage(name, item)
             }
         end
     end
@@ -693,6 +820,22 @@ end
 
 local function productRewardType(item)
     return item.rewardType or (item.itemName and 'item') or (item.vehicleModel and 'vehicle') or nil
+end
+
+-- Katalog für die NUI: Items ohne eigenes Bild bekommen automatisch das ox_inventory-Bild
+local function publicPackages()
+    local items = oxItems()
+    local list = {}
+    for _, item in ipairs(currentPackages()) do
+        local copy = {}
+        for key, value in pairs(item) do copy[key] = value end
+        if (type(copy.image) ~= 'string' or copy.image == '') and productRewardType(copy) == 'item' and type(copy.itemName) == 'string' then
+            copy.image = oxItemImage(copy.itemName, items and items[copy.itemName])
+            copy.autoImage = true
+        end
+        list[#list + 1] = copy
+    end
+    return list
 end
 
 ---------------------------------------------------------------------------
@@ -877,7 +1020,7 @@ local function sendData(src)
             tagline = kvGet('NX_COINSHOP:server_tagline', Config.ServerTagline),
             priceDisplay = kvGet('NX_COINSHOP:price_display', 'coins')
         },
-        packages = currentPackages(),
+        packages = publicPackages(),
         slots = getSlotInfo(account, src),
         vip = vip,
         vipTiers = vipTierList(),
@@ -1000,7 +1143,7 @@ RegisterNetEvent('nx_coinshop:purchase', function(packageId)
             coins < listPrice and (' (VIP-Rabatt, statt %d)'):format(listPrice) or ''))
         discordLog('Coin-Kauf', ('**%s** (%s)\n%s für %d Coins'):format(playerName(src), account, details, coins))
 
-        if rewardType == 'item' then return true, ('Gekauft: %dx %s.'):format(count, package.itemName) end
+        if rewardType == 'item' then return true, ('Gekauft: %dx %s.'):format(count, oxItemLabel(package.itemName)) end
         if rewardType == 'vehicle' then return true, ('Fahrzeug %s wurde deiner Garage hinzugefügt.'):format(details) end
         if rewardType == 'charslot' then return true, ('%d Charakter-Slot(s) freigeschaltet! Sichtbar bei der nächsten Charakterauswahl.'):format(count) end
         return true, ('%s aktiviert.'):format(vipById[package.vipTier].label)
@@ -1599,6 +1742,12 @@ local function validateProduct(data, categories)
     return product
 end
 
+RegisterNetEvent('nx_coinshop:requestImages', function(ids)
+    local src = source
+    if type(ids) ~= 'table' or throttled(src, 'images', 200) then return end
+    TriggerLatentClientEvent('nx_coinshop:images', src, 1000000, loadImages(ids))
+end)
+
 local function adminTarget(src, target)
     target = playerSource(target)
     local license = target and playerLicense(target)
@@ -1695,13 +1844,14 @@ RegisterNetEvent('nx_coinshop:adminUpdate', function(data)
         local fonts = { Pricedown = true, ['Arial Black'] = true, ['Segoe UI'] = true }
         clean.font = fonts[theme.font] and theme.font or Config.DefaultTheme.font
         clean.scale = math.max(80, math.min(120, math.floor(tonumber(theme.scale) or Config.DefaultTheme.scale)))
-        if type(data.bannerImage) == 'string' and data.bannerImage ~= '' and not cleanImage(data.bannerImage) then
+        local bannerImage = cleanImage(data.bannerImage)
+        if type(data.bannerImage) == 'string' and data.bannerImage ~= '' and not bannerImage then
             return notify(src, 'error', 'Das Bannerbild ist ungültig oder zu groß.')
         end
         kvSet(THEME_KEY, clean)
         kvSet('NX_COINSHOP:banner_title', cleanText(data.bannerTitle, 40))
         kvSet('NX_COINSHOP:banner_description', cleanText(data.bannerDescription, 140))
-        kvSet('NX_COINSHOP:banner_image', cleanImage(data.bannerImage) or '')
+        kvSet('NX_COINSHOP:banner_image', bannerImage or '')
         kvSet('NX_COINSHOP:banner_copy_visible', data.bannerCopyVisible ~= false)
         kvSet('NX_COINSHOP:server_name', cleanText(data.serverName, 24))
         kvSet('NX_COINSHOP:server_tagline', cleanText(data.serverTagline, 24))
@@ -1732,6 +1882,12 @@ RegisterNetEvent('nx_coinshop:adminUpdate', function(data)
         sendData(target)
     else
         return
+    end
+    if data.type ~= 'setVip' and data.type ~= 'adjustSlots' then
+        notify(src, 'success', 'Änderung gespeichert.')
+    end
+    if data.type == 'package' or data.type == 'packageDelete' or data.type == 'theme' then
+        CreateThread(function() pcall(collectUnusedImages) end)
     end
     sendDataToAll()
 end)
@@ -1984,6 +2140,14 @@ local function createTables()
             KEY `claimed_by` (`claimed_by`)
         )
     ]]):format(TEBEX_TABLE))
+    MySQL.query.await(([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `id` varchar(32) NOT NULL,
+            `data` mediumtext NOT NULL,
+            `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (`id`)
+        )
+    ]]):format(IMAGE_TABLE))
 end
 
 MySQL.ready(function()
@@ -1994,6 +2158,9 @@ MySQL.ready(function()
     end
     dbReady = true
     discoverVehicleStorage()
+    local migrated, migrateErr = pcall(migrateInlineImages)
+    if not migrated then print('[NX-Coinshop] Bild-Migration fehlgeschlagen: ' .. tostring(migrateErr)) end
+    pcall(collectUnusedImages)
     for _, playerId in ipairs(GetPlayers()) do cacheFiveMIdentifier(tonumber(playerId)) end
     print('[NX-Coinshop] ^2Bereit.^7 Tebex: ' .. ((Config.Tebex.Enabled and Config.Tebex.Secret ~= '') and 'verbunden' or 'nicht konfiguriert (set nx_tebex_secret)'))
 

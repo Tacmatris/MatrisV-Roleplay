@@ -331,3 +331,157 @@ button,input,select,textarea{font:inherit}
 .redeem-dialog .admin-primary{margin:0}
 .store-card-meta{position:absolute;z-index:3;top:8px;right:8px;padding:3px 7px;border-radius:999px;background:rgba(0,0,0,.55);color:#f3f4f6;font-size:9px;font-weight:800}
 .admin-select{width:100%;height:42px;padding:0 12px;border:1px solid rgba(255,255,255,.1);border-radius:7px;background:#0d1420;color:var(--text);font-size:12px}
+
+/* =====================================================================
+   Lesbarkeit & Bilder (v2.1) – überschreibt die alten, sehr kleinen Größen
+   ===================================================================== */
+body{font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:14px}
+.shop-logo strong,.banner-copy h1{font-family:var(--ui-font)}
+
+/* Shop-Fenster */
+.shop-tablet{width:min(1320px,calc(95vw / var(--shop-scale)));height:min(820px,calc(92vh / var(--shop-scale)));grid-template-columns:272px minmax(0,1fr);border-radius:18px}
+.shop-sidebar{padding:22px 16px 16px}
+.shop-logo{height:70px}
+.shop-logo strong{font-size:22px;letter-spacing:0}
+.shop-logo small{font-size:11px;letter-spacing:2px;color:#c3ccd8}
+.coin-summary{height:auto;min-height:72px;gap:12px;padding:12px;border-radius:12px;margin-bottom:12px}
+.coin-icon{width:44px;height:44px;border-radius:10px;font-size:20px}
+.coin-summary small{font-size:12px;color:#d3dae4}
+.coin-summary strong{font-size:19px;margin-top:4px;color:#fff}
+.account-perks{gap:8px;margin:0 0 12px;padding:0}
+.vip-badge{padding:5px 10px;font-size:12px}
+.slot-info{font-size:13px;color:#d0d8e3}
+.redeem-open{height:42px;border-radius:9px;font-size:13px;font-weight:700;border-color:rgba(255,255,255,.28)}
+.shop-nav{gap:5px;overflow:auto}
+.shop-nav-item{height:46px;gap:12px;padding:0 12px;border-radius:9px;color:#cdd5e0;font-size:14px;font-weight:600}
+.shop-nav-item span{font-size:15px}
+.shop-nav-item.active{color:#fff}
+.shop-content{display:flex;flex-direction:column;padding:18px 22px 22px}
+.shop-topbar{height:auto;align-items:center;gap:12px;margin-bottom:12px}
+.server-status{font-size:12px;color:#c8d1dd;letter-spacing:1px}
+.server-status span{width:8px;height:8px}
+.shop-topbar button{padding:8px 14px;border-radius:8px;background:#2a3549;color:#eef2f7;font-size:13px;font-weight:700}
+.shop-topbar button:hover{background:#36445c}
+.featured-banner{flex:none;height:168px;border-radius:14px;margin-bottom:18px}
+.banner-copy{top:30px;right:36px;width:min(420px,60%)}
+.banner-copy small{font-size:12px;letter-spacing:1.5px;color:#ffe1cc}
+.banner-copy h1{font-size:34px;margin:8px 0 6px;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+.banner-copy p{max-width:400px;font-size:15px;line-height:1.5;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.55)}
+
+/* Produktkarten: Bildbereich oben, Text darunter */
+.store-grid{flex:1;height:auto;min-height:0;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));grid-auto-rows:auto;align-content:start;gap:16px;padding:2px 6px 6px 2px}
+.empty-catalog{font-size:15px;color:#c3ccd8}
+.store-card{display:flex;flex-direction:column;min-height:330px;overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:linear-gradient(180deg,#223048,#172234)}
+.store-card:after{display:none}
+.store-card:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.28);box-shadow:0 14px 30px rgba(0,0,0,.35)}
+.store-card.featured{border-color:rgba(255,196,0,.55);box-shadow:inset 0 0 0 1px rgba(255,196,0,.25)}
+.store-card-media{position:relative;flex:none;height:156px;overflow:hidden;background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,.16),transparent 62%),linear-gradient(135deg,var(--banner-start),var(--banner-end))}
+.store-card-media.is-item,.store-card-media.is-vehicle{background:radial-gradient(ellipse at 50% 78%,rgba(255,255,255,.2),transparent 60%),linear-gradient(160deg,#2c3c58,#141d2c)}
+.store-card-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:none;transition:transform .25s ease}
+.store-card-image.is-contain{object-fit:contain;padding:14px 16px;filter:drop-shadow(0 10px 14px rgba(0,0,0,.5))}
+.store-card:hover .store-card-image{transform:scale(1.04)}
+.store-card-image[hidden]{display:none}
+.store-card-mark{position:absolute;inset:0;display:grid;place-items:center;color:rgba(255,255,255,.75);font-size:20px;font-weight:900;letter-spacing:3px}
+.store-card-image:not([hidden])~.store-card-mark{display:none}
+.store-card-amount{position:absolute;left:10px;bottom:10px;padding:4px 9px;border-radius:999px;background:rgba(8,12,18,.85);color:#fff;font-size:13px;font-weight:800}
+.store-card-content{position:static;display:flex;flex:1;flex-direction:column;padding:14px 16px 0}
+.store-card-content small{font-size:11px;font-weight:800;letter-spacing:1.2px;color:var(--accent)}
+.store-card-content h3{margin:6px 0 6px;font-size:18px;line-height:1.25;color:#fff}
+.store-card-content p{display:-webkit-box;height:auto;margin:0;overflow:hidden;color:#d3dbe6;font-size:13px;line-height:1.45;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.store-card-content strong{margin-top:auto;padding-top:12px;color:#fff;font-size:17px}
+.store-card-actions{position:static;display:flex;gap:8px;padding:12px 16px 16px}
+.store-card-actions button{height:42px;border-radius:9px;font-size:13px}
+.store-card-actions .store-tebex-button{background:#2f3d56;border-color:rgba(255,255,255,.22)}
+.store-card-meta{top:10px;right:10px;padding:5px 10px;font-size:12px}
+
+/* Adminpanel */
+.admin-nav button{height:48px;font-size:14px;color:#cdd5e0}
+.admin-close{font-size:13px}
+.admin-header small{font-size:11px}
+.admin-header h2{font-size:26px}
+.saved-state{font-size:12px}
+.saved-state.is-dirty{color:#fcd38a;border-color:rgba(252,211,138,.35);background:rgba(212,157,48,.12)}
+.editor-heading{flex-wrap:wrap}
+.editor-heading-actions{display:flex;flex-wrap:wrap;gap:8px}
+.editor-heading small,.category-editor small,.test-purchase-card small,.purchase-history-header small{font-size:11px}
+.editor-heading h3,.category-editor h3,.test-purchase-card h3{font-size:20px}
+.editor-heading .admin-secondary,.admin-secondary{height:42px;font-size:13px}
+.catalog-editor label,.catalog-editor label span,.file-picker,.file-picker>label{font-size:13px!important;color:#d5dce6!important}
+.catalog-editor input,.catalog-editor select,.catalog-editor textarea,.admin-cards input,.admin-select,.category-create input,.purchase-search input,.test-purchase-card select{font-size:14px;color:#f3f6fa}
+.catalog-editor input::placeholder,.catalog-editor textarea::placeholder{color:#7f8ca0}
+.catalog-editor input:focus,.catalog-editor select:focus,.catalog-editor textarea:focus{border-color:var(--secondary);box-shadow:0 0 0 3px rgba(92,149,239,.2)}
+.file-picker-input{font-size:13px!important}
+.file-picker>span{font-size:12px;white-space:normal}
+.file-picker .image-clear{align-self:flex-start;height:34px;margin:0;font-size:12px}
+.toggle-row span{font-size:13px}
+.admin-primary,.admin-danger{height:44px;font-size:13px}
+.admin-cards small,.status-card small{font-size:11px;color:#b3bfcf}
+.status-card h3{font-size:18px}
+.admin-help,.test-purchase-card p{font-size:13px;color:#c3ccd8;line-height:1.6}
+.test-purchase-card label{font-size:13px}
+.admin-category{font-size:13px}
+.admin-category input{height:34px;font-size:13px}
+.log-table{max-height:none}
+.log-row{font-size:12px;color:#d3dbe6}
+.purchase-history-row strong{font-size:14px}
+.purchase-history-row small,.purchase-history-row p{font-size:12px}
+.purchase-status{font-size:11px}
+.purchase-history-header>span{font-size:13px}
+.color-field span{font-size:13px}
+.preview-card{height:auto;min-height:0;margin-top:12px;padding:0;background:none;border-radius:14px;overflow:visible}
+.preview-card:after{display:none}
+.preview-card .store-card{min-height:340px}
+.preview-card .store-card:hover{transform:none}
+.preview-hint{margin:10px 0 0;color:#aab6c8;font-size:12px}
+.item-preview>small{font-size:11px;color:#b3bfcf}
+
+/* Fahrzeugfoto */
+.vehicle-photo-field{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
+.vehicle-photo-field .field-title{color:#d5dce6;font-size:13px;font-weight:700}
+.vehicle-photo-field .admin-primary{margin:0;background:linear-gradient(135deg,#2fbf71,#1e8f54);color:#fff}
+.vehicle-photo-field small{color:#aab6c8;font-size:12px;line-height:1.45}
+.vehicle-photo-field[hidden]{display:none}
+.capture-overlay{position:fixed;left:50%;top:28px;z-index:80;display:none;align-items:center;gap:14px;padding:14px 20px;transform:translateX(-50%);border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(10,15,24,.92);color:#fff;font-family:Inter,"Segoe UI",Arial,sans-serif;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.capture-overlay strong,.capture-overlay small{display:block}
+.capture-overlay strong{font-size:15px}
+.capture-overlay small{margin-top:3px;color:#c3ccd8;font-size:13px}
+.capture-spinner{width:22px;height:22px;border:3px solid rgba(255,255,255,.25);border-top-color:#2fbf71;border-radius:50%;animation:capture-spin .8s linear infinite}
+@keyframes capture-spin{to{transform:rotate(360deg)}}
+body.is-capturing .capture-overlay{display:flex}
+body.is-capturing #app,body.is-capturing #adminPanel,body.is-capturing .confirm-overlay,body.is-capturing .purchase-experience{visibility:hidden}
+
+/* Dialoge & Hinweise */
+.toast{bottom:24px;max-width:min(560px,90vw);padding:12px 18px;border-radius:10px;background:#141b27;color:#fff;font-size:14px;font-family:Inter,"Segoe UI",Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.confirm-dialog{width:min(440px,92vw);padding:24px;border-radius:14px;font-family:Inter,"Segoe UI",Arial,sans-serif}
+.confirm-dialog h2{font-size:19px}
+.confirm-dialog p{font-size:14px;color:#c9d2de}
+.redeem-dialog input{height:46px;font-size:15px}
+.redeem-status{font-size:13px}
+.purchase-copy small{font-size:11px}
+.purchase-copy h2{font-size:22px}
+.purchase-copy p{font-size:14px;color:#c9d2de}
+.purchase-details small{font-size:11px;color:#aab6c8}
+.purchase-details strong{font-size:15px}
+.purchase-progress p{font-size:12px}
+.purchase-result strong{font-size:14px}
+.purchase-result p{font-size:13px}
+.purchase-actions button{min-height:44px;font-size:13px}
+.purchase-hold-copy>span{font-size:13px}
+.purchase-hold-copy small{font-size:11px}
+.purchase-footnote{font-size:11px;color:#9aa8bb}
+.purchase-art img.is-contain{object-fit:contain;padding:6px}
+.purchase-product-mark{font-size:13px}
+
+@media(max-width:900px){
+    .shop-tablet{grid-template-columns:210px minmax(0,1fr)}
+    .store-grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+    .banner-copy h1{font-size:26px}
+    .banner-copy p{font-size:13px}
+}
+.store-card-actions{flex-direction:column}
+.store-card-actions button{flex:none;width:100%;white-space:nowrap}
+.orb-two,.orb-three{display:none}
+.store-grid{grid-auto-rows:max-content}
+.purchase-art.has-image .purchase-product-mark{opacity:0}
+.color-field{height:52px!important;padding:8px 10px!important}
+.color-field input{flex:none;width:56px!important;height:34px!important;padding:2px!important;border-radius:6px!important;cursor:pointer}

@@ -20,6 +20,7 @@ Dieser Ordner enthält:
 ensure oxmysql
 ensure es_extended
 ensure ox_inventory
+ensure screenshot-basic     # für automatische Fahrzeugfotos (Greenscreen)
 ensure NX-Coinshop          # VOR um-multicharacter
 ensure um-multicharacter
 
@@ -108,7 +109,32 @@ Alle Werte stehen in `NX-Coinshop/config.lua` unter `Config.Vip.Tiers`:
 
 ---
 
-## 5. Admin-Werkzeuge
+## 5. Produktbilder
+
+| Produkt | Bild |
+| --- | --- |
+| **ox_inventory-Item** | Automatisch: Ohne eigenes Bild wird das Item-Bild aus ox_inventory genommen (`web/images/<item>.png`, berücksichtigt `client.image` und den Convar `inventory:imagepath`). Bild-Feld einfach leer lassen. |
+| **Fahrzeug** | Automatisch per Greenscreen-Foto (siehe unten). |
+| Alles andere | Bild-URL (`https://…`) oder Datei von der Festplatte hochladen. |
+
+### Fahrzeugfoto vor Greenscreen
+
+Voraussetzung: Die Ressource [`screenshot-basic`](https://github.com/citizenfx/screenshot-basic) läuft (`ensure screenshot-basic`).
+
+* Adminpanel → Katalog → Lieferart **Fahrzeug** → Modell eintragen → **„Fahrzeugfoto erstellen“**.
+  Das Fahrzeug wird kurz lokal (nur bei dir, für niemanden sonst sichtbar) über dir erzeugt, von einer grünen Box umgeben
+  und fotografiert. Der grüne Hintergrund wird automatisch entfernt, das Bild zugeschnitten, eingefügt und das Produkt gespeichert.
+* Wird ein Fahrzeugprodukt **ohne Bild gespeichert**, passiert das Foto automatisch.
+* **„Fehlende Fahrzeugbilder erstellen“** fotografiert alle Fahrzeugprodukte ohne Bild nacheinander.
+* Tipp: Draußen stehen (nicht in einem Interior). Sehr grellgrüne Lackierungen können teilweise transparent werden –
+  dann einfach ein eigenes Bild hochladen.
+
+Hochgeladene Bilder und Fahrzeugfotos liegen in der Tabelle `nx_coinshop_images`. Spieler laden sie nur einmal und
+speichern sie lokal zwischen – der Katalog selbst bleibt dadurch klein. Nicht mehr verwendete Bilder werden automatisch gelöscht.
+
+---
+
+## 6. Admin-Werkzeuge
 
 * Adminpanel → **Coins**: Coins geben/abziehen, VIP setzen/entfernen, Slots anpassen.
 * `/setvip <id> <bronze|silver|gold|none> [tage]` (Konsole oder Admin).
@@ -118,7 +144,7 @@ Alle Werte stehen in `NX-Coinshop/config.lua` unter `Config.Vip.Tiers`:
 
 ---
 
-## 6. Cheat-Schutz (Überblick)
+## 7. Cheat-Schutz (Überblick)
 
 * Der Client sendet nur Produkt-IDs bzw. Codes – Preise, Mengen, Empfänger und Berechtigungen bestimmt ausschließlich der Server.
 * Coins liegen in MySQL; Abbuchen passiert in **einer** SQL-Anweisung (`… WHERE coins >= preis`) → keine Doppelkäufe durch Spam/Race-Conditions. Zusätzlich Sperre pro Account während eines Kaufs.
@@ -130,7 +156,7 @@ Alle Werte stehen in `NX-Coinshop/config.lua` unter `Config.Vip.Tiers`:
 
 ---
 
-## 7. Hinweise
+## 8. Hinweise
 
 * Wenn du `um-multicharacter` aktualisierst, ändert sich der Dateiname des Web-Bundles in `web/build/index.html`.
   Füge dann nur wieder diese zwei Zeilen im `<head>` ein:
