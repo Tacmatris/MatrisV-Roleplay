@@ -134,22 +134,44 @@ Config.Physics = {
     gravity = 9.81,                   -- für Flugbahn-Vorschau & Ziel-Hilfe
 }
 
--- Absicherung gegen Props, die in der Luft hängen bleiben.
--- Viele GTA-Modelle haben keine (oder eine eingeschlafene) Physik und bleiben nach dem Loslassen
--- einfach stehen. Das Script erkennt das (Prop bewegt sich nicht UND hat nichts unter sich) und
--- übernimmt dann selbst: Flugbahn wird per Script simuliert und das Prop sauber auf die nächste
--- Oberfläche darunter gesetzt.
-Config.Settle = {
-    stillSpeed     = 0.08,            -- darunter gilt das Prop als „bewegungslos“ (m/s)
-    stillMs        = 150,             -- so lange bewegungslos + ohne Untergrund = hängt in der Luft
-    supportMargin  = 0.10,            -- Toleranz (m) unter der Unterkante, in der Untergrund gesucht wird
-    watchMs        = 6000,            -- so lange wird ein losgelassenes Prop nach Wurf/Ablegen überwacht
-    maxSimMs       = 8000,            -- maximale Dauer der Script-Flugbahn, danach direkt auf den Boden
-    wallBounce     = 0.30,            -- Rückprall an Wänden während der Script-Flugbahn (0..1)
-    maxBounces     = 4,
-    groundSearch   = 150.0,           -- wie weit nach unten nach Boden gesucht wird (m)
+-- ECHTE PHYSIK
+-- Props mit GTA-Physik werden komplett von der Spiel-Engine bewegt (rollen, kippen, prallen ab).
+-- Manche GTA-Modelle haben aber KEINE Physik (bleiben sonst in der Luft stehen). Für diese übernimmt
+-- ab dem ersten Frame eine eigene Rigid-Body-Simulation: Schwerkraft, Abprallen, Reibung, Rollen
+-- (Flaschen/Dosen/Bälle rollen Hänge hinunter), Umkippen auf die nächstliegende Seite.
+-- Es wird NICHTS teleportiert oder „gerade hingestellt“.
+Config.Body = {
+    stillSpeed      = 0.08,           -- darunter gilt ein Prop als bewegungslos (m/s)
+    stillMs         = 150,            -- bewegungslos + nichts darunter = Physik arbeitet nicht -> Simulation
+    supportMargin   = 0.10,           -- Toleranz (m) unter der Unterkante beim Suchen nach Untergrund
+    watchMs         = 6000,           -- Nachkontrolle nach Wurf/Ablegen
+    maxSimMs        = 60000,          -- Sicherheitslimit einer Simulation (rollt sehr lange Hänge hinunter)
+    restMs          = 350,            -- so lange ruhig = Simulation endet
+    -- Reibung je Form (automatisch aus der Bounding-Box erkannt: Kugel, Zylinder, Kiste)
+    rollFriction    = { sphere = 0.08, cylinder = 0.10 },  -- Rollwiderstand (μ) – klein = rollt weiter
+    slideFriction   = 0.55,           -- Gleitreibung (μ) für Kisten und Zylinder-Längsrichtung
+    staticSlope     = { sphere = 0.02, cylinder = 0.03, box = 0.45 }, -- bis zu dieser Steigung (tan) bleibt es liegen
+    restitution     = { sphere = 0.45, cylinder = 0.30, box = 0.15 }, -- Standard-Rückprall (Prop-Feld bounce hat Vorrang)
+    tipSpeed        = 6.0,
+    maxRollSpeed    = 14.0,           -- Höchsttempo beim Rollen/Rutschen am Boden (m/s)
+    dropTumble      = 2.5,            -- zufällige Drehung beim Fallenlassen (rad/s) – Flaschen kippen um            -- wie schnell Kisten/Flaschen auf eine Seite kippen (1/s)
 }
 
+-- ZERBRECHEN
+Config.Break = {
+    -- Glas-Erkennung für Props, die NICHT in Config.Props stehen: Oberflächen-Material des Modells.
+    -- Material-Hashes (aus dem GTA-MaterialHash-Enum). Mit Config.Debug = true wird das Material
+    -- jedes aufgehobenen Props in der F8-Konsole ausgegeben – fehlende Hashes hier ergänzen.
+    glassMaterials = {
+        937503243,    -- GLASS_SHOOT_THROUGH
+        244521486,    -- GLASS_BULLETPROOF
+        1500272081,   -- GLASS_OPAQUE
+        -1619794068,  -- PERSPEX
+    },
+    glassSpeed  = 5.0,                -- Bruch-Tempo für automatisch erkannte Glas-Props
+    -- Zerbrechliche GTA-Objekte (Fragment-Objekte: Kisten, Stühle, Schilder, ...) brechen über die Engine.
+    fragSpeed   = 8.0,                -- ab diesem Aufpralltempo wird zusätzlich aktiv gebrochen
+}
 -- Wind (greift nur bei Props mit windFactor > 0)
 Config.Wind = {
     enabled      = true,
@@ -200,7 +222,7 @@ Config.Sounds = {
 -- 7) GLASBRUCH
 -- ============================================================================
 Config.Glass = {
-    breakSpeedThreshold = 7.0,        -- Standard-Mindesttempo für Zersplittern (pro Prop überschreibbar)
+    breakSpeedThreshold = 5.0,        -- Standard-Mindesttempo für Zersplittern (pro Prop überschreibbar)
     syncRadius          = 150.0,      -- Spieler in diesem Radius sehen/hören den Bruch (Server-Sync)
     sound = { name = 'Glass_Smash', set = '', range = 40.0 },
     particles = {                     -- jeder Eintrag wird am Aufprallpunkt abgespielt
@@ -381,42 +403,42 @@ Config.Props = {
         model = 'prop_amb_beer_bottle', label = 'Bierflasche', category = 'glass',
         mass = 0.55, throwSpeed = 28.0, upwardLift = 0.15, airDrag = 0.05, windFactor = 0.0,
         angularVelocity = vector3(11.0, 0.0, 2.0),
-        damage = { min = 15, max = 22 }, breakable = true, breakSpeedThreshold = 7.0,
+        damage = { min = 15, max = 22 }, breakable = true, breakSpeedThreshold = 4.5,
         pos = vector3(0.09, 0.02, -0.02), rot = vector3(-90.0, 0.0, 20.0),
     },
     {   -- 8
         model = 'prop_beer_bot_01', label = 'Braune Bierflasche', category = 'glass',
         mass = 0.55, throwSpeed = 28.0, upwardLift = 0.15, airDrag = 0.05, windFactor = 0.0,
         angularVelocity = vector3(11.0, 0.0, 2.0),
-        damage = { min = 15, max = 22 }, breakable = true, breakSpeedThreshold = 7.0,
+        damage = { min = 15, max = 22 }, breakable = true, breakSpeedThreshold = 4.5,
         pos = vector3(0.09, 0.02, -0.02), rot = vector3(-90.0, 0.0, 20.0),
     },
     {   -- 9
         model = 'prop_wine_bot_01', label = 'Weinflasche', category = 'glass',
         mass = 1.2, throwSpeed = 26.0, upwardLift = 0.16, airDrag = 0.05, windFactor = 0.0,
         angularVelocity = vector3(9.0, 0.0, 1.0),
-        damage = { min = 18, max = 25 }, breakable = true, breakSpeedThreshold = 7.5,
+        damage = { min = 18, max = 25 }, breakable = true, breakSpeedThreshold = 5.0,
         pos = vector3(0.10, 0.02, -0.02), rot = vector3(-90.0, 0.0, 20.0),
     },
     {   -- 10
         model = 'prop_rum_bottle', label = 'Rumflasche', category = 'glass',
         mass = 1.1, throwSpeed = 26.0, upwardLift = 0.16, airDrag = 0.05, windFactor = 0.0,
         angularVelocity = vector3(9.0, 0.0, 1.0),
-        damage = { min = 18, max = 25 }, breakable = true, breakSpeedThreshold = 8.0,
+        damage = { min = 18, max = 25 }, breakable = true, breakSpeedThreshold = 5.0,
         pos = vector3(0.10, 0.02, -0.02), rot = vector3(-90.0, 0.0, 20.0),
     },
     {   -- 11
         model = 'prop_vodka_bottle', label = 'Wodkaflasche', category = 'glass',
         mass = 1.0, throwSpeed = 27.0, upwardLift = 0.16, airDrag = 0.05, windFactor = 0.0,
         angularVelocity = vector3(10.0, 0.0, 1.0),
-        damage = { min = 18, max = 25 }, breakable = true, breakSpeedThreshold = 7.5,
+        damage = { min = 18, max = 25 }, breakable = true, breakSpeedThreshold = 5.0,
         pos = vector3(0.10, 0.02, -0.02), rot = vector3(-90.0, 0.0, 20.0),
     },
     {   -- 12
         model = 'prop_cs_ashtray', label = 'Glas-Aschenbecher', category = 'glass',
         mass = 0.8, throwSpeed = 22.0, upwardLift = 0.18, airDrag = 0.12, windFactor = 0.0,
         angularVelocity = vector3(3.0, 6.0, 5.0),
-        damage = { min = 14, max = 20 }, breakable = true, breakSpeedThreshold = 8.5,
+        damage = { min = 14, max = 20 }, breakable = true, breakSpeedThreshold = 6.0,
         pos = vector3(0.09, 0.03, -0.03), rot = vector3(0.0, 0.0, 0.0),
     },
 
@@ -629,6 +651,9 @@ do
     end
 end
 
+Config.GlassMaterialSet = {}  -- [uint32-Material] = true
+for _, m in ipairs(Config.Break.glassMaterials or {}) do Config.GlassMaterialSet[m & 0xFFFFFFFF] = true end
+
 Config.BlacklistHashes = {}   -- [uint32-Hash] = true
 for _, name in ipairs(Config.AnyProp.blacklist or {}) do
     Config.BlacklistHashes[GetHashKey(name) & 0xFFFFFFFF] = true
@@ -646,7 +671,7 @@ end
 
 --- Baut die Wurf-Werte für ein Prop, das nicht in Config.Props steht, aus seiner Größe (m).
 --- Client und Server rufen das mit denselben (vom Server begrenzten) Maßen auf -> identischer Schaden.
-function Config.BuildGenericDef(hash, dx, dy, dz)
+function Config.BuildGenericDef(hash, dx, dy, dz, glass)
     local a = Config.AnyProp
     dx = cclamp(tonumber(dx) or a.minSize, a.minSize, a.maxSize)
     dy = cclamp(tonumber(dy) or a.minSize, a.minSize, a.maxSize)
@@ -665,13 +690,16 @@ function Config.BuildGenericDef(hash, dx, dy, dz)
         capsuleRadius = cclamp(size * 0.25, 0.05, 0.35),
         pos = vector3(0.10, 0.02, -0.02), rot = vector3(0.0, 0.0, 0.0),
     }
+    if glass then
+        def.breakable, def.breakSpeedThreshold, def.glass = true, Config.Break.glassSpeed, true
+    end
     return setmetatable(def, { __index = Config.Categories.generic })
 end
 
 --- Liefert die Prop-Definition für einen Modell-Hash: zuerst Config.Props, sonst (falls erlaubt)
 --- automatisch erzeugte Werte. nil = darf nicht aufgehoben werden.
---- dims = { dx, dy, dz } (nur für nicht konfigurierte Props nötig)
-function Config.ResolveDef(hash, dims)
+--- dims = { dx, dy, dz }, glass = Glas-Material erkannt (nur für nicht konfigurierte Props nötig)
+function Config.ResolveDef(hash, dims, glass)
     if type(hash) ~= 'number' then return nil end
     hash = math.floor(hash) & 0xFFFFFFFF
     local def = Config.PropsByHash[hash]
@@ -682,7 +710,7 @@ function Config.ResolveDef(hash, dims)
     local dx, dy, dz = tonumber(dims[1]), tonumber(dims[2]), tonumber(dims[3])
     if not (dx and dy and dz) then return nil end
     if math.max(dx, dy, dz) > a.maxSize then return nil end
-    return Config.BuildGenericDef(hash, dx, dy, dz)
+    return Config.BuildGenericDef(hash, dx, dy, dz, glass == true)
 end
 
 --- Schaden für einen Treffer. speed = Aufprallgeschwindigkeit in m/s.

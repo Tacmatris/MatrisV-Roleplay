@@ -158,7 +158,7 @@ RegisterNetEvent('propthrow:server:claim', function(reqId, payload)
     if not hash and type(payload.model) == 'string' and Config.PropsByName[payload.model] then
         hash = Config.PropsByName[payload.model].hash
     end
-    local def = hash and Config.ResolveDef(hash, payload.dims) or nil
+    local def = hash and Config.ResolveDef(hash, payload.dims, payload.glass == true) or nil
     if not def then return reply(src, reqId, false, 'invalid') end
 
     local ped = pedOf(src)
@@ -228,6 +228,10 @@ RegisterNetEvent('propthrow:server:release', function(netId, reason)
     if h.netId then
         netClaims[h.netId] = nil
         if ours[h.netId] and reason ~= 'abort' then ours[h.netId].dropped = GetGameTimer() end
+        -- Fallen lassen / Ablegen = kurzer „Flug“: Glas kann zerspringen, Treffer zählen
+        if (reason == 'drop' or reason == 'putdown') and h.def then
+            p.flight = { netId = h.netId, model = h.model, def = h.def, t = GetGameTimer(), hit = false, power = Config.Throw.minPower }
+        end
     elseif h.kind == 'world' and h.worldId then
         -- Aufheben wurde abgebrochen, bevor das Ersatz-Prop existierte -> Original wieder einblenden
         restoreWorld(h.worldId)
