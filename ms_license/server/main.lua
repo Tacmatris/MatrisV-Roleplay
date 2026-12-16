@@ -1,4 +1,5 @@
 local ox = exports.ox_inventory
+MS = {}
 local MONTHS = { 'JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ' }
 
 local function fmtDate(d, m, y)
@@ -62,7 +63,12 @@ local function buildMetadata(src, itemName, base, classes)
     meta.number      = meta.number or ('%06d'):format(math.random(1, 999999))
     meta.expiry      = meta.expiry or expiryDate(cfg.validYears)
     if cfg.type == 'driver' then
-        meta.classes = classes or meta.classes or cfg.classes
+        if Driver.Enabled() then
+            -- nur bestandene Klassen aus esx_license
+            meta.classes = Driver.GetCachedClasses(src) or meta.classes or {}
+        else
+            meta.classes = classes or meta.classes or cfg.classes
+        end
     end
     meta.description = ('Inhaber: %s %s  \nNr.: %s%s  \nGültig bis: %s'):format(first, last, cfg.prefix or '', meta.number, meta.expiry)
     return meta
@@ -117,6 +123,18 @@ RegisterNetEvent('ms_license:server:use', function(slotId, target)
         meta = stamped
     end
 
+    -- Eigener Führerschein: Klassen mit esx_license abgleichen
+    if cfg.type == 'driver' and Driver.Enabled() and Config.DriverSync.UpdateCards then
+        local char = Bridge.GetCharacter(src)
+        if char and meta.owner == char.identifier then
+            local classes = Driver.FetchClasses(src)
+            if not Driver.SameClasses(meta.classes, classes) then
+                meta.classes = classes
+                ox:SetMetadata(src, slotId, meta)
+            end
+        end
+    end
+
     local data = cardData(meta)
 
     if target then
@@ -149,6 +167,11 @@ local function GiveLicense(src, nameOrType, opts)
     local itemName = resolveItem(nameOrType)
     if not itemName then return false, 'unknown_type' end
 
+    if Config.Licenses[itemName].type == 'driver' and Driver.Enabled() then
+        local classes = Driver.FetchClasses(src) -- füllt auch den Cache für buildMetadata
+        if Config.DriverSync.RequireClass and #classes == 0 then return false, 'no_classes' end
+    end
+
     local meta = buildMetadata(src, itemName, opts.metadata, opts.classes)
     if not meta then return false, 'not_loaded' end
 
@@ -158,6 +181,10 @@ local function GiveLicense(src, nameOrType, opts)
     return ok and true or false, ok and nil or 'inv_full'
 end
 exports('GiveLicense', GiveLicense)
+
+MS.GiveLicense = GiveLicense
+MS.notify = notify
+MS.resolveItem = resolveItem
 
 --- Prüft, ob ein Spieler eine Karte besitzt, die auch AUF IHN ausgestellt ist
 --- (eine geklaute Karte zählt hier nicht).
@@ -176,7 +203,7 @@ lib.addCommand('givelicense', {
     params = {
         { name = 'target', type = 'playerId', help = 'Spieler-ID' },
         { name = 'typ', type = 'string', help = 'id, driver, vip, weapon, weapon_ext, weapon_public' },
-        { name = 'klassen', type = 'string', help = 'Nur Führerschein, z.B. A,B,C', optional = true },
+        { name = 'klassen', type = 'string', help = 'Nur Führerschein ohne esx_license-Sync, z.B. M,B,C', optional = true },
     },
     restricted = Config.AdminGroup,
 }, function(source, args)

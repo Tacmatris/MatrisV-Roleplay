@@ -28,13 +28,29 @@ Config.AutoStamp = true
 
 Config.Nationality = 'SAN ANDREAS'
 
+-- Führerschein <-> esx_dmvschool / esx_license
+-- Auf dem Führerschein stehen nur die Klassen, die der Spieler wirklich bestanden hat.
+Config.DriverSync = {
+    Enabled = true,          -- nur aktiv, wenn es_extended läuft
+    -- esx_license-Typ (aus esx_dmvschool)  ->  Klasse auf der Karte (Reihenfolge = Anzeige)
+    Classes = {
+        { license = 'drive_bike',  class = 'M' }, -- Motorrad
+        { license = 'drive',       class = 'B' }, -- PKW
+        { license = 'drive_truck', class = 'C' }, -- LKW
+    },
+    RequireClass    = true,  -- Führerschein nur ausgeben, wenn mind. eine Klasse bestanden ist
+    AutoGive        = true,  -- nach bestandener Fahrprüfung automatisch Führerschein ins Inventar
+    UpdateCards     = true,  -- eigene Führerscheine bei neuer/entzogener Klasse aktualisieren
+    RemoveWhenEmpty = true,  -- alle Klassen entzogen -> eigene Führerscheine werden eingezogen
+}
+
 -- Gruppe für /givelicense
 Config.AdminGroup = 'group.admin'
 
 -- Item-Name  ->  Kartentyp (html/cards/<type>.html)
 Config.Licenses = {
     ms_id_card              = { type = 'id',            label = 'Personalausweis',                prefix = 'SA · ',     validYears = 10 },
-    ms_driver_license       = { type = 'driver',        label = 'Führerschein',                   prefix = 'SA-DL-',    validYears = 15, classes = { 'B' } },
+    ms_driver_license       = { type = 'driver',        label = 'Führerschein',                   prefix = 'SA-DL-',    validYears = 15, classes = { 'B' } }, -- classes nur ohne DriverSync,
     ms_vip_card             = { type = 'vip',           label = 'VIP-Ausweis',                    prefix = 'SA - ',     validYears = 1 },
     ms_weapon_permit        = { type = 'weapon',        label = 'Waffenschein',                   prefix = 'SA-WP-',    validYears = 5 },
     ms_weapon_permit_ext    = { type = 'weapon_ext',    label = 'Erw. Waffenschein (Fahrzeug)',   prefix = 'SA-WP-',    validYears = 5 },
@@ -49,5 +65,8 @@ Config.Locale = {
     received     = 'Du hast eine Karte erhalten: %s',
     unknown_type = 'Unbekannter Typ. Erlaubt: %s',
     inv_full     = 'Das Inventar des Spielers ist voll.',
+    no_classes   = 'Der Spieler hat noch keine Fahrprüfung bestanden.',
+    dl_updated   = 'Dein Führerschein wurde aktualisiert: Klassen %s',
+    dl_revoked   = 'Dein Führerschein wurde eingezogen.',
     view_button  = 'Selbst ansehen',
 }

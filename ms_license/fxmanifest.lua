@@ -24,6 +24,7 @@ client_scripts {
 server_scripts {
     'server/bridge.lua',
     'server/main.lua',
+    'server/driver.lua',
 }
 
 ui_page 'html/index.html'

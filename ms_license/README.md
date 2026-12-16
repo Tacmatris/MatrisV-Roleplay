@@ -40,6 +40,29 @@ nur die Karte selbst, links am Bildschirmrand wie bei `jsfour-idcard`
 Unterstützt **ESX** (esx_identity), **QBCore** und **Qbox**; ohne Framework wird
 der FiveM-Name verwendet.
 
+## Führerschein + esx_dmvschool / esx_license
+
+Bei ESX liest der Führerschein die Klassen direkt aus `esx_license` (Tabelle
+`user_licenses`), die `esx_dmvschool` beim Bestehen einträgt:
+
+| esx_license-Typ | Klasse auf der Karte |
+|-----------------|----------------------|
+| `drive_bike`    | M (Motorrad)         |
+| `drive`         | B (PKW)              |
+| `drive_truck`   | C (LKW)              |
+
+- Nur bestandene Prüfungen stehen auf der Karte (`dmv` = nur Theorie, keine Klasse).
+- Fahrprüfung bestanden → Führerschein kommt automatisch ins Inventar (`AutoGive`).
+- Weitere Prüfung bestanden → der eigene Führerschein bekommt die neue Klasse.
+- Klasse entzogen (`esx_license:removeLicense`, z.B. durch die Polizei) → Klasse
+  verschwindet; sind alle weg, wird der eigene Führerschein eingezogen.
+- Beim Benutzen wird der eigene Führerschein nochmal mit der DB abgeglichen.
+- Ein **geklauter** Führerschein behält die Klassen des Inhabers von damals.
+- `/givelicense ... driver` gibt nur aus, wenn mindestens eine Klasse bestanden ist;
+  der Klassen-Parameter wird dann ignoriert.
+
+Einstellungen: `Config.DriverSync` in `config.lua` (z.B. weitere Typen zuordnen).
+
 ## Karten ausgeben
 
 **Admin-Befehl** (Gruppe `group.admin`, siehe `Config.AdminGroup`):

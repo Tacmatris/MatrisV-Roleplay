@@ -26,7 +26,8 @@ async function getTemplate(type) {
 }
 
 function renderClasses(classes) {
-  const list = Array.isArray(classes) && classes.length ? classes : ['B'];
+  const list = Array.isArray(classes) ? classes : (classes && typeof classes === 'object' ? Object.values(classes) : []);
+  if (!list.length) return '<div class="class">–<small>Keine Klasse</small></div>';
   return list.map((c) => {
     const key = String(c).toUpperCase();
     return `<div class="class">${esc(key)}<small>${esc(DRIVER_CLASSES[key] || '')}</small></div>`;
