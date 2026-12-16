@@ -63,20 +63,21 @@ Bei Ablauf werden Charaktere über dem freien Limit von matris_slots gesperrt, n
 
 ## Farben im Multicharacter-Menü
 
-um-multicharacter ist verschlüsselt (Escrow), Farben lassen sich nur über dessen `config`/`editable`-Dateien setzen. Das Farbschema steht zentral in `Config.Theme`:
+Das Farbschema stammt aus tims Vorlage (Verlauf fast Schwarz → Lila → Magenta → Koralle/Pfirsich) und ist bereits in um-multicharacter (`web/build/matris/theme.css`) eingetragen. Dieselben Werte stehen in `Config.Theme`, damit andere Menüs sie über `GetTheme()` nutzen können:
 
 | Rolle | Farbe |
 |---|---|
-| Hintergrund | `#0E1117` |
-| Panels/Karten | `#161B22` |
-| Hauptfarbe (Buttons, Auswahl) | `#7C3AED` |
-| Akzent (Hover, Rahmen) | `#A78BFA` |
-| Text | `#F5F5F7` |
-| Nebentext | `#8B949E` |
-| Löschen/gesperrt | `#EF4444` |
-| Gesperrter Slot | `#3A3F47` |
+| Hintergrund | `#130912` |
+| Panels/Karten | `#220a20` |
+| Gesperrter Slot | `#3c1033` |
+| Lila (Rahmen) | `#741b49` |
+| Löschen/gesperrt | `#a92f56` |
+| Hauptfarbe (Buttons, Auswahl) | `#df4964` |
+| Akzent (Hover) | `#fc9366` |
+| Text | `#fbeff2` |
+| Nebentext | `#b99aa8` |
 
-Diese Werte in die Farbeinstellungen der um-multicharacter-Config übernehmen. VIP-Slots können mit der Stufenfarbe markiert werden.
+VIP-Slots können zusätzlich mit der Stufenfarbe markiert werden.
 
 ## Exports
 

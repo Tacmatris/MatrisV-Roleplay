@@ -49,20 +49,22 @@ Config.Tiers = {
 }
 
 -- ================================================================
---  Farbschema für das Multicharacter-Menü (ANNAHME)
+--  Farbschema für das Multicharacter-Menü
 -- ================================================================
--- um-multicharacter ist verschlüsselt (Escrow). Diese Werte trägst du in
--- dessen config ein (siehe README). Sie stehen hier zentral, damit
--- alle MatrisV-Menüs die gleichen Farben nutzen können.
+-- Aus tims Vorlage: Verlauf von fast Schwarz über Lila und Magenta zu
+-- Koralle/Pfirsich. Gleiche Werte wie in um-multicharacter
+-- (web/build/matris/theme.css) und im Coinshop-Standardtheme.
 Config.Theme = {
-    background = '#0E1117',  -- Hintergrund
-    panel      = '#161B22',  -- Karten / Panels
-    primary    = '#7C3AED',  -- Hauptfarbe (Buttons, Auswahl)
-    accent     = '#A78BFA',  -- Akzent (Hover, Rahmen)
-    text       = '#F5F5F7',  -- Text
-    muted      = '#8B949E',  -- Nebentext
-    danger     = '#EF4444',  -- Löschen / gesperrt
-    locked     = '#3A3F47',  -- gesperrter Slot
+    background = '#130912',  -- Hintergrund
+    panel      = '#220a20',  -- Karten / Panels
+    locked     = '#3c1033',  -- gesperrter Slot
+    secondary  = '#741b49',  -- Lila (Rahmen, inaktive Buttons)
+    danger     = '#a92f56',  -- Löschen / gesperrt
+    primary    = '#df4964',  -- Hauptfarbe (Buttons, Auswahl)
+    accent     = '#fc9366',  -- Akzent (Hover, Highlights)
+    text       = '#fbeff2',  -- Text
+    muted      = '#b99aa8',  -- Nebentext
+    gradient   = { '#130912', '#220a20', '#3c1033', '#741b49', '#a92f56', '#df4964', '#fc9366' },
 }
 
 -- ================================================================
