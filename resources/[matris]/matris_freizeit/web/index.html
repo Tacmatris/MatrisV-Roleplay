@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>matris_freizeit</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Generisches HUD (oben rechts) -->
+    <div id="hud" class="panel hidden"></div>
+
+    <!-- Scoreboard / Scorekarte (oben links) -->
+    <div id="board" class="panel hidden"></div>
+
+    <!-- Countdown / Startampel -->
+    <div id="countdown" class="hidden"></div>
+
+    <!-- Angel-Minispiel -->
+    <div id="fishing" class="panel center hidden">
+        <h2>Fisch einholen!</h2>
+        <div class="fish-wrap">
+            <div id="fish-bar"><div id="fish-zone"></div><div id="fish-icon">🐟</div></div>
+            <div id="fish-progress"><div id="fish-progress-fill"></div></div>
+        </div>
+        <p class="hint">LEERTASTE / Maus halten, um den grünen Bereich anzuheben</p>
+    </div>
+
+    <!-- Arcade -->
+    <div id="arcade" class="panel center hidden">
+        <div class="arcade-head"><h2 id="arcade-title">Arcade</h2><span id="arcade-score">0</span></div>
+        <div class="arcade-body">
+            <canvas id="arcade-canvas" width="300" height="600"></canvas>
+            <div class="arcade-side">
+                <h3>Highscores</h3>
+                <ol id="arcade-hs"></ol>
+                <p class="hint" id="arcade-help"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tischspiele -->
+    <div id="table" class="panel center hidden">
+        <div class="table-head">
+            <h2 id="table-title">Tisch</h2>
+            <span id="table-currency" class="badge"></span>
+            <span id="table-timer" class="badge warn hidden"></span>
+            <div class="spacer"></div>
+            <button data-act="hide">Ausblenden</button>
+            <button data-act="leave" class="danger">Tisch verlassen</button>
+        </div>
+        <div id="poker" class="game hidden"></div>
+        <div id="blackjack" class="game hidden"></div>
+        <div id="roulette" class="game hidden"></div>
+    </div>
+
+    <!-- Würfel -->
+    <div id="dice" class="panel center hidden">
+        <div class="dice-row"><div class="die" id="die1">1</div><div class="die" id="die2">1</div></div>
+        <div id="dice-info"></div>
+    </div>
+
+    <video id="cinema-audio" class="hidden" preload="auto"></video>
+
+    <script src="games.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

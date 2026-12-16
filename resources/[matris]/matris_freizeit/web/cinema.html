@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        html, body { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; font-family: Arial, sans-serif; }
+        video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+        .pause { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f5d76e;
+            background: radial-gradient(circle, #2b1b0e 0%, #000 75%); }
+        .pause h1 { font-size: 72px; margin: 0; letter-spacing: 6px; }
+        .pause p { font-size: 32px; color: #ddd; }
+    </style>
+</head>
+<body>
+    <!-- Leinwand des Autokinos (DUI). Ton ist hier stumm – er läuft über die Radiofrequenz im Fahrzeug. -->
+    <video id="v" muted playsinline></video>
+    <div class="pause" id="pause"><h1>AUTOKINO</h1><p>Pause – der nächste Film beginnt in Kürze</p></div>
+    <script>
+        const q = new URLSearchParams(location.search);
+        const src = q.get('src');
+        const t = Number(q.get('t') || 0);
+        const v = document.getElementById('v');
+        if (src && /^https:\/\//i.test(src)) {
+            document.getElementById('pause').style.display = 'none';
+            v.src = src;
+            v.addEventListener('loadedmetadata', () => { v.currentTime = Math.min(t, Math.max(0, v.duration - 1)); v.play().catch(() => {}); });
+            v.addEventListener('ended', () => { document.getElementById('pause').style.display = 'flex'; });
+        }
+    </script>
+</body>
+</html>

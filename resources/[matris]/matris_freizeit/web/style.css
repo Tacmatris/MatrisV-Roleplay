@@ -1,0 +1,126 @@
+:root {
+    --bg: rgba(15, 18, 26, 0.88);
+    --bg2: rgba(30, 35, 48, 0.9);
+    --line: rgba(255, 255, 255, 0.08);
+    --text: #e5e7eb;
+    --muted: #9ca3af;
+    --accent: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --felt: #0f5132;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent;
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif; color: var(--text); user-select: none; }
+.hidden { display: none !important; }
+.panel { position: absolute; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.45); backdrop-filter: blur(6px); }
+.center { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+h2 { margin: 0 0 10px; font-size: 18px; letter-spacing: .5px; }
+h3 { margin: 0 0 8px; font-size: 14px; color: var(--muted); text-transform: uppercase; }
+.hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+button { background: var(--bg2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px;
+    font-weight: 600; cursor: pointer; transition: .15s; }
+button:hover { background: #374151; }
+button.primary { background: var(--accent); color: #062b14; border-color: transparent; }
+button.danger { background: var(--danger); border-color: transparent; }
+button:disabled { opacity: .35; cursor: default; }
+input[type=number] { background: #111827; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; width: 110px; }
+.badge { background: var(--bg2); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted); }
+.badge.warn { color: #111; background: var(--warn); }
+.spacer { flex: 1; }
+
+/* HUD */
+#hud { top: 30px; right: 30px; min-width: 240px; }
+#hud .row { display: flex; justify-content: space-between; font-size: 14px; padding: 3px 0; }
+#hud .row span:first-child { color: var(--muted); }
+.bar { margin-top: 8px; }
+.bar label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+.bar .track { position: relative; height: 10px; background: #111827; border-radius: 6px; overflow: hidden; margin-top: 3px; }
+.bar .fill { height: 100%; border-radius: 6px; transition: width .08s linear; }
+.bar .marker { position: absolute; top: -2px; width: 2px; height: 14px; background: #fff; }
+
+/* Board */
+#board { top: 30px; left: 30px; min-width: 300px; max-width: 70vw; }
+#board table { border-collapse: collapse; width: 100%; font-size: 13px; }
+#board th, #board td { padding: 4px 8px; text-align: center; border-bottom: 1px solid var(--line); }
+#board th { color: var(--muted); font-weight: 600; }
+#board td:first-child, #board th:first-child { text-align: left; }
+#board tr.hl td { background: rgba(34, 197, 94, .18); font-weight: 700; }
+#board.compact td, #board.compact th { padding: 3px 5px; font-size: 12px; }
+
+/* Countdown */
+#countdown { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); font-size: 110px; font-weight: 800;
+    text-shadow: 0 6px 20px rgba(0,0,0,.6); }
+#countdown .lights { display: flex; gap: 18px; background: #111; padding: 16px 22px; border-radius: 18px; }
+#countdown .lamp { width: 64px; height: 64px; border-radius: 50%; background: #300; box-shadow: inset 0 0 10px #000; }
+#countdown .lamp.red { background: #ef4444; box-shadow: 0 0 25px #ef4444; }
+#countdown .lamp.green { background: #22c55e; box-shadow: 0 0 25px #22c55e; }
+
+/* Angeln */
+#fishing { width: 260px; text-align: center; }
+.fish-wrap { display: flex; justify-content: center; gap: 14px; }
+#fish-bar { position: relative; width: 46px; height: 300px; background: linear-gradient(#0c4a6e, #082f49); border-radius: 10px; overflow: hidden; }
+#fish-zone { position: absolute; left: 0; width: 100%; background: rgba(34, 197, 94, .55); border: 2px solid #22c55e; border-radius: 8px; }
+#fish-icon { position: absolute; left: 7px; font-size: 26px; transition: top .05s linear; }
+#fish-progress { width: 14px; height: 300px; background: #111827; border-radius: 8px; position: relative; overflow: hidden; }
+#fish-progress-fill { position: absolute; bottom: 0; width: 100%; background: var(--warn); }
+
+/* Arcade */
+#arcade { padding: 12px; }
+.arcade-head { display: flex; justify-content: space-between; align-items: center; }
+#arcade-score { font-size: 22px; font-weight: 800; color: var(--accent); font-family: monospace; }
+.arcade-body { display: flex; gap: 14px; }
+#arcade-canvas { background: #05060a; border: 2px solid #1f2937; border-radius: 6px; image-rendering: pixelated; }
+.arcade-side { width: 190px; }
+.arcade-side ol { padding-left: 20px; margin: 0; font-size: 13px; font-family: monospace; }
+.arcade-side li { padding: 2px 0; }
+
+/* Tisch */
+#table { width: 920px; max-width: 96vw; }
+.table-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.table-head h2 { margin: 0; }
+.felt { background: radial-gradient(ellipse at center, #198754 0%, var(--felt) 70%); border-radius: 120px; padding: 22px; min-height: 230px;
+    border: 8px solid #4a2a12; position: relative; }
+.cards { display: flex; gap: 6px; justify-content: center; min-height: 72px; }
+.card { width: 50px; height: 70px; background: #fff; color: #111; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 18px; box-shadow: 0 2px 6px rgba(0,0,0,.4); }
+.card.red { color: #dc2626; }
+.card.back { background: repeating-linear-gradient(45deg, #1e3a8a, #1e3a8a 6px, #1d4ed8 6px, #1d4ed8 12px); }
+.card.small { width: 36px; height: 50px; font-size: 13px; }
+.pot { text-align: center; margin: 10px 0; font-size: 16px; font-weight: 700; }
+.seats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.seat { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px; font-size: 13px; min-height: 64px; }
+.seat.turn { border-color: var(--warn); box-shadow: 0 0 0 2px var(--warn); }
+.seat.me { background: rgba(34,197,94,.12); }
+.seat.folded { opacity: .45; }
+.seat .name { font-weight: 700; }
+.seat .meta { color: var(--muted); font-size: 12px; }
+.actions { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+.winners { text-align: center; color: var(--warn); font-weight: 700; margin-top: 8px; }
+.result-win { color: var(--accent); } .result-lose { color: var(--danger); }
+
+/* Roulette */
+.rl-wrap { display: flex; gap: 14px; }
+.rl-board { display: grid; grid-template-columns: 44px repeat(12, 1fr) 44px; grid-template-rows: repeat(3, 34px) 34px 34px; gap: 3px; flex: 1; }
+.rl-cell { display: flex; align-items: center; justify-content: center; border-radius: 4px; font-weight: 700; font-size: 13px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.15); position: relative; }
+.rl-cell:hover { filter: brightness(1.3); }
+.rl-cell.red { background: #b91c1c; } .rl-cell.black { background: #111827; } .rl-cell.green { background: #15803d; }
+.rl-cell.outside { background: #14532d; font-size: 12px; }
+.rl-cell .chip { position: absolute; top: -6px; right: -6px; background: var(--warn); color: #111; border-radius: 999px; font-size: 10px; padding: 1px 5px; }
+.rl-side { width: 200px; font-size: 13px; }
+.rl-result { font-size: 40px; font-weight: 800; text-align: center; margin: 6px 0; }
+.history { display: flex; gap: 4px; flex-wrap: wrap; }
+.history span { width: 24px; height: 24px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+.chips { display: flex; gap: 6px; }
+.chips button.active { background: var(--warn); color: #111; }
+
+/* Würfel */
+#dice { text-align: center; min-width: 320px; }
+.dice-row { display: flex; gap: 20px; justify-content: center; margin-bottom: 10px; }
+.die { width: 70px; height: 70px; background: #fff; color: #111; border-radius: 12px; font-size: 40px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.5); }
+.die.rolling { animation: shake .12s infinite; }
+@keyframes shake { 0% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } 100% { transform: rotate(-12deg); } }
+#dice-info { font-size: 15px; line-height: 1.6; }
