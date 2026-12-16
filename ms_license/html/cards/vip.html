@@ -1,0 +1,66 @@
+<style>
+*{box-sizing:border-box}
+:host{--ink:#251126;--purple:#210d27;--magenta:#b20d61;--coral:#ff665d;--gold:#ffb36e}
+.card{position:relative;isolation:isolate;overflow:hidden;width:100%;aspect-ratio:1.586;border-radius:26px;border:2px solid #fff4f1;background:linear-gradient(112deg,#f3d9e8 0%,#f8dce2 42%,#ffd6c4 100%);box-shadow:0 24px 65px #16091888,inset 0 0 0 1px #ffffff88}
+.card:before{content:"";position:absolute;inset:9px;border:1px solid #ffffffa8;border-radius:18px;pointer-events:none;z-index:5}
+.header{height:23%;position:relative;display:grid;grid-template-columns:16% 1fr 19%;align-items:center;gap:2%;padding:0 3%;color:white;background:linear-gradient(105deg,#180b20 0%,#500b43 39%,#c01662 73%,#ff7658 100%);border-bottom:4px solid #ffb18a}
+.flag{width:100%;aspect-ratio:1.586;object-fit:cover;border:2px solid #fff0e8;box-shadow:0 3px 12px #16081766}
+.viphead{min-width:0;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.vipline{width:100%;display:flex;align-items:center;justify-content:center;gap:4%}
+.vipline:before,.vipline:after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,#fff 30%,#fff)}
+.vipline:after{background:linear-gradient(90deg,#fff,transparent)}
+.vip{font:700 54px/.95 Georgia,serif;letter-spacing:.24em;padding-left:.24em;color:#fff;text-shadow:0 2px 8px #2b092a77}
+.brand{margin-top:8px;font-size:13px;letter-spacing:.38em;font-weight:700;color:#fff2f7;white-space:nowrap}
+.headright{text-align:right;font-size:12px;line-height:1.5;letter-spacing:.13em;color:#fff3f5}
+.headright strong{display:block;font-size:1.18em;letter-spacing:.16em;color:#fff;font-weight:800}
+.main{height:60%;position:relative;display:grid;grid-template-columns:25% 1fr;gap:3%;padding:3% 3.2% 2.4%;background:linear-gradient(115deg,#f1d8e8ed 0%,#f8dce4e8 48%,#ffd6c5ed 100%),repeating-linear-gradient(32deg,transparent 0 12px,#8f235018 13px,#ffffff40 14px,transparent 21px);}
+.main:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(32deg,transparent 0 13px,#6f245012 14px,#ffffff38 15px,transparent 23px);pointer-events:none}
+.photoCol{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;min-width:0}
+.photo{width:100%;height:83%;display:grid;place-items:center;border:3px solid #fff;outline:2px solid #b52a68;background:linear-gradient(145deg,#f7eaf0,#e8d4e5);box-shadow:0 3px 12px #3a143033}
+.avatar{width:55%;height:64%;position:relative;opacity:.62}
+.avatar:before{content:"";position:absolute;top:3%;left:29%;width:42%;aspect-ratio:1;border-radius:50%;background:#69445f}
+.avatar:after{content:"";position:absolute;bottom:0;left:5%;width:90%;height:55%;border-radius:48% 48% 7% 7%;background:#69445f}
+.photocap{margin-top:8px;text-align:center;font-size:10px;font-weight:800;letter-spacing:.15em;color:#60304e}
+.holder{margin-top:7px;font-size:9px;letter-spacing:.1em;color:#704b65}
+.details{position:relative;z-index:2;display:grid;grid-template-columns:1.15fr .85fr;grid-template-rows:repeat(4,1fr);gap:5% 4%;min-width:0}
+.field{min-width:0;border-bottom:1px solid #a93c6b;padding-bottom:4px}
+.wide{grid-column:1/-1}
+label{display:block;margin-bottom:5px;font-size:10px;font-weight:800;letter-spacing:.14em;color:#713d61;white-space:nowrap}
+.field strong{display:block;font-size:17px;font-weight:800;color:#24152a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.watermark{position:absolute;z-index:1;left:63%;top:53%;width:45%;aspect-ratio:1;transform:translate(-50%,-50%);opacity:.19;mix-blend-mode:multiply;pointer-events:none}
+.watermark img{width:100%;height:100%;object-fit:contain}
+.footer{position:absolute;z-index:3;bottom:0;left:0;right:0;height:17%;display:flex;align-items:center;justify-content:space-between;padding:0 3.2%;color:white;background:linear-gradient(100deg,#1b0b23 0%,#650d4b 42%,#c51a61 75%,#ff815e 100%);border-top:3px solid #f5a0a5}
+.signature{font:italic 25px Georgia,serif;color:#fff}
+.siglabel{margin-top:3px;font-size:9px;letter-spacing:.12em;color:#ffe8ef}
+.barcode{width:22%;height:29px;opacity:.82;background:repeating-linear-gradient(90deg,#2b102c 0 2px,transparent 2px 5px,#2b102c 5px 7px,transparent 7px 10px)}
+</style>
+<section class="card" aria-label="Fiktiver VIP-Ausweis für MatrisV Roleplay">
+<header class="header">
+<img class="flag" src="img/flag.jpg" alt="Flagge der San Andreas Republic">
+<div class="viphead">
+<div class="vipline"><span class="vip">VIP</span></div>
+<div class="brand">SAN ANDREAS REPUBLIC</div>
+</div>
+<div class="headright">REPUBLIC OF<br>SAN ANDREAS<strong>SA - {{number}}</strong></div>
+</header>
+<div class="main">
+<div class="watermark"><img src="img/seal.jpg" alt=""></div>
+<div class="photoCol">
+<div class="photo"><div class="avatar"></div></div>
+<div class="photocap">LICHTBILD · PHOTO</div>
+<div class="holder">INHABER / HOLDER</div>
+</div>
+<div class="details">
+<div class="field wide"><label>NACHNAME / LAST NAME</label><strong>{{lastname}}</strong></div>
+<div class="field wide"><label>VORNAME / FIRST NAME</label><strong>{{firstname}}</strong></div>
+<div class="field"><label>GEBURTSDATUM / DATE OF BIRTH</label><strong>{{dob}}</strong></div>
+<div class="field"><label>GESCHLECHT / SEX</label><strong>{{sex}}</strong></div>
+<div class="field"><label>STAATSANGEHÖRIGKEIT</label><strong>{{nationality}}</strong></div>
+<div class="field"><label>GÜLTIG BIS / EXPIRY</label><strong>{{expiry}}</strong></div>
+</div>
+</div>
+<footer class="footer">
+<div><div class="signature">{{signature}}</div><div class="siglabel">UNTERSCHRIFT DES INHABERS / HOLDER SIGNATURE</div></div>
+<div class="barcode" aria-hidden="true"></div>
+</footer>
+</section>

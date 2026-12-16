@@ -1,0 +1,29 @@
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  user-select: none;
+}
+
+/* Position/Größe werden per config.lua gesetzt (siehe script.js). */
+#license-wrap {
+  position: absolute;
+  left: 2%;
+  top: 22%;
+  width: 470px;
+  display: none;
+  opacity: 0;
+  transform: translateX(-30px);
+  transition: opacity .25s ease, transform .25s ease;
+  pointer-events: none;
+}
+#license-wrap.right { transform: translateX(30px); }
+#license-wrap.visible { opacity: 1; transform: translateX(0); }
+
+#license-host {
+  /* Die Karten sind auf 900–1000px Breite gestaltet und werden herunterskaliert. */
+  transform-origin: top left;
+}

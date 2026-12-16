@@ -1,0 +1,68 @@
+<style>
+:host{--green:#315d45;--green2:#527b60;--mint:#e7efe7;--paper:#f5f7f1;--ink:#293b30;--muted:#718174;--line:#bdcbbd}
+*{box-sizing:border-box}
+.card{position:relative;isolation:isolate;overflow:hidden;width:100%;aspect-ratio:1.586;border-radius:15px;background:repeating-linear-gradient(135deg,transparent 0 7px,#426b4b0a 7px 8px,transparent 8px 15px),radial-gradient(ellipse at 75% 70%,#dce8dc 0,transparent 45%),linear-gradient(120deg,#fff 0%,#f3f6ef 60%,#e6eee4 100%);border:1px solid white;box-shadow:0 24px 55px #263d2d44,inset 0 0 0 1px #b7c8b766}
+.card:before{content:"";position:absolute;inset:8px;border:1px solid #79947c66;border-radius:9px;z-index:-1}
+.header{height:22%;display:flex;align-items:center;gap:2.2%;padding:0 3.2%;background:linear-gradient(105deg,#254a35,#3d684b 65%,#64866a);color:#f5f8f2;border-bottom:3px solid #b6c69c;position:relative;z-index:3}
+.flag{width:16%;aspect-ratio:1.586;object-fit:cover;flex:none;border:1px solid #e8eddf;box-shadow:0 2px 6px #14271a66}
+.fallback{display:grid;place-items:center;background:#f4f0e2;color:#38583e;font:bold 20px Georgia}
+.headcopy{min-width:0}
+h1{font:700 24px/1.05 Georgia,serif;letter-spacing:.045em;white-space:nowrap;margin:0}
+.headcopy p{font-size:10px;letter-spacing:.15em;margin:5px 0 0;color:#e0e9dd}
+.headright{margin-left:auto;text-align:right;font-size:9px;line-height:1.5;letter-spacing:.1em;white-space:nowrap;color:#e7eee4}
+.headright strong{display:block;color:#e2edc9;font-size:1.2em}
+.main{height:62%;position:relative;display:grid;grid-template-columns:24% 1fr;gap:3%;padding:3% 3.5% 2.3%;z-index:1}
+.photoCol{display:flex;flex-direction:column;align-items:center;min-width:0}
+.photo{width:100%;height:80%;border:3px solid white;outline:1px solid #a9b9a7;background:linear-gradient(145deg,#e1e9dd,#b8c9b5);display:grid;place-items:center;box-shadow:0 3px 10px #263d2d22}
+.avatar{width:55%;height:65%;position:relative;opacity:.65}
+.avatar:before{content:"";position:absolute;top:3%;left:29%;width:42%;aspect-ratio:1;border-radius:50%;background:#59745d}
+.avatar:after{content:"";position:absolute;bottom:0;left:5%;width:90%;height:55%;border-radius:48% 48% 7% 7%;background:#59745d}
+.photocap{font-size:8px;font-weight:800;letter-spacing:.14em;color:#5d725f;margin-top:7px}
+.details{display:grid;grid-template-columns:1.15fr .85fr;grid-template-rows:repeat(3,1fr) auto;gap:5% 4%;min-width:0}
+.field{min-width:0;border-bottom:1px solid var(--line);padding-bottom:4px;position:relative;z-index:2}
+.wide{grid-column:1/-1}
+label{display:block;font-size:8px;font-weight:800;letter-spacing:.14em;color:#718474;margin-bottom:4px;white-space:nowrap}
+.field strong{display:block;font-size:14px;color:#2e4333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.classes{grid-column:1/-1;align-self:end;position:relative;z-index:2}
+.classTitle{font-size:8px;font-weight:800;letter-spacing:.14em;color:#718474;margin-bottom:6px}
+.classGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.class{border:1px solid #b7c8b8;background:#ffffffc9;padding:6px 7px;display:flex;align-items:center;gap:7px;min-width:0}
+.class b{font:700 17px Georgia,serif;color:#315d45}
+.class span{font-size:8px;font-weight:800;color:#627765;line-height:1.2}
+.watermark{position:absolute;left:61%;top:52%;width:44%;aspect-ratio:1;transform:translate(-50%,-50%) rotate(-8deg);opacity:.055;mix-blend-mode:multiply;pointer-events:none;z-index:0}
+.watermark img{width:100%;height:100%;object-fit:contain}
+.seal-fallback{width:100%;height:100%;border:2px solid #315d45;border-radius:50%;display:grid;place-items:center;color:#315d45;font-weight:bold}
+.footer{position:absolute;z-index:3;bottom:0;left:0;right:0;height:16%;padding:0 3.5%;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(90deg,#e0e9dd,#f4f7f0);border-top:1px solid #bdcbbd}
+.signature{font:italic 18px Georgia,serif;color:#405b45}
+.siglabel{font-size:7px;color:#7a8a7b;letter-spacing:.1em;margin-top:2px}
+.barcode{width:21%;height:22px;opacity:.55;background:repeating-linear-gradient(90deg,#405b45 0 1px,transparent 1px 3px,#405b45 3px 5px,transparent 5px 7px)}
+.footright{text-align:right;font-size:8px;font-weight:800;letter-spacing:.1em;color:#506c54}
+.footright small{display:block;font-weight:600;color:#849485;font-size:.82em}
+</style>
+<section class="card" aria-label="Fiktiver grüner Waffenschein für MatrisV Roleplay">
+<header class="header">
+<img class="flag" src="img/flag.jpg" alt="Flagge der San Andreas Republic">
+<div class="headcopy"><h1>WEAPON PERMIT</h1><p>SAN ANDREAS REPUBLIC · WAFFENBERECHTIGUNG</p></div>
+<div class="headright">DEPARTMENT OF JUSTICE<strong>WP · {{number}}</strong></div>
+</header>
+<div class="watermark" aria-hidden="true"><img src="img/seal.jpg" alt="DOJ-Siegel"></div>
+<div class="main">
+<div class="photoCol"><div class="photo"><div class="avatar"></div></div><div class="photocap">LICHTBILD · PHOTO</div></div>
+<div class="details">
+<div class="field wide"><label>NACHNAME / LAST NAME</label><strong>{{lastname}}</strong></div>
+<div class="field wide"><label>VORNAME / FIRST NAME</label><strong>{{firstname}}</strong></div>
+<div class="field"><label>GEBURTSDATUM / DATE OF BIRTH</label><strong>{{dob}}</strong></div>
+<div class="field"><label>GENEHMIGUNGS-NR. / PERMIT NO.</label><strong>SA-WP-{{number}}</strong></div>
+<div class="classes">
+<div class="classTitle">GENEHMIGTE KATEGORIEN / PERMITTED CATEGORIES</div>
+<div class="classGrid">
+<div class="class"><b>HWF</b><span>HANDWAFFEN<br>RP-KATEGORIE</span></div>
+<div class="class"><b>SB</b><span>SCHLAGSTOCK<br>RP-KATEGORIE</span></div>
+<div class="class"><b>LW</b><span>LEICHTE WAFFEN<br>RP-KATEGORIE</span></div>
+</div>
+</div></div></div>
+<footer class="footer">
+<div><div class="signature">{{signature}}</div><div class="siglabel">UNTERSCHRIFT DES INHABERS</div></div>
+<div class="barcode" aria-hidden="true"></div>
+<div class="footright">SAN ANDREAS REPUBLIC<small>WEAPON PERMIT · MATRISV RP</small></div>
+</footer></section>

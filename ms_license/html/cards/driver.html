@@ -1,0 +1,56 @@
+<style>
+*{box-sizing:border-box}
+.card{position:relative;isolation:isolate;overflow:hidden;width:100%;aspect-ratio:1.586;border-radius:25px;border:2px solid #fff;background:linear-gradient(120deg,#fff 0%,#f4f4f4 55%,#e8e8e8 100%);box-shadow:0 20px 55px #0003}
+.card:before{content:"";position:absolute;inset:9px;border:1px solid #c8c8c8;border-radius:17px;z-index:5;pointer-events:none}
+.header{height:23%;display:grid;grid-template-columns:16% 1fr 19%;align-items:center;gap:2%;padding:0 3%;color:#fff;background:linear-gradient(105deg,#30343a,#686d73 60%,#969ba0);border-bottom:4px solid #c8c8c8}
+.flag{width:100%;aspect-ratio:1.586;object-fit:cover;border:2px solid white}
+.heading{min-width:0}
+h1{margin:0;font:700 40px Georgia,serif;letter-spacing:.04em}
+.sub{margin-top:7px;font-size:12px;letter-spacing:.2em;color:#eee}
+.number{text-align:right;font-size:11px;letter-spacing:.12em;line-height:1.5}
+.number strong{display:block;font-size:1.2em;letter-spacing:.15em}
+.main{height:60%;position:relative;display:grid;grid-template-columns:25% 1fr;gap:3%;padding:3% 3.2%;background:repeating-linear-gradient(135deg,#ffffff 0 12px,#f1f1f1 13px,#fff 15px,#f7f7f7 22px)}
+.photoCol{z-index:2;display:flex;flex-direction:column;align-items:center;min-width:0}
+.photo{width:100%;height:83%;display:grid;place-items:center;border:3px solid white;outline:2px solid #aeb2b5;background:linear-gradient(145deg,#fafafa,#e4e6e8)}
+.avatar{width:55%;height:64%;position:relative;opacity:.5}
+.avatar:before{content:"";position:absolute;top:3%;left:29%;width:42%;aspect-ratio:1;border-radius:50%;background:#666}
+.avatar:after{content:"";position:absolute;bottom:0;left:5%;width:90%;height:55%;border-radius:48% 48% 7% 7%;background:#666}
+.cap{margin-top:8px;font-size:10px;font-weight:bold;letter-spacing:.15em;color:#555}
+.details{z-index:2;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr) auto;gap:5% 4%;min-width:0}
+.field{min-width:0;border-bottom:1px solid #aaa;padding-bottom:4px}
+.wide{grid-column:1/-1}
+label{display:block;margin-bottom:5px;font-size:10px;font-weight:800;letter-spacing:.13em;color:#666;white-space:nowrap}
+.field strong{display:block;font-size:16px;color:#252525}
+.seal{position:absolute;z-index:1;left:64%;top:52%;width:40%;transform:translate(-50%,-50%);opacity:.10;mix-blend-mode:multiply;pointer-events:none}
+.seal img{width:100%}
+.classes{grid-column:1/-1;align-self:end}
+.classesTitle{font-size:10px;font-weight:bold;letter-spacing:.15em;color:#555;margin-bottom:7px}
+.classrow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.class{border:2px solid #b9bdc0;background:#fff;padding:7px 5px;text-align:center;color:#444;font-weight:bold;font-size:15px;letter-spacing:.08em}
+.class small{display:block;margin-top:3px;font-size:.62em;font-weight:normal;letter-spacing:.04em}
+.footer{position:absolute;bottom:0;left:0;right:0;height:17%;display:flex;align-items:center;justify-content:space-between;padding:0 3.2%;background:linear-gradient(90deg,#f7f7f7,#e6e6e6);border-top:1px solid #c3c3c3}
+.signature{font:italic 25px Georgia,serif;color:#444}
+.siglabel{margin-top:3px;font-size:9px;letter-spacing:.12em;color:#777}
+.barcode{width:22%;height:29px;background:repeating-linear-gradient(90deg,#555 0 2px,transparent 2px 5px,#555 5px 7px,transparent 7px 10px)}
+</style>
+<section class="card" aria-label="Fiktiver Führerschein für MatrisV Roleplay">
+<header class="header">
+<img class="flag" src="img/flag.jpg" alt="Flagge der San Andreas Republic">
+<div class="heading"><h1>FÜHRERSCHEIN</h1><div class="sub">SAN ANDREAS REPUBLIC · DRIVER LICENSE</div></div>
+<div class="number">DEPARTMENT OF MOTOR VEHICLES<strong>DL · {{number}}</strong></div>
+</header>
+<div class="main">
+<div class="seal"><img src="img/seal.jpg" alt=""></div>
+<div class="photoCol"><div class="photo"><div class="avatar"></div></div><div class="cap">LICHTBILD · PHOTO</div></div>
+<div class="details">
+<div class="field wide"><label>NACHNAME / LAST NAME</label><strong>{{lastname}}</strong></div>
+<div class="field wide"><label>VORNAME / FIRST NAME</label><strong>{{firstname}}</strong></div>
+<div class="field"><label>GEBURTSDATUM / DATE OF BIRTH</label><strong>{{dob}}</strong></div>
+<div class="field"><label>FÜHRERSCHEIN-NR. / LICENSE NO.</label><strong>SA-DL-{{number}}</strong></div>
+<div class="field"><label>STAATSANGEHÖRIGKEIT</label><strong>{{nationality}}</strong></div>
+<div class="field"><label>GÜLTIG BIS / EXPIRY</label><strong>{{expiry}}</strong></div>
+<div class="classes"><div class="classesTitle">FAHRERLAUBNISKLASSEN / LICENSE CLASSES</div>
+<div class="classrow">{{classes}}</div></div>
+</div></div>
+<footer class="footer"><div><div class="signature">{{signature}}</div><div class="siglabel">UNTERSCHRIFT DES INHABERS / HOLDER SIGNATURE</div></div><div class="barcode" aria-hidden="true"></div></footer>
+</section>
