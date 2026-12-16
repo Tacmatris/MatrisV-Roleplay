@@ -94,3 +94,12 @@ function Shared.isAccount(a) return a == 'cash' or a == 'bank' or a == 'chips' e
 function Shared.accountLabel(a)
     return a == 'chips' and _L('acc_chips') or a == 'bank' and _L('acc_bank') or _L('acc_cash')
 end
+
+--- Riesenrad: Index der Gondel, die bei gegebener Schrittzahl unten an der Plattform steht
+function Shared.wheelBottomCabin(total)
+    local W = Config.Carnival and Config.Carnival.FerrisWheel
+    local n = W.cabins
+    local stepAngle = 360.0 / n
+    local base = math.floor((270.0 - (W.cabinAngleOffset or 0.0)) / stepAngle + 0.5)
+    return ((base - total) % n) + 1
+end

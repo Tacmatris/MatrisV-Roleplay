@@ -8,16 +8,67 @@ local function boothById(id)
     for _, b in ipairs(cfg.Booths) do if b.id == id then return b end end
 end
 
+---------------------------------------------------------------------
+-- Riesenrad-Takt (serverseitig, per GlobalState an alle Clients)
+-- phase 'stop' = steht (Ein-/Ausstieg möglich), 'move' = fährt
+---------------------------------------------------------------------
+local W = cfg.FerrisWheel
+local wheel = { phase = 'stop', total = 0, stopEnds = 0 }
+local wheelRiders = {} -- [src] = { cabin, startTotal }
+
+local function publishWheel()
+    GlobalState.fzWheel = { phase = wheel.phase, total = wheel.total, t = os.time() }
+end
+
+if W.enabled then
+    CreateThread(function()
+        while true do
+            wheel.phase, wheel.stopEnds = 'stop', GetGameTimer() + W.stopTime * 1000
+            publishWheel()
+            Wait(W.stopTime * 1000)
+            wheel.phase = 'move'
+            publishWheel()
+            Wait(W.moveTime * 1000)
+            wheel.total = wheel.total + W.stepsPerMove
+        end
+    end)
+end
+
+local function cabinLoad(cabin)
+    local n = 0
+    for _, r in pairs(wheelRiders) do if r.cabin == cabin then n = n + 1 end end
+    return n
+end
+
 FZ.callback('carn:ride', 3000, function(src, kind, method)
-    local ride = kind == 'wheel' and cfg.FerrisWheel or kind == 'coaster' and cfg.Coaster or nil
+    local ride = kind == 'wheel' and W or kind == 'coaster' and cfg.Coaster or nil
     if not ride or not ride.enabled or not FZ.isNear(src, ride.boarding, 6.0) then return false end
+    local cabin
+    if kind == 'wheel' then
+        -- Einsteigen nur, solange das Rad hält (mit kurzem Puffer vor dem Anfahren)
+        if wheel.phase ~= 'stop' or GetGameTimer() > wheel.stopEnds - 1500 then return false, _L('carn_wheel_moving') end
+        cabin = Shared.wheelBottomCabin(wheel.total)
+        if cabinLoad(cabin) >= W.seatsPerCabin then return false, _L('carn_wheel_full') end
+    end
     if not FZ.setBusy(src, 'ride') then return false, _L('busy') end
     if not FZ.pay(src, ride.price, method, 'Kirmes-Fahrt') then FZ.clearBusy(src, 'ride') return false end
     rides[src] = os.time()
+    if kind == 'wheel' then
+        wheelRiders[src] = { cabin = cabin, startTotal = wheel.total }
+        return true, cabin, wheel.total
+    end
     return true
 end)
 
 FZ.on('carn:rideEnd', 2000, function(src)
+    local r = wheelRiders[src]
+    if r then
+        -- Aussteigen nur im Stillstand mit der eigenen Gondel unten; sonst wird es protokolliert
+        if wheel.phase ~= 'stop' or Shared.wheelBottomCabin(wheel.total) ~= r.cabin then
+            FZ.flag(src, 'carnival', 'Riesenrad: Ausstieg während der Fahrt')
+        end
+        wheelRiders[src] = nil
+    end
     if rides[src] then rides[src] = nil FZ.clearBusy(src, 'ride') end
 end)
 
@@ -70,4 +121,4 @@ FZ.callback('carn:prize', 1500, function(src, idx)
     return true, prize.label
 end)
 
-FZ.onDrop(function(src) plays[src], rides[src], cooldown[src] = nil, nil, nil end)
+FZ.onDrop(function(src) plays[src], rides[src], cooldown[src], wheelRiders[src] = nil, nil, nil, nil end)

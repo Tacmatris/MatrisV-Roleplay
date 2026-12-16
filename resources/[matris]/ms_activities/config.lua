@@ -459,15 +459,24 @@ Config.Carnival = {
     FerrisWheel = {
         enabled = true,
         price = 50,
-        center = vector3(-1663.97, -1126.70, 30.70),
+        -- Das vorhandene Riesenrad am Pier wird verwendet (nicht ersetzt).
+        useMapWheel = true,
+        center = vector3(-1663.97, -1126.70, 30.70), -- Nabe; wird beim Kartenrad automatisch übernommen
+        heading = 0.0,          -- nur für das Ersatzrad, falls kein Kartenrad gefunden wird
         wheelModel = `prop_ld_ferris_wheel`,
         cabinModel = `prop_ferris_car_01`,
         cabins = 16, radius = 15.3,
-        rotationTime = 120,  -- s pro Umdrehung
-        rideTime = 240,      -- s Fahrtdauer
+        cabinAngleOffset = 0.0, -- Feinjustierung, falls Gondeln nicht an den Speichen hängen (Grad)
+        rotationSign = 1,       -- -1, falls sich das Rad entgegen den Gondeln dreht
+        -- Takt: Rad fährt moveTime Sekunden um stepsPerMove Gondeln weiter und hält dann stopTime Sekunden.
+        -- Ein- und Aussteigen ist NUR im Stillstand möglich (unten an der Plattform).
+        moveTime = 8,
+        stopTime = 12,
+        stepsPerMove = 2,
+        revolutions = 1,        -- volle Umdrehungen pro Fahrt
+        seatsPerCabin = 2,
         boarding = vector3(-1661.95, -1127.01, 12.69),
         exit = vector4(-1659.5, -1130.8, 13.02, 140.0),
-        hideMapProp = true,
     },
     Coaster = {
         enabled = true,
@@ -794,7 +803,9 @@ Config.Strings = {
 
     -- 11 Kirmes
     carn_title = 'Kirmes', carn_wheel = 'Riesenrad fahren (%s)', carn_coaster = 'Achterbahn fahren (%s)',
-    carn_ride_help = '[C] Kamera wechseln (Standard / Fahrgast / Totale)', carn_play = '%s spielen (%s)',
+    carn_ride_help = '[C] Kamera wechseln (Standard / Fahrgast / Totale)',
+    carn_wheel_moving = 'Das Riesenrad fährt gerade – einsteigen kannst du, sobald es hält.', carn_wheel_full = 'Diese Gondel ist voll – warte auf die nächste.',
+    carn_wheel_help = 'Riesenrad: [C] Kamera wechseln – Aussteigen erst, wenn deine Gondel unten hält.', carn_wheel_exit = 'Endstation – bitte aussteigen.', carn_play = '%s spielen (%s)',
     carn_hammer_help = 'Triff die Skillchecks für maximale Kraft!', carn_hammer_score = 'Kraft: %d!', carn_cans_hits = '%d Treffer!',
     carn_ducks_fishing = 'Angle eine Ente …', carn_tickets_won = 'Du gewinnst %d Ticket(s)!', carn_no_tickets = 'Leider kein Gewinn.',
     carn_prizes = 'Preise eintauschen', carn_costs_tickets = '%d Tickets', carn_not_enough_tickets = 'Nicht genug Tickets.', carn_prize_got = 'Du erhältst: %s',
