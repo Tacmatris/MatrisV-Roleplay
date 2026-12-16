@@ -81,6 +81,27 @@ local function deleteNet(netId)
     if ent and ent ~= 0 and DoesEntityExist(ent) then DeleteEntity(ent) end
 end
 
+-- So lange nach dem Claim gilt ein Prop als „wird gerade aufgehoben“ (Dreh- + Bück-Animation)
+local CLAIM_GRACE_MS = 6000
+
+--- Hält der Spieler das Prop WIRKLICH noch? (Claim frisch ODER Prop hängt an seinem Ped)
+local function holdingIsReal(src, h)
+    if not h then return false end
+    if (GetGameTimer() - (h.t or 0)) < CLAIM_GRACE_MS then return true end
+    if not h.netId then return false end
+    local ent = NetworkGetEntityFromNetworkId(h.netId)
+    if not ent or ent == 0 or not DoesEntityExist(ent) then return false end
+    local ped = pedOf(src)
+    if not ped then return false end
+    local ok, attachedTo = pcall(GetEntityAttachedTo, ent)
+    if ok and attachedTo and attachedTo ~= 0 then return attachedTo == ped end
+    -- Fallback: Prop direkt am Spieler
+    return #(GetEntityCoords(ent) - GetEntityCoords(ped)) < 2.5
+end
+
+-- Vorwärtsdeklaration (weiter unten definiert)
+local clearHolding
+
 -- ============================================================================
 -- Welt-Props (nicht vernetzte Map-Props): ausblenden / wiederherstellen
 -- ============================================================================
@@ -151,7 +172,9 @@ RegisterNetEvent('propthrow:server:claim', function(reqId, payload)
     if not rateOk(src, 'claim', Config.Server.claimCooldownMs) then return reply(src, reqId, false, 'rate') end
 
     local p = P(src)
-    if p.holding then return reply(src, reqId, false, 'busy') end
+    -- Der Client fragt nur an, wenn er NICHTS in der Hand hat -> ein noch gespeicherter
+    -- Halte-Zustand ist verwaist (Timeout, Fehler, verlorene Meldung) und wird aufgeräumt.
+    if p.holding then clearHolding(src) end
 
     -- Konfiguriertes Prop ODER (Config.AnyProp) beliebiges Objekt; Maße werden in ResolveDef begrenzt
     local hash = tonumber(payload.hash)
@@ -168,14 +191,24 @@ RegisterNetEvent('propthrow:server:claim', function(reqId, payload)
 
     if payload.kind == 'net' then
         local netId = tonumber(payload.netId)
-        if not netId or netClaims[netId] then return reply(src, reqId, false, 'taken') end
+        if not netId then return reply(src, reqId, false, 'invalid') end
+        local holder = netClaims[netId]
+        if holder then
+            local hp = players[holder]
+            if holder ~= src and hp and hp.holding and hp.holding.netId == netId and holdingIsReal(holder, hp.holding) then
+                return reply(src, reqId, false, 'taken')
+            end
+            -- verwaister Claim (Spieler hält es nicht mehr / ist weg) -> freigeben
+            netClaims[netId] = nil
+            if hp and hp.holding and hp.holding.netId == netId then clearHolding(holder) end
+        end
         local ent = NetworkGetEntityFromNetworkId(netId)
         if not ent or ent == 0 or not DoesEntityExist(ent) then return reply(src, reqId, false, 'invalid') end
         if (GetEntityModel(ent) & 0xFFFFFFFF) ~= def.hash then return reply(src, reqId, false, 'invalid') end
         if #(GetEntityCoords(ent) - pcoords) > maxDist then return reply(src, reqId, false, 'far') end
 
         netClaims[netId] = src
-        p.holding = { kind = 'net', netId = netId, model = def.model, hash = def.hash, def = def }
+        p.holding = { kind = 'net', netId = netId, model = def.model, hash = def.hash, def = def, t = GetGameTimer() }
 
     elseif payload.kind == 'world' then
         if not (isNum(payload.x) and isNum(payload.y) and isNum(payload.z)) then return reply(src, reqId, false, 'invalid') end
@@ -183,14 +216,22 @@ RegisterNetEvent('propthrow:server:claim', function(reqId, payload)
         if #(pos - pcoords) > maxDist then return reply(src, reqId, false, 'far') end
 
         -- Doppelte Aufheb-Versuche auf dasselbe Welt-Prop abfangen
-        for _, w in pairs(worldHidden) do
+        for wid, w in pairs(worldHidden) do
             if w.hash == def.hash and #(vector3(w.x, w.y, w.z) - pos) < Config.WorldProps.dedupeRadius then
-                return reply(src, reqId, false, 'taken')
+                local hp = w.holder and players[w.holder]
+                if hp and hp.holding and hp.holding.worldId == wid and not hp.holding.netId
+                    and holdingIsReal(w.holder, hp.holding) then
+                    return reply(src, reqId, false, 'taken')     -- wird in diesem Moment aufgehoben
+                end
+                -- Original wurde längst aufgehoben, ist bei diesem Spieler aber noch sichtbar -> ausblenden
+                TriggerClientEvent('propthrow:client:hideWorld', src, w.hash, w.x, w.y, w.z)
+                return reply(src, reqId, false, 'gone')
             end
         end
 
         local id = hideWorld(def.hash, pos.x, pos.y, pos.z, src)
-        p.holding = { kind = 'world', netId = nil, model = def.model, hash = def.hash, def = def, worldId = id }
+        worldHidden[id].holder = src
+        p.holding = { kind = 'world', netId = nil, model = def.model, hash = def.hash, def = def, worldId = id, t = GetGameTimer() }
     else
         return reply(src, reqId, false, 'invalid')
     end
@@ -199,21 +240,42 @@ RegisterNetEvent('propthrow:server:claim', function(reqId, payload)
     reply(src, reqId, true)
 end)
 
+--- Übernimmt die NetID des vernetzten Ersatz-Props eines Welt-Props in den Halte-Zustand.
+local function adoptWorldCopy(src, h, netId)
+    if not h or h.kind ~= 'world' or h.netId or not netId then return end
+    if netClaims[netId] and netClaims[netId] ~= src then return end
+    h.netId = netId
+    netClaims[netId] = src
+    ours[netId] = ours[netId] or {}
+    if h.worldId and worldHidden[h.worldId] then worldHidden[h.worldId].holder = nil end
+end
+
 --- Der Client hat das vernetzte Ersatz-Prop für ein Welt-Prop erzeugt und meldet dessen NetID.
+--- Die Entity ist beim Server oft noch nicht angekommen (OneSync) -> sofort übernehmen,
+--- das Modell wird geprüft, sobald sie existiert.
 RegisterNetEvent('propthrow:server:attached', function(netId)
     local src = source
     local p = players[src]
-    if not p or not p.holding or p.holding.kind ~= 'world' or p.holding.netId then return end
     netId = tonumber(netId)
-    if not netId or netClaims[netId] then return end
+    if not p or not p.holding or not netId then return end
+    local h = p.holding
+    adoptWorldCopy(src, h, netId)
+    if h.netId ~= netId then return end
 
-    local ent = NetworkGetEntityFromNetworkId(netId)
-    if not ent or ent == 0 or not DoesEntityExist(ent) then return end
-    if (GetEntityModel(ent) & 0xFFFFFFFF) ~= p.holding.hash then return end
-
-    p.holding.netId = netId
-    netClaims[netId] = src
-    ours[netId] = {}
+    CreateThread(function()
+        for _ = 1, 50 do
+            local ent = NetworkGetEntityFromNetworkId(netId)
+            if ent and ent ~= 0 and DoesEntityExist(ent) then
+                if (GetEntityModel(ent) & 0xFFFFFFFF) ~= h.hash then
+                    dbg('Ersatz-Prop mit falschem Modell gemeldet', src, netId)
+                    if netClaims[netId] == src then netClaims[netId] = nil end
+                    ours[netId] = nil
+                end
+                return
+            end
+            Wait(100)
+        end
+    end)
 end)
 
 --- Prop losgelassen (fallen lassen, ablegen, Abbruch, Tod, Fahrzeug, Resource-Stop).
@@ -222,6 +284,7 @@ RegisterNetEvent('propthrow:server:release', function(netId, reason)
     local p = players[src]
     if not p or not p.holding then return end
     local h = p.holding
+    if reason ~= 'abort' then adoptWorldCopy(src, h, tonumber(netId)) end
     p.holding = nil
     setHoldingState(src, nil)
 
@@ -247,6 +310,7 @@ RegisterNetEvent('propthrow:server:throw', function(netId, power)
     if not p or not p.holding then return end
     local h = p.holding
     netId = tonumber(netId)
+    adoptWorldCopy(src, h, netId)
     if not netId or h.netId ~= netId then return end
 
     p.holding = nil
@@ -376,7 +440,7 @@ end)
 -- Sync für neu verbundene Spieler (ausgeblendete Welt-Props)
 -- ============================================================================
 --- Gibt einen (evtl. verwaisten) Halte-Zustand eines Spielers frei.
-local function clearHolding(src)
+clearHolding = function(src)
     local p = players[src]
     if not p or not p.holding then return end
     local h = p.holding

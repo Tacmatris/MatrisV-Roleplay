@@ -235,6 +235,10 @@ RegisterNetEvent('propthrow:client:claimResult', function(reqId, ok, reason)
     if pr then
         pendingClaims[reqId] = nil
         pr:resolve({ ok = ok, reason = reason })
+    elseif ok then
+        -- Freigabe kam erst nach dem Timeout: der Client hebt nichts auf -> Claim sofort zurückgeben,
+        -- sonst gilt der Spieler beim Server weiter als „hält etwas“
+        TriggerServerEvent('propthrow:server:release', 0, 'abort')
     end
 end)
 
@@ -558,7 +562,8 @@ local function doPickup(ped, entity, def)
     payload.glass = def.glass == true
     local ok, reason = claim(payload)
     if not ok then
-        notify(L((reason == 'taken' or reason == 'busy') and 'taken' or (reason == 'far' and 'tooFar' or 'failed')))
+        local msg = (reason == 'taken' and 'taken') or (reason == 'gone' and 'gone') or (reason == 'far' and 'tooFar') or 'failed'
+        notify(L(msg))
         return
     end
 
@@ -648,6 +653,8 @@ startPickup = function(entity)
     if not ok then
         print(('^1[%s] Fehler beim Aufheben: %s^7'):format(RESOURCE, tostring(err)))
         ClearPedTasks(ped)
+        -- Claim beim Server freigeben, sonst bleibt der Spieler als „hält etwas“ hängen
+        if not State.holding then releaseClaim(0) end
     end
 end
 

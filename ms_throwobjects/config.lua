@@ -34,6 +34,7 @@ Config.Text = {
     pickupHint   = '[%s] %s aufheben',          -- 3D-Text im Raycast-Modus (Taste, Propname)
     help         = '%s Werfen (halten = mehr Kraft)~n~%s Zielen / Flugbahn~n~%s Fallen lassen~n~%s Ablegen',
     taken        = 'Jemand anderes hat dieses Objekt bereits.',
+    gone         = 'Dieses Objekt ist nicht mehr da.',
     tooFar       = 'Du bist zu weit entfernt.',
     failed       = 'Aufheben fehlgeschlagen.',
     cannot       = 'Das kannst du gerade nicht aufheben.',
@@ -247,7 +248,8 @@ Config.Glass = {
 -- und durch ein vernetztes Prop in der Hand ersetzt.
 Config.WorldProps = {
     hideRadius     = 0.45,            -- Radius des Modell-Ausblendens
-    dedupeRadius   = 0.70,            -- zwei Aufheb-Versuche in diesem Radius = dasselbe Prop
+    dedupeRadius   = 0.15,            -- zwei Aufheb-Versuche in diesem Radius = dasselbe Prop (klein halten:
+                                      -- sonst gelten gleiche Props daneben, z. B. Flaschen im Regal, als vergeben)
     respawnSeconds = 1800,            -- Original erscheint nach 30 min wieder (0 = nie)
 }
 
