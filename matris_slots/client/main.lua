@@ -15,9 +15,17 @@ local function submit(code)
     return lib.callback.await('matris_slots:redeem', false, code)
 end
 
+local function statusText(info)
+    if not info or not info.max then return nil end
+    local s = (L.status):format(info.unlocked, info.max, info.purchased, info.purchasableLeft + info.purchased)
+    if info.vipTier then s = s .. ' | VIP ' .. info.vipTier .. ': +' .. info.vipSlots end
+    return s
+end
+
 local function openRedeemDialog()
+    local info = lib.callback.await('matris_slots:getInfo', false)
     local input = lib.inputDialog(L.redeem_title, {
-        { type = 'input', label = L.redeem_label, placeholder = 'tbx-xxxxxxxxxxxx-xxxxxx', required = true, max = Config.CodeMaxLength },
+        { type = 'input', label = L.redeem_label, description = statusText(info), placeholder = 'tbx-xxxxxxxxxxxx-xxxxxx', required = true, max = Config.CodeMaxLength },
     })
     if not input or not input[1] then return nil end
     local res = submit(input[1])
@@ -29,6 +37,11 @@ exports('OpenRedeemDialog', openRedeemDialog)
 
 RegisterCommand(Config.PlayerRedeemCommand, function()
     openRedeemDialog()
+end, false)
+
+RegisterCommand(Config.PlayerStatusCommand, function()
+    local info = lib.callback.await('matris_slots:getInfo', false)
+    lib.notify({ title = L.redeem_title, description = statusText(info) or L.busy, type = 'inform', duration = 8000 })
 end, false)
 
 -- NUI-Endpunkt fuer das Multicharacter-UI:

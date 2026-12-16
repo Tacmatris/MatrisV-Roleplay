@@ -45,6 +45,7 @@ Config.KickLockedCharacters = true
 
 -- Spieler-Befehl im Spiel, um einen Tebex-Code einzuloesen (zusaetzlich zum Multicharacter-UI)
 Config.PlayerRedeemCommand = 'charslot'
+Config.PlayerStatusCommand = 'charslots' -- zeigt die eigenen Slots an
 
 Config.Locale = {
     redeem_title       = 'Char-Slot freischalten',
@@ -54,6 +55,7 @@ Config.Locale = {
     too_many_attempts  = 'Zu viele Fehlversuche. Bitte warte ein paar Minuten.',
     max_reached        = 'Du hast bereits alle kaufbaren Slots freigeschaltet.',
     busy               = 'Bitte warte kurz.',
+    status             = 'Spielbar: %d von %d Slots | gekauft: %d von %d',
     success            = 'Slot freigeschaltet! Du hast jetzt %d von %d Slots.',
     locked_kick        = 'Dieser Charakter liegt in einem gesperrten Slot. Schalte den Slot frei (Tebex "Char slots" oder VIP), dann ist er wieder spielbar.',
 }

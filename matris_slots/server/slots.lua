@@ -102,3 +102,18 @@ end)
 exports('SetVipTier', function(identifier, tier, expiresAt)
     return Slots.setVipTier(identifier, tier, expiresAt)
 end)
+
+-- VIP-Abgleich beim Verbinden (Rueckfall, falls matris_vip einen Aufruf verpasst hat,
+-- z. B. weil matris_slots spaeter gestartet wurde).
+AddEventHandler('playerJoining', function()
+    local src = source
+    if GetResourceState('matris_vip') ~= 'started' then return end
+    local base = Slots.baseFromSource(src)
+    if not base then return end
+    local ok, vip = pcall(function() return exports.matris_vip:GetVip(src) end)
+    if not ok then return end
+    if type(vip) == 'table' and vip.tier and vip.expiresAt then
+        Slots.setVipTier(base, vip.tier, vip.expiresAt)
+    end
+    -- Kein Loeschen bei nil: Ablauf regelt vip_expires, Entzug meldet matris_vip selbst.
+end)
