@@ -149,8 +149,10 @@ local function ApplyInventoryWeight(src)
     if not ok then Debug('SetMaxWeight fehlgeschlagen:', err) end
 end
 
+-- Optional: matris_vip läuft auch ohne matris_slots fehlerfrei. Dann gibt es
+-- einfach keine VIP-Slots, alle anderen Vorteile funktionieren weiter.
 local function SyncSlots(entry)
-    if GetResourceState('matris_slots') ~= 'started' or not entry.license then return end
+    if not Config.SyncSlots or GetResourceState('matris_slots') ~= 'started' or not entry.license then return end
     local ok, err = pcall(function()
         exports.matris_slots:SetVipTier(StripLicense(entry.license), entry.tier, entry.expiresAt)
     end)
@@ -208,6 +210,14 @@ end
 AddEventHandler('playerJoining', function()
     local src = source
     Refresh(src, 'join')
+end)
+
+-- Wird matris_slots nach matris_vip (neu) gestartet, alle Online-Spieler nachmelden
+AddEventHandler('onResourceStart', function(res)
+    if res ~= 'matris_slots' then return end
+    SetTimeout(1000, function()
+        for _, entry in pairs(Cache) do SyncSlots(entry) end
+    end)
 end)
 
 AddEventHandler('playerDropped', function()

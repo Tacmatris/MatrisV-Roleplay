@@ -57,6 +57,8 @@ Die Slots berechnet **matris_slots**. matris_vip meldet jede Änderung (Kauf, Ab
 exports.matris_slots:SetVipTier(licenseOhnePraefix, tier --[[ 'silver'|'gold'|'diamond'|nil ]], expiresAt --[[ Unix-Zeit|nil ]])
 ```
 
+**Beide Resources laufen einzeln.** Ist matris_slots nicht gestartet, überspringt matris_vip die Meldung ohne Fehler (abschaltbar mit `Config.SyncSlots = false`). Wird matris_slots später gestartet, meldet matris_vip alle Online-Spieler nach. Gekaufte Einzelslots (ein Slot pro Tebex-Paket, mehrfach kaufbar) verwaltet allein matris_slots.
+
 Bei Ablauf werden Charaktere über dem freien Limit von matris_slots gesperrt, nicht gelöscht.
 
 ## Farben im Multicharacter-Menü

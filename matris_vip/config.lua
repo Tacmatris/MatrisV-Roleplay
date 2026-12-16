@@ -77,6 +77,10 @@ Config.WarnDaysBeforeExpiry = 3
 -- Basis-Traglast des ox_inventory in Gramm. nil = Convar "inventory:weight" (Standard 30000).
 Config.BaseInventoryWeight = nil
 
+-- VIP-Slots an matris_slots melden. Läuft matris_slots nicht, wird das
+-- still übersprungen; matris_vip funktioniert dann eigenständig.
+Config.SyncSlots = true
+
 -- Spielerbefehl zum Anzeigen des eigenen Status ('' = aus)
 Config.StatusCommand = 'vip'
 
