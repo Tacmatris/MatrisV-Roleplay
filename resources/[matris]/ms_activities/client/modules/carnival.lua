@@ -209,6 +209,51 @@ end
 ---------------------------------------------------------------------
 -- Achterbahn (Catmull-Rom-Strecke, Geschwindigkeit nach Höhe)
 ---------------------------------------------------------------------
+--- Aufgenommene Strecke (GlobalState) hat Vorrang vor der Config-Strecke
+local function coasterTrack()
+    local rec = GlobalState.fzCoasterTrack
+    if type(rec) == 'table' and #rec >= 4 then
+        local pts = {}
+        for i, p in ipairs(rec) do pts[i] = vector3(p[1], p[2], p[3]) end
+        return pts
+    end
+    return C.track
+end
+
+-- Strecke aufnehmen (Admin, im Noclip die Schiene abfliegen)
+local recording
+Utils.on('client:coasterRecord', function(action)
+    if action == 'start' then
+        if recording then return end
+        recording = {}
+        lib.showTextUI(_L('coaster_recording', 0), { position = 'left-center', icon = 'route' })
+        CreateThread(function()
+            local last
+            while recording do
+                local pos = GetEntityCoords(cache.ped) + vector3(0.0, 0.0, C.recordOffsetZ or -0.95)
+                if not last or #(pos - last) >= (C.recordSpacing or 2.5) then
+                    last = pos
+                    recording[#recording + 1] = { pos.x, pos.y, pos.z }
+                    lib.showTextUI(_L('coaster_recording', #recording), { position = 'left-center', icon = 'route' })
+                end
+                for i = 2, #recording do
+                    local a, b = recording[i - 1], recording[i]
+                    DrawLine(a[1], a[2], a[3], b[1], b[2], b[3], 255, 200, 0, 255)
+                end
+                Wait(0)
+            end
+            lib.hideTextUI()
+        end)
+    elseif action == 'stopp' and recording then
+        local pts = recording
+        recording = nil
+        if #pts < 4 then return Utils.notify(_L('coaster_track_short'), 'error') end
+        Utils.emit('coaster:saveTrack', pts)
+    elseif action == 'abbrechen' then
+        recording = nil
+    end
+end)
+
 local function rideCoaster()
     if riding then return end
     local method = Utils.choosePayment(C.price)
@@ -216,7 +261,7 @@ local function rideCoaster()
     local ok, err = Utils.call('carn:ride', 'coaster', method)
     if not ok then return err and Utils.notify(err, 'error') end
     riding = true
-    local pts = C.track
+    local pts = coasterTrack()
     local n = #pts
     local maxZ = -math.huge
     for _, p in ipairs(pts) do maxZ = math.max(maxZ, p.z) end

@@ -4,9 +4,35 @@ local cfg = Config.Darts
 local states, stuck = {}, {}
 local throwing = false
 
+--- Effektive Blickrichtung der Scheibe: Die Seite, auf der vor der Scheibe Platz ist, wird per Raycast ermittelt.
+--- So steht der Werfer immer VOR der Scheibe – auch wenn das Heading in der Config um 180° verdreht ist.
+local function probe(from, to)
+    local ray = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1, cache.ped, 7)
+    local status, hit, coords = GetShapeTestResult(ray)
+    while status == 1 do Wait(0) status, hit, coords = GetShapeTestResult(ray) end
+    return hit == 1 and #(coords - from) or math.huge
+end
+
+local function freeDistance(b, dir)
+    local from = b.coords + dir * 0.15
+    local to = b.coords + dir * (cfg.ThrowDistance + 0.4)
+    -- auf Scheibenhöhe und auf Hüfthöhe (Theken) prüfen
+    return math.min(probe(from, to), probe(from - vector3(0.0, 0.0, 0.8), to - vector3(0.0, 0.0, 0.8)))
+end
+
+local function hd(b)
+    if b._h then return b._h end
+    if #(GetEntityCoords(cache.ped) - b.coords) > 40.0 then return b.heading end -- Kollision noch nicht geladen
+    local front = freeDistance(b, Shared.forward(b.heading))
+    local back = freeDistance(b, Shared.forward(b.heading + 180.0))
+    b._h = (back > front + 0.25) and (b.heading + 180.0) % 360.0 or b.heading
+    if b._obj and DoesEntityExist(b._obj) then SetEntityHeading(b._obj, (b._h + (cfg.BoardModelOffset or 0.0)) % 360.0) end
+    return b._h
+end
+
 local function boardWorld(b, x, y)
     -- x = rechts aus Sicht des Werfers (Werfer schaut entgegen dem Board-Heading)
-    local f, r = Shared.forward(b.heading), Shared.right(b.heading)
+    local f, r = Shared.forward(hd(b)), Shared.right(hd(b))
     return b.coords - r * x + vector3(0.0, 0.0, y) + f * 0.03
 end
 
@@ -41,11 +67,11 @@ local function throwMode(idx)
     if throwing then return end
     throwing = true
     local b = cfg.Boards[idx]
-    local f = Shared.forward(b.heading)
+    local f = Shared.forward(hd(b))
     local stand = b.coords + f * cfg.ThrowDistance
     local found, gz = GetGroundZFor_3dCoord(stand.x, stand.y, b.coords.z + 0.5, false)
     SetEntityCoords(cache.ped, stand.x, stand.y, found and gz or b.coords.z - 1.73, false, false, false, false)
-    SetEntityHeading(cache.ped, (b.heading + 180.0) % 360.0)
+    SetEntityHeading(cache.ped, (hd(b) + 180.0) % 360.0)
     FreezeEntityPosition(cache.ped, true)
     CBridge.disarm()
 
@@ -122,7 +148,7 @@ end)
 Utils.on('client:dartsHit', function(idx, x, y, label, pts, bust)
     local b = cfg.Boards[idx]
     local pos = boardWorld(b, x, y)
-    local dart = Utils.spawnObject(cfg.DartModel, pos, (b.heading + 180.0) % 360.0, { freeze = true, noCollision = true })
+    local dart = Utils.spawnObject(cfg.DartModel, pos, (hd(b) + 180.0) % 360.0, { freeze = true, noCollision = true })
     stuck[idx] = stuck[idx] or {}
     stuck[idx][#stuck[idx] + 1] = dart
     if #(GetEntityCoords(cache.ped) - b.coords) < 6.0 then
@@ -165,7 +191,10 @@ end
 for idx, b in ipairs(cfg.Boards) do
     local options = { { name = 'fz_darts', label = _L('darts_title'), icon = 'bullseye', distance = 3.5, onSelect = function() openMenu(idx) end } }
     if cfg.SpawnBoard then
-        Utils.propPoint(cfg.BoardModel, b.coords, b.heading, options, 40.0, nil, function()
+        Utils.propPoint(cfg.BoardModel, b.coords, b.heading, options, 40.0, function(obj)
+            b._obj = obj
+            SetEntityHeading(obj, (hd(b) + (cfg.BoardModelOffset or 0.0)) % 360.0)
+        end, function()
             for _, obj in ipairs(stuck[idx] or {}) do Utils.deleteEntity(obj) end
             stuck[idx] = {}
         end)

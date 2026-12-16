@@ -66,6 +66,7 @@ Modulares Freizeit-Paket mit 18 Aktivitäten. Jedes Modul lässt sich in `config
 | `/tisch` | Tisch-UI wieder öffnen |
 | `/wuerfeln` | Würfel-Duell (nur wenn kein Target-System für Spieler verfügbar ist) |
 | `/fz_coords` | Koordinaten kopieren (nur `group.admin`, `Config.DevCommands`) |
+| `/fz_achterbahn start` / `stopp` / `abbrechen` / `reset` | Achterbahn-Strecke aufnehmen (nur `group.admin`) |
 
 ## Sicherheit
 
@@ -84,6 +85,10 @@ Im Leerlauf laufen keine Schleifen. Pro-Frame-Logik startet erst, wenn ein Spiel
 - **Koordinaten, Animationen und Props** sind sorgfältig gewählt, aber nicht ingame getestet. Prüfe sie auf deinem Server und passe sie in `config.lua` an. `/fz_coords` hilft dabei. Fehlende Animations-Dictionaries werden ohne Fehler übersprungen, fehlende Modelle durch ein Ersatz-Prop ersetzt.
 - **Autokino**: Die Leinwand nutzt eine DUI-Seite (`web/cinema.html`). Video-URLs müssen per HTTPS erreichbar und direkt abspielbar sein (z. B. MP4). Der Ton läuft über die NUI des Spielers, sobald das Autoradio auf die Frequenz gestellt ist.
 - **Riesenrad**: Verwendet wird das vorhandene Riesenrad am Del Perro Pier. Es fährt im Takt (`moveTime`/`stopTime` in `Config.Carnival.FerrisWheel`). Einsteigen geht nur, wenn es hält. Aussteigen geht, sobald die eigene Gondel unten angekommen ist und hält (Taste E); nach der eingestellten Rundenzahl steigt man automatisch aus. Drehrichtung (`rotationSign`) und Gondel-Ausrichtung (`cabinAngleOffset`) bitte ingame prüfen.
+- **Achterbahn**: Die Standardstrecke ist eine Schleife auf dem Pier, aber nicht die exakte Original-Schiene. Für die echte Schiene: als Admin am Einstieg in den Noclip, `/fz_achterbahn start`, die Schiene in Sitzhöhe einmal abfliegen, `/fz_achterbahn stopp`. Die Strecke wird in `data/coaster_track.json` gespeichert und sofort für alle verwendet.
+- **Tauchen**: Den Taucheranzug im Inventar benutzen, dann wird die Ausrüstung angezogen (Maske und Pressluftflasche müssen dabei sein). Erneut benutzen oder `/tauchenbeenden` an Land legt sie wieder ab.
+- **Dart**: Die Seite vor der Scheibe wird automatisch per Raycast erkannt. Zeigt das Modell trotzdem mit der Rückseite zum Spieler, `Config.Darts.BoardModelOffset = 180.0` setzen.
+- **Platzierte Objekte** (Zelt, Stuhl, Lagerfeuer usw.) werden beim Platzieren exakt auf den Boden gelegt und an die Hangneigung angepasst (`Config.Placement.AlignToSlope`, `MaxTilt`, `GroundOffset`). Bereits vorher platzierte Objekte einmal abbauen und neu aufstellen.
 - **Fahrzeugschlüssel/Tank**: Unterstützte Schlüssel-Ressourcen siehe `Config.Hooks`. Für andere Systeme dort eigene Funktionen eintragen.
 - **Fallschirm-Item**: Manche Server nutzen `gadget_parachute` – in `Config.Items.parachute` anpassen.
 - Alle Texte stehen auf Deutsch in `Config.Strings` und können dort angepasst werden.

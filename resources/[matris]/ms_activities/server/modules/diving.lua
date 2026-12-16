@@ -88,9 +88,8 @@ end)
 ---------------------------------------------------------------------
 -- Tauchgang
 ---------------------------------------------------------------------
-FZ.callback('diving:start', 2000, function(src, idx)
-    idx = FZ.int(idx, 1, #cfg.Shops)
-    if not idx or not nearShop(src, idx) then return false end
+--- Tauchgang beginnen (Ausrüstung prüfen, Sauerstoff der besten Flasche übernehmen)
+local function beginSession(src)
     if sessions[src] then return false end
     if not hasGear(src) then return false, _L('diving_gear_missing') end
     local tank = bestTank(src)
@@ -99,6 +98,21 @@ FZ.callback('diving:start', 2000, function(src, idx)
     sessions[src] = { oxygen = tank.oxygen, slot = tank.slot, meta = tank.metadata or {}, last = os.time() }
     Player(src).state:set('freizeitDiving', true, true)
     return true, tank.oxygen
+end
+
+FZ.callback('diving:start', 2000, function(src, idx)
+    idx = FZ.int(idx, 1, #cfg.Shops)
+    if not idx or not nearShop(src, idx) then return false end
+    return beginSession(src)
+end)
+
+-- Taucheranzug benutzen: Ausrüstung anziehen (Maske + Flasche müssen dabei sein) bzw. wieder ablegen
+Bridge.registerUsable(I.divingSuit, function(src)
+    if sessions[src] then return FZ.emit(src, 'client:diveStopRequest') end
+    if GetVehiclePedIsIn(GetPlayerPed(src), false) ~= 0 then return FZ.notify(src, _L('not_in_vehicle'), 'error') end
+    local ok, res = beginSession(src)
+    if not ok then return res and FZ.notify(src, res, 'error') end
+    FZ.emit(src, 'client:diveBegin', res)
 end)
 
 FZ.on('diving:oxygen', 3000, function(src, used)

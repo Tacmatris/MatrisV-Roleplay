@@ -2,7 +2,7 @@
 
 casino_chips = { name = 'casino_chips', label = 'Casino-Chips', weight = 0, type = 'item', image = 'casino_chips.png', unique = false, useable = false, shouldClose = true, description = 'Spielchips für Tischspiele' },
 dart_set = { name = 'dart_set', label = 'Dart-Set', weight = 150, type = 'item', image = 'dart_set.png', unique = true, useable = false, shouldClose = true, description = 'Drei Steeldarts' },
-diving_suit = { name = 'diving_suit', label = 'Tauchanzug', weight = 3000, type = 'item', image = 'diving_suit.png', unique = true, useable = false, shouldClose = true, description = 'Neoprenanzug' },
+diving_suit = { name = 'diving_suit', label = 'Tauchanzug', weight = 3000, type = 'item', image = 'diving_suit.png', unique = true, useable = true, shouldClose = true, description = 'Benutzen zum Anziehen (Maske + Pressluftflasche nötig)' },
 diving_mask = { name = 'diving_mask', label = 'Tauchermaske', weight = 400, type = 'item', image = 'diving_mask.png', unique = true, useable = false, shouldClose = true, description = 'Maske mit Schnorchel' },
 oxygen_tank = { name = 'oxygen_tank', label = 'Pressluftflasche', weight = 8000, type = 'item', image = 'oxygen_tank.png', unique = true, useable = false, shouldClose = true, description = 'Sauerstoff für Tauchgänge' },
 golf_driver = { name = 'golf_driver', label = 'Golfschläger (Driver)', weight = 800, type = 'item', image = 'golf_driver.png', unique = true, useable = false, shouldClose = true, description = 'Für lange Abschläge' },

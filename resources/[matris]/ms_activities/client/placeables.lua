@@ -25,7 +25,9 @@ local function spawn(obj)
     local def = Placeables.kinds[obj.kind]
     if not def or obj.entity then return end
     local model = type(def.model) == 'function' and def.model(obj) or def.model
-    obj.entity = Utils.spawnObject(model, obj.coords, obj.heading, { ground = def.ground ~= false })
+    -- Exakte, beim Platzieren gemessene Lage verwenden (in 80 m Entfernung ist die Boden-Kollision oft noch nicht geladen)
+    obj.entity = Utils.spawnObject(model, obj.coords, obj.heading)
+    SetEntityRotation(obj.entity, obj.rot and obj.rot.x or 0.0, obj.rot and obj.rot.y or 0.0, obj.heading, 2, false)
     local options = def.options and def.options(obj) or {}
     options[#options + 1] = pickupOption(obj, def)
     obj.targetOptions = options
@@ -83,10 +85,10 @@ Utils.on('client:placeStart', function(kind)
         if extra == false then LocalPlayer.state.freizeitPlacing = false return end
     end
     local model = type(def.model) == 'function' and def.model({ data = extra or {} }) or def.model
-    local coords, heading = Utils.placement(model, def.label)
+    local coords, heading, rot = Utils.placement(model, def.label)
     if coords then
         Utils.playAnim(cache.ped, 'amb@medic@standing@kneel@base', 'base', 1, 1500)
-        local ok, err = Utils.call('placeable:place', kind, coords, heading, extra)
+        local ok, err = Utils.call('placeable:place', kind, coords, heading, extra, rot and { rot.x, rot.y })
         if ok then Utils.notify(_L('place_done', def.label), 'success')
         elseif err then Utils.notify(err, 'error') end
     end

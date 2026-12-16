@@ -3,7 +3,7 @@
 Placeables = { kinds = {}, objects = {}, nextId = 1 }
 
 local function publicObj(o)
-    return { id = o.id, kind = o.kind, coords = o.coords, heading = o.heading, owner = o.owner, data = o.data }
+    return { id = o.id, kind = o.kind, coords = o.coords, heading = o.heading, rot = o.rot, owner = o.owner, data = o.data }
 end
 
 --- def = { item, label, limit, validate(src, extra) -> ok, data|err, canPickup(src, obj) -> ok, err, onPlace(obj, src), onRemove(obj) }
@@ -19,12 +19,20 @@ end
 
 function Placeables.get(id) return Placeables.objects[id] end
 
+--- DB-Daten: Bodenneigung wird zusammen mit den Modul-Daten gespeichert
+local function dbData(o)
+    local d = {}
+    for k, v in pairs(o.data or {}) do d[k] = v end
+    if o.rot then d._rot = { o.rot.x, o.rot.y } end
+    return json.encode(d)
+end
+
 function Placeables.update(id, data)
     local o = Placeables.objects[id]
     if not o then return end
     o.data = data
     if Config.Placement.Persist then
-        MySQL.update('UPDATE freizeit_placeables SET data = ? WHERE id = ?', { json.encode(data), id })
+        MySQL.update('UPDATE freizeit_placeables SET data = ? WHERE id = ?', { dbData(o), id })
     end
     FZ.emit(-1, 'client:placeableUpdate', id, data)
 end
@@ -54,7 +62,7 @@ local function countOwned(ident)
     return n
 end
 
-FZ.callback('placeable:place', 1000, function(src, kind, coords, heading, extra)
+FZ.callback('placeable:place', 1000, function(src, kind, coords, heading, extra, rot)
     local def = Placeables.kinds[kind]
     if not def then return false end
     if type(coords) ~= 'vector3' and type(coords) ~= 'table' then return false end
@@ -79,10 +87,13 @@ FZ.callback('placeable:place', 1000, function(src, kind, coords, heading, extra)
     end
     if not Bridge.removeItem(src, def.item, 1) then return false, _L('missing_item') end
 
-    local obj = { kind = kind, item = def.item, owner = ident, coords = pos, heading = h % 360.0, data = data or {} }
+    local maxTilt = Config.Placement.MaxTilt or 20.0
+    local rx = type(rot) == 'table' and FZ.num(rot[1], -maxTilt, maxTilt) or 0.0
+    local ry = type(rot) == 'table' and FZ.num(rot[2], -maxTilt, maxTilt) or 0.0
+    local obj = { kind = kind, item = def.item, owner = ident, coords = pos, heading = h % 360.0, rot = vector2(rx or 0.0, ry or 0.0), data = data or {} }
     if Config.Placement.Persist then
         obj.id = MySQL.insert.await('INSERT INTO freizeit_placeables (kind, item, owner, x, y, z, heading, data) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            { kind, def.item, ident, x, y, z, obj.heading, json.encode(obj.data) })
+            { kind, def.item, ident, x, y, z, obj.heading, dbData(obj) })
     else
         obj.id = Placeables.nextId
         Placeables.nextId = Placeables.nextId + 1
@@ -127,6 +138,8 @@ AddEventHandler(Shared.ev('server:dbReady'), function()
                 coords = vector3(r.x, r.y, r.z), heading = r.heading,
                 data = r.data and json.decode(r.data) or {},
             }
+            local o = Placeables.objects[r.id]
+            if o.data._rot then o.rot, o.data._rot = vector2(o.data._rot[1] or 0.0, o.data._rot[2] or 0.0), nil end
             local def = Placeables.kinds[r.kind]
             if def.onLoad then pcall(def.onLoad, Placeables.objects[r.id]) end
         end

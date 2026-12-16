@@ -19,7 +19,9 @@
 		weight = 3000,
 		stack = false,
 		close = true,
-		description = 'Neoprenanzug',
+		description = 'Benutzen zum Anziehen (Maske + Pressluftflasche nötig)',
+		consume = 0,
+		server = { export = 'ms_activities.useItem' },
 	},
 	['diving_mask'] = {
 		label = 'Tauchermaske',

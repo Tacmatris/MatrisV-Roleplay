@@ -172,7 +172,40 @@ function Utils.raycast(dist, flags, ignore)
     return hit == 1, coords, entity
 end
 
---- @return vector3|nil coords, number heading
+--- Boden unter einem Punkt suchen (nur Welt/Gelände, ignoriert das eigene Objekt)
+--- @return vector3|nil groundPos, vector3|nil normal
+function Utils.groundAt(pos, ignore)
+    local from, to = pos + vector3(0.0, 0.0, 1.5), pos - vector3(0.0, 0.0, 4.0)
+    local ray = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 | 16, ignore or cache.ped, 7)
+    local status, hit, coords, normal = GetShapeTestResult(ray)
+    while status == 1 do Wait(0) status, hit, coords, normal = GetShapeTestResult(ray) end
+    if hit ~= 1 then return nil end
+    return coords, normal
+end
+
+--- Objekt sauber auf den Boden legen: Unterkante des Modells auf die Oberfläche, an Hangneigung angepasst.
+--- @return vector3 coords, number pitch, number roll
+function Utils.snapToGround(ent, pos, heading)
+    local ground, normal = Utils.groundAt(pos, ent)
+    local minDim = GetModelDimensions(GetEntityModel(ent))
+    local pitch, roll = 0.0, 0.0
+    if ground then
+        pos = vector3(pos.x, pos.y, ground.z)
+        if Config.Placement.AlignToSlope and normal and normal.z > 0.5 then
+            local h = math.rad(heading)
+            local fwd, right = vector3(-math.sin(h), math.cos(h), 0.0), vector3(math.cos(h), math.sin(h), 0.0)
+            local maxTilt = Config.Placement.MaxTilt or 20.0
+            pitch = Shared.clamp(-math.deg(math.atan(fwd.x * normal.x + fwd.y * normal.y, normal.z)), -maxTilt, maxTilt)
+            roll  = Shared.clamp(math.deg(math.atan(right.x * normal.x + right.y * normal.y, normal.z)), -maxTilt, maxTilt)
+        end
+    end
+    local final = vector3(pos.x, pos.y, pos.z - minDim.z + (Config.Placement.GroundOffset or 0.0))
+    SetEntityCoordsNoOffset(ent, final.x, final.y, final.z, false, false, false)
+    SetEntityRotation(ent, pitch, roll, heading, 2, false)
+    return final, pitch, roll
+end
+
+--- @return vector3|nil coords, number heading, vector2|nil rot (pitch, roll)
 function Utils.placement(model, label)
     model = Utils.loadModel(model)
     local ghost = CreateObjectNoOffset(model, cache.coords.x, cache.coords.y, cache.coords.z, false, false, false)
@@ -180,7 +213,8 @@ function Utils.placement(model, label)
     SetEntityCollision(ghost, false, false)
     FreezeEntityPosition(ghost, true)
     local heading = GetEntityHeading(cache.ped)
-    local result
+    local result, rot
+    local final, pitch, roll
     lib.showTextUI(_L('place_help', label or ''), { position = 'left-center', icon = 'hand-pointer' })
     while true do
         Wait(0)
@@ -189,19 +223,19 @@ function Utils.placement(model, label)
         DisableControlAction(0, 14, true)  -- Mausrad
         DisableControlAction(0, 15, true)
         DisableControlAction(0, 140, true)
-        local hit, coords = Utils.raycast(Config.Placement.MaxDistance + 2.0, 1 | 16)
-        local valid = hit and #(coords - GetEntityCoords(cache.ped)) <= Config.Placement.MaxDistance
-        if hit then
-            SetEntityCoordsNoOffset(ghost, coords.x, coords.y, coords.z, false, false, false)
-            PlaceObjectOnGroundProperly(ghost)
-        end
         if IsDisabledControlPressed(0, 14) or IsControlPressed(0, 174) then heading = heading - 2.5 end
         if IsDisabledControlPressed(0, 15) or IsControlPressed(0, 175) then heading = heading + 2.5 end
-        SetEntityHeading(ghost, heading)
+        local hit, coords = Utils.raycast(Config.Placement.MaxDistance + 2.0, 1 | 16, ghost)
+        local valid = hit and #(coords - GetEntityCoords(cache.ped)) <= Config.Placement.MaxDistance
+        if hit then
+            final, pitch, roll = Utils.snapToGround(ghost, coords, heading)
+        else
+            SetEntityHeading(ghost, heading)
+        end
         SetEntityDrawOutline(ghost, true)
         SetEntityDrawOutlineColor(valid and 40 or 220, valid and 200 or 40, 60, 200)
-        if IsControlJustPressed(0, 38) and valid then
-            result = GetEntityCoords(ghost)
+        if IsControlJustPressed(0, 38) and valid and final then
+            result, rot = final, vector2(pitch, roll)
             break
         elseif IsControlJustPressed(0, 177) or IsControlJustPressed(0, 200) or IsDisabledControlJustPressed(0, 25) then
             break
@@ -211,7 +245,7 @@ function Utils.placement(model, label)
     SetEntityDrawOutline(ghost, false)
     DeleteEntity(ghost)
     SetModelAsNoLongerNeeded(model)
-    return result, heading % 360.0
+    return result, heading % 360.0, rot
 end
 
 ---------------------------------------------------------------------

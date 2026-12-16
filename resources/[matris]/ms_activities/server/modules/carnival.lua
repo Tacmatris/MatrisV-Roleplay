@@ -121,4 +121,55 @@ FZ.callback('carn:prize', 1500, function(src, idx)
     return true, prize.label
 end)
 
+---------------------------------------------------------------------
+-- Achterbahn-Strecke aufnehmen (Admin): Noclip die Schiene entlangfliegen
+---------------------------------------------------------------------
+local TRACK_FILE = 'data/coaster_track.json'
+
+local function publishTrack(points)
+    GlobalState.fzCoasterTrack = points
+end
+
+CreateThread(function()
+    local raw = LoadResourceFile(RES, TRACK_FILE)
+    if raw and #raw > 2 then
+        local ok, pts = pcall(json.decode, raw)
+        if ok and type(pts) == 'table' and #pts >= 4 then
+            publishTrack(pts)
+            print(('^2[%s]^7 Achterbahn: %d aufgenommene Streckenpunkte geladen'):format(RES, #pts))
+        end
+    end
+end)
+
+local function isTrackAdmin(src) return IsPlayerAceAllowed(src, 'command.fz_achterbahn') end
+
+lib.addCommand('fz_achterbahn', {
+    help = 'Achterbahn-Strecke aufnehmen (start / stopp / abbrechen / reset)',
+    params = { { name = 'aktion', type = 'string', help = 'start | stopp | abbrechen | reset' } },
+    restricted = 'group.admin',
+}, function(src, args)
+    local a = args.aktion
+    if a == 'reset' then
+        SaveResourceFile(RES, TRACK_FILE, '[]', -1)
+        publishTrack(nil)
+        return FZ.notify(src, _L('coaster_track_reset'), 'inform')
+    end
+    if a ~= 'start' and a ~= 'stopp' and a ~= 'abbrechen' then return end
+    FZ.emit(src, 'client:coasterRecord', a)
+end)
+
+FZ.on('coaster:saveTrack', 5000, function(src, points)
+    if not isTrackAdmin(src) then return FZ.flag(src, 'carnival', 'Streckenaufnahme ohne Berechtigung') end
+    if type(points) ~= 'table' or #points < 4 or #points > 2000 then return end
+    local clean = {}
+    for i, p in ipairs(points) do
+        local x, y, z = FZ.num(p[1], -10000, 10000), FZ.num(p[2], -10000, 10000), FZ.num(p[3], -500, 3000)
+        if not (x and y and z) then return end
+        clean[i] = { Shared.round(x, 2), Shared.round(y, 2), Shared.round(z, 2) }
+    end
+    SaveResourceFile(RES, TRACK_FILE, json.encode(clean), -1)
+    publishTrack(clean)
+    FZ.notify(src, _L('coaster_track_saved', #clean), 'success')
+end)
+
 FZ.onDrop(function(src) plays[src], rides[src], cooldown[src], wheelRiders[src] = nil, nil, nil, nil end)

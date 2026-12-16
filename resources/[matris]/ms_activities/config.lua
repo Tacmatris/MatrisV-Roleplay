@@ -59,6 +59,9 @@ Config.Placement = {
     RenderDistance = 80.0, -- ab dieser Distanz werden Props lokal gespawnt
     Persist        = true, -- in der Datenbank speichern (Items gehen bei Restart nicht verloren)
     AdminAce       = 'freizeit.admin', -- darf fremde Objekte abbauen
+    AlignToSlope   = true,  -- Objekte an Hangneigung anpassen
+    MaxTilt        = 20.0,  -- max. Neigung in Grad
+    GroundOffset   = 0.0,   -- globale Höhenkorrektur (m)
 }
 
 ---------------------------------------------------------------------
@@ -138,6 +141,7 @@ Config.Darts = {
     BoardModel    = `prop_dart_bd_cab_01`,
     DartModel     = `prop_dart_1`,
     SpawnBoard    = true,            -- Dartscheibe als Prop erzeugen
+    BoardModelOffset = 0.0,          -- 180.0, falls die Scheibe mit der Rückseite zum Spieler zeigt
     MaxPlayers    = 4,
     Modes         = { 501, 301 },
     DoubleOut     = true,
@@ -146,6 +150,7 @@ Config.Darts = {
     ServerScatter = 0.010,           -- zusätzliche Server-Streuung (Anti-Cheat), m
     PowerSpeed    = 1.6,             -- Geschwindigkeit der Kraft-Anzeige
     TurnTimeout   = 45,              -- s bis automatischer Zug-Abbruch
+    -- heading = Blickrichtung der Scheibe; die freie Seite wird zusätzlich automatisch geprüft
     Boards = {
         { label = 'Yellow Jack Inn', coords = vector3(1993.12, 3049.02, 47.75), heading = 147.0 },
         { label = 'Bahama Mamas',    coords = vector3(-1390.53, -612.32, 31.20), heading = 33.0 },
@@ -226,6 +231,7 @@ Config.Diving = {
     RentDeposit = 600,
     TankSeconds = 600,       -- Sekunden Sauerstoff einer vollen Flasche
     LowOxygen   = 60,        -- Warnung ab x Sekunden
+    DressTime   = 4000,      -- ms Anziehen beim Benutzen des Taucheranzugs
     -- Outfit pro Geschlecht: Komponenten { id, drawable, texture }
     Outfit = {
         male   = { { 11, 243, 0 }, { 8, 151, 0 }, { 4, 94, 0 }, { 6, 67, 0 }, { 3, 17, 0 } },
@@ -260,6 +266,12 @@ Config.Golf = {
     BallModel   = `prop_golf_ball`,
     FlagModel   = `prop_golfflag`,
     HoleRadius  = 0.35,      -- "eingelocht"-Radius bei langsamem Ball
+    Markers = {             -- Markierungen während einer Runde
+        drawDistance = 300.0,
+        holeBlip = 38, holeBlipColor = 5,   -- Zielflagge, gelb
+        teeBlip = 1, teeBlipColor = 3,      -- Abschlag, blau
+        ballBlip = 1, ownBallColor = 2,     -- eigener Ball grün, andere weiß
+    },
     MaxStrokes  = 10,        -- danach Loch abgebrochen (+2 Strafschläge)
     AnimDict    = 'mini@golfai',
     Clubs = {
@@ -414,11 +426,18 @@ Config.Skydiving = {
     },
     Bungee = {
         price   = 500,
-        anchorModel = `prop_flagpole_1a`,
-        damping = 0.86,     -- Energieverlust pro Ausschwingen
-        stiffness = 16.0,   -- Federkonstante
-        bounces = 4,
-        winchSpeed = 4.0,   -- m/s Zurückziehen
+        ropeType = 4,              -- Seil-Optik (Rope-Typ)
+        anchorOffset = vec3(0.0, 1.2, 2.2), -- Seil-Aufhängung relativ zur Plattform (y = nach vorn, z = hoch)
+        edgeDistance = 1.6,        -- Absprungkante vor der Plattform-Mitte
+        jumpSpeed = 3.0,           -- m/s Absprung nach vorn
+        stiffness = 1.6,           -- Federkonstante des Gummiseils (pro kg)
+        ropeDamping = 0.35,        -- innere Dämpfung des Seils
+        airDrag = 0.004,           -- Luftwiderstand
+        safetyMargin = 6.0,        -- Mindestabstand zu Boden/Wasser am tiefsten Punkt (m)
+        hangTime = 4.0,            -- s Auspendeln, bevor die Winde zieht
+        winchSpeed = 3.0,          -- m/s Hochziehen
+        fallAnim = { dict = 'move_fall', clip = 'fall_high' },              -- Freier Fall
+        hangAnim = { dict = 'missminuteman_1ig_2', clip = 'handsup_base' }, -- kopfüber: Arme hängen Richtung Boden
         Platforms = {
             { label = 'Land-Act-Staudamm', coords = vector4(1663.72, 0.45, 173.77, 108.0), ropeLength = 40.0 },
             { label = 'Raton-Canyon-Brücke', coords = vector4(-439.20, 4430.85, 87.45, 252.0), ropeLength = 35.0 },
@@ -485,12 +504,16 @@ Config.Carnival = {
         boarding = vector3(-1643.71, -1124.40, 18.40),
         exit = vector4(-1646.5, -1121.2, 13.02, 50.0),
         speed = { min = 6.0, max = 22.0 },
-        -- Streckenpunkte (werden per Catmull-Rom geglättet). Bitte ingame feinjustieren.
+        -- Streckenpunkte (Catmull-Rom-geglättet). Standard: Schleife auf dem Pier entlang der Pier-Achse.
+        -- Für exakt die echte Schiene: als Admin im Noclip abfliegen mit /fz_achterbahn start -> /fz_achterbahn stopp
+        -- (wird in data/coaster_track.json gespeichert und hat Vorrang vor dieser Liste).
+        recordSpacing = 2.5,   -- m Abstand der aufgenommenen Punkte
+        recordOffsetZ = -0.95, -- aufgenommene Spielerposition -> Wagen-Unterkante
         track = {
-            vector3(-1643.7, -1124.4, 18.4), vector3(-1630.0, -1110.0, 22.0), vector3(-1615.0, -1095.0, 30.0),
-            vector3(-1602.0, -1085.0, 34.0), vector3(-1590.0, -1095.0, 24.0), vector3(-1580.0, -1110.0, 19.0),
-            vector3(-1590.0, -1128.0, 26.0), vector3(-1605.0, -1140.0, 30.0), vector3(-1622.0, -1150.0, 22.0),
-            vector3(-1640.0, -1145.0, 19.0), vector3(-1650.0, -1133.0, 18.5),
+            vector3(-1643.7, -1124.4, 18.4), vector3(-1651.1, -1131.1, 19.5), vector3(-1658.5, -1137.9, 24.0), vector3(-1665.9, -1144.6, 30.0),
+            vector3(-1671.0, -1149.3, 32.0), vector3(-1674.9, -1155.5, 22.0), vector3(-1677.3, -1163.2, 16.5), vector3(-1677.6, -1168.9, 18.0),
+            vector3(-1671.9, -1169.1, 22.0), vector3(-1663.8, -1161.7, 26.0), vector3(-1654.9, -1153.6, 20.0), vector3(-1646.1, -1145.5, 17.0),
+            vector3(-1637.9, -1136.7, 21.0), vector3(-1631.1, -1126.4, 19.0), vector3(-1631.5, -1120.0, 18.5), vector3(-1638.6, -1121.1, 18.4),
         },
     },
     Booths = {
@@ -590,9 +613,17 @@ Config.Climbing = {
     MaxStamina   = 100,
     StaminaDrain = 9.0,    -- pro Meter
     StaminaRegen = 14.0,   -- pro Sekunde an Rastpunkten / beim Festhalten
-    ClimbSpeed   = 0.9,    -- m/s
+    StepHeight   = 0.55,   -- m pro Kletterzug (W gedrückt halten = Zug um Zug)
+    HoldDrain    = 1.2,    -- Ausdauerverlust pro Sekunde beim Festhalten (außerhalb von Rastpunkten)
+    WallDistance = 0.42,   -- Abstand Körpermitte <-> Fels (wird per Raycast gemessen)
     MinSecondsPerMeter = 0.6, -- Server-Plausibilität
-    ClimbAnim  = { dict = 'amb@prop_human_muscle_chin_ups@male@idle_a', clip = 'idle_a' },
+    ClimbAnim = {
+        dict = 'laddersbase', idle = 'base', left = 'base_left_hand_up', right = 'base_right_hand_up',
+        topClip = 'get_off_top_front_stand_left_hand', moveTime = 750,
+        fallDict = 'move_fall', fallClip = 'fall_high',
+        -- Fallback, falls die Leiter-Animationen nicht verfügbar sind
+        fallbackDict = 'amb@prop_human_muscle_chin_ups@male@idle_a', fallbackClip = 'idle_a',
+    },
     ZipAnim    = { dict = 'amb@prop_human_muscle_chin_ups@male@base', clip = 'base' },
     Routes = {
         {
@@ -751,7 +782,8 @@ Config.Strings = {
     diving_return = 'Leihausrüstung zurückgeben', diving_returned = 'Ausrüstung zurückgegeben, Kaution erstattet.',
     diving_already_rented = 'Du hast bereits Ausrüstung geliehen.', diving_no_rental = 'Du hast nichts geliehen.',
     diving_gear_missing = 'Du brauchst Tauchanzug, Tauchermaske und Pressluftflasche.', diving_tank_empty = 'Deine Pressluftflasche ist leer!',
-    diving_end_first = 'Beende zuerst deinen Tauchgang.', diving_started = 'Tauchgang gestartet. Die Ausrüstung bleibt bis zum Beenden an Land angelegt.',
+    diving_end_first = 'Beende zuerst deinen Tauchgang.', diving_started = 'Ausrüstung angelegt. Sie bleibt an, bis du den Tauchgang an Land beendest (Anzug erneut benutzen oder /tauchenbeenden).',
+    diving_dressing = 'Ziehe Taucherausrüstung an …', diving_undressing = 'Lege Taucherausrüstung ab …',
     diving_ended = 'Tauchgang beendet – Ausrüstung abgelegt.', diving_not_on_land = 'Du kannst den Tauchgang nur an Land beenden.',
     diving_low_oxygen = 'Sauerstoff wird knapp – tauche auf!', diving_treasure = 'Schatzkiste öffnen', diving_treasure_open = 'Öffne Kiste …',
     diving_treasure_found = 'Gefunden: %s', diving_treasure_empty = 'Diese Kiste ist leer. Komm später wieder.',
@@ -760,7 +792,7 @@ Config.Strings = {
     golf_title = 'Golf – Los Santos Golf Club', minigolf_title = 'Minigolf', golf_create = 'Neue Runde erstellen',
     golf_fee = 'Greenfee: %s', golf_join = 'Runde von %s beitreten', golf_hole = 'Loch %d/%d', golf_club = 'Schläger wählen',
     golf_help = '[A/D] Richtung  [LEERTASTE] Kraft starten/schlagen  [Rücktaste] Abbrechen', golf_address = '[E] Zum Ball stellen',
-    golf_go_to_ball = 'Geh zu deinem Ball.', golf_your_turn = 'Du bist am Zug!', golf_distance = 'Entfernung zum Loch',
+    golf_go_to_ball = 'Geh zu deinem Ball.', golf_your_turn = 'Du bist am Zug!', golf_blip_hole = 'Golf: Loch %d', golf_blip_tee = 'Golf: Abschlag %d', golf_blip_ball = 'Golf: Dein Ball', golf_blip_ball_of = 'Golf: Ball von %s', golf_distance = 'Entfernung zum Loch',
     golf_holed = '%s hat mit %d Schlägen eingelocht!', golf_max_strokes = 'Maximale Schlagzahl erreicht (+2 Strafschläge).',
     golf_no_club = 'Dir fehlt der Schläger: %s', golf_finished = 'Runde beendet! Gesamt: %d Schläge.',
 
@@ -790,7 +822,7 @@ Config.Strings = {
     sky_parachute_on = 'Fallschirm angelegt – öffne ihn im freien Fall selbst!', sky_flight_started = 'Der Pilot bringt dich auf Absprunghöhe.',
     sky_jump_help = '[F] Abspringen', sky_jumppoint = 'Absprungpunkt – Fallschirm über das Inventar anlegen und springen!',
     bungee_title = 'Bungee-Jumping', bungee_jump = 'Bungee-Sprung (%s)', bungee_confirm = '%s\nSeillänge: %d m\nPreis: %s\n\nBereit?',
-    bungee_unsafe = 'Die Fallhöhe ist hier nicht sicher.', bungee_done = 'Was für ein Sprung!',
+    bungee_unsafe = 'Die Fallhöhe ist hier nicht sicher.', bungee_done = 'Was für ein Sprung!', bungee_harness = 'Fußgurte werden angelegt …', bungee_unhook = 'Seil wird von den Füßen gelöst …', bungee_go = 'Bungee!',
 
     -- 10 Boxen
     box_title = 'Boxen', box_join = 'In Ecke %d einsteigen', box_need_gloves = 'Du brauchst Boxhandschuhe.',
@@ -806,6 +838,8 @@ Config.Strings = {
     carn_ride_help = '[C] Kamera wechseln (Standard / Fahrgast / Totale)',
     carn_wheel_moving = 'Das Riesenrad fährt gerade – einsteigen kannst du, sobald es hält.', carn_wheel_full = 'Diese Gondel ist voll – warte auf die nächste.',
     carn_wheel_help = 'Riesenrad: [C] Kamera wechseln – Aussteigen erst, wenn deine Gondel unten hält.', carn_wheel_exit = 'Endstation – bitte aussteigen.',
+    coaster_recording = 'Achterbahn-Aufnahme: %d Punkte – im Noclip die Schiene abfliegen, dann /fz_achterbahn stopp', coaster_track_saved = 'Achterbahn-Strecke mit %d Punkten gespeichert und aktiv.',
+    coaster_track_short = 'Zu wenige Punkte – Aufnahme verworfen.', coaster_track_reset = 'Aufgenommene Strecke gelöscht – Standardstrecke aktiv.',
     carn_wheel_can_exit = 'Deine Gondel ist unten – [E] Aussteigen, sonst fährst du weiter.', carn_play = '%s spielen (%s)',
     carn_hammer_help = 'Triff die Skillchecks für maximale Kraft!', carn_hammer_score = 'Kraft: %d!', carn_cans_hits = '%d Treffer!',
     carn_ducks_fishing = 'Angle eine Ente …', carn_tickets_won = 'Du gewinnst %d Ticket(s)!', carn_no_tickets = 'Leider kein Gewinn.',
@@ -829,7 +863,7 @@ Config.Strings = {
 
     -- 15 Klettern
     climb_title = 'Klettern', climb_start = '%s klettern', climb_need_gear = 'Du brauchst Klettergurt und Karabiner.',
-    climb_help = '[W] Hoch  [S] Runter  [Rücktaste] Abbrechen – an Rastpunkten erholst du dich schneller',
+    climb_help = '[W] halten: Zug um Zug hoch  [S] runter  [Rücktaste] Abbrechen – Festhalten kostet Kraft, an Rastpunkten erholst du dich',
     climb_height = 'Höhe', climb_slip = 'Abgerutscht!', climb_fall = 'Erschöpft! Dein Sicherungsseil fängt dich auf.',
     climb_top = 'Gipfel erreicht in %s!', zip_start = 'Zipline ins Tal',
 

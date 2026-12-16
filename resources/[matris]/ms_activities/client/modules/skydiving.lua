@@ -53,8 +53,49 @@ local function flight(idx)
 end
 
 ---------------------------------------------------------------------
--- Bungee (physikbasiert: Feder-Dämpfer + sichtbares Seil)
+-- Bungee: 2D-Physik (Schwerkraft + elastisches Seil + Luftwiderstand) entlang der Sprungrichtung.
+-- Das Seil wird jedes Frame an Anker und Fußgelenken gepinnt und bleibt vom Anlegen
+-- bis zum Lösen auf der Plattform dauerhaft an den Füßen.
 ---------------------------------------------------------------------
+local FOOT_L, FOOT_R = 14201, 52301 -- SKEL_L_Foot / SKEL_R_Foot
+
+local function feetPos(ped)
+    local l = GetPedBoneCoords(ped, FOOT_L, 0.0, 0.0, 0.0)
+    local r = GetPedBoneCoords(ped, FOOT_R, 0.0, 0.0, 0.0)
+    return (l + r) * 0.5
+end
+
+--- Seil-Thread: Anfang am Anker, Ende an den Füßen (läuft solange rope.active)
+local function ropeKeeper(r, ped)
+    CreateThread(function()
+        while r.active do
+            local feet = feetPos(ped)
+            local dist = #(feet - r.anchor)
+            -- etwas Durchhang, solange das Seil nicht gespannt ist
+            RopeForceLength(r.handle, math.max(1.0, math.max(dist, r.slackLength or dist) + 0.3))
+            local n = GetRopeVertexCount(r.handle)
+            if n > 1 then
+                PinRopeVertex(r.handle, 0, r.anchor.x, r.anchor.y, r.anchor.z)
+                PinRopeVertex(r.handle, n - 1, feet.x, feet.y, feet.z)
+            end
+            Wait(0)
+        end
+    end)
+end
+
+local function playLoop(ped, anim)
+    if anim and Utils.loadAnim(anim.dict) then
+        TaskPlayAnim(ped, anim.dict, anim.clip, 4.0, -4.0, -1, 1, 0.0, false, false, false)
+    end
+end
+
+--- Kopf-Richtung -> Pitch (0 = aufrecht, -180 = kopfüber), stetig im Bereich [-200, 20]
+local function pitchFor(head, f)
+    local p = math.deg(math.atan(-(head.x * f.x + head.y * f.y), head.z))
+    if p > 20.0 then p = p - 360.0 end
+    return p
+end
+
 local function bungee(idx)
     if busy then return end
     local b, p = cfg.Bungee, cfg.Bungee.Platforms[idx]
@@ -66,83 +107,138 @@ local function bungee(idx)
     busy = true
     local ped = cache.ped
     local heading = p.coords.w
+    local f = Shared.forward(heading)
     local platform = p.coords.xyz
-    local edge = Shared.offset(platform, heading, 0.0, 2.2, 0.0)
-    local anchorPos = Shared.offset(platform, heading, 0.0, 1.0, 1.5)
+    local edge = Shared.offset(platform, heading, 0.0, b.edgeDistance or 1.6, 0.0)
+    local anchor = Shared.offset(platform, heading, 0.0, b.anchorOffset.y, b.anchorOffset.z)
 
-    -- maximale Fallhöhe (Boden/Wasser unter der Kante)
-    local _, gz = GetGroundZFor_3dCoord(edge.x, edge.y, edge.z - 2.0, false)
-    local hasWater, wz = GetWaterHeight(edge.x, edge.y, edge.z)
+    -- Sicherheitscheck: Fallraum unter der Kante (Boden/Wasser) und Seillänge so wählen, dass man nie aufschlägt
+    local probeAt = edge + f * 2.0
+    local _, gz = GetGroundZFor_3dCoord(probeAt.x, probeAt.y, probeAt.z - 2.0, false)
+    local hasWater, wz = GetWaterHeight(probeAt.x, probeAt.y, probeAt.z)
     local floor = math.max(gz or -100.0, hasWater and wz or -100.0)
-    local maxDrop = edge.z - floor
-    local L = math.min(p.ropeLength, maxDrop - 10.0)
+    local room = anchor.z - floor - (b.safetyMargin or 6.0)
+    local k = b.stiffness
+    local function lowest(L) return L + (9.81 + math.sqrt(9.81 ^ 2 + 2 * k * 9.81 * L)) / k end
+    local L = p.ropeLength
+    while L > 5.0 and lowest(L) > room do L = L - 0.5 end
     if L < 8.0 then
         Utils.emit('bungee:end')
         busy = false
         return Utils.notify(_L('bungee_unsafe'), 'error')
     end
 
-    -- Seil
-    local anchor = Utils.spawnObject(b.anchorModel, anchorPos, heading, { noCollision = true })
-    SetEntityVisible(anchor, false, false)
-    RopeLoadTextures()
-    while not RopeAreTexturesLoaded() do Wait(0) end
-    local rope = AddRope(anchorPos.x, anchorPos.y, anchorPos.z, 0.0, 0.0, 0.0, 2.0, 4, L + 20.0, 0.5, 0.5, false, false, false, 1.0, false, 0)
-
+    -- 1) Gurte an den Fußgelenken anlegen: ab hier hängt das Seil an den Füßen
     CBridge.disarm()
     SetEntityInvincible(ped, true)
     SetPedCanRagdoll(ped, false)
-    FreezeEntityPosition(ped, false)
-    SetEntityCollision(ped, false, false)
+    RopeLoadTextures()
+    while not RopeAreTexturesLoaded() do Wait(0) end
+    local rope = { anchor = anchor, active = true }
+    rope.handle = AddRope(anchor.x, anchor.y, anchor.z, 0.0, 0.0, 0.0, L + 25.0, b.ropeType or 4, #(feetPos(ped) - anchor) + 2.0, 1.0, 5.0, false, false, false, 1.0, false, 0)
+    rope.slackLength = #(feetPos(ped) - anchor) + 2.0
+    ropeKeeper(rope, ped)
+    lib.progressBar({ duration = 3500, label = _L('bungee_harness'), canCancel = false,
+        disable = { move = true, car = true, combat = true },
+        anim = { dict = 'amb@medic@standing@kneel@base', clip = 'base' } })
+
+    -- 2) Zur Kante gehen, kurz durchatmen, Countdown
+    TaskGoStraightToCoord(ped, edge.x, edge.y, edge.z, 1.0, 4000, heading, 0.1)
+    local walkEnd = GetGameTimer() + 4000
+    while GetGameTimer() < walkEnd and #(GetEntityCoords(ped).xy - edge.xy) > 0.35 do Wait(50) end
+    ClearPedTasks(ped)
     SetEntityHeading(ped, heading)
-    AttachEntitiesToRope(rope, anchor, ped, anchorPos.x, anchorPos.y, anchorPos.z, edge.x, edge.y, edge.z, L, false, false, nil, nil)
-    Utils.loadAnim('skydive@base')
-
-    -- Absprung-Bogen
-    local t0 = GetGameTimer()
-    while GetGameTimer() - t0 < 600 do
-        Wait(0)
-        local k = (GetGameTimer() - t0) / 600.0
-        local pos = platform + (edge - platform) * k + vector3(0.0, 0.0, math.sin(k * math.pi) * 0.6)
-        SetEntityCoordsNoOffset(ped, pos.x, pos.y, pos.z, false, false, false)
+    for i = 3, 1, -1 do
+        Utils.notify(tostring(i), 'inform')
+        PlaySoundFrontend(-1, '3_2_1', 'HUD_MINI_GAME_SOUNDSET', true)
+        Wait(900)
     end
-    TaskPlayAnim(ped, 'skydive@base', 'free_idle', 8.0, -8.0, -1, 1, 0.0, false, false, false)
+    PlaySoundFrontend(-1, 'GO', 'HUD_MINI_GAME_SOUNDSET', true)
+    Utils.notify(_L('bungee_go'), 'success')
 
-    -- Feder-Dämpfer-Simulation (y = Tiefe unter der Kante)
-    local y, v, bounces, lastV = 0.0, 0.0, 0, 0.0
-    local g, k, c = 9.81, b.stiffness, (1.0 - b.damping) * 6.0
+    -- 3) Absprung (Schwalbensprung nach vorn) + Physik
+    FreezeEntityPosition(ped, true)
+    SetEntityCollision(ped, false, false)
+    rope.slackLength = nil
+    local start = GetEntityCoords(ped)
+    -- Position relativ zum Anker: h = horizontal entlang der Sprungrichtung, z = vertikal
+    local rel = start - anchor
+    local h, z = rel.x * f.x + rel.y * f.y, rel.z
+    local vh, vz = b.jumpSpeed or 3.0, 1.6
+    local pitch, spin, t = 0.0, 0.0, 0.0
+    local hanging, hangTime, winch = false, 0.0, false
+    local pose = 'fall'
+    playLoop(ped, b.fallAnim)
+
     while true do
         Wait(0)
-        local dt = math.min(GetFrameTime(), 0.05)
-        local a = g
-        if y > L then a = g - k * (y - L) - c * v end
-        v = v + a * dt
-        y = y + v * dt
-        if lastV > 0 and v <= 0 then bounces = bounces + 1 end
-        lastV = v
-        local pos = edge - vector3(0.0, 0.0, y)
+        local dt = math.min(GetFrameTime(), 0.033)
+        t = t + dt
+        -- Kräfte
+        local d = math.sqrt(h * h + z * z)
+        local ah, az = 0.0, -9.81
+        if d > L then
+            local stretch = d - L
+            local uh, uz = h / d, z / d
+            local vr = vh * uh + vz * uz -- Geschwindigkeit in Seilrichtung
+            local fspring = k * stretch + (b.ropeDamping or 0.9) * vr
+            ah, az = ah - fspring * uh, az - fspring * uz
+        end
+        local drag = b.airDrag or 0.04
+        ah, az = ah - drag * vh * math.abs(vh), az - drag * vz * math.abs(vz)
+        vh, vz = vh + ah * dt, vz + az * dt
+        h, z = h + vh * dt, z + vz * dt
+        -- nie unter den Sicherheitsboden
+        local minZ = floor + 2.5 - anchor.z
+        if z < minZ then z, vz = minZ, math.max(0.0, vz) end
+
+        local pos = anchor + f * h + vector3(0.0, 0.0, z)
+        -- Körperausrichtung: im freien Fall kippt man kopfüber, am Seil zeigt der Kopf vom Anker weg
+        local target
+        if d > L * 0.85 then
+            local head = (pos - anchor) / math.max(d, 0.01)
+            target = pitchFor(head, f)
+        else
+            target = math.max(-180.0, -60.0 - t * 140.0) -- Schwalbensprung: nach vorn abkippen
+        end
+        pitch = pitch + (target - pitch) * math.min(1.0, dt * 3.5)
+        spin = spin + math.sin(t * 0.7) * dt * 6.0 -- leichtes Drehen am Seil
         SetEntityCoordsNoOffset(ped, pos.x, pos.y, pos.z, false, false, false)
-        SetEntityRotation(ped, v > 0 and 180.0 or 160.0, 0.0, heading, 2, false)
-        RopeForceLength(rope, math.max(1.0, y + 1.5))
-        if bounces >= b.bounces and math.abs(v) < 1.5 and y > L then break end
+        SetEntityRotation(ped, pitch, 0.0, heading + spin, 2, false)
+
+        local speed = math.sqrt(vh * vh + vz * vz)
+        if not hanging and t > 4.0 and speed < 2.0 and d > L * 0.9 then hanging = true end
+        if hanging then
+            hangTime = hangTime + dt
+            if pose ~= 'hang' then pose = 'hang' playLoop(ped, b.hangAnim) end
+            if hangTime > (b.hangTime or 3.0) then winch = true end
+        end
+        if winch then
+            -- 4) Seilwinde zieht den Springer kopfüber nach oben
+            -- (statische Dehnung g/k bleibt bestehen -> Ende, sobald das Seil eingeholt ist)
+            L = math.max(1.5, L - (b.winchSpeed or 3.0) * dt)
+            if L <= 2.0 or d < 3.0 then break end
+        end
+        if t > 180.0 then break end -- Notbremse
     end
 
-    -- Zurückziehen
-    while y > 0.0 do
-        Wait(0)
-        y = y - b.winchSpeed * GetFrameTime()
-        local pos = edge - vector3(0.0, 0.0, math.max(y, 0.0))
-        SetEntityCoordsNoOffset(ped, pos.x, pos.y, pos.z, false, false, false)
-        SetEntityRotation(ped, 170.0, 0.0, heading, 2, false)
-        RopeForceLength(rope, math.max(1.0, y + 1.5))
-    end
-    SetEntityRotation(ped, 0.0, 0.0, heading, 2, false)
-    SetEntityCoords(ped, platform.x, platform.y, platform.z - 0.9, false, false, false, false)
+    -- 5) Zurück auf die Plattform: Seil bleibt an den Füßen, bis es gelöst wird
+    DoScreenFadeOut(500) Wait(500)
     ClearPedTasks(ped)
-    DeleteRope(rope)
-    RopeUnloadTextures()
-    Utils.deleteEntity(anchor)
+    SetEntityRotation(ped, 0.0, 0.0, heading, 2, false)
+    local back = Shared.offset(platform, heading, 0.0, -0.4, 0.0)
+    SetEntityCoords(ped, back.x, back.y, back.z - 0.95, false, false, false, false)
     SetEntityCollision(ped, true, true)
+    FreezeEntityPosition(ped, false)
+    rope.slackLength = #(feetPos(ped) - anchor) + 2.0
+    DoScreenFadeIn(500)
+    lib.progressBar({ duration = 3000, label = _L('bungee_unhook'), canCancel = false,
+        disable = { move = true, car = true, combat = true },
+        anim = { dict = 'amb@medic@standing@kneel@base', clip = 'base' } })
+    rope.active = false
+    Wait(0)
+    DeleteRope(rope.handle)
+    RopeUnloadTextures()
     SetPedCanRagdoll(ped, true)
     SetEntityInvincible(ped, false)
     Utils.emit('bungee:end')

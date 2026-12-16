@@ -57,17 +57,19 @@ end
 ---------------------------------------------------------------------
 -- Tauchgang
 ---------------------------------------------------------------------
-local function startDive(idx)
+local function beginDive(o2)
     if diving then return end
-    local ok, o2 = Utils.call('diving:start', idx)
-    if not ok then return o2 and Utils.notify(o2, 'error') end
     diving, oxygen = true, o2
     savedOutfit = CBridge.saveOutfit()
     CBridge.lockOutfit(true)
+    CBridge.disarm()
+    -- Anziehen mit Animation, danach sitzt die Ausrüstung fest bis zum Ende an Land
+    lib.progressBar({ duration = cfg.DressTime or 4000, label = _L('diving_dressing'), canCancel = false,
+        disable = { move = true, car = true, combat = true },
+        anim = { dict = 'clothingshirt', clip = 'try_shirt_positive_d' } })
     applyGear()
     treasureTargets(true)
     Utils.notify(_L('diving_started'), 'success')
-
     CreateThread(function()
         local used, lastReport, warned = 0, GetGameTimer(), false
         while diving do
@@ -108,12 +110,24 @@ local function startDive(idx)
     end)
 end
 
+local function startDive(idx)
+    if diving then return end
+    local ok, o2 = Utils.call('diving:start', idx)
+    if not ok then return o2 and Utils.notify(o2, 'error') end
+    beginDive(o2)
+end
+
+Utils.on('client:diveBegin', function(o2) CreateThread(function() beginDive(o2) end) end)
+
 local function stopDive()
     if not diving then return end
     if IsEntityInWater(cache.ped) or IsPedSwimming(cache.ped) then return Utils.notify(_L('diving_not_on_land'), 'error') end
     local ok, err = Utils.call('diving:stop', true)
     if not ok then return err and Utils.notify(err, 'error') end
     diving = false
+    lib.progressBar({ duration = 3000, label = _L('diving_undressing'), canCancel = false,
+        disable = { move = true, car = true, combat = true },
+        anim = { dict = 'clothingshirt', clip = 'try_shirt_negative_a' } })
     CBridge.lockOutfit(false)
     removeGear()
     treasureTargets(false)
@@ -121,6 +135,7 @@ local function stopDive()
 end
 
 RegisterCommand('tauchenbeenden', stopDive, false)
+Utils.on('client:diveStopRequest', function() CreateThread(stopDive) end)
 
 ---------------------------------------------------------------------
 -- Shop

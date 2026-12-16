@@ -205,6 +205,102 @@ local function swing()
 end
 
 ---------------------------------------------------------------------
+-- Markierungen: Loch & Bälle als 3D-Marker und Blips auf der Minimap
+-- (Schleife läuft nur während einer Runde)
+---------------------------------------------------------------------
+local blips, markerLoop = {}, false
+
+local function setBlip(key, pos, sprite, color, scale, label)
+    local b = blips[key]
+    if not b or not DoesBlipExist(b) then
+        b = AddBlipForCoord(pos.x, pos.y, pos.z)
+        SetBlipSprite(b, sprite)
+        SetBlipColour(b, color)
+        SetBlipScale(b, scale)
+        SetBlipAsShortRange(b, false)
+        BeginTextCommandSetBlipName('STRING')
+        AddTextComponentSubstringPlayerName(label)
+        EndTextCommandSetBlipName(b)
+        blips[key] = b
+    else
+        SetBlipCoords(b, pos.x, pos.y, pos.z)
+    end
+end
+
+local function clearBlips()
+    for k, b in pairs(blips) do if DoesBlipExist(b) then RemoveBlip(b) end blips[k] = nil end
+end
+
+local function updateBlips()
+    if not round then return clearBlips() end
+    local h = round.holes[round.hole]
+    if h then setBlip('hole', h.hole, cfg.Markers.holeBlip, cfg.Markers.holeBlipColor, 0.9, _L('golf_blip_hole', round.hole)) end
+    if h and h.tee then setBlip('tee', h.tee, cfg.Markers.teeBlip, cfg.Markers.teeBlipColor, 0.7, _L('golf_blip_tee', round.hole)) end
+    local seen = {}
+    for _, p in ipairs(round.players) do
+        local key = 'ball' .. p.src
+        seen[key] = true
+        if p.done then
+            if blips[key] then RemoveBlip(blips[key]) blips[key] = nil end
+        else
+            local mine = p.src == cache.serverId
+            setBlip(key, p.ball, cfg.Markers.ballBlip, mine and cfg.Markers.ownBallColor or 0, mine and 0.75 or 0.55,
+                mine and _L('golf_blip_ball') or _L('golf_blip_ball_of', p.name))
+        end
+    end
+    for k, b in pairs(blips) do
+        if k:sub(1, 4) == 'ball' and not seen[k] then RemoveBlip(b) blips[k] = nil end
+    end
+end
+
+local function startMarkerLoop()
+    if markerLoop then return end
+    markerLoop = true
+    CreateThread(function()
+        local M = cfg.Markers
+        while round do
+            local h = round.holes[round.hole]
+            local ped = GetEntityCoords(cache.ped)
+            local sleep = 500
+            if h then
+                local hz = vector3(h.hole.x, h.hole.y, groundZ(h.hole))
+                local d = #(ped - hz)
+                if d < M.drawDistance then
+                    sleep = 0
+                    -- Ring um das Loch + Lichtsäule zur Orientierung aus der Ferne
+                    DrawMarker(1, hz.x, hz.y, hz.z - 0.02, 0, 0, 0, 0, 0, 0, cfg.HoleRadius * 4, cfg.HoleRadius * 4, 0.05, 250, 220, 50, 170, false, false, 2, false, nil, nil, false)
+                    DrawMarker(1, hz.x, hz.y, hz.z, 0, 0, 0, 0, 0, 0, 0.25, 0.25, d > 25.0 and 25.0 or 3.0, 250, 220, 50, d > 25.0 and 90 or 60, false, false, 2, false, nil, nil, false)
+                end
+                if h.tee and round.players[1] then
+                    local tz = vector3(h.tee.x, h.tee.y, groundZ(h.tee))
+                    if #(ped - tz) < 40.0 then
+                        sleep = 0
+                        DrawMarker(25, tz.x, tz.y, tz.z + 0.02, 0, 0, 0, 0, 0, 0, 1.6, 1.6, 1.0, 60, 160, 255, 120, false, false, 2, false, nil, nil, false)
+                    end
+                end
+            end
+            for _, p in ipairs(round.players) do
+                if not p.done then
+                    local bz = vector3(p.ball.x, p.ball.y, groundZ(p.ball))
+                    if #(ped - bz) < M.drawDistance then
+                        sleep = 0
+                        local mine = p.src == cache.serverId
+                        local r, g, b = 255, 255, 255
+                        if mine then r, g, b = 60, 220, 90 end
+                        -- Pfeil über dem Ball (hüpft leicht) + Ring am Boden
+                        local bob = math.sin(GetGameTimer() / 300.0) * 0.08
+                        DrawMarker(2, bz.x, bz.y, bz.z + 0.9 + bob, 0, 0, 0, 180.0, 0, 0, 0.3, 0.3, 0.3, r, g, b, 200, false, true, 2, false, nil, nil, false)
+                        DrawMarker(25, bz.x, bz.y, bz.z + 0.02, 0, 0, 0, 0, 0, 0, 0.6, 0.6, 1.0, r, g, b, 140, false, false, 2, false, nil, nil, false)
+                    end
+                end
+            end
+            Wait(sleep)
+        end
+        markerLoop = false
+    end)
+end
+
+---------------------------------------------------------------------
 -- Rundensteuerung
 ---------------------------------------------------------------------
 local turnPoint
@@ -212,6 +308,7 @@ Utils.on('client:golfState', function(st)
     if st == false then
         round = nil
         clearBalls()
+        clearBlips()
         Utils.boardHide()
         if turnPoint then turnPoint:remove() turnPoint = nil end
         return
@@ -220,6 +317,8 @@ Utils.on('client:golfState', function(st)
     round = st
     if prevHole and prevHole ~= st.hole and flag then Utils.deleteEntity(flag) flag = nil end
     renderState()
+    updateBlips()
+    startMarkerLoop()
     local p, idx = me()
     if st.state == 'playing' and p and st.turn == idx then
         Utils.notify(_L('golf_your_turn'), 'inform')
@@ -290,4 +389,4 @@ Placeables.registerKind('minigolf', {
     end,
 })
 
-AddEventHandler('onResourceStop', function(res) if res == RES then clearBalls() end end)
+AddEventHandler('onResourceStop', function(res) if res == RES then clearBalls() clearBlips() end end)
