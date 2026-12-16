@@ -78,47 +78,6 @@ Die fertig angepasste Version von um-multicharacter liegt als eigene ZIP bei (si
 
 Im Spiel geht das Einlösen zusätzlich mit `/charslot`.
 
-## Spielerbefehle
-
-- `/charslot` öffnet ein Eingabefenster (ox_lib) für die Tebex-ID und zeigt den aktuellen Slot-Stand
-- `/charslots` zeigt nur den Slot-Stand
-
-## Konsolenbefehle
-
-- `matris_slots_info <license-hash>` zeigt die Slots eines Spielers
-- `matris_slots_setpurchased <license-hash> <0-3>` setzt gekaufte Slots manuell (Support)
-
-## Eigenständig lauffähig
-
-matris_slots braucht nur `oxmysql` und `ox_lib`. Läuft `matris_vip` nicht, gibt es einfach keine VIP-Slots, es entsteht kein Fehler. Umgekehrt ruft matris_vip matris_slots nur auf, wenn es gestartet ist.
-
-## Für andere Ressourcen (nur serverseitig)
-
-```lua
-exports.matris_slots:GetAllowedSlots(source)          -- Zahl 2..5
-exports.matris_slots:IsSlotUnlocked(source, slot)     -- true/false
-exports.matris_slots:GetSlotInfo(sourceOrIdentifier)  -- Tabelle mit allen Werten
-exports.matris_slots:SetVipTier(identifier, 'gold', expiresAtUnix) -- von matris_vip; tier nil = kein VIP
-```
-
-`identifier` darf `license:abc`, `char2:abc` oder `abc` sein.
-
-## Anbindung an um-multicharacter
-
-> **Annahme, noch zu prüfen:** Der Kern von um-multicharacter ist verschlüsselt. Bearbeitbar sind nur `server/editable/*`, `server/list/*`, `config.lua`, `bridge/*` und das gebaute UI. Die Anbindung unten ist ein Entwurf und wird angepasst, sobald die ZIP-Datei vorliegt.
-
-1. **Slotzahl pro Spieler** in `server/editable/slots_discord.lua` (oder der Funktion, die dort die Slots pro Spieler liefert):
-   ```lua
-   return exports.matris_slots:GetAllowedSlots(source)
-   ```
-2. **Code-Eingabe am gesperrten Slot:** Das UI kann direkt den Endpunkt dieser Ressource aufrufen:
-   ```js
-   fetch('https://matris_slots/redeem', { method: 'POST', body: JSON.stringify({ code }) })
-     .then(r => r.json()) // { ok, message, info: { unlocked, max, ... } }
-   ```
-   Bis das eingebaut ist, geht es im Spiel mit `/charslot` (ox_lib-Eingabefenster).
-3. Nach erfolgreicher Einlösung muss die Charakterauswahl neu geladen werden, damit der Slot offen angezeigt wird.
-
 ## Farben
 
 Die Farben im Menü kommen aus dem MatrisV-Farbverlauf und stehen in `um-multicharacter/web/build/matris/theme.css`.
@@ -128,3 +87,4 @@ Die Farben im Menü kommen aus dem MatrisV-Farbverlauf und stehen in `um-multich
 - ESX-Char-Identifier haben das Format `char<N>:<license-hash>` (Standard bei ESX und um-multicharacter mit `Config.Prefix = 'char'`, `Config.Identifier = 'license'`).
 - Die Tebex-Transaktions-ID hat das Format `tbx-<buchstaben/ziffern>-<buchstaben/ziffern>`.
 - matris_vip meldet VIP-Änderungen und den Ablauf über `SetVipTier`.
+- Annahmen zu um-multicharacter stehen in dessen `MATRISV_AENDERUNGEN.md`.
