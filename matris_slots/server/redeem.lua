@@ -21,6 +21,28 @@ local function addFailure(base)
     end
 end
 
+-- Laedt die Charakterauswahl neu, wenn der Spieler gerade darin steht (kein Char geladen).
+local function hasLoadedCharacter(src)
+    if GetResourceState('es_extended') ~= 'started' then return true end
+    local ok, loaded = pcall(function()
+        local ESX = exports.es_extended:getSharedObject()
+        return ESX.GetPlayerFromId(src) ~= nil
+    end)
+    return not ok or loaded
+end
+
+local function refreshMultichar(src)
+    local cfg = Config.RefreshMultichar
+    if not cfg or not cfg.enabled or GetResourceState('um-multicharacter') ~= 'started' then return false end
+    if hasLoadedCharacter(src) then return false end
+    SetTimeout(cfg.delayMs or 1500, function()
+        if GetPlayerName(src) and not hasLoadedCharacter(src) then
+            TriggerClientEvent(cfg.event, src)
+        end
+    end)
+    return true
+end
+
 local function redeem(src, rawCode)
     local base = Slots.baseFromSource(src)
     if not base then return { ok = false, message = L.unknown_code } end
@@ -73,6 +95,9 @@ local function redeem(src, rawCode)
 
         failures[base] = nil
         local now = Slots.getInfo(base)
+        if refreshMultichar(src) then
+            return { ok = true, refresh = true, message = L.success_refresh:format(now.unlocked, now.max), info = now }
+        end
         return { ok = true, message = L.success:format(now.unlocked, now.max), info = now }
     end)
 

@@ -70,6 +70,41 @@ exports.matris_slots:SetVipTier(identifier, 'gold', expiresAtUnix) -- von matris
 
 ## Anbindung an um-multicharacter
 
+Die fertig angepasste Version von um-multicharacter liegt als eigene ZIP bei (siehe `MATRISV_AENDERUNGEN.md` darin). Kurz:
+
+1. `server/editable/slots_discord.lua` gibt `exports.matris_slots:GetAllowedSlots(source)` zurück, `Slots.DiscordPerm.status = true`.
+2. Im Menü erscheint oben rechts ein Feld mit den gesperrten Slots und einem Eingabefeld für die Tebex-ID. Es ruft `https://matris_slots/redeem` auf.
+3. Nach dem Einlösen lädt der Server die Charakterauswahl neu (`Config.RefreshMultichar`).
+
+Im Spiel geht das Einlösen zusätzlich mit `/charslot`.
+
+## Spielerbefehle
+
+- `/charslot` öffnet ein Eingabefenster (ox_lib) für die Tebex-ID und zeigt den aktuellen Slot-Stand
+- `/charslots` zeigt nur den Slot-Stand
+
+## Konsolenbefehle
+
+- `matris_slots_info <license-hash>` zeigt die Slots eines Spielers
+- `matris_slots_setpurchased <license-hash> <0-3>` setzt gekaufte Slots manuell (Support)
+
+## Eigenständig lauffähig
+
+matris_slots braucht nur `oxmysql` und `ox_lib`. Läuft `matris_vip` nicht, gibt es einfach keine VIP-Slots, es entsteht kein Fehler. Umgekehrt ruft matris_vip matris_slots nur auf, wenn es gestartet ist.
+
+## Für andere Ressourcen (nur serverseitig)
+
+```lua
+exports.matris_slots:GetAllowedSlots(source)          -- Zahl 2..5
+exports.matris_slots:IsSlotUnlocked(source, slot)     -- true/false
+exports.matris_slots:GetSlotInfo(sourceOrIdentifier)  -- Tabelle mit allen Werten
+exports.matris_slots:SetVipTier(identifier, 'gold', expiresAtUnix) -- von matris_vip; tier nil = kein VIP
+```
+
+`identifier` darf `license:abc`, `char2:abc` oder `abc` sein.
+
+## Anbindung an um-multicharacter
+
 > **Annahme, noch zu prüfen:** Der Kern von um-multicharacter ist verschlüsselt. Bearbeitbar sind nur `server/editable/*`, `server/list/*`, `config.lua`, `bridge/*` und das gebaute UI. Die Anbindung unten ist ein Entwurf und wird angepasst, sobald die ZIP-Datei vorliegt.
 
 1. **Slotzahl pro Spieler** in `server/editable/slots_discord.lua` (oder der Funktion, die dort die Slots pro Spieler liefert):
@@ -84,35 +119,9 @@ exports.matris_slots:SetVipTier(identifier, 'gold', expiresAtUnix) -- von matris
    Bis das eingebaut ist, geht es im Spiel mit `/charslot` (ox_lib-Eingabefenster).
 3. Nach erfolgreicher Einlösung muss die Charakterauswahl neu geladen werden, damit der Slot offen angezeigt wird.
 
-## Farben im Multicharacter-Menü
+## Farben
 
-Die Farben kommen aus `matris_vip/config.lua` (`Config.Theme`, Stufenfarben in `Config.Tiers`):
-
-| Zweck | Hex |
-|---|---|
-| Hintergrund | `#0E1117` |
-| Panels / Karten | `#161B22` |
-| Hauptfarbe (Buttons, Auswahl) | `#7C3AED` |
-| Akzent (Hover, Rahmen) | `#A78BFA` |
-| Text | `#F5F5F7` |
-| Nebentext | `#8B949E` |
-| Löschen / gesperrt | `#EF4444` |
-| Gesperrter Slot | `#3A3F47` |
-| VIP Silver / Gold / Diamond | `#C0C7D1` / `#FFC83D` / `#4FD8FF` |
-
-Das UI von um-multicharacter ist eine fertig gebaute Web-App (`web/build/assets/index-*.css`). Die Farben werden dort am Ende der CSS-Datei überschrieben. Welche Klassen oder CSS-Variablen das sind, lässt sich erst mit der Original-ZIP festlegen.
-
-## Erst mit den Original-Dateien prüfbar
-
-Diese Punkte brauchen `um-multicharacter.zip` bzw. `NX-Coinshop.zip`:
-
-1. Wie `server/editable/slots_discord.lua` die Slotzahl pro Spieler zurückgibt, und ob das verschlüsselte Script gesperrte Slots im UI als „geschlossen“ anzeigt.
-2. Eingabefeld für die Tebex-ID direkt am gesperrten Slot (Änderung im gebauten UI, Aufruf von `https://matris_slots/redeem`).
-3. Neuladen der Charakterauswahl nach dem Einlösen.
-4. Farben im UI (CSS-Klassen/Variablen).
-5. Fehlersuche und Absicherung im NX-Coinshop (die hochgeladene Version weicht vom Stand auf dem Branch ab).
-
-Bis dahin funktioniert alles Serverseitige schon: Codes anlegen, einlösen (`/charslot`), VIP-Slots, Bestandsschutz und die Sperre gesperrter Chars.
+Die Farben im Menü kommen aus dem MatrisV-Farbverlauf und stehen in `um-multicharacter/web/build/matris/theme.css`.
 
 ## Offene Annahmen
 

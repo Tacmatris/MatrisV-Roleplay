@@ -43,6 +43,15 @@ Config.Redeem = {
 -- umgangen wurde), wird er getrennt. Der Char und sein Inventar bleiben erhalten.
 Config.KickLockedCharacters = true
 
+-- Nach erfolgreichem Einloesen in der Charakterauswahl das Menue neu laden, damit der
+-- neue Slot sofort offen ist. Nur wenn der Spieler noch keinen Charakter geladen hat.
+-- ANNAHME: um-multicharacter oeffnet die Auswahl mit diesem Client-Event (wie bei /relog).
+Config.RefreshMultichar = {
+    enabled = true,
+    event   = 'um-multicharacter:client:chooseChar',
+    delayMs = 1500,
+}
+
 -- Spieler-Befehl im Spiel, um einen Tebex-Code einzuloesen (zusaetzlich zum Multicharacter-UI)
 Config.PlayerRedeemCommand = 'charslot'
 Config.PlayerStatusCommand = 'charslots' -- zeigt die eigenen Slots an
@@ -57,5 +66,6 @@ Config.Locale = {
     busy               = 'Bitte warte kurz.',
     status             = 'Spielbar: %d von %d Slots | gekauft: %d von %d',
     success            = 'Slot freigeschaltet! Du hast jetzt %d von %d Slots.',
+    success_refresh    = 'Slot freigeschaltet! Du hast jetzt %d von %d Slots. Die Auswahl wird neu geladen …',
     locked_kick        = 'Dieser Charakter liegt in einem gesperrten Slot. Schalte den Slot frei (Tebex "Char slots" oder VIP), dann ist er wieder spielbar.',
 }
