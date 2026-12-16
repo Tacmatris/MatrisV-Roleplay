@@ -83,7 +83,7 @@ Im Leerlauf laufen keine Schleifen. Pro-Frame-Logik startet erst, wenn ein Spiel
 
 - **Koordinaten, Animationen und Props** sind sorgfältig gewählt, aber nicht ingame getestet. Prüfe sie auf deinem Server und passe sie in `config.lua` an. `/fz_coords` hilft dabei. Fehlende Animations-Dictionaries werden ohne Fehler übersprungen, fehlende Modelle durch ein Ersatz-Prop ersetzt.
 - **Autokino**: Die Leinwand nutzt eine DUI-Seite (`web/cinema.html`). Video-URLs müssen per HTTPS erreichbar und direkt abspielbar sein (z. B. MP4). Der Ton läuft über die NUI des Spielers, sobald das Autoradio auf die Frequenz gestellt ist.
-- **Riesenrad**: Verwendet wird das vorhandene Riesenrad am Del Perro Pier. Es fährt im Takt (`moveTime`/`stopTime` in `Config.Carnival.FerrisWheel`). Ein- und Aussteigen ist nur möglich, wenn es hält. Drehrichtung (`rotationSign`) und Gondel-Ausrichtung (`cabinAngleOffset`) bitte ingame prüfen.
+- **Riesenrad**: Verwendet wird das vorhandene Riesenrad am Del Perro Pier. Es fährt im Takt (`moveTime`/`stopTime` in `Config.Carnival.FerrisWheel`). Einsteigen geht nur, wenn es hält. Aussteigen geht, sobald die eigene Gondel unten angekommen ist und hält (Taste E); nach der eingestellten Rundenzahl steigt man automatisch aus. Drehrichtung (`rotationSign`) und Gondel-Ausrichtung (`cabinAngleOffset`) bitte ingame prüfen.
 - **Fahrzeugschlüssel/Tank**: Unterstützte Schlüssel-Ressourcen siehe `Config.Hooks`. Für andere Systeme dort eigene Funktionen eintragen.
 - **Fallschirm-Item**: Manche Server nutzen `gadget_parachute` – in `Config.Items.parachute` anpassen.
 - Alle Texte stehen auf Deutsch in `Config.Strings` und können dort angepasst werden.

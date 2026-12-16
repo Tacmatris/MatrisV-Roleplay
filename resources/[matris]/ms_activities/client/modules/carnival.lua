@@ -170,14 +170,26 @@ local function rideWheel()
     local camCtl = cameraController(function() return cabin end, center + fwd * -45.0 + vector3(-30.0, 0.0, 5.0), center)
     lib.showTextUI(_L('carn_wheel_help'), { position = 'left-center' })
     local target = startTotal + W.cabins * (W.revolutions or 1)
+    local exitHint = false
     while riding do
         Wait(0)
         camCtl.update()
         DisableControlAction(0, 23, true) -- F (Aussteigen) gesperrt
-        -- Aussteigen nur, wenn das Rad hält und die eigene Gondel wieder unten steht
-        if wheelStopped() and wheelState.total >= target and Shared.wheelBottomCabin(wheelState.total) == idx then
-            Utils.notify(_L('carn_wheel_exit'), 'inform')
-            break
+        -- Aussteigen nur, wenn das Rad hält und die eigene Gondel unten an der Plattform steht
+        local atBottom = wheelStopped() and Shared.wheelBottomCabin(wheelState.total) == idx
+        if atBottom and wheelState.total ~= startTotal then
+            if wheelState.total >= target then
+                Utils.notify(_L('carn_wheel_exit'), 'inform')
+                break
+            end
+            if not exitHint then
+                exitHint = true
+                lib.showTextUI(_L('carn_wheel_can_exit'), { position = 'left-center' })
+            end
+            if IsControlJustPressed(0, 38) then break end -- E: freiwillig aussteigen
+        elseif exitHint then
+            exitHint = false
+            lib.showTextUI(_L('carn_wheel_help'), { position = 'left-center' })
         end
         if not DoesEntityExist(cabin) then
             cabin = cabins[idx]

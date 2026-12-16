@@ -473,7 +473,7 @@ Config.Carnival = {
         moveTime = 8,
         stopTime = 12,
         stepsPerMove = 2,
-        revolutions = 1,        -- volle Umdrehungen pro Fahrt
+        revolutions = 1,        -- max. Umdrehungen pro Fahrt (vorher aussteigen geht bei jedem Halt unten)
         seatsPerCabin = 2,
         boarding = vector3(-1661.95, -1127.01, 12.69),
         exit = vector4(-1659.5, -1130.8, 13.02, 140.0),
@@ -805,7 +805,8 @@ Config.Strings = {
     carn_title = 'Kirmes', carn_wheel = 'Riesenrad fahren (%s)', carn_coaster = 'Achterbahn fahren (%s)',
     carn_ride_help = '[C] Kamera wechseln (Standard / Fahrgast / Totale)',
     carn_wheel_moving = 'Das Riesenrad fährt gerade – einsteigen kannst du, sobald es hält.', carn_wheel_full = 'Diese Gondel ist voll – warte auf die nächste.',
-    carn_wheel_help = 'Riesenrad: [C] Kamera wechseln – Aussteigen erst, wenn deine Gondel unten hält.', carn_wheel_exit = 'Endstation – bitte aussteigen.', carn_play = '%s spielen (%s)',
+    carn_wheel_help = 'Riesenrad: [C] Kamera wechseln – Aussteigen erst, wenn deine Gondel unten hält.', carn_wheel_exit = 'Endstation – bitte aussteigen.',
+    carn_wheel_can_exit = 'Deine Gondel ist unten – [E] Aussteigen, sonst fährst du weiter.', carn_play = '%s spielen (%s)',
     carn_hammer_help = 'Triff die Skillchecks für maximale Kraft!', carn_hammer_score = 'Kraft: %d!', carn_cans_hits = '%d Treffer!',
     carn_ducks_fishing = 'Angle eine Ente …', carn_tickets_won = 'Du gewinnst %d Ticket(s)!', carn_no_tickets = 'Leider kein Gewinn.',
     carn_prizes = 'Preise eintauschen', carn_costs_tickets = '%d Tickets', carn_not_enough_tickets = 'Nicht genug Tickets.', carn_prize_got = 'Du erhältst: %s',
