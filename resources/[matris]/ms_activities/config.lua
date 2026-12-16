@@ -1,5 +1,5 @@
 --[[
-    matris_freizeit – zentrale Konfiguration
+    ms_activities – zentrale Konfiguration
     ------------------------------------------------------------
     Alle Koordinaten sind Vorschläge (vector3/vector4). Bitte ingame mit
     /fz_coords prüfen und anpassen – Map-Mods / MLOs verschieben Dinge.

@@ -1,4 +1,4 @@
-# matris_freizeit – Freizeitaktivitäten für FiveM
+# ms_activities – Freizeitaktivitäten für FiveM
 
 Modulares Freizeit-Paket mit 18 Aktivitäten. Jedes Modul lässt sich in `config.lua` einzeln ein- und ausschalten (`Config.EnableDarts = true/false` usw.).
 
@@ -14,13 +14,13 @@ Modulares Freizeit-Paket mit 18 Aktivitäten. Jedes Modul lässt sich in `config
 
 ## Installation
 
-1. Ordner nach `resources/[matris]/matris_freizeit` kopieren.
+1. Ordner nach `resources/[matris]/ms_activities` kopieren.
 2. In der `server.cfg` **nach** ox_lib, oxmysql, Framework, Inventar und Target starten:
    ```
-   ensure matris_freizeit
+   ensure ms_activities
    ```
 3. Items eintragen (Dateien in `install/`):
-   - **ox_inventory** (auch Qbox/ox_core): Inhalt von `install/ox_inventory_items.lua` in `ox_inventory/data/items.lua` einfügen. Benutzbare Items laufen über `server = { export = 'matris_freizeit.useItem' }`.
+   - **ox_inventory** (auch Qbox/ox_core): Inhalt von `install/ox_inventory_items.lua` in `ox_inventory/data/items.lua` einfügen. Benutzbare Items laufen über `server = { export = 'ms_activities.useItem' }`.
    - **QBCore**: Inhalt von `install/qb_items.lua` in `qb-core/shared/items.lua` einfügen.
    - **ESX ohne ox_inventory**: `install/esx_items.sql` importieren.
    - Bilder (`<itemname>.png`) für dein Inventar selbst hinzufügen.

@@ -85,7 +85,7 @@ function CBridge.lockInventory(state)
     LocalPlayer.state:set('freizeitInvLock', state, true)
 end
 
---- Outfit-Sperre (für Kleidungs-/Emote-Scripts: exports.matris_freizeit:IsOutfitLocked())
+--- Outfit-Sperre (für Kleidungs-/Emote-Scripts: exports.ms_activities:IsOutfitLocked())
 local outfitLocked = false
 function CBridge.lockOutfit(state)
     outfitLocked = state

@@ -2,7 +2,7 @@ fx_version 'cerulean'
 game 'gta5'
 lua54 'yes'
 
-name 'matris_freizeit'
+name 'ms_activities'
 author 'MatrisV Roleplay'
 description 'Modulares Freizeitaktivitäten-Paket (18 Aktivitäten) – ESX / QBCore / Qbox / ox_core'
 version '1.0.0'

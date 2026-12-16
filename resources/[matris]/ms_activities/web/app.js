@@ -1,5 +1,5 @@
-// matris_freizeit – NUI
-const RES = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'matris_freizeit';
+// ms_activities – NUI
+const RES = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'ms_activities';
 const $ = (id) => document.getElementById(id);
 const post = (name, data = {}) => fetch(`https://${RES}/${name}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(data),

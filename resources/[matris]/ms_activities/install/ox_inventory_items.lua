@@ -63,7 +63,7 @@
 		close = true,
 		description = 'Aufstellbare Minigolf-Bahn',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['fishingrod'] = {
 		label = 'Angelrute',
@@ -72,7 +72,7 @@
 		close = true,
 		description = 'Zum Angeln',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['fishbait_worm'] = {
 		label = 'Köder (Wurm)',
@@ -195,7 +195,7 @@
 		close = true,
 		description = 'Zum Anlegen benutzen',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['boxing_gloves'] = {
 		label = 'Boxhandschuhe',
@@ -247,7 +247,7 @@
 		stack = true,
 		close = true,
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['nachos'] = {
 		label = 'Nachos',
@@ -255,7 +255,7 @@
 		stack = true,
 		close = true,
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['drink_soda'] = {
 		label = 'Softdrink',
@@ -263,7 +263,7 @@
 		stack = true,
 		close = true,
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['climbing_harness'] = {
 		label = 'Klettergurt',
@@ -284,7 +284,7 @@
 		close = true,
 		description = 'Aufstellbar',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['camping_chair'] = {
 		label = 'Campingstuhl',
@@ -293,7 +293,7 @@
 		close = true,
 		description = 'Aufstellbar',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['firewood'] = {
 		label = 'Feuerholz',
@@ -302,7 +302,7 @@
 		close = true,
 		description = 'Als Lagerfeuer aufstellbar',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['marshmallow'] = {
 		label = 'Marshmallow',
@@ -311,7 +311,7 @@
 		close = true,
 		description = 'Am Lagerfeuer rösten',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['guitar'] = {
 		label = 'Gitarre',
@@ -320,7 +320,7 @@
 		close = true,
 		description = 'Am Lagerfeuer spielen',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['poker_table'] = {
 		label = 'Pokertisch',
@@ -329,7 +329,7 @@
 		close = true,
 		description = 'Aufstellbar',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['blackjack_table'] = {
 		label = 'Blackjack-Tisch',
@@ -338,7 +338,7 @@
 		close = true,
 		description = 'Aufstellbar',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['roulette_table'] = {
 		label = 'Roulettetisch',
@@ -347,7 +347,7 @@
 		close = true,
 		description = 'Aufstellbar',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},
 	['dice_cup'] = {
 		label = 'Würfelbecher',
@@ -356,5 +356,5 @@
 		close = true,
 		description = 'Aufstellbar',
 		consume = 0,
-		server = { export = 'matris_freizeit.useItem' },
+		server = { export = 'ms_activities.useItem' },
 	},

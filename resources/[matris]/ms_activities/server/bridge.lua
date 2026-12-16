@@ -191,7 +191,7 @@ function Bridge.registerUsable(item, cb)
     end
 end
 
--- ox_inventory: items.lua -> server = { export = 'matris_freizeit.useItem' }
+-- ox_inventory: items.lua -> server = { export = 'ms_activities.useItem' }
 exports('useItem', function(event, item, inventory, slot)
     if event ~= 'usingItem' then return end
     local cb = usable[item.name]
