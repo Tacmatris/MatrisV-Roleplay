@@ -31,6 +31,8 @@ Paket **„Char slots“** anlegen, unter *Game Server Commands*:
 | Bei Kauf | `matris_slots_addcode {transaction} {purchaseQuantity}` |
 | Bei Rückerstattung / Chargeback | `matris_slots_revoke {transaction}` |
 
+Das Paket ist **1 Slot**. Kauft jemand es im Shop 2× oder 3× (Menge im Warenkorb), schaltet die eine Transaktions-ID entsprechend 2 oder 3 Slots frei. Mehrere einzelne Käufe gehen genauso, jede ID wird dann einzeln eingelöst. Insgesamt sind höchstens 3 gekaufte Slots möglich. Empfehlung in Tebex: Kauflimit pro Kunde auf 3 setzen, damit niemand mehr bezahlt, als er nutzen kann.
+
 „Spieler muss online sein“ **aus** lassen, der Befehl braucht keinen Spieler. Der Spieler gibt danach seine Transaktions-ID (`tbx-…`, steht in der Kauf-Mail) am gesperrten Slot ein.
 
 Warum das sicher ist:
@@ -50,6 +52,10 @@ Warum das sicher ist:
 
 - `matris_slots_info <license-hash>` zeigt die Slots eines Spielers
 - `matris_slots_setpurchased <license-hash> <0-3>` setzt gekaufte Slots manuell (Support)
+
+## Eigenständig lauffähig
+
+matris_slots braucht nur `oxmysql` und `ox_lib`. Läuft `matris_vip` nicht, gibt es einfach keine VIP-Slots, es entsteht kein Fehler. Umgekehrt ruft matris_vip matris_slots nur auf, wenn es gestartet ist.
 
 ## Für andere Ressourcen (nur serverseitig)
 
