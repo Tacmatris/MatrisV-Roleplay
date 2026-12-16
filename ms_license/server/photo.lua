@@ -4,7 +4,7 @@
 Photo = {}
 
 local busy = {}
-local MAX_SIZE = 150000 -- Zeichen Base64 (~110 KB), reicht für 128x128 WebP/PNG locker
+local MAX_SIZE = 600000 -- Zeichen Base64 (~450 KB), 360x480 WebP ist meist 30–80 KB
 
 function Photo.Enabled()
     return Config.Photo.Enabled
@@ -28,12 +28,41 @@ end
 
 --- Macht beim Spieler `src` ein Passfoto und speichert es unter `id`.
 --- Blockiert kurz (max. ~10 s) – nur aus Threads/Event-Handlern aufrufen.
+local uploads = {} -- [src] = { token, promise }
+
+-- Bild kommt per Latent-Event (große Datenmenge, blockiert das Netzwerk nicht)
+RegisterNetEvent('ms_license:photo:upload', function(token, img)
+    local src = source
+    local up = uploads[src]
+    if not up or up.token ~= token then return end
+    uploads[src] = nil
+    up.promise:resolve(valid(img) and img or nil)
+end)
+
 function Photo.TakeImage(src)
     if not Photo.Enabled() or busy[src] then return nil end
     busy[src] = true
-    local ok, img = pcall(lib.callback.await, 'ms_license:takePhoto', src)
+
+    local token = math.random(100000, 999999999)
+    local p = promise.new()
+    uploads[src] = { token = token, promise = p }
+
+    local ok, started = pcall(lib.callback.await, 'ms_license:takePhoto', src, token)
+    if not ok or not started then
+        if uploads[src] and uploads[src].promise == p then uploads[src] = nil end
+        busy[src] = nil
+        return nil
+    end
+
+    SetTimeout(20000, function()
+        if uploads[src] and uploads[src].promise == p then
+            uploads[src] = nil
+            p:resolve(nil)
+        end
+    end)
+    local img = Citizen.Await(p)
     busy[src] = nil
-    return (ok and valid(img)) and img or nil
+    return img
 end
 
 function Photo.Store(id, img)
@@ -54,4 +83,4 @@ function Photo.CaptureAsync(src, id)
     CreateThread(function() Photo.Capture(src, id) end)
 end
 
-AddEventHandler('playerDropped', function() busy[source] = nil end)
+AddEventHandler('playerDropped', function() busy[source] = nil; uploads[source] = nil end)

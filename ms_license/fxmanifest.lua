@@ -11,6 +11,7 @@ dependencies {
     '/onesync',
     'ox_lib',
     'ox_inventory',
+    'ox_target',
 }
 
 shared_scripts {

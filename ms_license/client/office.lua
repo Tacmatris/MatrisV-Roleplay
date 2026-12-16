@@ -1,4 +1,4 @@
--- Bürgeramt: Blip, Marker und Menü
+-- Bürgeramt: ox_target (Zone oder NPC) und Menü
 local L = Config.Locale
 local O = Config.Office
 
@@ -50,48 +50,58 @@ local function openOffice()
     lib.showContext('ms_license_office')
 end
 
-local textShown = false
-local function hideText()
-    if textShown then
-        lib.hideTextUI()
-        textShown = false
+-- ox_target: Zone bzw. Sachbearbeiter-NPC (kein Blip, kein Marker)
+local T = O.Target
+local peds = {}
+
+local function targetOptions(name)
+    return {
+        {
+            name = name,
+            icon = T.icon,
+            label = T.label,
+            distance = T.distance,
+            onSelect = openOffice,
+        },
+    }
+end
+
+for i, loc in ipairs(O.Locations) do
+    local name = ('ms_license_office_%d'):format(i)
+    if loc.ped then
+        lib.points.new({
+            coords = loc.coords,
+            distance = 40.0,
+            onEnter = function()
+                if peds[i] then return end
+                local model = lib.requestModel(loc.ped.model)
+                local ped = CreatePed(4, model, loc.coords.x, loc.coords.y, loc.coords.z - 1.0, loc.ped.heading or 0.0, false, true)
+                SetModelAsNoLongerNeeded(model)
+                FreezeEntityPosition(ped, true)
+                SetEntityInvincible(ped, true)
+                SetBlockingOfNonTemporaryEvents(ped, true)
+                TaskStartScenarioInPlace(ped, 'WORLD_HUMAN_CLIPBOARD', 0, true)
+                exports.ox_target:addLocalEntity(ped, targetOptions(name))
+                peds[i] = ped
+            end,
+            onExit = function()
+                if not peds[i] then return end
+                exports.ox_target:removeLocalEntity(peds[i], name)
+                DeletePed(peds[i])
+                peds[i] = nil
+            end,
+        })
+    else
+        exports.ox_target:addSphereZone({
+            coords = loc.coords,
+            radius = T.radius,
+            debug = false,
+            options = targetOptions(name),
+        })
     end
 end
 
-for _, loc in ipairs(O.Locations) do
-    if O.Blip.enabled then
-        local blip = AddBlipForCoord(loc.coords.x, loc.coords.y, loc.coords.z)
-        SetBlipSprite(blip, O.Blip.sprite)
-        SetBlipColour(blip, O.Blip.color)
-        SetBlipScale(blip, O.Blip.scale)
-        SetBlipAsShortRange(blip, true)
-        BeginTextCommandSetBlipName('STRING')
-        AddTextComponentSubstringPlayerName(O.Blip.label)
-        EndTextCommandSetBlipName(blip)
-    end
-
-    lib.points.new({
-        coords = loc.coords,
-        distance = 15.0,
-        onExit = hideText,
-        nearby = function(self)
-            local m, c = O.Marker, loc.coords
-            DrawMarker(m.type, c.x, c.y, c.z, 0.0, 0.0, 0.0, 0.0, 180.0, 0.0,
-                m.size.x, m.size.y, m.size.z, m.color[1], m.color[2], m.color[3], m.color[4],
-                true, true, 2, false, nil, nil, false)
-
-            if self.currentDistance <= O.InteractDistance then
-                if not textShown then
-                    lib.showTextUI(L.office_open)
-                    textShown = true
-                end
-                if IsControlJustReleased(0, O.Key) then
-                    hideText()
-                    openOffice()
-                end
-            else
-                hideText()
-            end
-        end,
-    })
-end
+AddEventHandler('onResourceStop', function(res)
+    if res ~= GetCurrentResourceName() then return end
+    for _, ped in pairs(peds) do DeletePed(ped) end
+end)

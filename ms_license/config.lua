@@ -54,6 +54,14 @@ Config.Photo = {
     -- Für das Foto kurz abgenommen und danach wieder angezogen:
     RemoveProps      = { 0, 1, 2 }, -- 0 = Hut/Helm, 1 = Brille, 2 = Ohr-Accessoires
     RemoveComponents = { 1 },       -- 1 = Maske
+
+    -- 'auto'       = scharfes Kamerafoto über screenshot-basic, falls gestartet, sonst Headshot
+    -- 'screenshot' = immer Kamerafoto (screenshot-basic nötig)
+    -- 'headshot'   = GTA-Headshot (transparent, aber nur 128 px – wird hochskaliert/geschärft)
+    Method = 'auto',
+    Width = 360, Height = 480,   -- Größe des gespeicherten Passbilds (Pixel)
+    CamDistance = 1.05,          -- Abstand der Kamera zum Kopf (Meter)
+    CamFov = 30.0,               -- Brennweite (kleiner = näher)
 }
 
 -- Führerschein <-> esx_dmvschool / esx_license
@@ -94,13 +102,11 @@ Config.Office = {
     Locations = {
         -- Rathaus Rockford Hills (Eingang)
         { coords = vec3(-544.85, -204.13, 38.22) },
-        -- weitere Standorte einfach hinzufügen:
-        -- { coords = vec3(x, y, z) },
+        -- weitere Standorte, optional mit Sachbearbeiter-NPC (heading = Blickrichtung):
+        -- { coords = vec3(x, y, z), ped = { model = 'a_f_y_business_02', heading = 180.0 } },
     },
-    Blip   = { enabled = true, sprite = 498, color = 0, scale = 0.8, label = 'Bürgeramt' },
-    Marker = { type = 2, size = vec3(0.3, 0.3, 0.3), color = { 255, 255, 255, 160 } },
-    InteractDistance = 1.5,
-    Key = 38, -- E
+    -- ox_target: Zone um coords (radius) bzw. NPC, falls ped gesetzt ist
+    Target = { radius = 1.2, distance = 2.0, icon = 'fa-solid fa-id-card', label = 'Bürgeramt' },
 
     -- 'cash' = Bargeld, 'bank' = Bankkonto
     Account = 'cash',
@@ -137,7 +143,6 @@ Config.Locale = {
     dl_revoked   = 'Dein Führerschein wurde eingezogen.',
     view_button  = 'Selbst ansehen',
     -- Bürgeramt
-    office_open     = '[E] Bürgeramt',
     office_photo    = 'Passfoto erneuern',
     office_photo_d  = 'Neues Foto für alle deine eigenen Karten – $%d',
     office_apply    = '%s beantragen',

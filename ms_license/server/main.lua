@@ -188,10 +188,11 @@ RegisterNetEvent('ms_license:server:use', function(slotId, target)
     end
 
     if target then
-        TriggerClientEvent('ms_license:client:show', target, cfg.type, data, cfg.label, true)
+        -- Latent: das Foto kann einige KB groß sein
+        TriggerLatentClientEvent('ms_license:client:show', target, 500000, cfg.type, data, cfg.label, true)
         notify(src, 'success', Config.Locale.shown:format('der Person', cfg.label))
     else
-        TriggerClientEvent('ms_license:client:show', src, cfg.type, data, cfg.label, false)
+        TriggerLatentClientEvent('ms_license:client:show', src, 500000, cfg.type, data, cfg.label, false)
     end
 end)
 

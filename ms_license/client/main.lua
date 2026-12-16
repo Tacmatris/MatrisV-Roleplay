@@ -134,39 +134,106 @@ local function restoreFace(ped, saved)
     end
 end
 
-lib.callback.register('ms_license:takePhoto', function()
-    if not Config.Photo.Enabled then return false end
-    local ped = cache.ped
-    local saved = stripFace(ped)
-    Wait(250) -- Kleidung muss erst gestreamt werden
+-- NUI verarbeitet ein Bild (zuschneiden / schärfen) und gibt eine Data-URL zurück
+local function nuiProcess(msg)
+    local p = promise.new()
+    pendingPhoto = p
+    SendNUIMessage(msg)
+    SetTimeout(6000, function()
+        if pendingPhoto == p then
+            pendingPhoto = nil
+            p:resolve(false)
+        end
+    end)
+    return Citizen.Await(p)
+end
 
+local function useScreenshot()
+    local m = Config.Photo.Method
+    return m == 'screenshot' or (m == 'auto' and GetResourceState('screenshot-basic') == 'started')
+end
+
+-- Scharfes Foto: Kamera vor dem Gesicht + screenshot-basic, Hintergrund unscharf
+local function screenshotPhoto(ped)
+    local P = Config.Photo
+    local head = GetPedBoneCoords(ped, 31086, 0.0, 0.0, 0.0) -- SKEL_Head
+    local fwd = GetEntityForwardVector(ped)
+    local pos = head + fwd * P.CamDistance + vector3(0.0, 0.0, 0.03)
+
+    local cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', pos.x, pos.y, pos.z, 0.0, 0.0, 0.0, P.CamFov, false, 0)
+    PointCamAtCoord(cam, head.x, head.y, head.z - 0.04)
+    SetCamUseShallowDofMode(cam, true)
+    SetCamNearDof(cam, P.CamDistance - 0.25)
+    SetCamFarDof(cam, P.CamDistance + 0.35)
+    SetCamDofStrength(cam, 1.0)
+    SetCamActive(cam, true)
+    RenderScriptCams(true, false, 0, true, true)
+
+    local wasFrozen = IsEntityPositionFrozen(ped)
+    FreezeEntityPosition(ped, true)
+
+    local running = true
+    CreateThread(function()
+        while running do
+            SetUseHiDof()
+            HideHudAndRadarThisFrame()
+            Wait(0)
+        end
+    end)
+
+    Wait(450) -- Kamera + Kleidung fertig rendern lassen
+
+    local p = promise.new()
+    exports['screenshot-basic']:requestScreenshot({ encoding = 'jpg', quality = 0.95 }, function(data) p:resolve(data) end)
+    SetTimeout(5000, function() p:resolve(false) end)
+    local shot = Citizen.Await(p)
+    PlaySoundFrontend(-1, 'Camera_Shoot', 'Phone_Soundset_Franklin', true)
+
+    running = false
+    RenderScriptCams(false, false, 0, true, true)
+    DestroyCam(cam, false)
+    if not wasFrozen then FreezeEntityPosition(ped, false) end
+
+    if type(shot) ~= 'string' then return false end
+    return nuiProcess({ action = 'cropPhoto', image = shot, width = P.Width, height = P.Height })
+end
+
+-- Ausweichlösung ohne screenshot-basic: GTA-Headshot, hochskaliert und nachgeschärft
+local function headshotPhoto(ped)
     local handle = RegisterPedheadshotTransparent(ped)
     local timeout = GetGameTimer() + 4000
     while not (IsPedheadshotReady(handle) and IsPedheadshotValid(handle)) and GetGameTimer() < timeout do
         Wait(50)
     end
-
     local ready = IsPedheadshotReady(handle) and IsPedheadshotValid(handle)
     local txd = ready and GetPedheadshotTxdString(handle)
-    if txd then PlaySoundFrontend(-1, 'Camera_Shoot', 'Phone_Soundset_Franklin', true) end
-    restoreFace(ped, saved)
-
     local image = false
     if txd then
-        local p = promise.new()
-        pendingPhoto = p
-        SendNUIMessage({ action = 'capture', txd = txd })
-        SetTimeout(4000, function()
-            if pendingPhoto == p then
-                pendingPhoto = nil
-                p:resolve(false)
-            end
-        end)
-        image = Citizen.Await(p)
+        PlaySoundFrontend(-1, 'Camera_Shoot', 'Phone_Soundset_Franklin', true)
+        image = nuiProcess({ action = 'capture', txd = txd })
     end
-
     UnregisterPedheadshot(handle)
     return image
+end
+
+-- Server fordert ein Foto an; das (große) Bild geht per Latent-Event zurück
+lib.callback.register('ms_license:takePhoto', function(token)
+    if not Config.Photo.Enabled then return false end
+    local ped = cache.ped
+    local saved = stripFace(ped)
+    Wait(250) -- Kleidung muss erst gestreamt werden
+
+    local ok, image = pcall(function()
+        if useScreenshot() then
+            return screenshotPhoto(ped) or headshotPhoto(ped)
+        end
+        return headshotPhoto(ped)
+    end)
+    restoreFace(ped, saved)
+
+    if not ok or type(image) ~= 'string' then return false end
+    TriggerLatentServerEvent('ms_license:photo:upload', 200000, token, image)
+    return true
 end)
 
 AddEventHandler('onResourceStop', function(res)

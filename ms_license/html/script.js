@@ -101,35 +101,99 @@ function setPhoto(src) {
   const img = document.createElement('img');
   img.src = src;
   img.alt = '';
-  img.style.cssText = 'width:100%;height:100%;object-fit:cover;object-position:50% 20%;display:block';
+  img.style.cssText = 'width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block;image-rendering:auto';
   box.replaceChildren(img);
 }
 
-// Headshot (nui-img) in ein speicherbares Bild umwandeln
-function capturePhoto(txd) {
-  const done = (image) => fetch(`https://${GetParentResourceName()}/photoCaptured`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json; charset=UTF-8' },
-    body: JSON.stringify({ image }),
-  }).catch(() => {});
+const sendPhoto = (image) => fetch(`https://${GetParentResourceName()}/photoCaptured`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+  body: JSON.stringify({ image }),
+}).catch(() => {});
 
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  img.onload = () => {
-    try {
-      const c = document.createElement('canvas');
-      c.width = img.naturalWidth || 128;
-      c.height = img.naturalHeight || 128;
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      let data = c.toDataURL('image/webp', 0.9);
-      if (!data.startsWith('data:image/webp')) data = c.toDataURL('image/png');
-      done(data);
-    } catch (e) {
-      done(false);
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+// Leichtes Nachschärfen (Unsharp Mask, 3x3) für knackigere Konturen
+function sharpen(ctx, w, h, amount) {
+  const src = ctx.getImageData(0, 0, w, h);
+  const out = ctx.createImageData(w, h);
+  const s = src.data, o = out.data;
+  const k = [0, -amount, 0, -amount, 1 + 4 * amount, -amount, 0, -amount, 0];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        let v = 0, n = 0;
+        for (let ky = -1; ky <= 1; ky++) {
+          const yy = Math.min(h - 1, Math.max(0, y + ky));
+          for (let kx = -1; kx <= 1; kx++) {
+            const xx = Math.min(w - 1, Math.max(0, x + kx));
+            v += s[(yy * w + xx) * 4 + c] * k[n++];
+          }
+        }
+        o[i + c] = v < 0 ? 0 : v > 255 ? 255 : v;
+      }
+      o[i + 3] = s[i + 3];
     }
-  };
-  img.onerror = () => done(false);
-  img.src = `https://nui-img/${txd}/${txd}?t=${Date.now()}`;
+  }
+  ctx.putImageData(out, 0, 0);
+}
+
+function encode(canvas) {
+  let data = canvas.toDataURL('image/webp', 0.92);
+  if (!data.startsWith('data:image/webp')) data = canvas.toDataURL('image/jpeg', 0.92);
+  return data;
+}
+
+// screenshot-basic: Vollbild -> Passbild im Hochformat (Kopf im oberen Drittel)
+async function cropPhoto(image, width, height) {
+  try {
+    const img = await loadImage(image);
+    const W = img.naturalWidth, H = img.naturalHeight;
+    const ratio = width / height;
+    const cropH = Math.round(H * 0.86);
+    const cropW = Math.round(cropH * ratio);
+    const sx = Math.round((W - cropW) / 2);
+    const sy = Math.max(0, Math.min(H - cropH, Math.round(H / 2 - cropH * 0.42)));
+    const c = document.createElement('canvas');
+    c.width = width; c.height = height;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, width, height);
+    sharpen(ctx, width, height, 0.25);
+    sendPhoto(encode(c));
+  } catch (e) {
+    sendPhoto(false);
+  }
+}
+
+// Ausweichlösung: GTA-Headshot (128 px) hochskalieren + schärfen, Hintergrund transparent
+async function capturePhoto(txd) {
+  try {
+    const img = await loadImage(`https://nui-img/${txd}/${txd}?t=${Date.now()}`);
+    const size = 384;
+    const c = document.createElement('canvas');
+    c.width = size; c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, size, size);
+    sharpen(ctx, size, size, 0.45);
+    let data = c.toDataURL('image/webp', 0.92);
+    if (!data.startsWith('data:image/webp')) data = c.toDataURL('image/png');
+    sendPhoto(data);
+  } catch (e) {
+    sendPhoto(false);
+  }
 }
 
 function hide() {
@@ -158,6 +222,7 @@ window.addEventListener('message', (e) => {
   else if (d.action === 'show') show(d);
   else if (d.action === 'hide') hide();
   else if (d.action === 'capture') capturePhoto(d.txd);
+  else if (d.action === 'cropPhoto') cropPhoto(d.image, d.width || 360, d.height || 480);
 });
 
 // Templates vorladen, damit die erste Anzeige sofort erscheint

@@ -29,7 +29,8 @@ nur die Karte selbst, links am Bildschirmrand wie bei `jsfour-idcard`
 
 ## Installation
 
-Benötigt: **ox_lib** (≥ 3.0), **ox_inventory** (≥ 2.20) und **OneSync**.
+Benötigt: **ox_lib** (≥ 3.0), **ox_inventory** (≥ 2.20), **ox_target** und **OneSync**.
+Empfohlen: **screenshot-basic** für scharfe Passfotos.
 Die Item-Bilder werden direkt aus `ms_license` geladen – nichts nach ox_inventory kopieren.
 
 1. Ordner `ms_license` in deinen `resources`-Ordner legen.
@@ -42,9 +43,12 @@ Die Item-Bilder werden direkt aus `ms_license` geladen – nichts nach ox_invent
 Unterstützt **ESX** (esx_identity), **QBCore** und **Qbox**; ohne Framework wird
 der FiveM-Name verwendet.
 
-## Bürgeramt (Punkt auf der Map)
+## Bürgeramt (ox_target)
 
-Blip „Bürgeramt“ am Rathaus (Rockford Hills). Am Marker **[E]** drücken:
+Kein Blip und kein Marker: Am Rathaus (Rockford Hills) ist eine **ox_target-Zone**.
+Mit dem Target-Auge anvisieren → **„Bürgeramt“**. Optional kann pro Standort ein
+Sachbearbeiter-NPC gesetzt werden (`ped = { model = ..., heading = ... }`), dann
+visiert man den NPC an.
 
 - **Personalausweis / Führerschein beantragen** (Gebühr, `Config.Office.Licenses`).
   Beim Beantragen wird direkt das Passfoto gemacht.
@@ -52,7 +56,7 @@ Blip „Bürgeramt“ am Rathaus (Rockford Hills). Am Marker **[E]** drücken:
 - **Passfoto erneuern**: neues Foto für alle eigenen Karten im Inventar.
 - Waffenscheine werden angezeigt, sind aber gesperrt („Nur über das DOJ“).
 - VIP-Ausweis ist dort standardmäßig aus (`vip = false`), Preis eintragen zum Aktivieren.
-- Standorte, Blip, Marker, Preise und Konto (`cash`/`bank`): `Config.Office`.
+- Standorte, NPC, Target-Reichweite, Preise und Konto (`cash`/`bank`): `Config.Office`.
 
 ## DOJ – Waffenscheine
 
@@ -96,6 +100,12 @@ Nationalität kommen dazu, sobald der Spieler seine Nationalität gewählt hat.
 ## Passfoto
 
 Jede Karte bekommt beim Ausstellen ein Foto vom Inhaber:
+
+- **Scharfes Kamerafoto** (wenn `screenshot-basic` läuft): Eine Kamera fährt kurz vor das
+  Gesicht (Hintergrund unscharf), das Bild wird als 360×480-Passbild gespeichert.
+  Der Spieler sieht dafür ca. eine halbe Sekunde die Kamera-Ansicht.
+- Ohne screenshot-basic: GTA-Headshot (transparent, aber nur 128 px), wird hochskaliert
+  und nachgeschärft. Einstellbar über `Config.Photo.Method`.
 
 - Für das Foto werden **Maske, Brille, Hut/Helm und Ohr-Accessoires** kurz abgenommen
   und danach sofort wieder angezogen (`Config.Photo`).
