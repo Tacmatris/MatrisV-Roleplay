@@ -153,7 +153,12 @@ RegisterNetEvent('propthrow:server:claim', function(reqId, payload)
     local p = P(src)
     if p.holding then return reply(src, reqId, false, 'busy') end
 
-    local def = type(payload.model) == 'string' and Config.PropsByName[payload.model] or nil
+    -- Konfiguriertes Prop ODER (Config.AnyProp) beliebiges Objekt; Maße werden in ResolveDef begrenzt
+    local hash = tonumber(payload.hash)
+    if not hash and type(payload.model) == 'string' and Config.PropsByName[payload.model] then
+        hash = Config.PropsByName[payload.model].hash
+    end
+    local def = hash and Config.ResolveDef(hash, payload.dims) or nil
     if not def then return reply(src, reqId, false, 'invalid') end
 
     local ped = pedOf(src)
@@ -170,7 +175,7 @@ RegisterNetEvent('propthrow:server:claim', function(reqId, payload)
         if #(GetEntityCoords(ent) - pcoords) > maxDist then return reply(src, reqId, false, 'far') end
 
         netClaims[netId] = src
-        p.holding = { kind = 'net', netId = netId, model = def.model }
+        p.holding = { kind = 'net', netId = netId, model = def.model, hash = def.hash, def = def }
 
     elseif payload.kind == 'world' then
         if not (isNum(payload.x) and isNum(payload.y) and isNum(payload.z)) then return reply(src, reqId, false, 'invalid') end
@@ -185,7 +190,7 @@ RegisterNetEvent('propthrow:server:claim', function(reqId, payload)
         end
 
         local id = hideWorld(def.hash, pos.x, pos.y, pos.z, src)
-        p.holding = { kind = 'world', netId = nil, model = def.model, worldId = id }
+        p.holding = { kind = 'world', netId = nil, model = def.model, hash = def.hash, def = def, worldId = id }
     else
         return reply(src, reqId, false, 'invalid')
     end
@@ -204,8 +209,7 @@ RegisterNetEvent('propthrow:server:attached', function(netId)
 
     local ent = NetworkGetEntityFromNetworkId(netId)
     if not ent or ent == 0 or not DoesEntityExist(ent) then return end
-    local def = Config.PropsByName[p.holding.model]
-    if not def or (GetEntityModel(ent) & 0xFFFFFFFF) ~= def.hash then return end
+    if (GetEntityModel(ent) & 0xFFFFFFFF) ~= p.holding.hash then return end
 
     p.holding.netId = netId
     netClaims[netId] = src
@@ -249,6 +253,7 @@ RegisterNetEvent('propthrow:server:throw', function(netId, power)
     p.flight = {
         netId = netId,
         model = h.model,
+        def   = h.def,
         t     = GetGameTimer(),
         hit   = false,
         power = clamp(tonumber(power) or 1.0, Config.Throw.minPower, Config.Throw.maxPower),
@@ -288,7 +293,7 @@ RegisterNetEvent('propthrow:server:hit', function(payload)
 
     local f = activeFlight(src)
     if not f or f.hit then return end
-    local def = Config.PropsByName[f.model]
+    local def = f.def
     if not def then return end
 
     local speed = tonumber(payload.speed)
@@ -346,7 +351,7 @@ RegisterNetEvent('propthrow:server:glassBreak', function(netId, x, y, z)
 
     local f = activeFlight(src)
     if not f or f.netId ~= tonumber(netId) then return end
-    local def = Config.PropsByName[f.model]
+    local def = f.def
     if not def or not def.breakable then return end
 
     local ped = pedOf(src)

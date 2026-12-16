@@ -4,8 +4,8 @@ lua54 'yes'
 
 name 'prop_throw'
 author 'prop_throw'
-description 'Props realistisch aufheben, tragen, anvisieren und mit objektspezifischer Physik werfen (Standalone, optional ox_target)'
-version '1.0.0'
+description 'Beliebige Props realistisch aufheben, tragen, anvisieren und mit objektspezifischer Physik werfen (Standalone, optional ox_target)'
+version '1.1.0'
 
 -- Benötigt OneSync (Server-Validierung nutzt NetworkGetEntityFromNetworkId / GetEntityCoords).
 -- ox_target ist OPTIONAL: Config.InteractionMode = 'auto' erkennt es selbstständig.

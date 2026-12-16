@@ -134,6 +134,22 @@ Config.Physics = {
     gravity = 9.81,                   -- für Flugbahn-Vorschau & Ziel-Hilfe
 }
 
+-- Absicherung gegen Props, die in der Luft hängen bleiben.
+-- Viele GTA-Modelle haben keine (oder eine eingeschlafene) Physik und bleiben nach dem Loslassen
+-- einfach stehen. Das Script erkennt das (Prop bewegt sich nicht UND hat nichts unter sich) und
+-- übernimmt dann selbst: Flugbahn wird per Script simuliert und das Prop sauber auf die nächste
+-- Oberfläche darunter gesetzt.
+Config.Settle = {
+    stillSpeed     = 0.08,            -- darunter gilt das Prop als „bewegungslos“ (m/s)
+    stillMs        = 150,             -- so lange bewegungslos + ohne Untergrund = hängt in der Luft
+    supportMargin  = 0.10,            -- Toleranz (m) unter der Unterkante, in der Untergrund gesucht wird
+    watchMs        = 6000,            -- so lange wird ein losgelassenes Prop nach Wurf/Ablegen überwacht
+    maxSimMs       = 8000,            -- maximale Dauer der Script-Flugbahn, danach direkt auf den Boden
+    wallBounce     = 0.30,            -- Rückprall an Wänden während der Script-Flugbahn (0..1)
+    maxBounces     = 4,
+    groundSearch   = 150.0,           -- wie weit nach unten nach Boden gesucht wird (m)
+}
+
 -- Wind (greift nur bei Props mit windFactor > 0)
 Config.Wind = {
     enabled      = true,
@@ -253,6 +269,40 @@ Config.Categories = {
     medium = {
         capsuleRadius = 0.08,
         minHitSpeed   = 5.0,
+    },
+    -- Alle Props, die NICHT in Config.Props stehen (siehe Config.AnyProp)
+    generic = {
+        capsuleRadius = 0.10,
+        minHitSpeed   = 6.0,
+    },
+}
+
+-- ============================================================================
+-- 9b) BELIEBIGE PROPS
+--     Ist das aktiv, kann JEDES Objekt der Welt aufgehoben und geworfen werden – nicht nur die
+--     Props aus Config.Props. Masse, Wurfweite, Schaden und Hand-Position werden automatisch aus
+--     der Größe des Modells (Bounding-Box) berechnet. Einträge in Config.Props haben immer Vorrang.
+-- ============================================================================
+Config.AnyProp = {
+    enabled     = true,
+    label       = 'Objekt',           -- Anzeigename für nicht konfigurierte Props
+    minSize     = 0.03,               -- Kantenlängen werden auf diesen Bereich begrenzt (m)
+    maxSize     = 2.2,                -- größte Kantenlänge – größere Objekte (Laternen, Container, ...) sind ausgeschlossen
+    ignoreDoors = true,               -- im Door-System registrierte Türen nie aufheben
+    density     = 220.0,              -- kg/m³ – Masse = Volumen der Bounding-Box * density
+    minMass     = 0.05,
+    maxMass     = 30.0,
+    speedBase   = 24.0,               -- Wurftempo = speedBase - Masse * speedPerKg (begrenzt auf min/maxSpeed)
+    speedPerKg  = 0.6,
+    minSpeed    = 6.0,
+    maxSpeed    = 26.0,
+    damagePerKg = 3.0,                -- max. Schaden = Masse * damagePerKg (begrenzt auf maxDamage)
+    maxDamage   = 30,
+    -- Modelle, die NIE aufgehoben werden dürfen (Modellnamen)
+    blacklist   = {
+        'prop_atm_01', 'prop_atm_02', 'prop_atm_03', 'prop_fleeca_atm',
+        'prop_gas_pump_1a', 'prop_gas_pump_1b', 'prop_gas_pump_1c', 'prop_gas_pump_1d',
+        'prop_gas_pump_old2', 'prop_gas_pump_old3', 'prop_vintage_pump',
     },
 }
 
@@ -579,9 +629,61 @@ do
     end
 end
 
+Config.BlacklistHashes = {}   -- [uint32-Hash] = true
+for _, name in ipairs(Config.AnyProp.blacklist or {}) do
+    Config.BlacklistHashes[GetHashKey(name) & 0xFFFFFFFF] = true
+end
+
 -- ============================================================================
 -- 12) GETEILTE BERECHNUNGEN (Client + Server nutzen exakt dieselbe Formel)
 -- ============================================================================
+
+local function cclamp(v, lo, hi)
+    if v ~= v then return lo end
+    if v < lo then return lo elseif v > hi then return hi end
+    return v
+end
+
+--- Baut die Wurf-Werte für ein Prop, das nicht in Config.Props steht, aus seiner Größe (m).
+--- Client und Server rufen das mit denselben (vom Server begrenzten) Maßen auf -> identischer Schaden.
+function Config.BuildGenericDef(hash, dx, dy, dz)
+    local a = Config.AnyProp
+    dx = cclamp(tonumber(dx) or a.minSize, a.minSize, a.maxSize)
+    dy = cclamp(tonumber(dy) or a.minSize, a.minSize, a.maxSize)
+    dz = cclamp(tonumber(dz) or a.minSize, a.minSize, a.maxSize)
+    local size = math.max(dx, dy, dz)
+    local mass = cclamp(dx * dy * dz * a.density, a.minMass, a.maxMass)
+    local speed = cclamp(a.speedBase - mass * a.speedPerKg, a.minSpeed, a.maxSpeed)
+    local spin = cclamp(1.0 / size, 0.4, 3.0)
+    local dmgMax = math.floor(cclamp(mass * a.damagePerKg, 0, a.maxDamage))
+    local def = {
+        model = ('0x%08X'):format(hash), label = a.label, category = 'generic', generic = true,
+        hash = hash, dims = { dx, dy, dz },
+        mass = mass, throwSpeed = speed, upwardLift = 0.16, airDrag = 0.04, windFactor = 0.0,
+        angularVelocity = vector3(5.0 * spin, 2.0 * spin, 1.0 * spin),
+        damage = { min = math.floor(dmgMax * 0.6), max = dmgMax }, breakable = false, bounce = 0.20,
+        capsuleRadius = cclamp(size * 0.25, 0.05, 0.35),
+        pos = vector3(0.10, 0.02, -0.02), rot = vector3(0.0, 0.0, 0.0),
+    }
+    return setmetatable(def, { __index = Config.Categories.generic })
+end
+
+--- Liefert die Prop-Definition für einen Modell-Hash: zuerst Config.Props, sonst (falls erlaubt)
+--- automatisch erzeugte Werte. nil = darf nicht aufgehoben werden.
+--- dims = { dx, dy, dz } (nur für nicht konfigurierte Props nötig)
+function Config.ResolveDef(hash, dims)
+    if type(hash) ~= 'number' then return nil end
+    hash = math.floor(hash) & 0xFFFFFFFF
+    local def = Config.PropsByHash[hash]
+    if def then return def end
+    if not Config.AnyProp.enabled or Config.BlacklistHashes[hash] then return nil end
+    if type(dims) ~= 'table' then return nil end
+    local a = Config.AnyProp
+    local dx, dy, dz = tonumber(dims[1]), tonumber(dims[2]), tonumber(dims[3])
+    if not (dx and dy and dz) then return nil end
+    if math.max(dx, dy, dz) > a.maxSize then return nil end
+    return Config.BuildGenericDef(hash, dx, dy, dz)
+end
 
 --- Schaden für einen Treffer. speed = Aufprallgeschwindigkeit in m/s.
 --- Gibt 0 zurück, wenn das Prop keinen Schaden macht oder zu langsam war.
