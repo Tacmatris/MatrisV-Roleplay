@@ -18,7 +18,7 @@ Config.Display = {
     side  = 'left',  -- 'left' oder 'right'
     x     = '2%',    -- Abstand zum Bildschirmrand
     y     = '22%',   -- Abstand von oben
-    width = 470,     -- Breite der Karte in Pixeln
+    width = 0,       -- Breite in Pixeln, 0 = automatisch (34 % der Bildschirmbreite, 520–780 px)
 }
 
 -- Leere Karten (z.B. per /giveitem erstellt) bekommen beim Erstellen bzw. beim

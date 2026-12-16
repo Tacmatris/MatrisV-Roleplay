@@ -8,12 +8,35 @@ const DRIVER_CLASSES = {
   C: 'LKW', CE: 'LKW + Anh.', D: 'Bus', T: 'Traktor', H: 'Helikopter', F: 'Flugzeug', S: 'Boot',
 };
 
+// Lesbarkeit im Spiel: kleine Schriften der Vorlagen anheben (Werte in Design-Pixeln,
+// die Karte wird danach auf ca. 70 % verkleinert).
+const READABLE_CSS = `
+  :host { -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+  label, .field label { font-size: 14px !important; letter-spacing: .06em !important; font-weight: 800 !important; margin-bottom: 4px !important; }
+  .field strong, .field strong.small { font-size: 25px !important; font-weight: 800 !important; letter-spacing: .02em !important;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .cap, .photo-caption, .photocap { font-size: 13px !important; letter-spacing: .08em !important; }
+  .photo-id, .holder { font-size: 12px !important; letter-spacing: .08em !important; }
+  .sub, .header-copy p, .headcopy p, .brand { font-size: 15px !important; letter-spacing: .1em !important; }
+  .number, .header-right, .headright { font-size: 14px !important; letter-spacing: .06em !important; }
+  .classTitle, .classesTitle { font-size: 13px !important; letter-spacing: .06em !important; }
+  .class { font-size: 22px !important; line-height: 1.1 !important; padding-top: 4px !important; padding-bottom: 4px !important; }
+  .class small, .class span { font-size: 12px !important; }
+  .classrow { gap: 8px !important; }
+  .classrow .class { font-size: 19px !important; padding: 2px 4px !important; display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+  .classrow .class small { display: inline; }
+  .class b { font-size: 22px !important; }
+  .signature { font-size: 30px !important; }
+  .siglabel, .signature-label { font-size: 11px !important; letter-spacing: .06em !important; }
+  .footright { font-size: 12px !important; }
+`;
+
 const wrap = document.getElementById('license-wrap');
 const host = document.getElementById('license-host');
 const shadow = host.attachShadow({ mode: 'open' });
 const templates = {};
 let hideTimer = null;
-let width = 470;
+let width = 0;
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -43,17 +66,26 @@ function fill(tpl, d) {
   return tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => (k in values ? values[k] : ''));
 }
 
+// Breite der Karte auf dem Bildschirm: feste Pixel oder automatisch nach Auflösung
+function cardWidth() {
+  if (width > 0) return width;
+  return Math.round(Math.min(780, Math.max(520, window.innerWidth * 0.34)));
+}
+
 function applyLayout(type) {
   const design = DESIGN_WIDTH[type] || 900;
+  const w = cardWidth();
+  wrap.style.width = `${w}px`;
   host.style.width = `${design}px`;
-  host.style.transform = `scale(${width / design})`;
-  // Höhe des Wrappers an die skalierte Karte anpassen (Seitenverhältnis 1.586)
-  wrap.style.height = `${Math.ceil(width / 1.586) + 4}px`;
+  // zoom statt transform: Chromium rendert die Schrift in Zielgröße -> schärfer
+  host.style.zoom = String(w / design);
+  host.style.transform = '';
 }
 
 async function show(data) {
   const tpl = await getTemplate(data.type);
-  shadow.innerHTML = `<style>:host{display:block;font-family:Arial,Helvetica,sans-serif}</style>` + fill(tpl, data.meta || {});
+  shadow.innerHTML = `<style>:host{display:block;font-family:Arial,Helvetica,sans-serif}</style>` + fill(tpl, data.meta || {})
+    + `<style>${READABLE_CSS}</style>`;
   setPhoto((data.meta || {}).photo);
   applyLayout(data.type);
   clearTimeout(hideTimer);
@@ -117,8 +149,7 @@ function setup(cfg) {
     wrap.classList.remove('right');
   }
   wrap.style.top = cfg.y || '22%';
-  width = Number(cfg.width) || 470;
-  wrap.style.width = `${width}px`;
+  width = Number(cfg.width) || 0; // 0 = automatisch
 }
 
 window.addEventListener('message', (e) => {

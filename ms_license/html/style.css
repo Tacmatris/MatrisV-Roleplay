@@ -13,7 +13,6 @@ html, body {
   position: absolute;
   left: 2%;
   top: 22%;
-  width: 470px;
   display: none;
   opacity: 0;
   transform: translateX(-30px);
