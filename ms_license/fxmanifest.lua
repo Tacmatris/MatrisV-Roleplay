@@ -8,6 +8,7 @@ author 'MatrisV Roleplay'
 version '1.0.0'
 
 dependencies {
+    '/onesync',
     'ox_lib',
     'ox_inventory',
 }
@@ -40,4 +41,5 @@ files {
     'html/script.js',
     'html/cards/*.html',
     'html/img/*.jpg',
+    'install/images/*.png', -- Item-Bilder für ox_inventory (nui://ms_license/...)
 }

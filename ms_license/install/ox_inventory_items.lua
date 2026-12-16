@@ -1,5 +1,5 @@
 -- In ox_inventory/data/items.lua innerhalb von "return { ... }" einfügen.
--- Die Bilder aus ms_license/install/images nach ox_inventory/web/images kopieren.
+-- Die Bilder werden direkt aus ms_license geladen (client.image) – kein Kopieren nötig.
 
 ['ms_id_card'] = {
     label = 'Personalausweis',
@@ -10,6 +10,7 @@
     description = 'Personalausweis der San Andreas Republic',
     client = {
         export = 'ms_license.useLicense',
+        image = 'nui://ms_license/install/images/ms_id_card.png',
     },
     buttons = {
         {
@@ -30,6 +31,7 @@
     description = 'Führerschein der San Andreas Republic',
     client = {
         export = 'ms_license.useLicense',
+        image = 'nui://ms_license/install/images/ms_driver_license.png',
     },
     buttons = {
         {
@@ -50,6 +52,7 @@
     description = 'VIP-Ausweis der San Andreas Republic',
     client = {
         export = 'ms_license.useLicense',
+        image = 'nui://ms_license/install/images/ms_vip_card.png',
     },
     buttons = {
         {
@@ -70,6 +73,7 @@
     description = 'Waffenberechtigung (HWF / SB / LW)',
     client = {
         export = 'ms_license.useLicense',
+        image = 'nui://ms_license/install/images/ms_weapon_permit.png',
     },
     buttons = {
         {
@@ -90,6 +94,7 @@
     description = 'STG/SSG – Lagerung und Führung in Fahrzeugen',
     client = {
         export = 'ms_license.useLicense',
+        image = 'nui://ms_license/install/images/ms_weapon_permit_ext.png',
     },
     buttons = {
         {
@@ -110,6 +115,7 @@
     description = 'STG/SSG – öffentliches Rumführen',
     client = {
         export = 'ms_license.useLicense',
+        image = 'nui://ms_license/install/images/ms_weapon_permit_public.png',
     },
     buttons = {
         {

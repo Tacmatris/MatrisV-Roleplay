@@ -1,5 +1,9 @@
 local ox = exports.ox_inventory
 MS = {}
+
+-- Mindestversionen (Item-Buttons, Hooks, lib.points, lib.callback)
+lib.checkDependency('ox_lib', '3.0.0', true)
+lib.checkDependency('ox_inventory', '2.20.0', true)
 local MONTHS = { 'JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ' }
 
 local function fmtDate(d, m, y)

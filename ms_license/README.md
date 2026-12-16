@@ -29,10 +29,12 @@ nur die Karte selbst, links am Bildschirmrand wie bei `jsfour-idcard`
 
 ## Installation
 
+Benötigt: **ox_lib** (≥ 3.0), **ox_inventory** (≥ 2.20) und **OneSync**.
+Die Item-Bilder werden direkt aus `ms_license` geladen – nichts nach ox_inventory kopieren.
+
 1. Ordner `ms_license` in deinen `resources`-Ordner legen.
 2. Inhalt von `install/ox_inventory_items.lua` in `ox_inventory/data/items.lua` einfügen.
-3. Bilder aus `install/images/` nach `ox_inventory/web/images/` kopieren.
-4. In der `server.cfg` **nach** `ox_lib`, `ox_inventory` und deinem Framework:
+3. In der `server.cfg` **nach** `ox_lib`, `ox_inventory` und deinem Framework:
    ```
    ensure ms_license
    ```
