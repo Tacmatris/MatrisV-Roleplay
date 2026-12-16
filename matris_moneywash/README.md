@@ -61,20 +61,28 @@ nach Ablauf sauberes Geld aufs Firmenkonto (`society`) oder als Kiste an der Kas
 ## Items – qb-core (`qb-core/shared/items.lua`)
 
 ```lua
-mw_prepared_bills  = { name = 'mw_prepared_bills',  label = 'Sortiertes Schwarzgeld', weight = 500,   type = 'item', image = 'markedbills.png', unique = true,  useable = false, shouldClose = true, description = 'Sortiertes Schwarzgeld' },
-mw_wet_cash        = { name = 'mw_wet_cash',        label = 'Nasses Geld',            weight = 1500,  type = 'item', image = 'markedbills.png', unique = true,  useable = false, shouldClose = true, description = 'Tropfnasse Scheine' },
-mw_cash_crate      = { name = 'mw_cash_crate',      label = 'Geldbündel-Kiste',       weight = 15000, type = 'item', image = 'cash_crate.png',  unique = true,  useable = true,  shouldClose = true, description = 'Schwere Kiste voller Geld' },
-mw_clean_bundle    = { name = 'mw_clean_bundle',    label = 'Geldbündel',             weight = 250,   type = 'item', image = 'cashroll.png',    unique = true,  useable = true,  shouldClose = true, description = 'Gebündeltes Bargeld' },
-mw_paper_scraps    = { name = 'mw_paper_scraps',    label = 'Papierschnipsel',        weight = 200,   type = 'item', image = 'paper.png',       unique = true,  useable = false, shouldClose = false, description = 'Zerfetzte Scheine' },
-mw_dyed_cash       = { name = 'mw_dyed_cash',       label = 'Farbmarkiertes Geld',    weight = 500,   type = 'item', image = 'markedbills.png', unique = true,  useable = false, shouldClose = false, description = 'Mit Farbe markiert' },
-mw_receipt         = { name = 'mw_receipt',         label = 'Rechnung',               weight = 10,    type = 'item', image = 'receipt.png',     unique = true,  useable = true,  shouldClose = true, description = 'Rechnung / Beleg' },
-mw_evidence_cash   = { name = 'mw_evidence_cash',   label = 'Beweismittel: Geld',     weight = 500,   type = 'item', image = 'evidence.png',    unique = true,  useable = false, shouldClose = false, description = 'Beschlagnahmtes Geld' },
-mw_detergent       = { name = 'mw_detergent',       label = 'Waschmittel',            weight = 1000,  type = 'item', image = 'detergent.png',   unique = false, useable = false, shouldClose = false, description = 'Für Waschmaschinen' },
-mw_repairkit       = { name = 'mw_repairkit',       label = 'Maschinen-Reparaturset', weight = 2000,  type = 'item', image = 'repairkit.png',   unique = false, useable = false, shouldClose = false, description = 'Repariert Waschmaschinen' },
-mw_solvent         = { name = 'mw_solvent',         label = 'Lösungsmittel',          weight = 500,   type = 'item', image = 'solvent.png',     unique = false, useable = false, shouldClose = false, description = 'Chemiker-Zubehör' },
-mw_laundry_keycard = { name = 'mw_laundry_keycard', label = 'Keycard Hinterzimmer',   weight = 10,    type = 'item', image = 'keycard.png',     unique = false, useable = false, shouldClose = false, description = 'Zugang zum Hinterzimmer' },
-mw_dirty_laundry   = { name = 'mw_dirty_laundry',   label = 'Schmutzwäsche',          weight = 800,   type = 'item', image = 'laundry.png',     unique = false, useable = false, shouldClose = false, description = 'Echte Wäsche zur Tarnung' },
+mw_prepared_bills  = { name = 'mw_prepared_bills',  label = 'Sortiertes Schwarzgeld', weight = 500,   type = 'item', image = 'mw_prepared_bills.png', unique = true,  useable = false, shouldClose = true, description = 'Sortiertes Schwarzgeld' },
+mw_wet_cash        = { name = 'mw_wet_cash',        label = 'Nasses Geld',            weight = 1500,  type = 'item', image = 'mw_wet_cash.png', unique = true,  useable = false, shouldClose = true, description = 'Tropfnasse Scheine' },
+mw_cash_crate      = { name = 'mw_cash_crate',      label = 'Geldbündel-Kiste',       weight = 15000, type = 'item', image = 'mw_cash_crate.png',  unique = true,  useable = true,  shouldClose = true, description = 'Schwere Kiste voller Geld' },
+mw_clean_bundle    = { name = 'mw_clean_bundle',    label = 'Geldbündel',             weight = 250,   type = 'item', image = 'mw_clean_bundle.png',    unique = true,  useable = true,  shouldClose = true, description = 'Gebündeltes Bargeld' },
+mw_paper_scraps    = { name = 'mw_paper_scraps',    label = 'Papierschnipsel',        weight = 200,   type = 'item', image = 'mw_paper_scraps.png',       unique = true,  useable = false, shouldClose = false, description = 'Zerfetzte Scheine' },
+mw_dyed_cash       = { name = 'mw_dyed_cash',       label = 'Farbmarkiertes Geld',    weight = 500,   type = 'item', image = 'mw_dyed_cash.png', unique = true,  useable = false, shouldClose = false, description = 'Mit Farbe markiert' },
+mw_receipt         = { name = 'mw_receipt',         label = 'Rechnung',               weight = 10,    type = 'item', image = 'mw_receipt.png',     unique = true,  useable = true,  shouldClose = true, description = 'Rechnung / Beleg' },
+mw_evidence_cash   = { name = 'mw_evidence_cash',   label = 'Beweismittel: Geld',     weight = 500,   type = 'item', image = 'mw_evidence_cash.png',    unique = true,  useable = false, shouldClose = false, description = 'Beschlagnahmtes Geld' },
+mw_detergent       = { name = 'mw_detergent',       label = 'Waschmittel',            weight = 1000,  type = 'item', image = 'mw_detergent.png',   unique = false, useable = false, shouldClose = false, description = 'Für Waschmaschinen' },
+mw_repairkit       = { name = 'mw_repairkit',       label = 'Maschinen-Reparaturset', weight = 2000,  type = 'item', image = 'mw_repairkit.png',   unique = false, useable = false, shouldClose = false, description = 'Repariert Waschmaschinen' },
+mw_solvent         = { name = 'mw_solvent',         label = 'Lösungsmittel',          weight = 500,   type = 'item', image = 'mw_solvent.png',     unique = false, useable = false, shouldClose = false, description = 'Chemiker-Zubehör' },
+mw_laundry_keycard = { name = 'mw_laundry_keycard', label = 'Keycard Hinterzimmer',   weight = 10,    type = 'item', image = 'mw_laundry_keycard.png',     unique = false, useable = false, shouldClose = false, description = 'Zugang zum Hinterzimmer' },
+mw_dirty_laundry   = { name = 'mw_dirty_laundry',   label = 'Schmutzwäsche',          weight = 800,   type = 'item', image = 'mw_dirty_laundry.png',     unique = false, useable = false, shouldClose = false, description = 'Echte Wäsche zur Tarnung' },
 ```
+
+## Item-Bilder
+
+Im Ordner `images/` liegen passende Icons (256×256 PNG, transparenter Hintergrund) für alle Items,
+inklusive `acetone.png` und `bleach.png`. Der Dateiname entspricht jeweils dem Item-Namen.
+
+- **ox_inventory:** nach `ox_inventory/web/images/` kopieren
+- **qb-inventory / ps / lj:** nach `qb-inventory/html/images/` kopieren
 
 ## ESX-Standardinventar (ohne Metadata)
 
