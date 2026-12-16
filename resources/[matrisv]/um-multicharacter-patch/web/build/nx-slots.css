@@ -1,0 +1,35 @@
+#nx-slots { font-family: Inter, "Segoe UI", Arial, sans-serif; }
+#nx-slots [hidden] { display: none !important; }
+.nx-slots-open {
+    position: fixed; z-index: 9000; top: 24px; right: 24px;
+    padding: 10px 16px; border: 1px solid rgba(255,255,255,.25); border-radius: 8px;
+    background: rgba(10,12,18,.65); color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .4px;
+    text-transform: uppercase; cursor: pointer; backdrop-filter: blur(6px); transition: background .15s, transform .15s;
+}
+.nx-slots-open:hover { background: rgba(255,255,255,.14); transform: translateY(-1px); }
+.nx-slots-overlay {
+    position: fixed; z-index: 9001; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.65);
+}
+.nx-slots-dialog {
+    width: min(440px, 92vw); padding: 22px; border: 1px solid rgba(255,255,255,.16); border-radius: 12px;
+    background: #0d1118; color: #f4f6fa; box-shadow: 0 24px 80px rgba(0,0,0,.7);
+}
+.nx-slots-dialog h2 { margin: 0 0 10px; font-size: 18px; }
+.nx-slots-dialog p { margin: 0 0 16px; color: #a5afbf; font-size: 12px; line-height: 1.55; }
+.nx-slots-dialog code { padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.08); color: #e5edf8; }
+.nx-slots-dialog input {
+    width: 100%; box-sizing: border-box; height: 44px; padding: 0 12px; border: 1px solid rgba(255,255,255,.16);
+    border-radius: 8px; background: #070a10; color: #fff; font-family: Consolas, monospace; font-size: 14px; outline: none;
+}
+.nx-slots-dialog input:focus { border-color: #a78bfa; }
+.nx-slots-status { display: block; min-height: 18px; margin: 8px 0 14px; color: #a5afbf; font-size: 12px; }
+.nx-slots-status.is-error { color: #fca5a5; }
+.nx-slots-status.is-success { color: #86efac; }
+.nx-slots-actions { display: flex; align-items: center; gap: 8px; }
+.nx-slots-actions span { flex: 1; }
+.nx-slots-actions button {
+    height: 38px; padding: 0 14px; border-radius: 7px; border: 1px solid rgba(255,255,255,.14);
+    background: #1b2230; color: #e5edf8; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.nx-slots-actions .nx-slots-submit { border-color: transparent; background: #f4f6fa; color: #111827; }
+.nx-slots-actions button:disabled { opacity: .5; cursor: wait; }

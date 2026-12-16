@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>NX Coinshop</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app" class="shop-tablet is-hidden" aria-hidden="true">
+        <aside class="shop-sidebar">
+            <div class="shop-logo server-logo"><img class="server-logo-image" src="logo.png" alt="MatrisV Roleplay"><div><strong>MatrisV</strong><small>Roleplay</small></div></div>
+            <div class="coin-summary">
+                <div class="coin-icon">C</div>
+                <div><small id="coinLabel">MatrisV Coins</small><strong id="balance">0 Coins</strong></div>
+            </div>
+            <div class="account-perks">
+                <span class="vip-badge" id="vipBadge" hidden>VIP</span>
+                <span class="slot-info" id="slotInfo">Charakter-Slots: –</span>
+            </div>
+            <button type="button" class="redeem-open" id="openRedeem">Tebex-Code einlösen</button>
+            <nav class="shop-nav" id="shopNav">
+                <button class="shop-nav-item active" data-category="all"><span>◆</span>Alle Produkte</button>
+            </nav>
+            <div class="shop-sidebar-bottom">
+                <button class="shop-nav-item admin-only" id="openAdmin"><span>▦</span>Administration</button>
+            </div>
+        </aside>
+
+        <main class="shop-content">
+            <header class="shop-topbar">
+                <div class="server-status"><span></span> ONLINE</div>
+                <button id="closeApp" title="Schliessen">ESC</button>
+            </header>
+
+            <section class="featured-banner">
+                <img id="bannerImage" class="banner-image" alt="" hidden>
+                <div class="banner-art">
+                    <span class="orb orb-one"></span>
+                    <span class="orb orb-two"></span>
+                    <span class="orb orb-three"></span>
+                </div>
+                <div class="banner-copy">
+                    <small>SERVER AKTION</small>
+                    <h1>Beliebt</h1>
+                    <p id="bannerText">Entdecke exklusive Fahrzeuge, Gegenstände und Vorteile für deinen nächsten Einsatz.</p>
+                </div>
+            </section>
+
+            <section class="store-grid" id="packages"></section>
+        </main>
+    </div>
+
+    <div id="adminPanel" class="admin-panel is-hidden" aria-hidden="true">
+        <aside class="admin-sidebar">
+            <div class="admin-brand"><span>MATRISV</span><strong>SHOP</strong></div>
+            <nav class="admin-nav">
+                <button class="active" data-admin-view="catalog"><span>▦</span>Katalog</button>
+                <button data-admin-view="coins"><span>◉</span>Coins</button>
+                <button data-admin-view="purchases"><span>▤</span>Käufe</button>
+                <button data-admin-view="branding"><span>◈</span>Branding</button>
+                <button data-admin-view="tebex"><span>⇄</span>Tebex</button>
+                <button data-admin-view="logs"><span>≡</span>Logs</button>
+            </nav>
+            <button class="admin-close" id="closeAdmin"><span>×</span>Panel schließen</button>
+        </aside>
+
+        <main class="admin-workspace">
+            <header class="admin-header">
+                <div><small>ADMINISTRATION</small><h2 id="adminTitle">Katalog verwalten</h2></div>
+                <span class="saved-state" id="savedState">Alles gespeichert</span>
+            </header>
+
+            <section class="admin-view active" id="admin-catalog">
+                <div class="editor-layout">
+                    <article class="catalog-editor">
+                        <div class="editor-heading">
+                            <div><small>PRODUKTVERWALTUNG</small><h3>Produkt bearbeiten</h3></div>
+                            <button class="admin-secondary" id="newPackage">+ Neues Produkt</button>
+                        </div>
+                        <label>Produkt auswählen<select id="packageIndex"></select></label>
+                        <div class="editor-grid">
+                            <label>Name<input id="packageName" type="text" maxlength="40"></label>
+                            <label>Kategorie<select id="packageCategory"></select></label>
+                            <label>Coin Preis<input id="packageCoins" type="number" min="0" max="100000000"></label>
+                            <label>Tebex Preis (Anzeige)<input id="packagePrice" type="text" maxlength="40" placeholder="z. B. 4,99 €"></label>
+                            <label>Coins bei Tebex-Kauf<input id="packageTebexCoins" type="number" min="0" max="100000000"></label>
+                            <label>Tebex-Paket-ID<input id="packageTebexId" type="text" inputmode="numeric" maxlength="20" list="tebexPackageList" placeholder="Leer = nicht über Tebex"></label>
+                            <datalist id="tebexPackageList"></datalist>
+                            <label>Bild-URL / Bilddaten<input id="packageImage" type="text" placeholder="https://..."></label>
+                            <label>Bild aus ox_inventory<select id="oxItemSelect"><option value="">Kein Inventar-Item</option></select></label>
+                            <label>Lieferart<select id="packageRewardType"><option value="">Keine</option><option value="item">ox_inventory-Item</option><option value="vehicle">Fahrzeug</option><option value="charslot">Charakter-Slot</option><option value="vip">VIP-Status</option></select></label>
+                            <label id="packageRewardItemField">Lieferbares Item<select id="packageRewardItem"><option value="">Kein Item ausgewählt</option></select></label>
+                            <label id="packageVehicleField" hidden>Fahrzeug-Modell<input id="packageVehicleModel" type="text" maxlength="64" placeholder="z. B. sultan"></label>
+                            <label id="packageRewardCountField"><span id="packageRewardCountLabel">Anzahl</span><input id="packageRewardCount" type="number" min="1" max="1000" value="1"></label>
+                            <label id="packageVipTierField" hidden>VIP-Stufe<select id="packageVipTier"></select></label>
+                            <label id="packageVipDaysField" hidden>VIP-Laufzeit in Tagen (0 = dauerhaft)<input id="packageVipDays" type="number" min="0" max="3650" value="30"></label>
+                            <div class="file-picker">
+                                <label for="packageImageFile">Bild von Festplatte</label>
+                                <input class="file-picker-input" id="packageImageFile" type="file" accept="image/png,image/jpeg,image/webp" aria-describedby="packageImageFilename">
+                                <span id="packageImageFilename" aria-live="polite">Keine Datei ausgewählt</span>
+                            </div>
+                            <label class="toggle-row"><input id="packageFeatured" type="checkbox"><span>Beliebtes Item</span></label>
+                        </div>
+                        <label>Beschreibung<textarea id="packageDescription" maxlength="140"></textarea></label>
+                        <button class="admin-primary" id="savePackage">Änderungen speichern</button>
+                        <button class="admin-danger" id="deletePackage">Produkt löschen</button>
+                    </article>
+                    <article class="item-preview">
+                        <small>LIVE VORSCHAU</small>
+                        <div class="preview-card" id="itemPreview">
+                            <div class="preview-content"><h3 id="previewTitle">Produktname</h3><p id="previewDescription">Produktbeschreibung</p><strong id="previewPrice">0 Coins</strong><button>Vorschau</button></div>
+                        </div>
+                    </article>
+                </div>
+                <article class="category-editor">
+                    <div><small>KATALOG</small><h3>Kategorien verwalten</h3></div>
+                    <div class="category-create">
+                        <input id="newCategoryName" type="text" maxlength="32" placeholder="Neue Kategorie">
+                        <button class="admin-secondary" id="addCategory">Kategorie hinzufügen</button>
+                    </div>
+                    <div id="adminCategories" class="admin-category-list"></div>
+                </article>
+            </section>
+
+            <section class="admin-view" id="admin-coins">
+                <div class="admin-cards">
+                    <article><small>SPIELER-ID</small><input id="targetId" type="number" min="1" placeholder="42"></article>
+                    <article><small>BETRAG</small><input id="coinAmount" type="number" placeholder="500"></article>
+                </div>
+                <button class="admin-primary" id="grantCoins">Saldo ändern</button>
+                <p class="admin-help">Positive Beträge schreiben gut, negative ziehen ab.</p>
+                <div class="admin-cards">
+                    <article><small>VIP – SPIELER-ID</small><input id="vipTarget" type="number" min="1" placeholder="42"></article>
+                    <article><small>VIP-STUFE</small><select id="vipTier" class="admin-select"></select></article>
+                    <article><small>LAUFZEIT IN TAGEN (0 = DAUERHAFT)</small><input id="vipDays" type="number" min="0" max="3650" value="30"></article>
+                    <article><small>AKTION</small><button class="admin-primary" id="setVip" type="button">VIP setzen</button></article>
+                </div>
+                <div class="admin-cards">
+                    <article><small>SLOTS – SPIELER-ID</small><input id="slotTarget" type="number" min="1" placeholder="42"></article>
+                    <article><small>SLOTS (+/-)</small><input id="slotAmount" type="number" min="-3" max="3" placeholder="1"></article>
+                </div>
+                <button class="admin-primary" id="adjustSlots" type="button">Slots anpassen</button>
+            </section>
+
+            <section class="admin-view" id="admin-purchases">
+                <article class="purchase-history-card">
+                    <div class="purchase-history-header">
+                        <div><small>TRANSAKTIONEN</small><h3>Kaufhistorie</h3></div>
+                        <span id="purchasePageInfo">Seite 1</span>
+                    </div>
+                    <p class="admin-help">Suche nach Spielername oder vollständiger license-ID. Käufe und ausstehende Lieferungen werden hier gespeichert.</p>
+                    <div class="purchase-search">
+                        <input id="purchaseSearch" type="search" maxlength="80" placeholder="Spielername oder license:...">
+                        <button class="admin-primary" id="searchPurchases">Suchen</button>
+                    </div>
+                    <div id="purchaseHistory" class="purchase-history-list"></div>
+                    <div class="purchase-pagination">
+                        <button class="admin-secondary" id="previousPurchases" disabled>Zurück</button>
+                        <button class="admin-secondary" id="nextPurchases" disabled>Weiter</button>
+                    </div>
+                </article>
+            </section>
+
+            <section class="admin-view" id="admin-branding">
+                <div class="editor-layout">
+                    <article class="catalog-editor">
+                        <label>Designname<input id="themeName" type="text" maxlength="32"></label>
+                        <div class="color-grid" id="colorGrid"></div>
+                        <div class="editor-grid">
+                            <label>Schriftart<select id="themeFont"><option value="Pricedown">Pricedown</option><option value="Arial Black">Arial Black</option><option value="Segoe UI">Segoe UI</option></select></label>
+                            <label>Panel-Größe <span id="themeScaleValue">105%</span><input id="themeScale" type="range" min="80" max="120" step="1" value="105"></label>
+                        </div>
+                        <label>Banner Titel<input id="bannerTitle" type="text" maxlength="40" value="Beliebt"></label>
+                        <label>Banner Text<textarea id="bannerDescription" maxlength="140"></textarea></label>
+                        <label class="toggle-row"><input id="bannerCopyVisible" type="checkbox" checked><span>Bannerschrift anzeigen</span></label>
+                        <div class="file-picker">
+                            <label for="bannerImageFile">Bannerbild (PNG, JPEG oder WebP)</label>
+                            <input class="file-picker-input" id="bannerImageFile" type="file" accept="image/png,image/jpeg,image/webp">
+                            <span id="bannerImageFilename" aria-live="polite">Kein Bannerbild ausgewählt</span>
+                        </div>
+                        <button type="button" class="admin-secondary" id="removeBannerImage">Bannerbild entfernen</button>
+                        <label>Produktpreis anzeigen<select id="priceDisplay"><option value="coins">Nur Coins</option><option value="cash">Nur Echtgeld</option><option value="both">Coins und Echtgeld</option></select></label>
+                        <div class="editor-grid">
+                            <label>Servername<input id="serverName" type="text" maxlength="24" value="MatrisV"></label>
+                            <label>Untertitel<input id="serverTagline" type="text" maxlength="24" value="Roleplay"></label>
+                        </div>
+                        <button class="admin-primary" id="saveTheme">Design speichern</button>
+                    </article>
+                </div>
+            </section>
+
+            <section class="admin-view" id="admin-tebex">
+                <article class="status-card"><span class="status-dot"></span><div><small>TEBEX STATUS</small><h3 id="tebexStatus">Nicht verbunden</h3></div></article>
+                <p class="admin-help" id="tebexWebhookInfo"></p>
+                <p class="admin-help" id="vehicleStorageInfo">Fahrzeug-Tabelle wird gesucht …</p>
+                <button class="admin-primary" id="syncTebex">Tebex-Pakete laden</button>
+                <p class="admin-help">So funktioniert Tebex: Lege im Katalog ein Produkt an und trage die <code>Tebex-Paket-ID</code> ein (nach dem Laden per Vorschlagsliste). Nach dem Kauf geben Spieler ihre Transaktions-ID (<code>tbx-…</code>) im Shop unter „Tebex-Code einlösen“ ein – Charakter-Slots direkt in der Charakterauswahl. Jede ID kann nur einmal eingelöst werden. Ist der Webhook eingerichtet, werden Coins, VIP und Items automatisch gutgeschrieben; Rückbuchungen/Chargebacks entziehen die Belohnung.</p>
+                <article class="test-purchase-card">
+                    <div><small>TESTMODUS</small><h3>Testkauf ohne Tebex</h3></div>
+                    <p>Simuliert eine bezahlte Tebex-Transaktion für das Produkt und löst sie sofort auf deinem Admin-Konto ein (Coins, Items, Fahrzeuge, Slots, VIP). Es wird keine Zahlung ausgelöst.</p>
+                    <label for="testPackage">Produkt für den Testkauf
+                        <select id="testPackage"><option value="">Kein Produkt verfügbar</option></select>
+                    </label>
+                    <button class="admin-primary" id="runTestPurchase" disabled>Testkauf durchführen</button>
+                </article>
+            </section>
+
+            <section class="admin-view" id="admin-logs">
+                <div class="log-table" id="logs"></div>
+            </section>
+        </main>
+    </div>
+
+    <div id="purchaseExperience" class="purchase-experience is-hidden" aria-hidden="true">
+        <div class="purchase-backdrop"></div>
+        <section class="purchase-panel" data-state="review" role="dialog" aria-modal="true" aria-labelledby="purchaseTitle" aria-describedby="purchaseDescription">
+            <button class="purchase-close" id="closePurchase" type="button" aria-label="Kaufdialog schließen">×</button>
+            <div class="purchase-art" id="purchaseArt" aria-hidden="true">
+                <span class="purchase-orbit purchase-orbit-one"></span>
+                <span class="purchase-orbit purchase-orbit-two"></span>
+                <span class="purchase-product-mark" id="purchaseProductMark">✦</span>
+                <img id="purchaseImage" alt="">
+                <div class="purchase-sparks">
+                    <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+                </div>
+            </div>
+            <div class="purchase-copy">
+                <small id="purchaseEyebrow">SHOP EXPERIENCE</small>
+                <h2 id="purchaseTitle">Produkt</h2>
+                <p id="purchaseDescription"></p>
+            </div>
+            <div class="purchase-details" id="purchaseDetails">
+                <div><small id="purchasePriceLabel">PREIS</small><strong id="purchasePrice"></strong></div>
+                <div><small id="purchaseBalanceLabel">DEIN GUTHABEN</small><strong id="purchaseBalance"></strong></div>
+            </div>
+            <div class="purchase-progress" id="purchaseProgress" hidden>
+                <span></span>
+                <p>Guthaben prüfen <b>·</b> Lieferung vorbereiten <b>·</b> Kauf sichern</p>
+            </div>
+            <div class="purchase-result" id="purchaseResult" hidden>
+                <strong id="purchaseResultTitle"></strong>
+                <p id="purchaseResultMessage"></p>
+            </div>
+            <div class="purchase-actions">
+                <button class="purchase-secondary" id="cancelPurchase" type="button">Zurück</button>
+                <button class="purchase-primary purchase-hold-button" id="confirmPurchase" type="button" aria-describedby="holdHint">
+                    <span class="purchase-hold-copy"><span id="holdAction">Kauf 3 Sek. halten</span><small id="holdHint" aria-live="polite">Gedrückt halten zum Bestätigen</small></span>
+                    <span class="purchase-hold-ring" aria-hidden="true"><i></i></span>
+                </button>
+                <button class="purchase-primary" id="finishPurchase" type="button" hidden>Weiter shoppen</button>
+            </div>
+            <small class="purchase-footnote" id="purchaseFootnote">Die Lieferung wird sicher vom Server verarbeitet.</small>
+        </section>
+    </div>
+
+    <div id="redeemDialog" class="confirm-overlay is-hidden" aria-hidden="true">
+        <section class="confirm-dialog redeem-dialog" role="dialog" aria-modal="true" aria-labelledby="redeemTitle">
+            <h2 id="redeemTitle">Tebex-Code einlösen</h2>
+            <p>Gib die Transaktions-ID aus deiner Tebex-Kaufbestätigung ein. Jede ID kann nur einmal eingelöst werden.</p>
+            <input id="redeemCode" type="text" maxlength="64" placeholder="tbx-xxxxxxxxxxxxx-xxxxxx" autocomplete="off" spellcheck="false">
+            <small id="redeemStatus" class="redeem-status" aria-live="polite"></small>
+            <div><button id="cancelRedeem" class="admin-secondary" type="button">Abbrechen</button><button id="submitRedeem" class="admin-primary" type="button">Einlösen</button></div>
+        </section>
+    </div>
+
+    <div id="confirmDialog" class="confirm-overlay is-hidden" aria-hidden="true">
+        <section class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+            <h2 id="confirmTitle">Aktion bestätigen</h2>
+            <p id="confirmMessage"></p>
+            <div><button id="cancelConfirm" class="admin-secondary">Abbrechen</button><button id="acceptConfirm" class="admin-danger">Bestätigen</button></div>
+        </section>
+    </div>
+
+    <div id="toast" class="toast"></div>
+    <script src="app.js"></script>
+</body>
+</html>
