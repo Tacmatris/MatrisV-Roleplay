@@ -23,7 +23,10 @@ Modulares Freizeit-Paket mit 18 Aktivitäten. Jedes Modul lässt sich in `config
    - **ox_inventory** (auch Qbox/ox_core): Inhalt von `install/ox_inventory_items.lua` in `ox_inventory/data/items.lua` einfügen. Benutzbare Items laufen über `server = { export = 'ms_activities.useItem' }`.
    - **QBCore**: Inhalt von `install/qb_items.lua` in `qb-core/shared/items.lua` einfügen.
    - **ESX ohne ox_inventory**: `install/esx_items.sql` importieren.
-   - Bilder (`<itemname>.png`) für dein Inventar selbst hinzufügen.
+   - Bilder: Alle 50 Item-Bilder liegen in `install/images/` (256×256, transparentes PNG). Kopieren nach
+     - ox_inventory: `ox_inventory/web/images/`
+     - QBCore: `qb-inventory/html/images/`
+     - ESX/andere: in den Bilder-Ordner deines Inventars
 4. Datenbank: Die Tabellen `freizeit_highscores` und `freizeit_placeables` werden beim Start automatisch angelegt (`install/freizeit.sql` nur für manuelle Installation).
 5. Optional – Admins dürfen fremde aufgestellte Objekte abbauen:
    ```
