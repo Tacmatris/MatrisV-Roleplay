@@ -60,9 +60,48 @@ Config.Licenses = {
     ms_id_card              = { type = 'id',            label = 'Personalausweis',                prefix = 'SA · ',     validYears = 10 },
     ms_driver_license       = { type = 'driver',        label = 'Führerschein',                   prefix = 'SA-DL-',    validYears = 15, classes = { 'B' } }, -- classes nur ohne DriverSync,
     ms_vip_card             = { type = 'vip',           label = 'VIP-Ausweis',                    prefix = 'SA - ',     validYears = 1 },
-    ms_weapon_permit        = { type = 'weapon',        label = 'Waffenschein',                   prefix = 'SA-WP-',    validYears = 5 },
-    ms_weapon_permit_ext    = { type = 'weapon_ext',    label = 'Erw. Waffenschein (Fahrzeug)',   prefix = 'SA-WP-',    validYears = 5 },
-    ms_weapon_permit_public = { type = 'weapon_public', label = 'Erw. Waffenschein (Öffentlich)', prefix = 'SA-WP-',    validYears = 5 },
+
+    -- dojOnly = nur das DOJ (bzw. Admins) können diese Karte ausstellen.
+    -- esxLicense = wird zusätzlich in esx_license eingetragen/entfernt (z.B. für esx_weaponshop), nil = aus
+    ms_weapon_permit        = { type = 'weapon',        label = 'Waffenschein',                   prefix = 'SA-WP-',    validYears = 5, dojOnly = true, esxLicense = 'weapon' },
+    ms_weapon_permit_ext    = { type = 'weapon_ext',    label = 'Erw. Waffenschein (Fahrzeug)',   prefix = 'SA-WP-',    validYears = 5, dojOnly = true },
+    ms_weapon_permit_public = { type = 'weapon_public', label = 'Erw. Waffenschein (Öffentlich)', prefix = 'SA-WP-',    validYears = 5, dojOnly = true },
+}
+
+-- ===================== Bürgeramt (Punkt auf der Map) =====================
+Config.Office = {
+    Title = 'Bürgeramt',
+    Locations = {
+        -- Rathaus Rockford Hills (Eingang)
+        { coords = vec3(-544.85, -204.13, 38.22) },
+        -- weitere Standorte einfach hinzufügen:
+        -- { coords = vec3(x, y, z) },
+    },
+    Blip   = { enabled = true, sprite = 498, color = 0, scale = 0.8, label = 'Bürgeramt' },
+    Marker = { type = 2, size = vec3(0.3, 0.3, 0.3), color = { 255, 255, 255, 160 } },
+    InteractDistance = 1.5,
+    Key = 38, -- E
+
+    -- 'cash' = Bargeld, 'bank' = Bankkonto
+    Account = 'cash',
+    -- Was man hier beantragen kann (Kartentyp = Preis, false = nicht im Bürgeramt).
+    -- Waffenscheine (dojOnly) sind hier IMMER gesperrt.
+    Licenses = {
+        id     = 50,
+        driver = 150,   -- nur mit bestandener Fahrprüfung (esx_dmvschool)
+        vip    = false, -- VIP-Ausweis z.B. nur per /givelicense
+    },
+    PhotoPrice = 25,       -- neues Passfoto für alle eigenen Karten
+    AllowDuplicate = false, -- false = nur, wenn man die Karte nicht schon selbst im Inventar hat
+}
+
+-- ===================== DOJ (Waffenscheine) =====================
+Config.DOJ = {
+    -- Job = Mindest-Rang
+    Jobs = { doj = 0 },
+    RequireDuty = true,  -- QBCore/Qbox: nur im Dienst
+    Command = 'doj',     -- öffnet das Waffenschein-Menü
+    Distance = 3.0,      -- Umkreis, in dem Bürger angezeigt werden
 }
 
 Config.Locale = {
@@ -77,4 +116,33 @@ Config.Locale = {
     dl_updated   = 'Dein Führerschein wurde aktualisiert: Klassen %s',
     dl_revoked   = 'Dein Führerschein wurde eingezogen.',
     view_button  = 'Selbst ansehen',
+    -- Bürgeramt
+    office_open     = '[E] Bürgeramt',
+    office_photo    = 'Passfoto erneuern',
+    office_photo_d  = 'Neues Foto für alle deine eigenen Karten – $%d',
+    office_apply    = '%s beantragen',
+    office_price    = 'Gebühr: $%d',
+    office_has      = 'Bereits vorhanden',
+    office_doj      = 'Nur über das DOJ erhältlich',
+    too_far         = 'Du bist zu weit entfernt.',
+    not_available   = 'Diese Karte gibt es hier nicht.',
+    already_have    = 'Du hast diese Karte bereits.',
+    no_money        = 'Du hast nicht genug Geld.',
+    no_cards        = 'Du hast keine eigenen Karten dabei.',
+    photo_failed    = 'Das Foto konnte nicht gemacht werden.',
+    photo_done      = 'Neues Passfoto für %d Karte(n) gespeichert.',
+    paid            = 'Du hast $%d bezahlt.',
+    -- DOJ
+    no_permission   = 'Nur das DOJ kann Waffenscheine ausstellen.',
+    no_players      = 'Kein Bürger in deiner Nähe.',
+    doj_title       = 'DOJ – Waffenscheine',
+    doj_issue       = '%s ausstellen',
+    doj_revoke      = '%s entziehen',
+    doj_issue_q     = '%s an %s ausstellen?',
+    doj_revoke_q    = '%s von %s entziehen?',
+    doj_issued      = '%s an %s ausgestellt.',
+    doj_revoked     = '%s von %s entzogen.',
+    doj_got         = 'Das DOJ hat dir einen %s ausgestellt.',
+    doj_lost        = 'Das DOJ hat dir deinen %s entzogen.',
+    not_issued      = 'Diese Karte ist ungültig (nicht vom DOJ ausgestellt).',
 }

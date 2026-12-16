@@ -74,6 +74,9 @@ local function buildMetadata(src, itemName, base, classes)
         meta.photo = Photo.NewId() -- Foto selbst wird vom Aufrufer gemacht (Photo.Capture)
     end
     meta.description = ('Inhaber: %s %s  \nNr.: %s%s  \nGültig bis: %s'):format(first, last, cfg.prefix or '', meta.number, meta.expiry)
+    if meta.issuedBy then
+        meta.description = meta.description .. ('  \nAusgestellt von: %s'):format(meta.issuedBy)
+    end
     return meta
 end
 
@@ -100,6 +103,7 @@ if Config.AutoStamp then
         if type(inv) ~= 'number' then return end
         local meta = payload.metadata or {}
         if meta.owner then return end
+        if Config.Licenses[payload.item.name].dojOnly then return end -- Waffenscheine nur über das DOJ
         local stamped = buildMetadata(inv, payload.item.name, meta)
         if stamped then Photo.CaptureAsync(inv, stamped.photo) end
         return stamped
@@ -122,6 +126,7 @@ RegisterNetEvent('ms_license:server:use', function(slotId, target)
 
     local meta = item.metadata or {}
     if not meta.owner then
+        if cfg.dojOnly then return notify(src, 'error', Config.Locale.not_issued) end
         if not Config.AutoStamp then return end
         local stamped = buildMetadata(src, item.name, meta)
         if not stamped then return notify(src, 'error', Config.Locale.not_loaded) end
@@ -178,7 +183,7 @@ AddEventHandler('playerDropped', function() lastUse[source] = nil end)
 --- Gibt einem Spieler eine Karte mit seinen eigenen Charakterdaten.
 ---@param src number
 ---@param nameOrType string Item-Name (ms_id_card) oder Typ (id, driver, vip, weapon, weapon_ext, weapon_public)
----@param opts? { classes?: string[], metadata?: table }
+---@param opts? { classes?: string[], metadata?: table, issuedBy?: string }
 local function GiveLicense(src, nameOrType, opts)
     opts = opts or {}
     local itemName = resolveItem(nameOrType)
@@ -189,7 +194,9 @@ local function GiveLicense(src, nameOrType, opts)
         if Config.DriverSync.RequireClass and #classes == 0 then return false, 'no_classes' end
     end
 
-    local meta = buildMetadata(src, itemName, opts.metadata, opts.classes)
+    local base = opts.metadata or {}
+    if opts.issuedBy then base.issuedBy = opts.issuedBy end
+    local meta = buildMetadata(src, itemName, base, opts.classes)
     if not meta then return false, 'not_loaded' end
 
     if not ox:CanCarryItem(src, itemName, 1, meta) then return false, 'inv_full' end
@@ -204,16 +211,22 @@ MS.GiveLicense = GiveLicense
 MS.notify = notify
 MS.resolveItem = resolveItem
 
+--- Alle Karten eines Typs im Inventar, die AUF den Spieler ausgestellt sind.
+function MS.GetOwnCards(src, itemName)
+    local char = Bridge.GetCharacter(src)
+    local list = {}
+    if not char then return list end
+    for _, item in pairs(ox:Search(src, 'slots', itemName) or {}) do
+        if item.metadata and item.metadata.owner == char.identifier then list[#list + 1] = item end
+    end
+    return list
+end
+
 --- Prüft, ob ein Spieler eine Karte besitzt, die auch AUF IHN ausgestellt ist
 --- (eine geklaute Karte zählt hier nicht).
 exports('HasOwnLicense', function(src, nameOrType)
     local itemName = resolveItem(nameOrType)
-    local char = itemName and Bridge.GetCharacter(src)
-    if not char then return false end
-    for _, item in pairs(ox:Search(src, 'slots', itemName) or {}) do
-        if item.metadata and item.metadata.owner == char.identifier then return true end
-    end
-    return false
+    return itemName and #MS.GetOwnCards(src, itemName) > 0 or false
 end)
 
 lib.addCommand('givelicense', {

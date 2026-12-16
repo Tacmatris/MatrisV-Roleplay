@@ -40,6 +40,33 @@ nur die Karte selbst, links am Bildschirmrand wie bei `jsfour-idcard`
 Unterstützt **ESX** (esx_identity), **QBCore** und **Qbox**; ohne Framework wird
 der FiveM-Name verwendet.
 
+## Bürgeramt (Punkt auf der Map)
+
+Blip „Bürgeramt“ am Rathaus (Rockford Hills). Am Marker **[E]** drücken:
+
+- **Personalausweis / Führerschein beantragen** (Gebühr, `Config.Office.Licenses`).
+  Beim Beantragen wird direkt das Passfoto gemacht.
+  Den Führerschein gibt es nur mit bestandener Fahrprüfung.
+- **Passfoto erneuern**: neues Foto für alle eigenen Karten im Inventar.
+- Waffenscheine werden angezeigt, sind aber gesperrt („Nur über das DOJ“).
+- VIP-Ausweis ist dort standardmäßig aus (`vip = false`), Preis eintragen zum Aktivieren.
+- Standorte, Blip, Marker, Preise und Konto (`cash`/`bank`): `Config.Office`.
+
+## DOJ – Waffenscheine
+
+Waffenscheine kann **nur der Job `doj`** ausstellen (`Config.DOJ.Jobs`, inkl. Mindest-Rang;
+bei QBCore/Qbox nur im Dienst). Admins können weiterhin `/givelicense` nutzen.
+
+- **`/doj`** öffnet das Menü mit allen Bürgern im Umkreis von 3 m.
+- Bürger auswählen → Waffenschein **ausstellen** oder **entziehen** (mit Bestätigung).
+- Beim Ausstellen wird **automatisch ein Foto des Bürgers** gemacht und auf die Karte gesetzt
+  (Maske, Brille usw. werden dafür kurz abgenommen).
+- Im Inventar steht „Ausgestellt von: DOJ · Name“.
+- Der grüne Waffenschein wird zusätzlich in `esx_license` als `weapon` eingetragen
+  bzw. entfernt (z.B. für esx_weaponshop) – einstellbar über `esxLicense`.
+- Leere Waffenschein-Items (z.B. per `/giveitem`) werden **nicht** automatisch
+  ausgefüllt und gelten als ungültig.
+
 ## Passfoto
 
 Jede Karte bekommt beim Ausstellen ein Foto vom Inhaber:

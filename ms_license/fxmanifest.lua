@@ -19,6 +19,8 @@ shared_scripts {
 
 client_scripts {
     'client/main.lua',
+    'client/office.lua',
+    'client/doj.lua',
 }
 
 server_scripts {
@@ -26,6 +28,8 @@ server_scripts {
     'server/photo.lua',
     'server/main.lua',
     'server/driver.lua',
+    'server/office.lua',
+    'server/doj.lua',
 }
 
 ui_page 'html/index.html'

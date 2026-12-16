@@ -148,6 +148,7 @@ lib.callback.register('ms_license:takePhoto', function()
 
     local ready = IsPedheadshotReady(handle) and IsPedheadshotValid(handle)
     local txd = ready and GetPedheadshotTxdString(handle)
+    if txd then PlaySoundFrontend(-1, 'Camera_Shoot', 'Phone_Soundset_Franklin', true) end
     restoreFace(ped, saved)
 
     local image = false

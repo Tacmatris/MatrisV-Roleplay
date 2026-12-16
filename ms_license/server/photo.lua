@@ -28,17 +28,24 @@ end
 
 --- Macht beim Spieler `src` ein Passfoto und speichert es unter `id`.
 --- Blockiert kurz (max. ~10 s) – nur aus Threads/Event-Handlern aufrufen.
-function Photo.Capture(src, id)
-    if not Photo.Enabled() or not id or busy[src] then return false end
+function Photo.TakeImage(src)
+    if not Photo.Enabled() or busy[src] then return nil end
     busy[src] = true
     local ok, img = pcall(lib.callback.await, 'ms_license:takePhoto', src)
     busy[src] = nil
+    return (ok and valid(img)) and img or nil
+end
 
-    if ok and valid(img) then
-        SetResourceKvp('photo:' .. id, img)
-        return true
-    end
-    return false
+function Photo.Store(id, img)
+    if id and img then SetResourceKvp('photo:' .. id, img) end
+end
+
+function Photo.Capture(src, id)
+    if not id then return false end
+    local img = Photo.TakeImage(src)
+    if not img then return false end
+    Photo.Store(id, img)
+    return true
 end
 
 --- Wie Capture, aber im Hintergrund.
