@@ -285,9 +285,9 @@ function renderAccount(data) {
     badge.hidden = !data.vip;
     if (data.vip) {
         badge.textContent = data.vip.label;
-        badge.title = data.vip.expires
+        badge.title = `${vipPerkText(data.vip)}\n${data.vip.expires
             ? `Gültig bis ${new Date(data.vip.expires * 1000).toLocaleString('de-DE')}`
-            : 'Dauerhaft';
+            : 'Dauerhaft'}`;
     }
     $('#openRedeem').hidden = !data.tebex?.enabled;
 }
@@ -319,12 +319,30 @@ function renderVipTierOptions(tiers) {
         tiers.forEach(tier => {
             const option = document.createElement('option');
             option.value = tier.id;
-            option.textContent = `${tier.label} (+${tier.slots} Slot${tier.slots === 1 ? '' : 's'})`;
+            option.textContent = tier.label;
+            option.title = vipPerkText(tier);
             select.appendChild(option);
         });
         if ([...select.options].some(option => option.value === current)) select.value = current;
         else if (tiers[0]) select.value = tiers[0].id;
     });
+}
+
+function effectiveCoins(item) {
+    const coins = Number(item.coins || 0);
+    const discount = Number(state.vip?.discount || 0);
+    if (coins < 1 || discount <= 0) return coins;
+    return Math.max(1, Math.ceil(coins * (100 - discount) / 100));
+}
+
+function vipPerkText(vip) {
+    return [
+        vip.slots ? `+${vip.slots} Charakter-Slot${vip.slots === 1 ? '' : 's'}` : '',
+        vip.discount ? `${vip.discount} % Shop-Rabatt` : '',
+        vip.paycheckBonus ? `+${vip.paycheckBonus} % Gehalt` : '',
+        vip.dailyCoins ? `${vip.dailyCoins} Coins täglich` : '',
+        vip.inventoryWeight ? `+${(vip.inventoryWeight / 1000).toLocaleString('de-DE')} kg Inventar` : ''
+    ].filter(Boolean).join(' · ');
 }
 
 function rewardTypeOf(item) {
@@ -368,7 +386,10 @@ function renderPackages(packages) {
         const card = document.createElement('article');
         card.className = `store-card ${item.featured ? 'featured' : ''}`;
         card.dataset.category = item.category || '';
-        const coins = `${Number(item.coins || 0).toLocaleString('de-DE')} Coins`;
+        const price = effectiveCoins(item);
+        const coins = price < Number(item.coins || 0)
+            ? `${price.toLocaleString('de-DE')} Coins (VIP −${state.vip.discount} %)`
+            : `${Number(item.coins || 0).toLocaleString('de-DE')} Coins`;
         const cash = (item.price || '').trim();
         const priceMode = state.branding?.priceDisplay || 'coins';
         const hasCoinPrice = Number(item.coins) > 0;
@@ -1065,7 +1086,7 @@ function openPurchaseExperience(packageId, method) {
     $('#purchaseExperience').classList.remove('is-hidden');
     $('#purchaseExperience').setAttribute('aria-hidden', 'false');
     setPurchaseState('review');
-    (Number(state.balance || 0) < Number(item.coins || 0) && method === 'coins'
+    (Number(state.balance || 0) < effectiveCoins(item) && method === 'coins'
         ? $('#cancelPurchase')
         : $('#confirmPurchase')).focus();
 }
@@ -1078,7 +1099,7 @@ function setPurchaseState(step, message = '') {
     activePurchase.step = step;
     const item = activePurchase.item;
     const isCoins = activePurchase.method === 'coins';
-    const price = Number(item.coins || 0);
+    const price = effectiveCoins(item);
     const balance = Number(activePurchase.balanceBefore ?? state.balance ?? 0);
     const insufficient = isCoins && balance < price;
     const experience = $('#purchaseExperience');
@@ -1176,7 +1197,7 @@ function completePurchaseFromNotice(notice) {
 function confirmPurchase() {
     if (!activePurchase || activePurchase.step !== 'review') return;
     const { item, method } = activePurchase;
-    if (method === 'coins' && Number(state.balance || 0) < Number(item.coins || 0)) {
+    if (method === 'coins' && Number(state.balance || 0) < effectiveCoins(item)) {
         setPurchaseState('review');
         return;
     }

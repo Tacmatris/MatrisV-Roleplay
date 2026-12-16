@@ -21,6 +21,7 @@ local PURCHASE_TABLE = safeTableName(Config.PurchaseTableName, 'nx_coinshop_purc
 local SLOT_TABLE = 'nx_coinshop_slots'
 local VIP_TABLE = 'nx_coinshop_vip'
 local TEBEX_TABLE = 'nx_coinshop_tebex'
+local SUBSCRIPTION_TABLE = 'nx_coinshop_subscriptions'
 local USERS_TABLE = safeTableName(Config.CharacterSlots.UsersTable, 'users')
 local USERS_ID_COLUMN = safeTableName(Config.CharacterSlots.IdentifierColumn, 'identifier')
 local MAX_BALANCE = math.min(2147483647, math.floor(tonumber(Config.MaxBalance) or 2147483647))
@@ -287,14 +288,34 @@ end
 local vipById = {}
 for rank, tier in ipairs(Config.Vip.Tiers or {}) do
     if type(tier.id) == 'string' and tier.id:match('^[%w_]+$') then
-        vipById[tier.id] = { id = tier.id, label = tier.label or tier.id, slots = math.max(0, math.floor(tonumber(tier.slots) or 0)), ace = tier.ace, rank = rank }
+        local function pct(value) return math.max(0, math.min(100, math.floor(tonumber(value) or 0))) end
+        vipById[tier.id] = {
+            id = tier.id,
+            label = tier.label or tier.id,
+            rank = rank,
+            ace = tier.ace,
+            slots = math.max(0, math.floor(tonumber(tier.slots) or 0)),
+            discount = pct(tier.discount),
+            paycheckBonus = pct(tier.paycheckBonus),
+            dailyCoins = math.max(0, math.floor(tonumber(tier.dailyCoins) or 0)),
+            inventoryWeight = math.max(0, math.floor(tonumber(tier.inventoryWeight) or 0)),
+            discordRole = type(tier.discordRole) == 'string' and tier.discordRole:match('^%d+$') and tier.discordRole or nil
+        }
     end
+end
+
+local function publicTier(tier, expires)
+    return {
+        id = tier.id, label = tier.label, slots = tier.slots, discount = tier.discount,
+        paycheckBonus = tier.paycheckBonus, dailyCoins = tier.dailyCoins,
+        inventoryWeight = tier.inventoryWeight, expires = expires
+    }
 end
 
 local function vipTierList()
     local list = {}
     for _, tier in ipairs(Config.Vip.Tiers or {}) do
-        if vipById[tier.id] then list[#list + 1] = { id = tier.id, label = vipById[tier.id].label, slots = vipById[tier.id].slots } end
+        if vipById[tier.id] then list[#list + 1] = publicTier(vipById[tier.id]) end
     end
     return list
 end
@@ -320,36 +341,201 @@ local function getVip(account, src)
         end
     end
     if not best then return nil end
-    return { id = best.id, label = best.label, slots = best.slots, expires = expires }
+    return publicTier(best, expires)
 end
 
--- days <= 0 = dauerhaft. Gleiche Stufe wird verlängert, andere Stufe ersetzt die alte.
+local function vipDiscountedPrice(coins, vip)
+    local discount = vip and vip.discount or 0
+    if discount <= 0 then return coins end
+    return math.max(1, math.ceil(coins * (100 - discount) / 100))
+end
+
+-- Discord-Rollen (optional): Bot-Token und Server-ID kommen aus der server.cfg
+local function discordConfigured()
+    return Config.Vip.Discord and Config.Vip.Discord.BotToken ~= '' and Config.Vip.Discord.GuildId:match('^%d+$') ~= nil
+end
+
+local function playerDiscordId(src)
+    local id = src and GetPlayerIdentifierByType(src, 'discord')
+    return type(id) == 'string' and id:match('^discord:(%d+)$') or nil
+end
+
+local function syncDiscordRoles(discordId, tierId)
+    if not discordConfigured() or type(discordId) ~= 'string' or not discordId:match('^%d+$') then return end
+    for _, tier in pairs(vipById) do
+        if tier.discordRole then
+            local method = tier.id == tierId and 'PUT' or 'DELETE'
+            PerformHttpRequest(
+                ('https://discord.com/api/v10/guilds/%s/members/%s/roles/%s'):format(Config.Vip.Discord.GuildId, discordId, tier.discordRole),
+                function(status)
+                    if status ~= 204 and status ~= 200 then
+                        print(('[NX-Coinshop] ^3Discord-Rolle %s (%s) für %s: HTTP %s^7'):format(tier.id, method, discordId, tostring(status)))
+                    end
+                end,
+                method, '', {
+                    ['Authorization'] = 'Bot ' .. Config.Vip.Discord.BotToken,
+                    ['Content-Type'] = 'application/json',
+                    ['X-Audit-Log-Reason'] = 'NX-Coinshop VIP'
+                })
+        end
+    end
+end
+
+-- Setzt alle VIP-Vorteile eines Spielers, der gerade online ist (Statebag, Inventargewicht)
+local function applyVipToPlayer(src, vip)
+    if not src then return end
+    local state = Player(src).state
+    state:set('nxVip', vip and vip.id or false, true)
+    state:set('nxVipLevel', vip and vipById[vip.id] and vipById[vip.id].rank or 0, true)
+    if GetResourceState('ox_inventory') == 'started' and characterId(src) then
+        local baseWeight = math.floor(tonumber(Config.Vip.BaseInventoryWeight) or GetConvarInt('inventory:weight', 30000))
+        pcall(function()
+            exports.ox_inventory:SetMaxWeight(src, baseWeight + (vip and vip.inventoryWeight or 0))
+        end)
+    end
+end
+
+-- Nach jeder VIP-Änderung aufrufen (online-Effekte + Discord)
+local function vipChanged(account, discordId)
+    local src = findOnlinePlayer(account)
+    local vip = getVip(account, src)
+    applyVipToPlayer(src, vip)
+    discordId = discordId or playerDiscordId(src)
+    if not discordId and dbReady then
+        discordId = MySQL.scalar.await(('SELECT `discord_id` FROM `%s` WHERE `identifier` = ?'):format(VIP_TABLE), { account })
+    end
+    syncDiscordRoles(discordId, vip and vip.id or nil)
+    return vip
+end
+
+--[[
+    days <= 0 = dauerhaft.
+    - Gleiche Stufe: Laufzeit wird verlängert.
+    - Höhere Stufe: ersetzt die alte (Laufzeit ab jetzt).
+    - Niedrigere Stufe, während eine höhere aktiv ist: die höhere bleibt und wird um die Tage verlängert.
+]]
 local function setVip(account, tierId, days, source)
+    local discordBefore
+    if dbReady then
+        discordBefore = MySQL.scalar.await(('SELECT `discord_id` FROM `%s` WHERE `identifier` = ?'):format(VIP_TABLE), { account })
+    end
     if tierId == nil or tierId == '' or tierId == 'none' then
         MySQL.update.await(('DELETE FROM `%s` WHERE `identifier` = ?'):format(VIP_TABLE), { account })
+        vipChanged(account, discordBefore)
         return true
     end
-    if not vipById[tierId] then return false end
+    local newTier = vipById[tierId]
+    if not newTier then return false end
     days = math.max(0, math.floor(tonumber(days) or 0))
     source = cleanText(tostring(source or 'admin'), 100)
-    if days == 0 then
-        MySQL.update.await(([[
-            INSERT INTO `%s` (`identifier`, `tier`, `expires_at`, `source`) VALUES (?, ?, NULL, ?)
-            ON DUPLICATE KEY UPDATE `tier` = VALUES(`tier`), `expires_at` = NULL, `source` = VALUES(`source`)
-        ]]):format(VIP_TABLE), { account, tierId, source })
+
+    local current = MySQL.single.await(([[
+        SELECT `tier`, (`expires_at` IS NULL) AS `permanent`, (`expires_at` > NOW()) AS `active`
+        FROM `%s` WHERE `identifier` = ?
+    ]]):format(VIP_TABLE), { account })
+    local currentTier = current and (tonumber(current.permanent) == 1 or tonumber(current.active) == 1) and vipById[current.tier] or nil
+    local finalTier = (currentTier and currentTier.rank > newTier.rank) and currentTier.id or newTier.id
+    local keepsCurrent = currentTier and currentTier.id == finalTier
+
+    local online = findOnlinePlayer(account)
+    local discordId = playerDiscordId(online) or discordBefore or ''
+
+    local expiresSql
+    local params
+    if days == 0 or (keepsCurrent and tonumber(current.permanent) == 1) then
+        expiresSql, params = 'NULL', {}
+    elseif keepsCurrent then
+        expiresSql, params = 'DATE_ADD(`expires_at`, INTERVAL ? DAY)', { days }
     else
-        MySQL.update.await(([[
-            INSERT INTO `%s` (`identifier`, `tier`, `expires_at`, `source`) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? DAY), ?)
-            ON DUPLICATE KEY UPDATE
-                `expires_at` = CASE
-                    WHEN `tier` = VALUES(`tier`) AND `expires_at` IS NULL THEN NULL
-                    WHEN `tier` = VALUES(`tier`) AND `expires_at` > NOW() THEN DATE_ADD(`expires_at`, INTERVAL ? DAY)
-                    ELSE VALUES(`expires_at`) END,
-                `tier` = VALUES(`tier`),
-                `source` = VALUES(`source`)
-        ]]):format(VIP_TABLE), { account, tierId, days, source, days })
+        expiresSql, params = 'DATE_ADD(NOW(), INTERVAL ? DAY)', { days }
     end
+
+    if current then
+        local values = { finalTier, source, discordId }
+        for _, value in ipairs(params) do values[#values + 1] = value end
+        values[#values + 1] = account
+        MySQL.update.await(('UPDATE `%s` SET `tier` = ?, `source` = ?, `discord_id` = NULLIF(?, \'\'), `expires_at` = %s WHERE `identifier` = ?'):format(VIP_TABLE, expiresSql), values)
+    else
+        local values = { account, finalTier, source, discordId }
+        for _, value in ipairs(params) do values[#values + 1] = value end
+        MySQL.update.await(('INSERT INTO `%s` (`identifier`, `tier`, `source`, `discord_id`, `expires_at`) VALUES (?, ?, ?, NULLIF(?, \'\'), %s)'):format(
+            VIP_TABLE, expiresSql), values)
+    end
+    vipChanged(account, discordId ~= '' and discordId or nil)
     return true
+end
+
+-- Tägliche VIP-Coins (einmal pro 24 Stunden, atomar)
+local function claimDailyVipCoins(src, account)
+    local vip = getVip(account, src)
+    if not vip or (vip.dailyCoins or 0) <= 0 then return end
+    local claimed = MySQL.update.await(([[
+        UPDATE `%s` SET `last_daily_at` = NOW()
+        WHERE `identifier` = ? AND (`expires_at` IS NULL OR `expires_at` > NOW())
+            AND (`last_daily_at` IS NULL OR `last_daily_at` <= DATE_SUB(NOW(), INTERVAL 1 DAY))
+    ]]):format(VIP_TABLE), { account })
+    if tonumber(claimed) == 1 then
+        addCoins(account, vip.dailyCoins)
+        addLog('vip_daily', playerName(src), account, ('%d Coins'):format(vip.dailyCoins))
+        TriggerClientEvent('esx:showNotification', src, ('%s: %d Coins tägliche Belohnung erhalten!'):format(vip.label, vip.dailyCoins))
+        notify(src, 'success', ('%s: %d Coins tägliche Belohnung erhalten!'):format(vip.label, vip.dailyCoins))
+    end
+end
+
+-- Wird beim Laden eines Charakters ausgeführt
+local function onVipPlayerLoaded(src)
+    local account = playerLicense(src)
+    if not account or not dbReady then return end
+    local discordId = playerDiscordId(src)
+    if discordId then
+        MySQL.update.await(('UPDATE `%s` SET `discord_id` = ? WHERE `identifier` = ?'):format(VIP_TABLE), { discordId, account })
+    end
+    local vip = getVip(account, src)
+    applyVipToPlayer(src, vip)
+    if vip then
+        syncDiscordRoles(discordId, vip.id)
+        claimDailyVipCoins(src, account)
+        if vip.expires and vip.expires - os.time() < 3 * 86400 then
+            TriggerClientEvent('esx:showNotification', src, ('Dein %s läuft am %s ab.'):format(vip.label, os.date('%d.%m.%Y %H:%M', vip.expires)))
+        end
+    end
+end
+
+-- Abgelaufene VIPs aufräumen (Rollen entfernen, Vorteile zurücksetzen)
+local function sweepExpiredVip()
+    if not dbReady then return end
+    local rows = MySQL.query.await(('SELECT `identifier`, `tier`, `discord_id` FROM `%s` WHERE `expires_at` IS NOT NULL AND `expires_at` <= NOW() LIMIT 100'):format(VIP_TABLE)) or {}
+    for _, row in ipairs(rows) do
+        local deleted = MySQL.update.await(('DELETE FROM `%s` WHERE `identifier` = ? AND `expires_at` IS NOT NULL AND `expires_at` <= NOW()'):format(VIP_TABLE), { row.identifier })
+        if tonumber(deleted) == 1 then
+            addLog('vip_expired', 'System', row.identifier, tostring(row.tier))
+            local vip = vipChanged(row.identifier, row.discord_id)
+            local online = findOnlinePlayer(row.identifier)
+            if online and not vip then
+                TriggerClientEvent('esx:showNotification', online, 'Dein VIP-Status ist abgelaufen. Verlängern kannst du ihn im Coinshop (F11).')
+            end
+        end
+    end
+end
+
+-- Gehaltsbonus (ESX): zahlt im Intervall zusätzlich X % des Job-Gehalts auf das Bankkonto
+local function payVipPaycheckBonus()
+    local esx = getESX()
+    if not esx or not dbReady then return end
+    for _, playerId in ipairs(GetPlayers()) do
+        local src = tonumber(playerId)
+        local xPlayer = src and esx.GetPlayerFromId(src)
+        local account = xPlayer and playerLicense(src)
+        local salary = xPlayer and xPlayer.job and tonumber(xPlayer.job.grade_salary) or 0
+        if account and salary > 0 then
+            local vip = getVip(account, src)
+            local bonus = vip and math.floor(salary * (vip.paycheckBonus or 0) / 100) or 0
+            if bonus > 0 then
+                xPlayer.addAccountMoney('bank', bonus, 'VIP-Gehaltsbonus')
+                TriggerClientEvent('esx:showNotification', src, ('%s Gehaltsbonus: $%d'):format(vip.label, bonus))
+            end
+        end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -749,6 +935,9 @@ RegisterNetEvent('nx_coinshop:purchase', function(packageId)
         if not rewardType or not coins or coins % 1 ~= 0 or coins < 1 or coins > 100000000 then
             return false, 'Dieses Produkt kann nicht mit Coins gekauft werden.'
         end
+        local buyerVip = getVip(account, src)
+        local listPrice = coins
+        if package.vipDiscount ~= false then coins = vipDiscountedPrice(coins, buyerVip) end
 
         -- Lieferbarkeit VOR dem Abbuchen prüfen
         local charId = characterId(src)
@@ -807,7 +996,8 @@ RegisterNetEvent('nx_coinshop:purchase', function(packageId)
             return false, ('Kauf fehlgeschlagen, Coins wurden erstattet: %s'):format(tostring(info or 'unbekannter Fehler'))
         end
         setPurchaseStatus(purchaseId, 'delivered', details)
-        addLog('purchase', playerName(src), package.id, ('%s für %d Coins'):format(details, coins))
+        addLog('purchase', playerName(src), package.id, ('%s für %d Coins%s'):format(details, coins,
+            coins < listPrice and (' (VIP-Rabatt, statt %d)'):format(listPrice) or ''))
         discordLog('Coin-Kauf', ('**%s** (%s)\n%s für %d Coins'):format(playerName(src), account, details, coins))
 
         if rewardType == 'item' then return true, ('Gekauft: %dx %s.'):format(count, package.itemName) end
@@ -1205,7 +1395,9 @@ local function revokeTransaction(transactionId, reason)
                 MySQL.update.await(('UPDATE `%s` SET `purchased_slots` = GREATEST(0, CAST(`purchased_slots` AS SIGNED) - ?) WHERE `identifier` = ?'):format(SLOT_TABLE),
                     { reward.count or 1, account })
             elseif reward.rewardType == 'vip' then
+                local discordId = MySQL.scalar.await(('SELECT `discord_id` FROM `%s` WHERE `identifier` = ?'):format(VIP_TABLE), { account })
                 MySQL.update.await(('DELETE FROM `%s` WHERE `identifier` = ? AND `source` = ?'):format(VIP_TABLE), { account, 'tebex:' .. transactionId })
+                vipChanged(account, discordId)
             end
             MySQL.update.await(('UPDATE `%s` SET `status` = ? WHERE `transaction_id` = ? AND `status` = ?'):format(PURCHASE_TABLE),
                 { 'revoked', transactionId, 'pending' })
@@ -1218,7 +1410,7 @@ local function revokeTransaction(transactionId, reason)
     discordLog('Tebex-Rückbuchung', ('`%s` – %s. Belohnungen wurden entzogen.'):format(transactionId, reason), 15158332)
 end
 
-local function handlePaymentCompleted(subject)
+local function handlePaymentCompleted(subject, forcedAccount)
     local transactionId = normalizeTransactionId(subject.transaction_id)
     if not transactionId then return 400, 'Invalid transaction ID' end
     if type(subject.status) == 'table' and tonumber(subject.status.id) ~= 1 then return 200, 'Payment not complete' end
@@ -1238,7 +1430,7 @@ local function handlePaymentCompleted(subject)
 
     -- Automatische Gutschrift, wenn der Käufer einem Spieler zugeordnet werden kann.
     -- Charakter-Slots bleiben bewusst offen: Sie werden in der Charakterauswahl mit der tbx-ID eingelöst.
-    local account = buyer and licenseFromFiveMId(buyer)
+    local account = forcedAccount or (buyer and licenseFromFiveMId(buyer))
     if account then
         local online = findOnlinePlayer(account)
         withAccountLock(account, function()
@@ -1261,6 +1453,45 @@ local function handlePaymentCompleted(subject)
         end
     end
     return 200, 'Payment stored'
+end
+
+-- Tebex-Abos (wiederkehrende Zahlungen): Verlängerungen werden automatisch dem Spieler gutgeschrieben,
+-- der die erste Zahlung eingelöst hat. Endet das Abo, läuft das VIP einfach zum bezahlten Datum aus.
+local function handleRecurring(eventType, subject)
+    local reference = cleanText(tostring(subject.reference or ''), 64)
+    if reference == '' then return 400, 'Missing reference' end
+    local initial = type(subject.initial_payment) == 'table' and normalizeTransactionId(subject.initial_payment.transaction_id) or nil
+    local row = MySQL.single.await(('SELECT `identifier`, `initial_transaction` FROM `%s` WHERE `reference` = ?'):format(SUBSCRIPTION_TABLE), { reference })
+    initial = initial or (row and row.initial_transaction)
+    local account = row and row.identifier
+    if not account and initial then
+        account = MySQL.scalar.await(('SELECT `claimed_by` FROM `%s` WHERE `transaction_id` = ? AND `claimed_by` IS NOT NULL LIMIT 1'):format(TEBEX_TABLE), { initial })
+    end
+
+    local status = 'active'
+    if eventType == 'recurring-payment.ended' then status = 'ended'
+    elseif eventType == 'recurring-payment.cancellation.requested' then status = 'cancelled' end
+    MySQL.update.await(([[
+        INSERT INTO `%s` (`reference`, `identifier`, `initial_transaction`, `status`) VALUES (?, NULLIF(?, ''), ?, ?)
+        ON DUPLICATE KEY UPDATE `identifier` = COALESCE(VALUES(`identifier`), `identifier`), `status` = VALUES(`status`)
+    ]]):format(SUBSCRIPTION_TABLE), { reference, account or '', initial or '', status })
+
+    if eventType == 'recurring-payment.renewed' and type(subject.last_payment) == 'table' then
+        local code, message = handlePaymentCompleted(subject.last_payment, account)
+        addLog('tebex_renewal', 'Tebex', account or '?', ('%s: %s'):format(reference, tostring(message)))
+        return code, message
+    end
+    if status ~= 'active' then
+        addLog('tebex_subscription', 'Tebex', account or '?', ('%s: %s'):format(reference, status))
+        local online = account and findOnlinePlayer(account)
+        if online then
+            local vip = getVip(account, online)
+            notify(online, 'info', vip and vip.expires
+                and ('Dein Abo wurde beendet. %s bleibt bis %s aktiv.'):format(vip.label, os.date('%d.%m.%Y', vip.expires))
+                or 'Dein Tebex-Abo wurde beendet.')
+        end
+    end
+    return 200, 'Subscription ' .. status
 end
 
 SetHttpHandler(function(request, response)
@@ -1293,6 +1524,9 @@ SetHttpHandler(function(request, response)
             local subject = type(payload.subject) == 'table' and payload.subject or {}
             local callOk, status, message = xpcall(function()
                 if payload.type == 'payment.completed' then return handlePaymentCompleted(subject) end
+                if type(payload.type) == 'string' and payload.type:match('^recurring%-payment%.') then
+                    return handleRecurring(payload.type, subject)
+                end
                 if payload.type == 'payment.refunded' or payload.type == 'payment.dispute.opened' or payload.type == 'payment.dispute.lost' then
                     local transactionId = normalizeTransactionId(subject.transaction_id)
                     if transactionId then revokeTransaction(transactionId, payload.type) end
@@ -1651,11 +1885,17 @@ end)
 
 -- ESX: Ausstehende Lieferungen, sobald ein Charakter geladen wurde
 AddEventHandler('esx:playerLoaded', function(playerId)
-    SetTimeout(4000, function() deliverPending(playerId) end)
+    SetTimeout(4000, function()
+        deliverPending(playerId)
+        onVipPlayerLoaded(playerId)
+    end)
 end)
 RegisterNetEvent('QBCore:Server:OnPlayerLoaded', function()
     local src = source
-    SetTimeout(4000, function() deliverPending(src) end)
+    SetTimeout(4000, function()
+        deliverPending(src)
+        onVipPlayerLoaded(src)
+    end)
 end)
 
 local function createTables()
@@ -1707,10 +1947,25 @@ local function createTables()
             `tier` varchar(32) NOT NULL,
             `expires_at` datetime DEFAULT NULL,
             `source` varchar(100) NOT NULL DEFAULT '',
+            `discord_id` varchar(32) DEFAULT NULL,
+            `last_daily_at` datetime DEFAULT NULL,
             `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             PRIMARY KEY (`identifier`)
         )
     ]]):format(VIP_TABLE))
+    -- Spalten für Installationen der ersten Version nachrüsten (Fehler = Spalte existiert bereits)
+    pcall(MySQL.query.await, ('ALTER TABLE `%s` ADD COLUMN `discord_id` varchar(32) DEFAULT NULL'):format(VIP_TABLE))
+    pcall(MySQL.query.await, ('ALTER TABLE `%s` ADD COLUMN `last_daily_at` datetime DEFAULT NULL'):format(VIP_TABLE))
+    MySQL.query.await(([[
+        CREATE TABLE IF NOT EXISTS `%s` (
+            `reference` varchar(64) NOT NULL,
+            `identifier` varchar(64) DEFAULT NULL,
+            `initial_transaction` varchar(64) NOT NULL,
+            `status` varchar(24) NOT NULL DEFAULT 'active',
+            `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            PRIMARY KEY (`reference`)
+        )
+    ]]):format(SUBSCRIPTION_TABLE))
     MySQL.query.await(([[
         CREATE TABLE IF NOT EXISTS `%s` (
             `id` bigint unsigned NOT NULL AUTO_INCREMENT,
@@ -1741,6 +1996,28 @@ MySQL.ready(function()
     discoverVehicleStorage()
     for _, playerId in ipairs(GetPlayers()) do cacheFiveMIdentifier(tonumber(playerId)) end
     print('[NX-Coinshop] ^2Bereit.^7 Tebex: ' .. ((Config.Tebex.Enabled and Config.Tebex.Secret ~= '') and 'verbunden' or 'nicht konfiguriert (set nx_tebex_secret)'))
+
+    for _, playerId in ipairs(GetPlayers()) do
+        local src = tonumber(playerId)
+        if src and characterId(src) then onVipPlayerLoaded(src) end
+    end
+    CreateThread(function()
+        while true do
+            Wait(5 * 60000)
+            local ok, err = pcall(sweepExpiredVip)
+            if not ok then print('[NX-Coinshop] VIP-Aufräumen fehlgeschlagen: ' .. tostring(err)) end
+        end
+    end)
+    local paycheckMinutes = math.floor(tonumber(Config.Vip.PaycheckIntervalMinutes) or 0)
+    if paycheckMinutes > 0 then
+        CreateThread(function()
+            while true do
+                Wait(paycheckMinutes * 60000)
+                local ok, err = pcall(payVipPaycheckBonus)
+                if not ok then print('[NX-Coinshop] VIP-Gehaltsbonus fehlgeschlagen: ' .. tostring(err)) end
+            end
+        end)
+    end
 
     local interval = math.floor(tonumber(Config.Tebex.SyncIntervalMinutes) or 0)
     if Config.Tebex.Enabled and Config.Tebex.Secret ~= '' then

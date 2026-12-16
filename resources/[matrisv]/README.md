@@ -73,7 +73,42 @@ Die Datenbanktabellen werden beim Start automatisch angelegt. Alte Coin-Guthaben
 
 ---
 
-## 4. Admin-Werkzeuge
+## 4. VIP
+
+Alle Werte stehen in `NX-Coinshop/config.lua` unter `Config.Vip.Tiers`:
+
+| Stufe | Slots | Shop-Rabatt | Gehaltsbonus | Coins täglich | Inventar |
+| --- | --- | --- | --- | --- | --- |
+| Bronze | +1 | 5 % | +10 % | 25 | +5 kg |
+| Silber | +2 | 10 % | +20 % | 50 | +10 kg |
+| Gold | +3 | 15 % | +30 % | 100 | +20 kg |
+
+* **Rabatt:** wird vom Server auf alle Coin-Käufe angewendet; der Shop zeigt den reduzierten Preis.
+* **Gehaltsbonus (ESX):** alle `PaycheckIntervalMinutes` X % des Job-Gehalts zusätzlich aufs Bankkonto.
+* **Tägliche Coins:** automatisch beim Laden eines Charakters, höchstens einmal pro 24 Stunden.
+* **Inventar:** erhöht das Maximalgewicht in ox_inventory (`BaseInventoryWeight` + Bonus).
+* **Für andere Skripte:** `LocalPlayer.state.nxVip` (`'bronze'`/`'silver'`/`'gold'`/`false`) und `nxVipLevel` (0–3), serverseitig `Player(src).state.nxVip` oder `exports['NX-Coinshop']:GetVip(src)`.
+* **Stapeln:** gleiche Stufe → Laufzeit wird verlängert; höhere Stufe → ersetzt die alte; niedrigere Stufe während einer höheren → die höhere wird um die Tage verlängert.
+* **Ablauf:** wird alle 5 Minuten geprüft – Vorteile und Discord-Rolle werden entfernt, der Spieler bekommt eine Nachricht. 3 Tage vor Ablauf gibt es beim Einloggen einen Hinweis.
+
+### Tebex-Abo (automatische Verlängerung)
+1. Paket in Tebex als **Abo** (z. B. monatlich) anlegen und im Shop mit einem Produkt „VIP-Status“ verknüpfen. Laufzeit etwas länger als der Abrechnungszeitraum wählen (z. B. **32 Tage** bei monatlich), damit keine Lücke entsteht.
+2. Der Spieler löst die **erste** Zahlung einmal per `tbx-…` ein (oder sie wird per Webhook automatisch zugeordnet).
+3. **Webhook erforderlich:** Events `recurring-payment.started`, `recurring-payment.renewed`, `recurring-payment.ended`, `recurring-payment.cancellation.requested` aktivieren. Jede Verlängerung wird automatisch demselben Spieler gutgeschrieben. Endet das Abo, bleibt VIP bis zum bezahlten Datum aktiv.
+
+### Discord-Rolle automatisch
+1. Discord-Bot erstellen, auf deinen Server einladen, Berechtigung **Rollen verwalten**; die Bot-Rolle muss **über** den VIP-Rollen stehen.
+2. In der `server.cfg`:
+   ```cfg
+   set nx_discord_guild_id "DEINE_SERVER_ID"
+   set nx_discord_bot_token "DEIN_BOT_TOKEN"
+   ```
+3. In `Config.Vip.Tiers` bei jeder Stufe `discordRole = 'ROLLEN_ID'` eintragen.
+4. Rolle wird beim Kauf/Setzen vergeben, beim Stufenwechsel getauscht und beim Ablauf/Rückbuchung entfernt. Voraussetzung: Der Spieler hat Discord mit FiveM verbunden (Identifier `discord:`) und war mindestens einmal online.
+
+---
+
+## 5. Admin-Werkzeuge
 
 * Adminpanel → **Coins**: Coins geben/abziehen, VIP setzen/entfernen, Slots anpassen.
 * `/setvip <id> <bronze|silver|gold|none> [tage]` (Konsole oder Admin).
@@ -83,7 +118,7 @@ Die Datenbanktabellen werden beim Start automatisch angelegt. Alte Coin-Guthaben
 
 ---
 
-## 5. Cheat-Schutz (Überblick)
+## 6. Cheat-Schutz (Überblick)
 
 * Der Client sendet nur Produkt-IDs bzw. Codes – Preise, Mengen, Empfänger und Berechtigungen bestimmt ausschließlich der Server.
 * Coins liegen in MySQL; Abbuchen passiert in **einer** SQL-Anweisung (`… WHERE coins >= preis`) → keine Doppelkäufe durch Spam/Race-Conditions. Zusätzlich Sperre pro Account während eines Kaufs.
@@ -95,7 +130,7 @@ Die Datenbanktabellen werden beim Start automatisch angelegt. Alte Coin-Guthaben
 
 ---
 
-## 6. Hinweise
+## 7. Hinweise
 
 * Wenn du `um-multicharacter` aktualisierst, ändert sich der Dateiname des Web-Bundles in `web/build/index.html`.
   Füge dann nur wieder diese zwei Zeilen im `<head>` ein:

@@ -41,13 +41,30 @@ Config.CharacterSlots = {
     Prefix = 'char' -- muss zu Config.Prefix in um-multicharacter passen (char1:xxxx)
 }
 
--- VIP-Stufen. 'slots' = wie viele der Extra-Slots die Stufe kostenlos freischaltet.
--- VIP kann über Tebex/Coins (Lieferart "VIP"), per Admin-Befehl /setvip oder über eine ACE vergeben werden.
+-- VIP-Stufen (Reihenfolge = Rang, die letzte ist die höchste).
+--   slots           = wie viele der Extra-Charakter-Slots die Stufe kostenlos freischaltet
+--   discount        = Rabatt in % auf Coin-Käufe im Shop
+--   paycheckBonus   = zusätzliches Gehalt in % vom Job-Gehalt (ESX), alle PaycheckIntervalMinutes
+--   dailyCoins      = Coins einmal pro 24 Stunden beim Einloggen
+--   inventoryWeight = zusätzliches Inventargewicht in Gramm (ox_inventory)
+--   discordRole     = Discord-Rollen-ID, die automatisch vergeben/entfernt wird ('' = keine)
+--   ace             = wer diese ACE hat, bekommt die Stufe ebenfalls (z. B. für Teammitglieder)
+-- VIP kann über Tebex/Coins (Lieferart "VIP"), per Admin-Panel, /setvip oder über die ACE vergeben werden.
+-- Für Clientskripte: LocalPlayer.state.nxVip ('bronze'|'silver'|'gold'|false) und LocalPlayer.state.nxVipLevel (0-3)
 Config.Vip = {
     Tiers = {
-        { id = 'bronze', label = 'VIP Bronze', slots = 1, ace = 'nx.vip.bronze' },
-        { id = 'silver', label = 'VIP Silber', slots = 2, ace = 'nx.vip.silver' },
-        { id = 'gold',   label = 'VIP Gold',   slots = 3, ace = 'nx.vip.gold' }
+        { id = 'bronze', label = 'VIP Bronze', slots = 1, discount = 5,  paycheckBonus = 10, dailyCoins = 25,  inventoryWeight = 5000,  discordRole = '', ace = 'nx.vip.bronze' },
+        { id = 'silver', label = 'VIP Silber', slots = 2, discount = 10, paycheckBonus = 20, dailyCoins = 50,  inventoryWeight = 10000, discordRole = '', ace = 'nx.vip.silver' },
+        { id = 'gold',   label = 'VIP Gold',   slots = 3, discount = 15, paycheckBonus = 30, dailyCoins = 100, inventoryWeight = 20000, discordRole = '', ace = 'nx.vip.gold' }
+    },
+    PaycheckIntervalMinutes = 7, -- wie ESX Config.PaycheckInterval; 0 = kein Gehaltsbonus
+    BaseInventoryWeight = GetConvarInt('inventory:weight', 30000), -- normales Maximalgewicht aus ox_inventory
+    -- Discord-Rollen automatisch vergeben (Bot braucht "Rollen verwalten" und muss über den VIP-Rollen stehen):
+    --   set nx_discord_guild_id "123456789012345678"
+    --   set nx_discord_bot_token "BOT_TOKEN"
+    Discord = {
+        GuildId = GetConvar('nx_discord_guild_id', ''),
+        BotToken = GetConvar('nx_discord_bot_token', '')
     }
 }
 
