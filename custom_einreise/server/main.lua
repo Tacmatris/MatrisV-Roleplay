@@ -89,6 +89,7 @@ function DB.Create(charId)
 end
 
 function DB.Save(session)
+    if session.test then return end -- Testläufe werden nicht gespeichert
     MySQL.update('UPDATE `custom_einreise` SET `path` = ?, `checkpoint` = ?, `data` = ? WHERE `identifier` = ?', {
         session.path, session.checkpoint, json.encode(session.data), session.charId,
     })
@@ -185,6 +186,8 @@ local function buildResponse(session, resumed)
         path = session.path,
         bucket = session.bucket,
         resumed = resumed == true,
+        test = session.test == true,
+        testPath = session.testPath,
     }
     if session.checkpoint == 'legal_jet' then
         local duration = Config.Legal.Flight.Duration / 1000
@@ -269,6 +272,10 @@ local function giveIdCard(src, item, count)
         end
     end
     return addItem(src, item, count, metadata)
+end
+
+local function rewardsEnabled(session)
+    return not session.test or Config.TestCommands.GiveRewards == true
 end
 
 local function giveRewardList(src, session, list, prefix)
@@ -441,6 +448,11 @@ lib.callback.register('custom_einreise:server:checkpoint', function(src, checkpo
         return { ok = false, reason = 'invalid_transition', checkpoint = session.checkpoint }
     end
 
+    -- Testlauf: nur der getestete Weg ist erlaubt
+    if session.testPath and Utils.CheckpointPath[checkpoint] ~= session.testPath then
+        return { ok = false, reason = 'test_path', checkpoint = session.checkpoint }
+    end
+
     local minSeconds = Config.Security.MinSecondsBetween[checkpoint]
     if minSeconds and os.time() - session.checkpointAt < minSeconds then
         violation(src, ('Checkpoint "%s" zu schnell erreicht'):format(checkpoint))
@@ -461,7 +473,7 @@ lib.callback.register('custom_einreise:server:checkpoint', function(src, checkpo
 
     if checkpoint == 'legal_jet' then
         session.data.flightStartedAt = os.time()
-    elseif checkpoint == 'illegal_plane' then
+    elseif checkpoint == 'illegal_plane' and rewardsEnabled(session) then
         giveRewardList(src, session, Config.Rewards.Illegal, 'illegal_')
     end
 
@@ -489,7 +501,9 @@ lib.callback.register('custom_einreise:server:finish', function(src)
             violation(src, ('Flug zu früh beendet (%ds von %ds)'):format(elapsed, required))
             return { ok = false, reason = 'too_fast', checkpoint = session.checkpoint }
         end
-        giveRewardList(src, session, Config.Rewards.Legal, 'legal_')
+        if rewardsEnabled(session) then
+            giveRewardList(src, session, Config.Rewards.Legal, 'legal_')
+        end
     else
         if now - session.checkpointAt < Config.Security.MinSkydiveSeconds then
             violation(src, 'Landung zu früh gemeldet')
@@ -497,11 +511,12 @@ lib.callback.register('custom_einreise:server:finish', function(src)
         end
     end
 
-    DB.Complete(session.charId, path, session.data)
-    endSession(src, { resetBucket = true, reason = 'abgeschlossen (' .. path .. ')' })
+    local test = session.test == true
+    if not test then DB.Complete(session.charId, path, session.data) end
+    endSession(src, { resetBucket = true, reason = ('abgeschlossen (%s%s)'):format(path, test and ', Test' or '') })
     LastBucket[src] = nil
-    log(src, ('Einreise abgeschlossen (%s)'):format(path))
-    return { ok = true, path = path }
+    log(src, ('Einreise abgeschlossen (%s%s)'):format(path, test and ', Test' or ''))
+    return { ok = true, path = path, test = test }
 end)
 
 ---------------------------------------------------------------------------
@@ -655,13 +670,16 @@ lib.addCommand('einreise', {
         TriggerClientEvent('custom_einreise:client:start', target)
         reply(source, ('Einreise für Spieler %d gestartet.'):format(target), 'success')
     elseif action == 'reset' or action == 'abort' then
-        local hadSession = Sessions[target] ~= nil
+        local session = Sessions[target]
+        local wasTest = session ~= nil and session.test == true
         endSession(target, { resetBucket = true, reason = 'admin ' .. action })
         LastBucket[target] = nil
-        if hadSession then
+        if session then
             TriggerClientEvent('custom_einreise:client:forceStop', target, Config.Legal.Arrival.SpawnCoords)
         end
-        if action == 'reset' then
+        if action == 'abort' and wasTest then
+            reply(source, ('Testlauf von Spieler %d abgebrochen.'):format(target), 'success')
+        elseif action == 'reset' then
             DB.Delete(charId)
             reply(source, ('Einreise-Status von Spieler %d zurückgesetzt.'):format(target), 'success')
         else
@@ -681,9 +699,10 @@ lib.addCommand('einreise', {
     elseif action == 'status' then
         local session = Sessions[target]
         local row = DB.Get(charId)
-        reply(source, ('Spieler %d | Status: %s | Checkpoint: %s | Pfad: %s | Bucket: %s'):format(
+        reply(source, ('Spieler %d | Status: %s%s | Checkpoint: %s | Pfad: %s | Bucket: %s'):format(
             target,
             row and row.status or 'keine Einreise',
+            (session and session.test) and ' (Testlauf aktiv)' or '',
             session and session.checkpoint or (row and row.checkpoint) or '-',
             session and tostring(session.path) or (row and tostring(row.path)) or '-',
             session and tostring(session.bucket) or tostring(GetPlayerRoutingBucket(target))
@@ -692,6 +711,124 @@ lib.addCommand('einreise', {
         reply(source, 'Unbekannte Aktion. Erlaubt: start | reset | skip | abort | status', 'error')
     end
 end)
+
+---------------------------------------------------------------------------
+-- Test-Befehle: /testlegalentry & /testillegalentry
+-- Eigener Bucket, echter Ablauf, aber keine Datenbank-Einträge (echter Status bleibt unverändert)
+---------------------------------------------------------------------------
+
+-- resumed = Checkpoint-Handler positioniert den Spieler selbst | prepare = 'angel': vorher zu Angel teleportieren
+local TestStages = {
+    legal = {
+        order = { 'tuer', 'taxi', 'flugfeld', 'jet', 'ankunft' },
+        tuer = { checkpoint = 'start' },
+        taxi = { checkpoint = 'legal_taxi', resumed = true },
+        flugfeld = { checkpoint = 'legal_airfield', resumed = true },
+        jet = { checkpoint = 'legal_jet' },
+        ankunft = { checkpoint = 'legal_jet', skipFlight = true },
+    },
+    illegal = {
+        order = { 'tuer', 'entfuehrung', 'stuhl', 'boot', 'strand', 'flug' },
+        tuer = { checkpoint = 'start' },
+        entfuehrung = { checkpoint = 'illegal_chair', prepare = 'angel' },
+        stuhl = { checkpoint = 'illegal_chair', resumed = true },
+        boot = { checkpoint = 'illegal_boat', resumed = true },
+        strand = { checkpoint = 'illegal_beach' },
+        flug = { checkpoint = 'illegal_plane' },
+    },
+}
+
+local function startTestSession(src, path, stageName)
+    local stage = TestStages[path][stageName]
+    local charId = Bridge.GetCharId(src)
+    if not charId then return false, ('Spieler %d hat keinen Charakter geladen'):format(src) end
+
+    -- Laufende Einreise/Testlauf beenden (echte Einreise bleibt in der DB erhalten,
+    -- der Client räumt beim Empfang von startTest selbst auf)
+    endSession(src, { reason = 'testlauf' })
+
+    local bucket = allocateBucket(src)
+    if not bucket then return false, 'kein freier Routing Bucket verfügbar' end
+
+    local session = {
+        src = src,
+        charId = charId,
+        bucket = bucket,
+        checkpoint = stage.checkpoint,
+        path = Utils.CheckpointPath[stage.checkpoint],
+        data = {},
+        checkpointAt = os.time(),
+        startedAt = os.time(),
+        entities = {},
+        test = true,
+        testPath = path,
+        skipFlight = stage.skipFlight == true,
+    }
+    if stage.checkpoint == 'legal_jet' then session.data.flightStartedAt = os.time() end
+
+    Sessions[src] = session
+    LastBucket[src] = bucket
+    SetPlayerRoutingBucket(src, bucket)
+
+    local response = buildResponse(session, stage.resumed)
+    response.testStage = stageName
+    response.testPrepare = stage.prepare
+    TriggerClientEvent('custom_einreise:client:startTest', src, response)
+    log(src, ('Testlauf %s/%s in Bucket %d'):format(path, stageName, bucket))
+    return true
+end
+
+local function registerTestCommand(name, path)
+    local stages = TestStages[path]
+    local list = table.concat(stages.order, ' | ')
+    lib.addCommand(name, {
+        help = ('Testlauf %s Einreise (ohne DB-Eintrag). Abschnitte: %s'):format(path == 'legal' and 'legale' or 'illegale', list),
+        params = {
+            { name = 'arg1', type = 'string', help = 'Abschnitt (' .. list .. ') oder Spieler-ID', optional = true },
+            { name = 'arg2', type = 'string', help = 'Spieler-ID oder Abschnitt', optional = true },
+        },
+        restricted = Config.TestCommands.Ace or Config.AdminAce,
+    }, function(source, args)
+        local target, stageName = nil, nil
+        for _, value in ipairs({ args.arg1, args.arg2 }) do
+            if value then
+                local id = tonumber(value)
+                if id then
+                    target = id
+                else
+                    stageName = tostring(value):lower()
+                end
+            end
+        end
+
+        target = target or source
+        stageName = stageName or 'tuer'
+        if not stages[stageName] or stageName == 'order' then
+            reply(source, ('Unbekannter Abschnitt "%s". Erlaubt: %s'):format(stageName, list), 'error')
+            return
+        end
+        if not target or target == 0 then
+            reply(source, 'Von der Konsole bitte eine Spieler-ID angeben.', 'error')
+            return
+        end
+        if not isConnected(target) then
+            reply(source, ('Spieler %d ist nicht online.'):format(target), 'error')
+            return
+        end
+
+        local ok, err = startTestSession(target, path, stageName)
+        if ok then
+            reply(source, ('Testlauf %s (%s) für Spieler %d gestartet.'):format(path, stageName, target), 'success')
+        else
+            reply(source, ('Testlauf nicht möglich: %s.'):format(err), 'error')
+        end
+    end)
+end
+
+if Config.TestCommands.Enabled then
+    registerTestCommand('testlegalentry', 'legal')
+    registerTestCommand('testillegalentry', 'illegal')
+end
 
 ---------------------------------------------------------------------------
 -- Start-Checks & Resource-Stop

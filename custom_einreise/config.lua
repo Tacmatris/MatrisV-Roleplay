@@ -18,6 +18,17 @@ Config.Framework = 'auto'
 -- Ace-Berechtigung für die Admin-Befehle (/einreise start|reset|skip|abort|status)
 Config.AdminAce = 'group.admin'
 
+-- Test-Befehle: /testlegalentry [abschnitt] [id]  und  /testillegalentry [abschnitt] [id]
+-- Ein Testlauf nutzt einen eigenen Bucket und den echten Ablauf, wird aber NICHT in der Datenbank gespeichert
+-- (der echte Einreise-Status des Charakters bleibt unverändert, nach einem Disconnect ist der Test beendet).
+--   Legal:   tuer (Standard) | taxi | flugfeld | jet | ankunft
+--   Illegal: tuer (Standard) | entfuehrung | stuhl | boot | strand | flug
+Config.TestCommands = {
+    Enabled = true,
+    Ace = 'group.admin', -- Berechtigung (Standard wie Config.AdminAce)
+    GiveRewards = false, -- true = Testläufe vergeben auch die Belohnungs-Items
+}
+
 ---------------------------------------------------------------------------
 -- Routing Buckets (Dimensionen)
 ---------------------------------------------------------------------------

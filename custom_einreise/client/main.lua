@@ -22,6 +22,8 @@ Einreise = {
     angel = nil,
     trevor = nil,
     cutscenePlaying = false,
+    test = false, -- Testlauf (/testlegalentry, /testillegalentry)
+    testPath = nil, -- 'legal' | 'illegal': bei Angel ist nur dieser Weg wählbar
     Handlers = {},
 }
 
@@ -237,8 +239,10 @@ function Einreise.Finish()
         CreateThread(Einreise.Resync)
         return false
     end
+    local test = response.test == true
     Einreise.Stop('finished')
-    TriggerEvent('custom_einreise:client:finished', response.path)
+    TriggerEvent('custom_einreise:client:finished', response.path, test)
+    if test then Utils.Notify('Testlauf abgeschlossen – es wurde nichts gespeichert.', 'success') end
     return true
 end
 
@@ -248,6 +252,8 @@ function Einreise.Stop(reason)
     local wasActive = Einreise.active
     Einreise.active = false
     Einreise.starting = false
+    Einreise.test = false
+    Einreise.testPath = nil
     Einreise.ResetWorld(reason == 'finished')
     Utils.ClearControlBlocks()
 
@@ -281,7 +287,10 @@ function Einreise.HandleDeath()
     end)
 end
 
+local protectionRunning = false
 local function startProtectionLoop()
+    if protectionRunning then return end
+    protectionRunning = true
     CreateThread(function()
         local playerId = PlayerId()
         while Einreise.active do
@@ -293,7 +302,21 @@ local function startProtectionLoop()
             if IsEntityDead(ped) or IsPedFatallyInjured(ped) then Einreise.HandleDeath() end
             Wait(250)
         end
+        protectionRunning = false
     end)
+end
+
+-- Einreise aktiv schalten (normaler Start und Testlauf)
+local function activate(response)
+    Einreise.active = true
+    Einreise.starting = false
+    Einreise.errors = 0
+    Einreise.test = response.test == true
+    Einreise.testPath = response.testPath
+    startProtectionLoop()
+    Utils.FadeOut()
+    Einreise.ResetWorld()
+    TriggerEvent('custom_einreise:client:started', response.checkpoint, response.resumed, Einreise.test)
 end
 
 ---------------------------------------------------------------------------
@@ -357,13 +380,7 @@ function Einreise.Start(reason, attempt)
             return
         end
 
-        Einreise.active = true
-        Einreise.starting = false
-        Einreise.errors = 0
-        startProtectionLoop()
-        Utils.FadeOut()
-        Einreise.ResetWorld()
-        TriggerEvent('custom_einreise:client:started', response.checkpoint, response.resumed)
+        activate(response)
         Einreise.RunCheckpoint(response.checkpoint, response, response.resumed)
     end)
     return true
@@ -432,6 +449,31 @@ end)
 
 RegisterNetEvent('custom_einreise:client:skipFlight', function()
     Einreise.skipFlight = true
+end)
+
+-- Testlauf vom Server (/testlegalentry, /testillegalentry): laufende Einreise wird ersetzt
+RegisterNetEvent('custom_einreise:client:startTest', function(response)
+    if type(response) ~= 'table' or not response.ok or not response.test then return end
+    CreateThread(function()
+        Einreise.NewToken() -- beendet alle Schleifen eines laufenden Checkpoints
+        Utils.FadeOut()
+        activate(response)
+
+        -- Abschnitt "entfuehrung": Spieler steht direkt vor Angel, als hätte er gerade gewählt
+        if response.testPrepare == 'angel' then
+            local angel = Config.Angel.Coords
+            local pos = Utils.Offset(angel, angel.w, vector3(0.0, 1.6, 0.0))
+            Utils.SetCayoLoaded(true)
+            Utils.Teleport(vector4(pos.x, pos.y, angel.z, (angel.w + 180.0) % 360.0))
+            Einreise.EnsureAngel()
+            Utils.FadeIn(Config.Start.FadeTime, true)
+            Utils.Subtitle(Config.Angel.Lines[response.testPath], 6500)
+        end
+
+        Utils.Notify(('Testlauf %s – Abschnitt "%s". Es wird nichts gespeichert.'):format(
+            response.testPath == 'legal' and 'legal' or 'illegal', tostring(response.testStage)), 'inform', 8000)
+        Einreise.RunCheckpoint(response.checkpoint, response, response.resumed)
+    end)
 end)
 
 RegisterNetEvent('custom_einreise:client:forceStop', function(coords)
@@ -525,8 +567,12 @@ function Einreise.EnsureAngel()
     return Einreise.angel
 end
 
+local function pathAllowed(path)
+    return not Einreise.testPath or Einreise.testPath == path
+end
+
 function Einreise.ChoosePath(path)
-    if Einreise.busy or Einreise.checkpoint ~= 'start' then return end
+    if Einreise.busy or Einreise.checkpoint ~= 'start' or not pathAllowed(path) then return end
     Einreise.busy = true
     local token = Einreise.token
 
@@ -569,7 +615,7 @@ local function setupAngelInteraction()
             label = cfg.Target.LegalLabel,
             icon = cfg.Target.LegalIcon,
             distance = cfg.Target.Distance,
-            canInteract = function() return Einreise.checkpoint == 'start' and not Einreise.busy end,
+            canInteract = function() return Einreise.checkpoint == 'start' and not Einreise.busy and pathAllowed('legal') end,
             onSelect = function() Einreise.ChoosePath('legal') end,
         },
         {
@@ -577,7 +623,7 @@ local function setupAngelInteraction()
             label = cfg.Target.IllegalLabel,
             icon = cfg.Target.IllegalIcon,
             distance = cfg.Target.Distance,
-            canInteract = function() return Einreise.checkpoint == 'start' and not Einreise.busy end,
+            canInteract = function() return Einreise.checkpoint == 'start' and not Einreise.busy and pathAllowed('illegal') end,
             onSelect = function() Einreise.ChoosePath('illegal') end,
         },
     })

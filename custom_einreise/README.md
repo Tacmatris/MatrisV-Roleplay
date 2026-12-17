@@ -140,6 +140,28 @@ Berechtigung: `Config.AdminAce` (Standard `group.admin`).
 | `/einreise abort [id]` | Bricht ab und markiert als erledigt (`skipped`). Läuft die Einreise gerade, kommt der Spieler nach LSIA in Bucket 0 |
 | `/einreise reset [id]` | Löscht den Fortschritt komplett. Läuft die Einreise gerade, kommt der Spieler nach LSIA in Bucket 0 |
 
+### Test-Befehle
+
+`/testlegalentry [abschnitt] [id]` und `/testillegalentry [abschnitt] [id]`. Die Reihenfolge der beiden Angaben ist egal; ohne ID gilt der Befehl für dich selbst. Berechtigung: `Config.TestCommands.Ace`.
+
+Ein Testlauf nutzt einen eigenen Bucket und den echten Ablauf mit allen Prüfungen, wird aber **nicht in der Datenbank gespeichert**. Der echte Einreise-Status des Charakters bleibt also unverändert, auch bei Admins, die ihre Einreise längst abgeschlossen haben. Nach einem Disconnect ist der Test einfach beendet. Belohnungen gibt es im Test nur mit `Config.TestCommands.GiveRewards = true`. Bei Angel ist nur der getestete Weg auswählbar.
+
+| Abschnitt | Legal (`/testlegalentry`) | Illegal (`/testillegalentry`) |
+|---|---|---|
+| `tuer` (Standard) | Tür-Cutscene → Angel → kompletter legaler Weg | Tür-Cutscene → Angel → kompletter illegaler Weg |
+| `taxi` | an der Tür, Taxi kommt | – |
+| `flugfeld` | Cayo Airfield mit Luxor | – |
+| `jet` | Jet bzw. Fallback-Flug (4 Min., `/einreise skip` beendet ihn) | – |
+| `ankunft` | direkt die Ankunftscutscene → LSIA | – |
+| `entfuehrung` | – | vor Angel, direkt die Entführung |
+| `stuhl` | – | Stuhl-Szene mit Trevor |
+| `boot` | – | Trevor am Steg, Tug & Sturm |
+| `strand` | – | Strand mit Kater, Stealth, José |
+| `flug` | – | Velum in der Luft, Fallschirmsprung |
+
+Beispiele: `/testillegalentry strand`, `/testlegalentry ankunft 12`, `/testlegalentry` (alles ab der Tür).
+Ein laufender Test lässt sich mit `/einreise abort [id]` abbrechen; die Datenbank bleibt dabei unberührt. Läuft beim Spieler gerade eine echte Einreise, wird sie durch den Test ersetzt, bleibt aber gespeichert und geht nach dem nächsten Einloggen weiter.
+
 ---
 
 ## Exports und Events
@@ -149,8 +171,8 @@ Berechtigung: `Config.AdminAce` (Standard `group.admin`).
 exports.custom_einreise:StartEinreise()
 exports.custom_einreise:IsInEinreise()      -- boolean
 exports.custom_einreise:GetCheckpoint()     -- string|nil
-AddEventHandler('custom_einreise:client:started',  function(checkpoint, resumed) end)
-AddEventHandler('custom_einreise:client:finished', function(path) end) -- 'legal' | 'illegal'
+AddEventHandler('custom_einreise:client:started',  function(checkpoint, resumed, isTest) end)
+AddEventHandler('custom_einreise:client:finished', function(path, isTest) end) -- 'legal' | 'illegal'
 
 -- Server
 exports.custom_einreise:StartEinreise(source)
