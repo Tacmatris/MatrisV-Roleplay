@@ -1,0 +1,118 @@
+// custom_einreise – Audio-NUI (Fallschirm-Musik mit Fade-in / Fade-out)
+
+const resourceName = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'custom_einreise';
+
+let audio = null;
+let fadeTimer = null;
+let targetVolume = 0.35;
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+function report(state, extra) {
+    fetch(`https://${resourceName}/audioState`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+        body: JSON.stringify(Object.assign({ state }, extra || {})),
+    }).catch(() => {});
+}
+
+function clearFade() {
+    if (fadeTimer !== null) {
+        clearInterval(fadeTimer);
+        fadeTimer = null;
+    }
+}
+
+// Lautstärke linear von "from" nach "to" über "duration" ms ändern
+function fade(from, to, duration, done) {
+    clearFade();
+    if (!audio) return;
+    if (!duration || duration <= 0) {
+        audio.volume = clamp(to, 0, 1);
+        if (done) done();
+        return;
+    }
+    const start = performance.now();
+    audio.volume = clamp(from, 0, 1);
+    fadeTimer = setInterval(() => {
+        if (!audio) {
+            clearFade();
+            return;
+        }
+        const t = clamp((performance.now() - start) / duration, 0, 1);
+        audio.volume = clamp(from + (to - from) * t, 0, 1);
+        if (t >= 1) {
+            clearFade();
+            if (done) done();
+        }
+    }, 50);
+}
+
+function stop() {
+    clearFade();
+    if (!audio) return;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    audio = null;
+}
+
+function play(data) {
+    stop();
+    targetVolume = clamp(Number(data.volume ?? 0.35), 0, 1);
+    const fadeIn = Number(data.fadeIn ?? 0);
+
+    audio = new Audio(data.file);
+    audio.loop = data.loop === true;
+    audio.volume = fadeIn > 0 ? 0 : targetVolume;
+
+    audio.addEventListener('ended', () => {
+        report('ended');
+        stop();
+    });
+    audio.addEventListener('error', () => {
+        report('error', { file: data.file });
+        stop();
+    });
+
+    const current = audio;
+    audio.play()
+        .then(() => {
+            if (audio !== current) return;
+            report('playing', { file: data.file });
+            if (fadeIn > 0) fade(0, targetVolume, fadeIn);
+        })
+        .catch((err) => {
+            report('error', { file: data.file, message: String(err) });
+            if (audio === current) stop();
+        });
+}
+
+function fadeOut(duration) {
+    if (!audio) return;
+    fade(audio.volume, 0, Number(duration ?? 3000), () => {
+        stop();
+        report('stopped');
+    });
+}
+
+window.addEventListener('message', (event) => {
+    const data = event.data || {};
+    switch (data.action) {
+        case 'play':
+            play(data);
+            break;
+        case 'fadeOut':
+            fadeOut(data.duration);
+            break;
+        case 'setVolume':
+            targetVolume = clamp(Number(data.volume ?? targetVolume), 0, 1);
+            if (audio) fade(audio.volume, targetVolume, Number(data.duration ?? 500));
+            break;
+        case 'stop':
+            stop();
+            break;
+        default:
+            break;
+    }
+});

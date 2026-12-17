@@ -1,0 +1,727 @@
+--[[
+    custom_einreise – Server
+    • Routing-Bucket-Verwaltung (eindeutige Dimension 1000–10000 pro Spieler)
+    • Einreise-Status & Checkpoints in der Datenbank (Disconnect-/Crash-Schutz)
+    • Serverseitige Validierung aller Phasenwechsel (Reihenfolge, Zeit, Position)
+    • Item-Vergabe über ox_inventory, Willkommenspaket, Admin-Befehle
+]]
+
+local Sessions = {} -- [src] = Session der laufenden Einreise
+local UsedBuckets = {} -- [bucket] = src
+local LastBucket = {} -- [src] = zuletzt von uns vergebener Bucket
+local NewCharacters = {} -- [src] = charId (Framework hat einen neuen Charakter gemeldet)
+local AdminGranted = {} -- [src] = charId (Admin hat den Start freigegeben)
+local RateLimits = {} -- [src] = { [key] = GetGameTimer() }
+
+local DefaultLockdown = GetConvar('sv_entityLockdown', 'inactive')
+
+---------------------------------------------------------------------------
+-- Hilfsfunktionen
+---------------------------------------------------------------------------
+
+local function log(src, message)
+    Utils.Debug(('[%s] %s'):format(tostring(src), message))
+    if Config.Logging.Enabled then
+        lib.logger(src, 'custom_einreise', message)
+    end
+end
+
+local function violation(src, message)
+    Utils.Warn(('Spieler %s (%s): %s'):format(tostring(src), GetPlayerName(src) or '?', message))
+    if Config.Logging.Enabled then
+        lib.logger(src, 'custom_einreise_violation', message)
+    end
+end
+
+local function isConnected(src)
+    return src and GetPlayerName(src) ~= nil
+end
+
+local function rateLimited(src, key, ms)
+    local now = GetGameTimer()
+    local limits = RateLimits[src]
+    if not limits then
+        limits = {}
+        RateLimits[src] = limits
+    end
+    local last = limits[key]
+    if last and now - last < ms then return true end
+    limits[key] = now
+    return false
+end
+
+local function decodeData(raw)
+    if type(raw) ~= 'string' or raw == '' then return {} end
+    local ok, data = pcall(json.decode, raw)
+    return (ok and type(data) == 'table') and data or {}
+end
+
+---------------------------------------------------------------------------
+-- Datenbank
+---------------------------------------------------------------------------
+
+local DB = {}
+
+MySQL.ready(function()
+    MySQL.query.await([[
+        CREATE TABLE IF NOT EXISTS `custom_einreise` (
+            `identifier` VARCHAR(80) NOT NULL,
+            `status` VARCHAR(16) NOT NULL DEFAULT 'in_progress',
+            `path` VARCHAR(16) DEFAULT NULL,
+            `checkpoint` VARCHAR(32) NOT NULL DEFAULT 'start',
+            `data` LONGTEXT DEFAULT NULL,
+            `started_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            `completed_at` TIMESTAMP NULL DEFAULT NULL,
+            PRIMARY KEY (`identifier`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    ]])
+end)
+
+function DB.Get(charId)
+    return MySQL.single.await('SELECT `status`, `path`, `checkpoint`, `data` FROM `custom_einreise` WHERE `identifier` = ? LIMIT 1', { charId })
+end
+
+function DB.Create(charId)
+    MySQL.insert.await('INSERT IGNORE INTO `custom_einreise` (`identifier`, `status`, `checkpoint`, `data`) VALUES (?, ?, ?, ?)', {
+        charId, 'in_progress', 'start', '{}',
+    })
+end
+
+function DB.Save(session)
+    MySQL.update('UPDATE `custom_einreise` SET `path` = ?, `checkpoint` = ?, `data` = ? WHERE `identifier` = ?', {
+        session.path, session.checkpoint, json.encode(session.data), session.charId,
+    })
+end
+
+function DB.Complete(charId, path, data)
+    MySQL.update.await('UPDATE `custom_einreise` SET `status` = ?, `path` = ?, `data` = ?, `completed_at` = CURRENT_TIMESTAMP WHERE `identifier` = ?', {
+        'completed', path, json.encode(data or {}), charId,
+    })
+end
+
+function DB.Delete(charId)
+    MySQL.update.await('DELETE FROM `custom_einreise` WHERE `identifier` = ?', { charId })
+end
+
+---------------------------------------------------------------------------
+-- Routing Buckets
+---------------------------------------------------------------------------
+
+local function allocateBucket(src)
+    local occupied = {}
+    for _, playerId in ipairs(GetPlayers()) do
+        occupied[GetPlayerRoutingBucket(playerId)] = true
+    end
+
+    local min, max = Config.Buckets.Min, Config.Buckets.Max
+    local range = max - min + 1
+    local offset = math.random(0, range - 1)
+    for i = 0, range - 1 do
+        local bucket = min + (offset + i) % range
+        if not UsedBuckets[bucket] and not occupied[bucket] then
+            UsedBuckets[bucket] = src
+            SetRoutingBucketPopulationEnabled(bucket, not Config.Buckets.DisablePopulation)
+            SetRoutingBucketEntityLockdownMode(bucket, Config.Buckets.LockdownMode)
+            return bucket
+        end
+    end
+    return nil
+end
+
+-- Löscht alle Entities in einer (exklusiv von uns genutzten) Dimension, außer Spieler-Peds
+local function sweepBucket(bucket)
+    local lists = { GetAllVehicles(), GetAllPeds(), GetAllObjects() }
+    for _, list in ipairs(lists) do
+        for _, entity in ipairs(list) do
+            if DoesEntityExist(entity) and GetEntityRoutingBucket(entity) == bucket then
+                if not (GetEntityType(entity) == 1 and IsPedAPlayer(entity)) then
+                    DeleteEntity(entity)
+                end
+            end
+        end
+    end
+end
+
+local function releaseBucket(bucket)
+    if not bucket then return end
+    sweepBucket(bucket)
+    UsedBuckets[bucket] = nil
+    SetRoutingBucketPopulationEnabled(bucket, true)
+    SetRoutingBucketEntityLockdownMode(bucket, DefaultLockdown)
+end
+
+---------------------------------------------------------------------------
+-- Sessions
+---------------------------------------------------------------------------
+
+local function deleteSessionEntities(session)
+    for _, netId in ipairs(session.entities) do
+        local entity = NetworkGetEntityFromNetworkId(netId)
+        if entity and entity ~= 0 and DoesEntityExist(entity) and GetEntityRoutingBucket(entity) == session.bucket then
+            DeleteEntity(entity)
+        end
+    end
+    session.entities = {}
+end
+
+-- opts.resetBucket = Spieler zurück in Bucket 0 setzen
+local function endSession(src, opts)
+    local session = Sessions[src]
+    if not session then return end
+    Sessions[src] = nil
+    deleteSessionEntities(session)
+    if opts and opts.resetBucket and isConnected(src) then
+        SetPlayerRoutingBucket(src, 0)
+    end
+    releaseBucket(session.bucket)
+    log(src, ('Session beendet (%s)'):format(opts and opts.reason or 'unbekannt'))
+end
+
+local function buildResponse(session, resumed)
+    local response = {
+        ok = true,
+        checkpoint = session.checkpoint,
+        path = session.path,
+        bucket = session.bucket,
+        resumed = resumed == true,
+    }
+    if session.checkpoint == 'legal_jet' then
+        local duration = Config.Legal.Flight.Duration / 1000
+        local started = session.data.flightStartedAt or os.time()
+        response.flightRemaining = session.skipFlight and 0 or math.max(0, duration - (os.time() - started)) * 1000
+    end
+    return response
+end
+
+local function canStartFresh(src, charId)
+    if NewCharacters[src] == charId or AdminGranted[src] == charId then return true end
+    return Bridge.AllowUnflaggedStart()
+end
+
+---------------------------------------------------------------------------
+-- Positionsprüfung (Anker je Checkpoint)
+---------------------------------------------------------------------------
+
+local Anchors = {
+    legal_taxi = { coords = Config.Angel.Coords, radius = 120.0 },
+    illegal_chair = { coords = Config.Angel.Coords, radius = 120.0 },
+    legal_airfield = { coords = Config.Legal.Taxi.Arrival, radius = 150.0 },
+    legal_jet = { coords = Config.Legal.Airfield.Luxor.Coords, radius = 120.0 },
+    illegal_boat = { coords = Config.Illegal.Chair.Coords, radius = 250.0 },
+    illegal_beach = { coords = Config.Illegal.Dock.Boat.Coords, radius = Config.Security.BoatSinkMaxDistance },
+    illegal_plane = { coords = Config.Illegal.Plane.Coords, radius = 150.0 },
+}
+
+local function validatePosition(src, anchor)
+    if not Config.Security.ValidatePositions or not anchor then return true end
+    local target = vector3(anchor.coords.x, anchor.coords.y, anchor.coords.z)
+    local deadline = GetGameTimer() + Config.Security.PositionTimeout
+    repeat
+        local ped = GetPlayerPed(src)
+        if ped and ped ~= 0 and DoesEntityExist(ped) and #(GetEntityCoords(ped) - target) <= anchor.radius then
+            return true
+        end
+        Wait(250)
+    until GetGameTimer() > deadline
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Belohnungen
+---------------------------------------------------------------------------
+
+local function addItem(src, item, count, metadata)
+    if not exports.ox_inventory:CanCarryItem(src, item, count, metadata) then
+        Bridge.Notify(src, ('Dein Inventar ist zu voll für %sx %s'):format(count, item), 'error')
+    end
+    local success, response = exports.ox_inventory:AddItem(src, item, count, metadata)
+    if not success then
+        Utils.Warn(('Item "%s" konnte nicht an %s vergeben werden: %s'):format(item, src, tostring(response)))
+    end
+    return success
+end
+
+local function giveIdCard(src, item, count)
+    local mode = Config.IdCard.Mode
+    if mode == 'um-idcard' and GetResourceState('um-idcard') == 'started' then
+        exports['um-idcard']:CreateMetaLicense(src, item)
+        return true
+    elseif mode == 'bl_idcard' and GetResourceState('bl_idcard') == 'started' then
+        exports.bl_idcard:createLicense(src, item)
+        return true
+    end
+
+    local metadata
+    if mode == 'ox' then
+        local info = Bridge.GetCharInfo(src)
+        if info then
+            local name = (('%s %s'):format(info.firstname or '', info.lastname or '')):gsub('^%s+', ''):gsub('%s+$', '')
+            local sex = (info.sex == 'f' or info.sex == 'F' or info.sex == 1) and 'Weiblich' or 'Männlich'
+            metadata = {
+                firstname = info.firstname,
+                lastname = info.lastname,
+                dateofbirth = info.dateofbirth,
+                sex = info.sex,
+                height = info.height,
+                description = ('Name: %s  \nGeburtsdatum: %s  \nGeschlecht: %s'):format(name, tostring(info.dateofbirth or '-'), sex),
+            }
+        end
+    end
+    return addItem(src, item, count, metadata)
+end
+
+local function giveRewardList(src, session, list, prefix)
+    session.data.rewards = session.data.rewards or {}
+    for _, entry in ipairs(list) do
+        local key = prefix .. entry.item
+        local count = entry.count or 1
+        if not session.data.rewards[key] then
+            local given
+            if entry.idcard then
+                given = giveIdCard(src, entry.item, count)
+            else
+                given = addItem(src, entry.item, count)
+            end
+            if given then session.data.rewards[key] = true end
+        elseif entry.ensure then
+            session.data.ensureCount = (session.data.ensureCount or 0) + 1
+            if session.data.ensureCount <= 3 and exports.ox_inventory:GetItemCount(src, entry.item) < 1 then
+                addItem(src, entry.item, count)
+            end
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Framework-Events
+---------------------------------------------------------------------------
+
+-- ESX meldet neue Charaktere über isNew → Einreise wird sofort in der DB angelegt (Crash-Schutz)
+AddEventHandler('esx:playerLoaded', function(playerId, xPlayer, isNew)
+    if not isNew or not xPlayer or not xPlayer.identifier then return end
+    local charId = xPlayer.identifier
+    NewCharacters[playerId] = charId
+    log(playerId, ('Neuer Charakter %s'):format(charId))
+    if Config.Start.AutoStartOnNewCharacter then
+        CreateThread(function()
+            if not DB.Get(charId) then DB.Create(charId) end
+        end)
+    end
+end)
+
+local function onLogout(src)
+    endSession(src, { reason = 'logout' })
+    NewCharacters[src] = nil
+    AdminGranted[src] = nil
+end
+
+AddEventHandler('esx:playerLogout', function(playerId) onLogout(playerId) end)
+AddEventHandler('QBCore:Server:OnPlayerUnload', function(src) onLogout(src) end)
+
+AddEventHandler('playerDropped', function()
+    local src = source
+    endSession(src, { reason = 'disconnect' })
+    NewCharacters[src] = nil
+    AdminGranted[src] = nil
+    LastBucket[src] = nil
+    RateLimits[src] = nil
+end)
+
+---------------------------------------------------------------------------
+-- Callbacks
+---------------------------------------------------------------------------
+
+lib.callback.register('custom_einreise:server:getStatus', function(src)
+    local charId = Bridge.GetCharId(src)
+    if not charId then return { status = 'none' } end
+
+    local session = Sessions[src]
+    if session and session.charId ~= charId then
+        endSession(src, { reason = 'charakterwechsel' })
+        session = nil
+    end
+
+    -- Spieler hängt noch in einem alten Einreise-Bucket (z. B. nach /relog) → zurück in Bucket 0
+    if not session and LastBucket[src] and GetPlayerRoutingBucket(src) == LastBucket[src] then
+        SetPlayerRoutingBucket(src, 0)
+        LastBucket[src] = nil
+    end
+
+    if session then
+        return { status = 'in_progress', checkpoint = session.checkpoint, active = true }
+    end
+
+    local row = DB.Get(charId)
+    if row then
+        return { status = row.status, checkpoint = row.checkpoint }
+    end
+    if NewCharacters[src] == charId and Config.Start.AutoStartOnNewCharacter then
+        return { status = 'in_progress', checkpoint = 'start', isNew = true }
+    end
+    return { status = 'none' }
+end)
+
+lib.callback.register('custom_einreise:server:begin', function(src, reason)
+    if rateLimited(src, 'begin', 2000) then return { ok = false, reason = 'rate' } end
+
+    local charId = Bridge.GetCharId(src)
+    if not charId then return { ok = false, reason = 'not_loaded' } end
+
+    local session = Sessions[src]
+    if session then
+        if session.charId == charId then
+            return buildResponse(session, true)
+        end
+        endSession(src, { reason = 'charakterwechsel' })
+    end
+
+    local row = DB.Get(charId)
+    if row and row.status == 'completed' then
+        return { ok = false, reason = 'completed' }
+    end
+
+    local resumed = row ~= nil and row.checkpoint ~= 'start'
+    if not row then
+        if not canStartFresh(src, charId) then
+            violation(src, ('Einreise-Start ohne Freigabe (Grund: %s)'):format(tostring(reason)))
+            return { ok = false, reason = 'not_allowed' }
+        end
+        DB.Create(charId)
+        row = { status = 'in_progress', checkpoint = 'start', data = '{}' }
+    end
+
+    local checkpoint = Utils.IsCheckpoint(row.checkpoint) and row.checkpoint or 'start'
+    local bucket = allocateBucket(src)
+    if not bucket then
+        Utils.Warn('Kein freier Routing Bucket verfügbar!')
+        return { ok = false, reason = 'no_bucket' }
+    end
+
+    session = {
+        src = src,
+        charId = charId,
+        bucket = bucket,
+        checkpoint = checkpoint,
+        path = Utils.CheckpointPath[checkpoint],
+        data = decodeData(row.data),
+        checkpointAt = os.time(),
+        startedAt = os.time(),
+        entities = {},
+    }
+
+    -- Flug fortsetzen: Restzeit, aber mindestens MinResumeTime
+    if checkpoint == 'legal_jet' then
+        local duration = Config.Legal.Flight.Duration / 1000
+        local minRemaining = Config.Legal.Flight.MinResumeTime / 1000
+        local started = session.data.flightStartedAt or os.time()
+        if duration - (os.time() - started) < minRemaining then
+            session.data.flightStartedAt = os.time() - (duration - minRemaining)
+        end
+    end
+
+    Sessions[src] = session
+    LastBucket[src] = bucket
+    NewCharacters[src] = nil
+    AdminGranted[src] = nil
+    SetPlayerRoutingBucket(src, bucket)
+    DB.Save(session)
+
+    log(src, ('Einreise %s bei Checkpoint "%s" in Bucket %d'):format(resumed and 'fortgesetzt' or 'gestartet', checkpoint, bucket))
+    return buildResponse(session, resumed)
+end)
+
+lib.callback.register('custom_einreise:server:checkpoint', function(src, checkpoint)
+    local session = Sessions[src]
+    if not session then return { ok = false, reason = 'no_session' } end
+    if rateLimited(src, 'checkpoint', Config.Security.RateLimit) then return { ok = false, reason = 'rate' } end
+
+    if type(checkpoint) ~= 'string' or not Utils.CanTransition(session.checkpoint, checkpoint) then
+        violation(src, ('Ungültiger Checkpoint-Wechsel %s → %s'):format(tostring(session.checkpoint), tostring(checkpoint)))
+        return { ok = false, reason = 'invalid_transition', checkpoint = session.checkpoint }
+    end
+
+    local minSeconds = Config.Security.MinSecondsBetween[checkpoint]
+    if minSeconds and os.time() - session.checkpointAt < minSeconds then
+        violation(src, ('Checkpoint "%s" zu schnell erreicht'):format(checkpoint))
+        return { ok = false, reason = 'too_fast', checkpoint = session.checkpoint }
+    end
+
+    if not validatePosition(src, Anchors[checkpoint]) then
+        violation(src, ('Position passt nicht zum Checkpoint "%s"'):format(checkpoint))
+        return { ok = false, reason = 'position', checkpoint = session.checkpoint }
+    end
+
+    -- Session könnte während der Positionsprüfung beendet worden sein
+    if Sessions[src] ~= session then return { ok = false, reason = 'no_session' } end
+
+    session.checkpoint = checkpoint
+    session.path = Utils.CheckpointPath[checkpoint]
+    session.checkpointAt = os.time()
+
+    if checkpoint == 'legal_jet' then
+        session.data.flightStartedAt = os.time()
+    elseif checkpoint == 'illegal_plane' then
+        giveRewardList(src, session, Config.Rewards.Illegal, 'illegal_')
+    end
+
+    DB.Save(session)
+    log(src, ('Checkpoint "%s"'):format(checkpoint))
+    return buildResponse(session, false)
+end)
+
+lib.callback.register('custom_einreise:server:finish', function(src)
+    local session = Sessions[src]
+    if not session then return { ok = false, reason = 'no_session' } end
+    if rateLimited(src, 'finish', 2000) then return { ok = false, reason = 'rate' } end
+
+    local path = Utils.CheckpointPath[session.checkpoint]
+    if not path or Utils.FinalCheckpoint[path] ~= session.checkpoint then
+        violation(src, ('Abschluss bei falschem Checkpoint "%s"'):format(tostring(session.checkpoint)))
+        return { ok = false, reason = 'invalid_state', checkpoint = session.checkpoint }
+    end
+
+    local now = os.time()
+    if path == 'legal' then
+        local required = Config.Legal.Flight.Duration / 1000 - Config.Security.FlightTimeTolerance
+        local elapsed = now - (session.data.flightStartedAt or now)
+        if not session.skipFlight and elapsed < required then
+            violation(src, ('Flug zu früh beendet (%ds von %ds)'):format(elapsed, required))
+            return { ok = false, reason = 'too_fast', checkpoint = session.checkpoint }
+        end
+        giveRewardList(src, session, Config.Rewards.Legal, 'legal_')
+    else
+        if now - session.checkpointAt < Config.Security.MinSkydiveSeconds then
+            violation(src, 'Landung zu früh gemeldet')
+            return { ok = false, reason = 'too_fast', checkpoint = session.checkpoint }
+        end
+    end
+
+    DB.Complete(session.charId, path, session.data)
+    endSession(src, { resetBucket = true, reason = 'abgeschlossen (' .. path .. ')' })
+    LastBucket[src] = nil
+    log(src, ('Einreise abgeschlossen (%s)'):format(path))
+    return { ok = true, path = path }
+end)
+
+---------------------------------------------------------------------------
+-- Netzwerk-Entities registrieren (für sauberes Cleanup bei Disconnect)
+---------------------------------------------------------------------------
+
+RegisterNetEvent('custom_einreise:server:trackEntity', function(netId)
+    local src = source
+    local session = Sessions[src]
+    if not session or type(netId) ~= 'number' or #session.entities >= 40 then return end
+
+    local entity = 0
+    local deadline = GetGameTimer() + 3000
+    while GetGameTimer() < deadline do
+        entity = NetworkGetEntityFromNetworkId(netId)
+        if entity ~= 0 and DoesEntityExist(entity) then break end
+        Wait(100)
+    end
+
+    if entity ~= 0 and DoesEntityExist(entity) and Sessions[src] == session and GetEntityRoutingBucket(entity) == session.bucket then
+        session.entities[#session.entities + 1] = netId
+    end
+end)
+
+RegisterNetEvent('custom_einreise:server:vehicleKeys', function(netId)
+    local src = source
+    local session = Sessions[src]
+    if not session or session.checkpoint ~= 'illegal_boat' or type(netId) ~= 'number' then return end
+    local vehicle = NetworkGetEntityFromNetworkId(netId)
+    if vehicle == 0 or not DoesEntityExist(vehicle) or GetEntityRoutingBucket(vehicle) ~= session.bucket then return end
+    local ok, err = pcall(Config.GiveVehicleKeysServer, src, vehicle, GetVehicleNumberPlateText(vehicle))
+    if not ok then Utils.Warn(('GiveVehicleKeysServer: %s'):format(err)) end
+end)
+
+---------------------------------------------------------------------------
+-- Willkommenspaket (ox_inventory Usable-Item)
+-- items.lua: server = { export = 'custom_einreise.willkommenspaket' }
+---------------------------------------------------------------------------
+
+local function contentsLabel()
+    local parts = {}
+    for _, entry in ipairs(Config.WelcomePackage.Contents) do
+        if entry.item == 'money' then
+            parts[#parts + 1] = ('%d$'):format(entry.count)
+        else
+            local data = exports.ox_inventory:Items(entry.item)
+            parts[#parts + 1] = ('%dx %s'):format(entry.count, data and data.label or entry.item)
+        end
+    end
+    return table.concat(parts, ', ')
+end
+
+exports('willkommenspaket', function(event, item, inventory, slot, data)
+    local src = inventory and inventory.id
+    if type(src) ~= 'number' then return false end
+
+    if event == 'usingItem' then
+        local totalWeight = 0
+        for _, entry in ipairs(Config.WelcomePackage.Contents) do
+            if not exports.ox_inventory:CanCarryItem(src, entry.item, entry.count) then
+                Bridge.Notify(src, 'Du hast nicht genug Platz im Inventar, um das Paket zu öffnen.', 'error')
+                return false
+            end
+            local itemData = exports.ox_inventory:Items(entry.item)
+            totalWeight = totalWeight + ((itemData and itemData.weight or 0) * entry.count)
+        end
+        local packageData = exports.ox_inventory:Items(Config.WelcomePackage.Item)
+        totalWeight = totalWeight - (packageData and packageData.weight or 0)
+        if totalWeight > 0 then
+            local ok, canCarry = pcall(function()
+                return exports.ox_inventory:CanCarryWeight(src, totalWeight)
+            end)
+            if ok and canCarry == false then
+                Bridge.Notify(src, 'Du hast nicht genug Platz im Inventar, um das Paket zu öffnen.', 'error')
+                return false
+            end
+        end
+        return true
+    end
+
+    if event == 'usedItem' then
+        for _, entry in ipairs(Config.WelcomePackage.Contents) do
+            addItem(src, entry.item, entry.count)
+        end
+        Bridge.Notify(src, ('Willkommenspaket geöffnet: %s'):format(contentsLabel()), 'success')
+        log(src, 'Willkommenspaket geöffnet')
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Server-Exports
+---------------------------------------------------------------------------
+
+exports('IsInEinreise', function(src) return Sessions[tonumber(src)] ~= nil end)
+
+exports('GetEinreiseCheckpoint', function(src)
+    local session = Sessions[tonumber(src)]
+    return session and session.checkpoint or nil
+end)
+
+-- Startet die Einreise für einen Spieler (z. B. aus einem eigenen Multicharacter heraus)
+exports('StartEinreise', function(src)
+    src = tonumber(src)
+    local charId = src and Bridge.GetCharId(src)
+    if not charId then return false end
+    AdminGranted[src] = charId
+    TriggerClientEvent('custom_einreise:client:start', src)
+    return true
+end)
+
+---------------------------------------------------------------------------
+-- Admin-Befehle
+---------------------------------------------------------------------------
+
+local function reply(source, message, notifyType)
+    if source == 0 then
+        print(('[custom_einreise] %s'):format(message))
+    else
+        Bridge.Notify(source, message, notifyType)
+    end
+end
+
+lib.addCommand('einreise', {
+    help = 'Einreise verwalten: start | reset | skip | abort | status',
+    params = {
+        { name = 'aktion', type = 'string', help = 'start | reset | skip | abort | status' },
+        { name = 'id', type = 'playerId', help = 'Spieler-ID (leer = du selbst)', optional = true },
+    },
+    restricted = Config.AdminAce,
+}, function(source, args)
+    local action = tostring(args.aktion or ''):lower()
+    local target = args.id or source
+    if not target or target == 0 then
+        reply(source, 'Bitte eine Spieler-ID angeben.')
+        return
+    end
+
+    local charId = Bridge.GetCharId(target)
+    if not charId then
+        reply(source, ('Spieler %d hat keinen Charakter geladen.'):format(target), 'error')
+        return
+    end
+
+    if action == 'start' then
+        local row = DB.Get(charId)
+        if row and row.status == 'completed' then
+            reply(source, 'Einreise bereits abgeschlossen. Nutze zuerst /einreise reset.', 'error')
+            return
+        end
+        AdminGranted[target] = charId
+        TriggerClientEvent('custom_einreise:client:start', target)
+        reply(source, ('Einreise für Spieler %d gestartet.'):format(target), 'success')
+    elseif action == 'reset' or action == 'abort' then
+        local hadSession = Sessions[target] ~= nil
+        endSession(target, { resetBucket = true, reason = 'admin ' .. action })
+        LastBucket[target] = nil
+        if hadSession then
+            TriggerClientEvent('custom_einreise:client:forceStop', target, Config.Legal.Arrival.SpawnCoords)
+        end
+        if action == 'reset' then
+            DB.Delete(charId)
+            reply(source, ('Einreise-Status von Spieler %d zurückgesetzt.'):format(target), 'success')
+        else
+            if not DB.Get(charId) then DB.Create(charId) end
+            DB.Complete(charId, 'skipped', {})
+            reply(source, ('Einreise von Spieler %d abgebrochen und als erledigt markiert.'):format(target), 'success')
+        end
+    elseif action == 'skip' then
+        local session = Sessions[target]
+        if not Config.Legal.Flight.AllowAdminSkip or not session or session.checkpoint ~= 'legal_jet' then
+            reply(source, 'Skip ist nur während des Fluges (legale Einreise) möglich.', 'error')
+            return
+        end
+        session.skipFlight = true
+        TriggerClientEvent('custom_einreise:client:skipFlight', target)
+        reply(source, ('Flug von Spieler %d übersprungen.'):format(target), 'success')
+    elseif action == 'status' then
+        local session = Sessions[target]
+        local row = DB.Get(charId)
+        reply(source, ('Spieler %d | Status: %s | Checkpoint: %s | Pfad: %s | Bucket: %s'):format(
+            target,
+            row and row.status or 'keine Einreise',
+            session and session.checkpoint or (row and row.checkpoint) or '-',
+            session and tostring(session.path) or (row and tostring(row.path)) or '-',
+            session and tostring(session.bucket) or tostring(GetPlayerRoutingBucket(target))
+        ))
+    else
+        reply(source, 'Unbekannte Aktion. Erlaubt: start | reset | skip | abort | status', 'error')
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Start-Checks & Resource-Stop
+---------------------------------------------------------------------------
+
+CreateThread(function()
+    if Utils.IsZeroVector(Config.JetInteriorCoords) then
+        print('^3[custom_einreise]^7 Config.JetInteriorCoords ist noch ein Platzhalter → legaler Flug nutzt den Fallback (fliegender Luxor).')
+    end
+
+    Wait(3000)
+    if GetResourceState('ox_inventory') ~= 'started' then
+        Utils.Warn('ox_inventory ist nicht gestartet – Belohnungen können nicht vergeben werden!')
+        return
+    end
+
+    local items = { [Config.WelcomePackage.Item] = true }
+    for _, entry in ipairs(Config.Rewards.Legal) do items[entry.item] = true end
+    for _, entry in ipairs(Config.Rewards.Illegal) do items[entry.item] = true end
+    for _, entry in ipairs(Config.WelcomePackage.Contents) do items[entry.item] = true end
+    for name in pairs(items) do
+        if not exports.ox_inventory:Items(name) then
+            Utils.Warn(('Item "%s" ist in ox_inventory/data/items.lua nicht definiert (siehe install/ox_inventory_items.lua)'):format(name))
+        end
+    end
+end)
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    for src in pairs(Sessions) do
+        endSession(src, { resetBucket = true, reason = 'resource stop' })
+    end
+end)
