@@ -137,7 +137,7 @@ local function boundaryReset(token)
     PlaySoundFrontend(-1, 'ERROR', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true)
     Utils.Help(Config.Legal.Taxi.BoundaryMessage, 6000)
     Einreise.Wait(800, token)
-    Utils.Teleport(Config.Start.DoorCoords, { fade = true })
+    Utils.Teleport(Config.Start.DoorExitCoords, { fade = true })
     Einreise.busy = false
 end
 
@@ -397,7 +397,7 @@ Einreise.Handlers.legal_taxi = function(token, _, resumed)
     Einreise.EnsureAngel()
 
     if resumed then
-        Utils.Teleport(Config.Start.DoorCoords)
+        Utils.Teleport(Config.Start.DoorExitCoords)
         Utils.FadeIn(Config.Start.FadeTime)
     end
 

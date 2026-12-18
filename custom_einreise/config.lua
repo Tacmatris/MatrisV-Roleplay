@@ -53,8 +53,10 @@ Config.Start = {
     -- Config.DefaultSpawn eintragen. Wird von custom_einreise selbst NICHT zum Teleport genutzt.
     CharacterCreationCoords = vector4(4156.4341, -5669.2729, 17.7745, 267.0088),
 
-    -- Teleport-Ziel nach der Charaktererstellung (im Laden direkt vor der Tür)
-    DoorCoords = vector4(4243.2700, -5264.4326, 19.4291, 92.1322),
+    -- Tür-Szene: Startpunkt im Laden direkt vor der Tür (Teleport-Ziel nach der Charaktererstellung) …
+    DoorCoords = vector4(4244.6675, -5264.6265, 19.4291, 84.0478),
+    -- … und Endpunkt draußen vor dem Laden. Hierhin wird auch zurückgesetzt (Taxi-Bereich verlassen, Reconnect).
+    DoorExitCoords = vector4(4238.8071, -5266.4404, 19.4478, 173.2939),
 
     -- ESX: Einreise automatisch starten, wenn esx:playerLoaded einen NEUEN Charakter meldet.
     -- (Zusätzlich funktioniert immer der Hook/Export, siehe README.)
@@ -153,15 +155,17 @@ Config.CayoPerico = {
 ---------------------------------------------------------------------------
 Config.DoorScene = {
     Enabled = true,
-    Duration = 7500, -- ms Gesamtdauer der Kamerafahrt
+    -- Ablauf: Spieler steht am Startpunkt (Config.Start.DoorCoords), drückt die Tür auf und läuft zum
+    -- Endpunkt (Config.Start.DoorExitCoords). Die Kamera steht dabei fest draußen und schaut ihm nur hinterher.
     Anim = { dict = 'anim@apt_trans@hinge_l', clip = 'ext_player' }, -- Tür aufdrücken
-    WalkOutDistance = 3.5, -- m, die der Spieler nach der Animation nach draußen läuft
+    AnimMaxTime = 4000, -- ms, maximal so lange läuft die Tür-Animation, bevor er zum Endpunkt geht
+    MaxDuration = 15000, -- ms Sicherheitslimit bis zum Endpunkt (hängt er fest, wird er kurz abgeblendet hingesetzt)
+    HoldAtEnd = 800, -- ms, die die Kamera am Endpunkt noch stehen bleibt
     Camera = {
-        -- Offsets relativ zur Tür-Koordinate & Blickrichtung: x = rechts, y = vorne (nach draußen), z = hoch
-        StartOffset = vector3(1.4, 4.6, 0.55),
-        EndOffset = vector3(-1.6, 6.2, 0.95),
-        LookAtOffset = vector3(0.0, 0.0, 0.35), -- Kamera schaut auf den Spieler (+ diese Höhe)
-        Fov = 42.0,
+        -- Feste Position draußen mit Blick auf den Laden (w = Blickrichtung beim Start)
+        Coords = vector4(4230.2656, -5264.3247, 24.8641, 268.0423),
+        LookAtOffset = vector3(0.0, 0.0, 0.35), -- Kamera folgt dem Spieler (+ diese Höhe), Position bleibt fest
+        Fov = 50.0,
     },
     Subtitle = 'Sprich mit ~y~Angel~s~, er hilft dir in die Stadt',
     SubtitleDuration = 8000,

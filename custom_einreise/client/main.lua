@@ -515,48 +515,68 @@ end)
 function Einreise.PlayDoorScene(token)
     local cfg = Config.DoorScene
     local door = Config.Start.DoorCoords
+    local exit = Config.Start.DoorExitCoords
     local ped = PlayerPedId()
 
     Utils.FadeOut()
-    Utils.Teleport(door, { keepFrozen = cfg.Enabled })
-    ClearPedTasksImmediately(ped)
-    SetEntityHeading(ped, door.w)
-
     if not cfg.Enabled then
+        Utils.Teleport(exit)
+        ClearPedTasksImmediately(ped)
+        SetEntityHeading(ped, exit.w)
         FreezeEntityPosition(ped, false)
         Utils.FadeIn(Config.Start.FadeTime, true)
         return Einreise.IsValid(token)
     end
 
+    -- Startpunkt im Laden vor der Tür
+    Utils.Teleport(door, { keepFrozen = true })
+    ClearPedTasksImmediately(ped)
+    SetEntityHeading(ped, door.w)
+
+    -- Feste Kamera draußen, schaut auf den Laden und folgt nur dem Spieler
     pcall(Config.SetHudVisible, false)
     local camCfg = cfg.Camera
     local look = camCfg.LookAtOffset
-    local cam1 = Utils.CreateCam('door', Utils.Offset(door, door.w, camCfg.StartOffset), camCfg.Fov)
-    local cam2 = Utils.CreateCam('door', Utils.Offset(door, door.w, camCfg.EndOffset), camCfg.Fov)
-    PointCamAtEntity(cam1, ped, look.x, look.y, look.z, true)
-    PointCamAtEntity(cam2, ped, look.x, look.y, look.z, true)
-    SetCamActive(cam1, true)
+    local camPos = camCfg.Coords
+    local cam = Utils.CreateCam('door', camPos, camCfg.Fov)
+    SetCamRot(cam, -12.0, 0.0, (camPos.w or 0.0) + 0.0, 2)
+    PointCamAtEntity(cam, ped, look.x, look.y, look.z, true)
+    SetCamActive(cam, true)
     RenderScriptCams(true, false, 0, true, true)
-    SetCamActiveWithInterp(cam2, cam1, cfg.Duration, 1, 1)
 
     FreezeEntityPosition(ped, false)
     Utils.BlockControls('door', Utils.ControlSets.movement)
     Utils.FadeIn(900)
 
-    local started = GetGameTimer()
+    local deadline = GetGameTimer() + cfg.MaxDuration
     local played, length = Utils.PlayAnim(ped, cfg.Anim, 0, -1, 4.0, -4.0)
     if played then
-        Einreise.Wait(math.max(0, math.min(length, cfg.Duration - 2500)), token)
+        Einreise.Wait(math.max(0, math.min(length, cfg.AnimMaxTime)), token)
     end
 
+    -- Zum Endpunkt draußen laufen
     if Einreise.IsValid(token) then
-        local outside = Utils.Offset(door, door.w, vector3(0.0, cfg.WalkOutDistance, 0.0))
-        TaskGoStraightToCoord(ped, outside.x, outside.y, outside.z, 1.0, 6000, door.w, 0.25)
-        local remaining = cfg.Duration - (GetGameTimer() - started)
-        if remaining > 0 then Einreise.Wait(remaining, token) end
+        TaskGoStraightToCoord(ped, exit.x, exit.y, exit.z, 1.0, cfg.MaxDuration, exit.w, 0.25)
+        Utils.WaitFor(function()
+            return not Einreise.IsValid(token) or GetGameTimer() > deadline
+                or Utils.Dist2D(GetEntityCoords(ped), exit) < 0.6
+        end, cfg.MaxDuration, 100)
+    end
+    if Einreise.IsValid(token) then
+        if Utils.Dist2D(GetEntityCoords(ped), exit) > 1.5 then
+            -- hängt fest (z. B. Tür abgeschlossen) → kurz abblenden und am Endpunkt absetzen
+            Utils.FadeOut(400)
+            ClearPedTasksImmediately(ped)
+            SetEntityCoords(ped, exit.x, exit.y, exit.z, false, false, false, false)
+            DoScreenFadeIn(600)
+        end
+        SetEntityHeading(ped, exit.w)
+        Einreise.Wait(cfg.HoldAtEnd, token)
     end
 
     Utils.UnblockControls('door')
+    SetGameplayCamRelativeHeading(0.0)
+    SetGameplayCamRelativePitch(0.0, 1.0)
     RenderScriptCams(false, true, 1200, true, false)
     Einreise.Wait(1200)
     Utils.CleanupPhase('door')
