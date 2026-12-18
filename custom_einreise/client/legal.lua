@@ -387,7 +387,7 @@ local function rideToAirfield(token, taxi)
     end
 
     -- Kurze Fahr-Cutscene
-    pcall(Config.SetHudVisible, false)
+    Einreise.SetHud(false)
     local offset = cfg.RideCamOffset
     local cam = Utils.CreateCam('legal_ride', GetOffsetFromEntityInWorldCoords(taxi.vehicle, offset.x, offset.y, offset.z), 50.0)
     AttachCamToEntity(cam, taxi.vehicle, offset.x, offset.y, offset.z, true)
@@ -412,7 +412,7 @@ local function rideToAirfield(token, taxi)
 
     FreezeEntityPosition(taxi.vehicle, false)
     TaskVehicleTempAction(taxi.driver, taxi.vehicle, 27, 600000)
-    pcall(Config.SetHudVisible, true)
+    Einreise.SetHud(true)
     Utils.FadeIn(1500)
 
     -- Aussteigen
@@ -898,7 +898,7 @@ local function playIntroCutscene(token)
         if plane and plane ~= 0 then
             Utils.Track('legal_cutscene', 'entity', plane)
             SetEntityLodDist(plane, 3000)
-            SetEntityShouldFreezeWaitingOnCollision(plane, false)
+            Citizen.InvokeNative(0x3910051CCECDB00C, plane, false) -- SET_ENTITY_SHOULD_FREEZE_WAITING_ON_COLLISION
             hasFx = Utils.LoadPtfx(fxAsset)
             if hasFx then
                 for _, x in ipairs({ -5.403, 6.629 }) do
@@ -930,9 +930,9 @@ local function playIntroCutscene(token)
         end
     end
 
-    pcall(Config.SetHudVisible, false)
+    Einreise.SetHud(false)
     LoadCloudHat('CONTRAILS', 0.0)
-    SetSrlReadaheadTimes(9, 9, 9, 9)
+    Citizen.InvokeNative(0xBEB2D9A1D9A8F55A, 9, 9, 9, 9) -- SET_SRL_READAHEAD_TIMES (in FiveM ohne Namen)
     StartCutscene(4)
     Utils.WaitFor(IsCutscenePlaying, 10000)
     DoScreenFadeIn(300) -- schnell einblenden, damit die Tennis-Szene von Anfang an zu sehen ist
@@ -942,7 +942,8 @@ local function playIntroCutscene(token)
     local cutAfter = cfg.CutAfterSection
     local section, cutEarly, touchdown = -1, false, false
     while IsCutscenePlaying() and GetGameTimer() < deadline and Einreise.IsValid(token) do
-        local current = GetCutsceneConcatSectionPlaying()
+        -- GET_CUTSCENE_CONCAT_SECTION_PLAYING (in FiveM ohne Namen)
+        local current = Citizen.InvokeNative(0x583DF8E3D4AFBD98, Citizen.ResultAsInteger())
         if current ~= section then
             section = current
             Utils.Debug(('Intro-Cutscene: Abschnitt %d (%d ms)'):format(section, GetCutsceneTime()))
@@ -1093,7 +1094,7 @@ local function applyTuning(vehicle, rnd, look)
     end
     ToggleVehicleMod(vehicle, 18, true) -- Turbo
     ToggleVehicleMod(vehicle, 22, true) -- Xenon
-    SetVehicleXenonLightColorIndex(vehicle, look.xenon)
+    SetVehicleXenonLightsColor(vehicle, look.xenon)
     ToggleVehicleMod(vehicle, 20, true) -- farbiger Reifenqualm
     SetVehicleTyreSmokeColor(vehicle, look.neon[1], look.neon[2], look.neon[3])
 
@@ -1104,8 +1105,8 @@ local function applyTuning(vehicle, rnd, look)
     SetVehicleNumberPlateTextIndex(vehicle, rnd(0, 5))
 
     -- Unterbodenbeleuchtung rundherum
-    for side = 0, 3 do SetVehicleNeonEnabled(vehicle, side, true) end
-    SetVehicleNeonColour(vehicle, look.neon[1], look.neon[2], look.neon[3])
+    for side = 0, 3 do SetVehicleNeonLightEnabled(vehicle, side, true) end
+    SetVehicleNeonLightsColour(vehicle, look.neon[1], look.neon[2], look.neon[3])
     SetVehicleDirtLevel(vehicle, 0.0)
 end
 
@@ -1433,7 +1434,7 @@ local function playTour(token)
     local cfg = Config.Legal.Arrival
     local shots = cfg.Tour
     if type(shots) ~= 'table' or #shots == 0 then return true end
-    pcall(Config.SetHudVisible, false)
+    Einreise.SetHud(false)
     local ped = PlayerPedId()
     SetEntityVisible(ped, false, false)
     FreezeEntityPosition(ped, true)
@@ -1522,7 +1523,7 @@ local function playArrival(token)
     Utils.FadeOut(500)
     Utils.Teleport(cfg.SpawnCoords)
     Utils.Clock.Restore() -- noch im Schwarzbild: zurück zur echten Uhrzeit und zum echten Wetter
-    pcall(Config.SetHudVisible, true)
+    Einreise.SetHud(true)
     return true
 end
 

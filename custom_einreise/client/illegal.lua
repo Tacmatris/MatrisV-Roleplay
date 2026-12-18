@@ -196,7 +196,7 @@ local function playKidnap(token)
         Utils.CleanupPhase(phase)
         Utils.CleanupPhase('angel')
         Einreise.angel = nil
-        pcall(Config.SetHudVisible, true)
+        Einreise.SetHud(true)
         return Einreise.Wait(cfg.BlackscreenTime, token)
     end
 
@@ -208,7 +208,7 @@ local function playKidnap(token)
 
     -- 1) Spieler bleibt genau da stehen, wo er ist: umsehen ja, bewegen nein
     Utils.BlockControls('kidnap', 'all')
-    pcall(Config.SetHudVisible, false)
+    Einreise.SetHud(false)
     if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(500) end
     ClearPedTasks(ped)
     TaskStandStill(ped, -1)
@@ -505,7 +505,7 @@ local function playChairScene(token)
     })
 
     -- Aufwachen: verschwommen, langsames Einblenden (Sitzen ist bis zum Losbinden gesperrt)
-    pcall(Config.SetHudVisible, false)
+    Einreise.SetHud(false)
     lockSeat(seat, token)
     local camFace = Utils.CreateCam(camPhase, Utils.Offset(coords, coords.w, vector3(0.45, 1.3, 0.55)), 45.0)
     PointCamAtPedBone(camFace, ped, 31086, 0.0, 0.0, 0.0, true)
@@ -590,7 +590,7 @@ local function playChairScene(token)
     RenderScriptCams(false, true, 1200, true, false)
     Einreise.Wait(1200)
     Utils.CleanupPhase(camPhase)
-    pcall(Config.SetHudVisible, true)
+    Einreise.SetHud(true)
     Utils.Subtitle(cfg.AfterUntie.text, cfg.AfterUntie.duration)
     return Einreise.IsValid(token), trevor
 end
@@ -1389,7 +1389,7 @@ local function playTakeoff(token, plane, pilot)
         PointCamAtEntity(cam, plane, 0.0, 0.0, 0.0, true)
         SetCamActive(cam, true)
         RenderScriptCams(true, true, 800, true, true)
-        pcall(Config.SetHudVisible, false)
+        Einreise.SetHud(false)
     end
     if cfg.Subtitle then Utils.Subtitle(cfg.Subtitle, cfg.Duration) end
     return Einreise.Wait(cfg.Duration, token)
@@ -1493,7 +1493,7 @@ Einreise.Handlers.illegal_beach = function(token, _, resumed)
     RenderScriptCams(false, false, 0, true, false)
     Utils.CleanupPhase('illegal_takeoff')
     Utils.UnblockControls('takeoff')
-    pcall(Config.SetHudVisible, true)
+    Einreise.SetHud(true)
     local ok, response = Einreise.Advance('illegal_plane')
     if not ok then return end
     world.done = true

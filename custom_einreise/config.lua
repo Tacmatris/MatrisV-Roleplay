@@ -79,14 +79,70 @@ Config.Player = {
     MaxErrorRestarts = 3, -- so oft wird ein Checkpoint nach einem Script-Fehler automatisch neu gestartet
 }
 
--- HUD ein-/ausblenden (Cutscenes). Hier kannst du dein eigenes HUD anbinden.
-Config.SetHudVisible = function(visible)
-    DisplayRadar(visible)
-    -- Beispiel: exports['mein_hud']:SetDisplay(visible)
+---------------------------------------------------------------------------
+-- HUD (ms_hud wird automatisch erkannt)
+---------------------------------------------------------------------------
+Config.Hud = {
+    -- true  = HUD (Status, Geld, Tacho …) bleibt während der GESAMTEN Einreise aus. Die Minimap kommt
+    --         außerhalb von Szenen wieder, damit Blips (Taxi, Bootssteg …) sichtbar bleiben.
+    -- false = HUD nur in Szenen ausblenden (Cutscene, Taxi-Fahrt, Rundtour, Flug, Entführung …)
+    HideDuringEntry = true,
+}
+
+-- HUD ein-/ausblenden. visible = HUD-Elemente, radar = Minimap (nil = wie visible).
+-- In Szenen ist beides aus. Ein anderes HUD bindest du hier an.
+Config.SetHudVisible = function(visible, radar)
+    if radar == nil then radar = visible end
+    DisplayRadar(radar)
+    if GetResourceState('ms_hud') == 'started' then
+        exports.ms_hud:setHidden(not visible) -- blendet alle ms_hud-Elemente inkl. Fahrzeug-HUD aus
+    end
+    -- Beispiel für ein anderes HUD: exports['mein_hud']:SetDisplay(visible)
+end
+
+---------------------------------------------------------------------------
+-- Ambulance-/Medic-Skript
+---------------------------------------------------------------------------
+-- ms_ambulancejob (Manifest-Name hyper_medic) wird automatisch erkannt
+Config.MedicResources = { 'ms_ambulancejob', 'hyper_medic' }
+
+local function medicResource()
+    for _, name in ipairs(Config.MedicResources or {}) do
+        if GetResourceState(name) == 'started' then return name end
+    end
+    return nil
+end
+
+-- Liegt der Spieler laut Medic-Skript am Boden? ms_ambulancejob belebt den Ped sofort selbst wieder
+-- (Bewusstlos-Zustand), deshalb reicht IsEntityDead dort nicht aus.
+Config.IsPlayerDowned = function()
+    if medicResource() then
+        local state = LocalPlayer.state.medicState
+        return state == 'dead' or state == 'laststand'
+    end
+    return false
+end
+
+-- Nach der Einreise: Verletzungen/Bewusstlos-Zustand, die während der Einreise entstanden sind, entfernen
+-- (z. B. Knochenbruch durch eine Landung). Ein neuer Charakter startet gesund.
+Config.ClearMedicalState = function()
+    if not medicResource() then return end
+    local st = LocalPlayer.state
+    local injuries = st.injuries
+    local injured = type(injuries) == 'table' and next(injuries) ~= nil
+    if injured or st.medicState then
+        if st.medicState then TriggerServerEvent('medic:sv:finished') end
+        TriggerEvent('medic:cl:healed')
+    end
 end
 
 -- Wiederbeleben, falls der Spieler während der Einreise stirbt (nur Stealth-'combat'-Modus relevant)
 Config.RevivePlayer = function()
+    if medicResource() then
+        TriggerServerEvent('medic:sv:finished') -- Todesmeldung/Einsatz beim Medic-Skript schließen
+        TriggerEvent('medic:cl:revive', 100, true) -- vollständig: Blackscreen, Stimme, Verletzungen, Status
+        return
+    end
     if GetResourceState('esx_ambulancejob') == 'started' then
         TriggerEvent('esx_ambulancejob:revive')
         return
@@ -411,6 +467,9 @@ Config.Legal.Arrival = {
     -- publicDimension = true: diese Einstellung zeigt Dimension 0 (siehe oben), nur dort, wo es gesetzt ist
     -- pitch = Neigung der Kamera in Grad (negativ = nach unten), duration in ms
     Tour = {
+        -- 1. RevHub zuerst (Dimension 0: echte Spieler sind zu sehen)
+        { type = 'drive', from = vector4(-833.2903, -2030.7203, 9.1579, 263.7081), to = vector4(-761.2784, -1960.9106, 8.8144, 219.2711), height = 0.5, pitch = 4.0, shake = 0.5, duration = 8000, text = 'RevHub', publicDimension = true },
+        -- 2. danach das Staatsgefängnis
         { type = 'flight', from = vector3(1450.0, 2380.0, 170.0), to = vector3(1530.0, 2460.0, 135.0), lookAt = vector3(1690.0, 2600.0, 45.0), duration = 7000, text = 'San Andreas Strafanstalt', sub = 'Staatsgefängnis' },
         { type = 'flight', from = vector3(95.0, -1075.0, 120.0), to = vector3(270.0, -1055.0, 100.0), lookAt = vector3(195.0, -935.0, 30.0), duration = 7000, text = 'Legion Square' },
         { type = 'drive', from = vector4(-49.0884, -1185.1077, 44.0580, 28.7326), to = vector4(-153.2332, -1186.8737, 40.5794, 357.9061), height = 0.5, pitch = 8.0, shake = 0.6, duration = 8000, text = 'Mile High Club' },
@@ -418,8 +477,8 @@ Config.Legal.Arrival = {
         { type = 'static', coords = vector4(-627.9956, 209.8751, 116.5808, 24.8350), pitch = -15.0, pan = 6.0, push = 8.0, duration = 6500, text = 'San Andreas Medical Department' },
         { type = 'static', coords = vector4(-457.9359, -284.0736, 88.6428, 42.6303), pitch = -15.0, pan = 6.0, push = 8.0, duration = 6500, text = 'Department of Justice (DOJ)' },
         { type = 'static', coords = vector4(-484.9241, -679.9279, 65.3997, 45.0319), pitch = -12.0, pan = 6.0, push = 8.0, duration = 6500, text = 'San Andreas Mega Mall' },
-        { type = 'drive', from = vector4(-833.2903, -2030.7203, 9.1579, 263.7081), to = vector4(-761.2784, -1960.9106, 8.8144, 219.2711), height = 0.5, pitch = 4.0, shake = 0.5, duration = 8000, text = 'RevHub', publicDimension = true },
-        -- Vorbeifahrt einer Tuning-Gruppe: die Kamera fährt wie aus dem Auto, der Konvoi überholt auf der linken Spur
+        -- Vorletzte Einstellung: Vorbeifahrt einer Tuning-Gruppe (direkt vor dem Schlüsseldienst).
+        -- Die Kamera fährt wie aus dem Auto, der Konvoi überholt auf der linken Spur.
         {
             type = 'drive', from = vector4(171.6649, -528.1617, 34.0853, 271.4162), to = vector4(327.5585, -526.4977, 34.0598, 270.7326),
             height = 0.5, pitch = 1.0, shake = 0.5, duration = 10000, text = 'Tuning-Szene von Los Santos',

@@ -112,6 +112,14 @@ function Einreise.SetForceFirstPerson(state)
     end)
 end
 
+-- HUD: Szenen blenden HUD und Minimap aus (visible = false). Mit Config.Hud.HideDuringEntry bleibt das HUD
+-- (z. B. ms_hud) während der ganzen Einreise aus, nur die Minimap kommt außerhalb der Szenen zurück.
+function Einreise.SetHud(visible)
+    local keepHidden = Einreise.active and type(Config.Hud) == 'table' and Config.Hud.HideDuringEntry == true
+    local ok, err = pcall(Config.SetHudVisible, visible and not keepHidden, visible)
+    if not ok then Utils.Debug('SetHudVisible', err) end
+end
+
 -- keepAudio = true: laufende Musik nicht abschneiden (Fade-out nach der Landung läuft weiter)
 function Einreise.ResetWorld(keepAudio)
     Utils.CleanupAll()
@@ -157,7 +165,7 @@ function Einreise.ResetWorld(keepAudio)
     Einreise.deathHandler = nil
     Einreise.skipFlight = false
     Einreise.busy = false
-    pcall(Config.SetHudVisible, true)
+    Einreise.SetHud(true)
 end
 
 ---------------------------------------------------------------------------
@@ -271,6 +279,7 @@ function Einreise.Stop(reason)
     SetPlayerInvincible(PlayerId(), false)
     SetEntityCollision(ped, true, true)
     if wasActive and Config.CayoPerico.UnloadOnFinish then Utils.SetCayoLoaded(false) end
+    if wasActive and Config.ClearMedicalState then pcall(Config.ClearMedicalState) end
     if not IsScreenFadedIn() then DoScreenFadeIn(800) end
 end
 
@@ -278,20 +287,31 @@ end
 -- Schutz & Tod
 ---------------------------------------------------------------------------
 
+-- Medic-Skript meldet „bewusstlos/tot“ (ms_ambulancejob), obwohl der Ped technisch lebt
+local function isDowned()
+    if not Config.IsPlayerDowned then return false end
+    local ok, downed = pcall(Config.IsPlayerDowned)
+    return ok and downed == true
+end
+
 function Einreise.HandleDeath()
     if Einreise.handlingDeath then return end
     Einreise.handlingDeath = true
     CreateThread(function()
-        Wait(2500)
+        -- Medic-Skript mit eigenem Blackscreen: schnell zurückholen, damit kein Notruf an die Medics rausgeht
+        Wait(isDowned() and 1000 or 2500)
         local handler = Einreise.deathHandler
         pcall(Config.RevivePlayer)
-        if not Utils.WaitFor(function() return not IsEntityDead(PlayerPedId()) end, 6000, 100) then
+        if not Utils.WaitFor(function() return not IsEntityDead(PlayerPedId()) and not isDowned() end, 6000, 100) then
             local ped = PlayerPedId()
-            local coords = GetEntityCoords(ped)
-            NetworkResurrectLocalPlayer(coords.x, coords.y, coords.z, GetEntityHeading(ped), true, false)
+            if IsEntityDead(ped) then
+                local coords = GetEntityCoords(ped)
+                NetworkResurrectLocalPlayer(coords.x, coords.y, coords.z, GetEntityHeading(ped), true, false)
+            end
         end
         Einreise.handlingDeath = false
         if not Einreise.active then return end
+        Einreise.SetHud(true) -- das Medic-Skript blendet beim Revive evtl. das HUD ein
         if handler then handler() else Einreise.Resync() end
     end)
 end
@@ -308,7 +328,7 @@ local function startProtectionLoop()
             SetEntityInvincible(ped, god)
             SetPlayerInvincible(playerId, god)
             if GetPlayerWantedLevel(playerId) > 0 then ClearPlayerWantedLevel(playerId) end
-            if IsEntityDead(ped) or IsPedFatallyInjured(ped) then Einreise.HandleDeath() end
+            if IsEntityDead(ped) or IsPedFatallyInjured(ped) or isDowned() then Einreise.HandleDeath() end
             Wait(250)
         end
         protectionRunning = false
@@ -539,7 +559,7 @@ function Einreise.PlayDoorScene(token)
     SetEntityHeading(ped, door.w)
 
     -- Feste Kamera draußen, schaut auf den Laden und folgt nur dem Spieler
-    pcall(Config.SetHudVisible, false)
+    Einreise.SetHud(false)
     local camCfg = cfg.Camera
     local look = camCfg.LookAtOffset
     local camPos = camCfg.Coords
@@ -585,7 +605,7 @@ function Einreise.PlayDoorScene(token)
     RenderScriptCams(false, true, 1200, true, false)
     Einreise.Wait(1200)
     Utils.CleanupPhase('door')
-    pcall(Config.SetHudVisible, true)
+    Einreise.SetHud(true)
     return Einreise.IsValid(token)
 end
 
