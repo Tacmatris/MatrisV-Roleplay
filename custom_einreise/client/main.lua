@@ -147,6 +147,7 @@ function Einreise.ResetWorld(keepAudio)
     end
 
     Utils.Loading.Hide()
+    Utils.Caption.Hide()
     if not keepAudio then Utils.Audio.Stop() end
     Utils.Weather.Restore()
     Einreise.SetForceFirstPerson(false)

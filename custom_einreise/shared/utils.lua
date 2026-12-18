@@ -451,19 +451,27 @@ end
 
 -- Fußbodenhöhe unter einer Ped-Koordinate (Ped-Z liegt ca. 1 m über dem Boden). Wartet auf die Kollision
 -- und nimmt nur Treffer knapp unter den Füßen an – so landet nichts auf dem Dach oder unter der Map.
+-- Treffer deutlich tiefer als erwartet (z. B. die Map unter einem MLO, dessen Boden noch nicht geladen ist)
+-- werden erst nach der halben Wartezeit akzeptiert.
 function Utils.GetFloorZ(coords, timeout)
     local x, y, z = coords.x + 0.0, coords.y + 0.0, coords.z + 0.0
-    local floor
+    local expected = z - 1.0
+    local limit = timeout or 2500
+    local start = GetGameTimer()
+    local floor, lower
     Utils.WaitFor(function()
         RequestCollisionAtCoord(x, y, z)
         local found, groundZ = GetGroundZFor_3dCoord(x, y, z + 0.3, false)
         if found and groundZ <= z + 0.3 and groundZ >= z - 2.5 then
-            floor = groundZ
-            return true
+            if math.abs(groundZ - expected) <= 0.35 then
+                floor = groundZ
+                return true
+            end
+            lower = groundZ
         end
-        return false
-    end, timeout or 2500, 50)
-    return floor or (z - 1.0)
+        return lower ~= nil and GetGameTimer() - start >= limit / 2
+    end, limit, 50)
+    return floor or lower or expected
 end
 
 ---------------------------------------------------------------------------
@@ -760,4 +768,18 @@ function Utils.Loading.Hide()
     if not Utils.Loading.visible then return end
     Utils.Loading.visible = false
     SendNUIMessage({ action = 'loading', show = false })
+end
+
+-- Namens-Einblendung unten in der Bildmitte (Rundtour: Name unter jedem gezeigten Gebäude)
+Utils.Caption = { visible = false }
+
+function Utils.Caption.Show(title, sub)
+    Utils.Caption.visible = true
+    SendNUIMessage({ action = 'caption', show = true, title = title or '', sub = sub or '' })
+end
+
+function Utils.Caption.Hide()
+    if not Utils.Caption.visible then return end
+    Utils.Caption.visible = false
+    SendNUIMessage({ action = 'caption', show = false })
 end

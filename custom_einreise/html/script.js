@@ -116,6 +116,23 @@ function setLoading(data) {
     root.classList.add('visible');
 }
 
+// Namens-Einblendung (Rundtour)
+function setCaption(data) {
+    const root = document.getElementById('caption');
+    if (!root) return;
+    if (!data.show) {
+        root.classList.remove('visible');
+        return;
+    }
+    root.querySelector('.title').textContent = data.title || '';
+    const sub = root.querySelector('.sub');
+    sub.textContent = data.sub || '';
+    sub.style.display = data.sub ? 'block' : 'none';
+    root.classList.remove('visible');
+    void root.offsetWidth; // Einblend-Animation neu starten
+    root.classList.add('visible');
+}
+
 window.addEventListener('message', (event) => {
     const data = event.data || {};
     switch (data.action) {
@@ -134,6 +151,9 @@ window.addEventListener('message', (event) => {
             break;
         case 'loading':
             setLoading(data);
+            break;
+        case 'caption':
+            setCaption(data);
             break;
         default:
             break;

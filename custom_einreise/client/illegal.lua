@@ -68,6 +68,118 @@ end
 -- Entführung (nach "Illegale Einreise" bei Angel)
 ---------------------------------------------------------------------------
 
+-- Asynchrone Shape-Tests (Kapseln) in einem Rutsch auswerten. Rückgabe: Liste true = frei
+local function capsulesClear(segments, ignore)
+    local handles = {}
+    for i, seg in ipairs(segments) do
+        handles[i] = StartShapeTestCapsule(seg[1].x, seg[1].y, seg[1].z, seg[2].x, seg[2].y, seg[2].z, seg[3], 1 | 2 | 4 | 16, ignore, 7)
+    end
+    local clear, pending = {}, #handles
+    local deadline = GetGameTimer() + 1000
+    while pending > 0 and GetGameTimer() < deadline do
+        Wait(0)
+        pending = 0
+        for i, handle in ipairs(handles) do
+            if clear[i] == nil then
+                local result, hit = GetShapeTestResult(handle)
+                if result == 2 then
+                    clear[i] = not (hit == true or hit == 1)
+                elseif result == 0 then
+                    clear[i] = true
+                else
+                    pending = pending + 1
+                end
+            end
+        end
+    end
+    for i = 1, #handles do
+        if clear[i] == nil then clear[i] = false end
+    end
+    return clear
+end
+
+-- Bodenhöhe an einer Stelle (Referenzhöhe, falls nichts gefunden wird)
+local function groundAt(x, y, refZ)
+    local found, z = GetGroundZFor_3dCoord(x + 0.0, y + 0.0, refZ + 4.0, false)
+    if found and math.abs(z - refZ) < 4.0 then return z end
+    return refZ
+end
+
+-- Haltepunkt + Fahrtrichtung des Vans so wählen, dass der Spieler laut Animation genau dort steht, wo er gerade ist.
+-- Probiert Fahrtrichtungen rund um die Wunschrichtung durch: Der Van muss Platz haben, und dahinter soll eine
+-- möglichst lange freie Gerade liegen, auf der er heranfahren kann.
+local function planVanStop(cfg, drag, playerPos, playerHeading, floorZ)
+    local rel = GetAnimInitialOffsetPosition(drag.dict, drag.victim, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2)
+    local relRot = GetAnimInitialOffsetRotation(drag.dict, drag.victim, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2)
+    if Utils.IsZeroVector(rel) then return nil end
+    local preferred = cfg.PreferredHeading or (playerHeading - relRot.z)
+    local ped = PlayerPedId()
+    local maxLen = cfg.ApproachDistance or 35.0
+    local minLen = math.min(cfg.MinApproach or 12.0, maxLen)
+    local step = 5.0
+    local best
+
+    for i = 0, 15 do
+        local delta = (i % 2 == 0 and 1 or -1) * math.ceil(i / 2) * 22.5
+        local heading = (preferred + delta) % 360.0
+        local shift = Utils.Offset(vector3(0.0, 0.0, 0.0), heading, vector3(rel.x, rel.y, 0.0))
+        local stop = vector3(playerPos.x - shift.x, playerPos.y - shift.y, floorZ)
+        stop = vector3(stop.x, stop.y, groundAt(stop.x, stop.y, floorZ))
+
+        -- Kapsel 1: Platz für den Van selbst | danach: Anlauf in 5-m-Stücken nach hinten
+        local segments = {}
+        local front = Utils.Offset(stop, heading, vector3(0.0, 2.4, 1.3))
+        local rear = Utils.Offset(stop, heading, vector3(0.0, -2.4, 1.3))
+        segments[1] = { front, rear, 1.0 }
+        local prev = rear
+        for d = step, maxLen, step do
+            local p = Utils.Offset(stop, heading, vector3(0.0, -2.4 - d, 0.0))
+            p = vector3(p.x, p.y, groundAt(p.x, p.y, prev.z - 1.3) + 1.3)
+            segments[#segments + 1] = { prev, p, 1.1 }
+            prev = p
+        end
+        local clear = capsulesClear(segments, ped)
+        if clear[1] then
+            local length = 0.0
+            for s = 2, #segments do
+                if not clear[s] then break end
+                length = length + step
+            end
+            if not best or length > best.approach then
+                best = { heading = heading, stop = stop, approach = length }
+            end
+            -- Die erste Richtung (nächste zur Wunschrichtung) mit genug Anlauf gewinnt
+            if length >= minLen then break end
+        end
+    end
+
+    if not best then
+        -- Nirgends Platz: trotzdem in Wunschrichtung (besser als gar keine Entführung)
+        local shift = Utils.Offset(vector3(0.0, 0.0, 0.0), preferred, vector3(rel.x, rel.y, 0.0))
+        best = { heading = preferred % 360.0, stop = vector3(playerPos.x - shift.x, playerPos.y - shift.y, floorZ), approach = 0.0 }
+        Utils.Debug('Entführung: kein freier Platz für den Van gefunden, nutze Wunschrichtung')
+    end
+    return best
+end
+
+-- Van auf den Haltepunkt gleiten lassen (letzte Zentimeter, kaum sichtbar)
+local function settleVan(van, origin, heading, duration)
+    local fromPos = GetEntityCoords(van)
+    local fromHeading = GetEntityHeading(van)
+    local diff = ((heading - fromHeading + 180.0) % 360.0) - 180.0
+    local start = GetGameTimer()
+    while true do
+        local t = math.min(1.0, (GetGameTimer() - start) / duration)
+        local e = t * t * (3.0 - 2.0 * t)
+        SetEntityVelocity(van, 0.0, 0.0, 0.0)
+        SetEntityCoordsNoOffset(van, fromPos.x + (origin.x - fromPos.x) * e, fromPos.y + (origin.y - fromPos.y) * e,
+            fromPos.z + (origin.z - fromPos.z) * e, false, false, false)
+        SetEntityHeading(van, fromHeading + diff * e)
+        if t >= 1.0 then break end
+        Wait(0)
+    end
+end
+
 local function playKidnap(token)
     local cfg = Config.Illegal.Kidnap
     local drag = cfg.DragScene
@@ -80,7 +192,6 @@ local function playKidnap(token)
         ClearPedTasksImmediately(ped)
         FreezeEntityPosition(ped, false)
         SetPedCanRagdoll(ped, true)
-        RenderScriptCams(false, false, 0, true, false)
         Utils.UnblockControls('kidnap')
         Utils.CleanupPhase(phase)
         Utils.CleanupPhase('angel')
@@ -95,85 +206,86 @@ local function playKidnap(token)
         return finish()
     end
 
-    -- 1) Van am Haltepunkt ausrichten: daraus ergibt sich, wo der Spieler laut Animation stehen muss
-    local stop = cfg.VanCoords
-    RequestCollisionAtCoord(stop.x, stop.y, stop.z)
-    local van = Utils.SpawnVehicle(phase, cfg.VanModel, stop, { onGround = true, invincible = true, locked = 2 })
-    if not van then return finish() end
-    SetVehicleOnGroundProperly(van)
-    Wait(0)
-    local origin = GetEntityCoords(van)
-    local rot = GetEntityRotation(van, 2)
-    local stopHeading = GetEntityHeading(van)
-    local victimPos = GetAnimInitialOffsetPosition(drag.dict, drag.victim, origin.x, origin.y, origin.z, rot.x, rot.y, rot.z, 0.0, 2)
-    local victimRot = GetAnimInitialOffsetRotation(drag.dict, drag.victim, origin.x, origin.y, origin.z, rot.x, rot.y, rot.z, 0.0, 2)
-    if Utils.IsZeroVector(victimPos) then
+    -- 1) Spieler bleibt genau da stehen, wo er ist: umsehen ja, bewegen nein
+    Utils.BlockControls('kidnap', 'all')
+    pcall(Config.SetHudVisible, false)
+    if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(500) end
+    ClearPedTasks(ped)
+    TaskStandStill(ped, -1)
+    local playerPos = GetEntityCoords(ped)
+    local playerHeading = GetEntityHeading(ped)
+    local floorZ = Utils.GetFloorZ(playerPos)
+    FreezeEntityPosition(ped, true)
+
+    -- 2) Haltepunkt des Vans aus der Animation berechnen (Spieler steht danach exakt neben der Schiebetür)
+    local plan = planVanStop(cfg, drag, playerPos, playerHeading, floorZ)
+    if not plan then
         Utils.Warn(('Clip "%s" liefert keine Startposition – Entführung wird übersprungen'):format(drag.victim))
         return finish()
     end
+    if not Einreise.IsValid(token) then return false end
 
-    -- 2) Spieler steht fest an seinem Punkt neben der Straße
-    Utils.FadeOut(600)
-    pcall(Config.SetHudVisible, false)
-    Utils.BlockControls('kidnap', 'all')
-    ClearPedTasksImmediately(ped)
-    local floor = Utils.GetFloorZ(vector3(victimPos.x, victimPos.y, origin.z + 0.5))
-    SetEntityCoords(ped, victimPos.x, victimPos.y, floor + 1.0, false, false, false, false)
-    SetEntityHeading(ped, victimRot.z)
-
-    -- 3) Van fährt zum Start, Fahrer steigt ein
-    local start = cfg.VanStart
-    if not start then
-        local back = Utils.Offset(origin, stopHeading, vector3(0.0, -45.0, 0.0))
-        start = vector4(back.x, back.y, back.z, stopHeading)
-    end
-    SetEntityCoords(van, start.x, start.y, start.z, false, false, false, false)
-    SetEntityHeading(van, start.w)
+    local approach = math.max(plan.approach - 2.4, 0.0) -- Heck des Vans bleibt im geprüften Bereich
+    local startPos = Utils.Offset(plan.stop, plan.heading, vector3(0.0, -approach, 0.0))
+    startPos = vector3(startPos.x, startPos.y, groundAt(startPos.x, startPos.y, plan.stop.z))
+    RequestCollisionAtCoord(startPos.x, startPos.y, startPos.z)
+    local van = Utils.SpawnVehicle(phase, cfg.VanModel, vector4(startPos.x, startPos.y, startPos.z + 1.0, plan.heading),
+        { invincible = true, locked = 2 })
+    if not van then return finish() end
+    SetEntityAlpha(van, 0, false)
     SetVehicleOnGroundProperly(van)
     SetVehicleDoorsShut(van, true)
+    SetEntityNoCollisionEntity(van, ped, false)
     local driver = Utils.SpawnPedInVehicle(phase, cfg.DriverModel, van, -1, {})
+    if driver then SetEntityAlpha(driver, 0, false) end
     SetVehicleEngineOn(van, true, true, false)
+    SetVehicleLights(van, 2)
 
-    local approach = cfg.Cameras.Approach
-    local camA = Utils.CreateCam(phase, Utils.Offset(origin, stopHeading, approach.Offset), approach.Fov)
-    local lookA = Utils.Offset(origin, stopHeading, approach.LookAt)
-    PointCamAtCoord(camA, lookA.x, lookA.y, lookA.z)
-    SetCamActive(camA, true)
-    RenderScriptCams(true, false, 0, true, true)
-    Wait(300)
-    FreezeEntityPosition(ped, true)
-    TaskStandStill(ped, -1)
-    DoScreenFadeIn(800)
-    if not Einreise.Wait(900, token) then return false end
-
-    -- 4) Van fährt vor und hält am Haltepunkt
-    if driver then
-        TaskVehicleDriveToCoord(driver, van, origin.x, origin.y, origin.z, cfg.VanSpeed + 0.0, 0, GetEntityModel(van),
-            786603 | 4194304, 1.0, true)
+    -- Van und Fahrer sanft einblenden (falls der Spieler gerade in die Richtung schaut)
+    for alpha = 51, 255, 51 do
+        SetEntityAlpha(van, alpha, false)
+        if driver then SetEntityAlpha(driver, alpha, false) end
+        Wait(60)
     end
-    Utils.WaitFor(function()
-        if not Einreise.IsValid(token) or not DoesEntityExist(van) then return true end
-        local distance = Utils.Dist2D(GetEntityCoords(van), origin)
-        return distance < 1.5 or (distance < 6.0 and GetEntitySpeed(van) < 0.3)
-    end, cfg.ApproachTimeout, 50)
+    ResetEntityAlpha(van)
+    if driver then ResetEntityAlpha(driver) end
+
+    -- 3) Van fährt geradeaus heran und bremst punktgenau neben dem Spieler
+    local target = plan.stop
+    local maxSpeed = (cfg.VanSpeed or 11.0) + 0.0
+    local deadline = GetGameTimer() + (cfg.ApproachTimeout or 12000)
+    if approach >= 4.0 then
+        local forward = Utils.Offset(vector3(0.0, 0.0, 0.0), plan.heading, vector3(0.0, 1.0, 0.0))
+        while Einreise.IsValid(token) and DoesEntityExist(van) and GetGameTimer() < deadline do
+            local pos = GetEntityCoords(van)
+            local remaining = (target.x - pos.x) * forward.x + (target.y - pos.y) * forward.y
+            if remaining <= 0.35 then break end
+            local speed = math.min(maxSpeed, math.sqrt(2.0 * 6.5 * remaining)) -- weich abbremsen (6,5 m/s²)
+            SetVehicleForwardSpeed(van, math.max(speed, 1.5))
+            SetEntityNoCollisionEntity(van, PlayerPedId(), true)
+            Wait(0)
+        end
+    end
     if not Einreise.IsValid(token) then return false end
     if not DoesEntityExist(van) then return finish() end
+    SetVehicleForwardSpeed(van, 0.0)
     if driver then TaskVehicleTempAction(driver, van, 27, 8000) end
     Utils.Subtitle(cfg.Lines[1], 3500)
-    Utils.WaitFor(function() return GetEntitySpeed(van) < 0.4 end, 1500, 50)
 
-    -- 5) Kameraschnitt: Van exakt auf den Haltepunkt setzen (beim Schnitt nicht zu sehen)
-    SetEntityVelocity(van, 0.0, 0.0, 0.0)
-    SetEntityCoordsNoOffset(van, origin.x, origin.y, origin.z, false, false, false)
+    -- Haltepunkt exakt treffen (Fahrzeug auf dem Boden ausrichten, Rest in 0,4 s hingleiten)
+    local tmp = GetEntityCoords(van)
+    SetEntityCoordsNoOffset(van, target.x, target.y, tmp.z, false, false, false)
+    SetEntityHeading(van, plan.heading)
+    SetVehicleOnGroundProperly(van)
+    local origin = GetEntityCoords(van)
+    local rot = GetEntityRotation(van, 2)
+    SetEntityCoordsNoOffset(van, tmp.x, tmp.y, tmp.z, false, false, false)
+    settleVan(van, origin, plan.heading, 400)
     SetEntityRotation(van, rot.x, rot.y, rot.z, 2, true)
-    local dragCam = cfg.Cameras.Drag
-    local camB = Utils.CreateCam(phase, Utils.Offset(origin, stopHeading, dragCam.Offset), dragCam.Fov)
-    local lookB = Utils.Offset(origin, stopHeading, dragCam.LookAt)
-    PointCamAtCoord(camB, lookB.x, lookB.y, lookB.z)
-    SetCamActive(camB, true)
-    RenderScriptCams(true, false, 0, true, true)
+    local stopHeading = rot.z
+    if not Einreise.Wait(250, token) then return false end
 
-    -- 6) Zwei Entführer springen hinten aus der Schiebetür und ziehen den Spieler in den Van
+    -- 4) Zwei Entführer springen hinten aus der Schiebetür und ziehen den Spieler in den Van
     local models = cfg.KidnapperModels
     local spawnAt = Utils.Offset(origin, stopHeading, vector3(1.0, -1.0, 0.0))
     local guys = {}
@@ -193,7 +305,7 @@ local function playKidnap(token)
     SetPedCanRagdoll(ped, false)
     local scene = CreateSynchronizedScene(origin.x, origin.y, origin.z, rot.x, rot.y, rot.z, 2)
     SetSynchronizedSceneRate(scene, (drag.rate or 1.0) + 0.0)
-    TaskSynchronizedScene(ped, scene, drag.dict, drag.victim, 8.0, -4.0, 5, 0, 1000.0, 0)
+    TaskSynchronizedScene(ped, scene, drag.dict, drag.victim, 4.0, -4.0, 5, 0, 1000.0, 0)
     if guys[1] then TaskSynchronizedScene(guys[1], scene, drag.dict, drag.guy1, 1000.0, -4.0, 5, 0, 1000.0, 0) end
     if guys[2] then TaskSynchronizedScene(guys[2], scene, drag.dict, drag.guy2, 1000.0, -4.0, 5, 0, 1000.0, 0) end
     PlaySynchronizedEntityAnim(van, scene, drag.van, drag.dict, 1000.0, -4.0, 1, 1000.0)
@@ -232,6 +344,18 @@ local function startTiedScene(seat)
     seat.scene = scene
 end
 
+-- Wie weit der Stuhl angehoben werden muss, damit seine Unterkante auf dem Fußboden steht (+ HeightOffset)
+local function chairLift(cfg, chairZ, floor)
+    local lift = cfg.HeightOffset or 0.0
+    local hash = Utils.LoadModel(cfg.ChairProp)
+    if hash then
+        local minimum = GetModelDimensions(hash)
+        if minimum then lift = lift + (floor - (chairZ + minimum.z)) end
+    end
+    if lift > 1.5 or lift < -1.0 then return cfg.HeightOffset or 0.0 end -- unplausibel → nur der manuelle Wert
+    return lift
+end
+
 -- Spieler gefesselt auf den Folterstuhl setzen. Wie in der Folter-Mission von GTA V läuft das als synchronisierte
 -- Szene; der Stuhl steht eingefroren genau an der Stelle, an die ihn die Szene setzen würde.
 local function sitOnChair(ped, coords, cfg, phase)
@@ -251,6 +375,14 @@ local function sitOnChair(ped, coords, cfg, phase)
             local chairRot = GetAnimInitialOffsetRotation(tied.dict, tied.chair, origin.x, origin.y, origin.z, 0.0, 0.0, heading, 0.0, 2)
             if Utils.IsZeroVector(chairPos) then
                 chairPos, chairRot = origin, vector3(0.0, 0.0, heading + 180.0)
+            end
+            -- Stuhl mit der Unterkante genau auf den Fußboden stellen (sonst steckt er im Boden). Die ganze Szene
+            -- wird mit angehoben, damit der Spieler weiterhin exakt auf dem Stuhl sitzt.
+            local lift = chairLift(cfg, chairPos.z, floor)
+            if lift ~= 0.0 then
+                origin = vector3(origin.x, origin.y, origin.z + lift)
+                seat.origin = origin
+                chairPos = vector3(chairPos.x, chairPos.y, chairPos.z + lift)
             end
             seat.chair = Utils.SpawnObject(phase, cfg.ChairProp, chairPos, chairRot.z, { frozen = true })
             if seat.chair then
@@ -278,8 +410,12 @@ local function sitOnChair(ped, coords, cfg, phase)
     -- Fallback: Stuhl-Prop + Sitz-Animation
     if cfg.SpawnChairProp then
         local pos = Utils.Offset(coords, coords.w, cfg.ChairOffset)
-        seat.chair = Utils.SpawnObject(phase, cfg.ChairProp, vector3(pos.x, pos.y, floor), coords.w + cfg.ChairHeadingOffset)
-        if seat.chair then SetEntityNoCollisionEntity(ped, seat.chair, false) end
+        local z = floor + chairLift(cfg, floor, floor)
+        seat.chair = Utils.SpawnObject(phase, cfg.ChairProp, vector3(pos.x, pos.y, z), coords.w + cfg.ChairHeadingOffset)
+        if seat.chair then
+            SetEntityCoordsNoOffset(seat.chair, pos.x, pos.y, z, false, false, false)
+            SetEntityNoCollisionEntity(ped, seat.chair, false)
+        end
     end
     SetEntityCoords(ped, coords.x, coords.y, floor + 1.0, false, false, false, false)
     SetEntityHeading(ped, coords.w)
@@ -734,7 +870,6 @@ Einreise.Handlers.illegal_boat = function(token, _, resumed)
 
     -- Sturm: nach Storm.TriggerAfter ms im Tug (Zeit wird nur gezählt, solange der Spieler im Tug sitzt)
     local stormCfg = Config.Illegal.Storm
-    local start = Utils.ToVec3(cfg.Boat.Coords)
     local inBoat, last = 0, GetGameTimer()
     while Einreise.IsValid(token) do
         local now = GetGameTimer()
@@ -743,9 +878,7 @@ Einreise.Handlers.illegal_boat = function(token, _, resumed)
         if respawned then releaseTugToPlayer(tug, cfg) end
         if IsPedInVehicle(PlayerPedId(), boat, false) then
             inBoat = inBoat + (now - last)
-            if inBoat >= (stormCfg.TriggerAfter or 120000) then break end
-            local distance = stormCfg.TriggerDistance or 0.0
-            if distance > 0.0 and Utils.Dist2D(GetEntityCoords(boat), start) >= distance then break end
+            if inBoat >= (stormCfg.TriggerAfter or 10000) then break end
         end
         last = now
         Wait(250)

@@ -644,6 +644,36 @@ local function playIntroCutscene(token)
         RegisterEntityForCutscene(0, 'MP_Lamar_Car', 3, 0, 64)
     end
 
+    -- Das Flugzeug stellt (wie im Original-Script fm_intro) das Script: ohne "MP_Plane" fehlt der Jet beim
+    -- Überflug der Tennis-Szene und bei der Landung. Dazu die Triebwerks-Abgase und der Reifenqualm beim Aufsetzen.
+    local plane, fxAsset = nil, cfg.PlanePtfxAsset or 'scr_mp_creator'
+    local hasFx = false
+    if cfg.PlaneModel then
+        local hash = Utils.LoadModel(cfg.PlaneModel)
+        if hash then
+            plane = CreateObject(hash, -1200.0, -1490.0, 142.385, false, false, false)
+            SetModelAsNoLongerNeeded(hash)
+        end
+        if plane and plane ~= 0 then
+            Utils.Track('legal_cutscene', 'entity', plane)
+            SetEntityLodDist(plane, 3000)
+            SetEntityShouldFreezeWaitingOnCollision(plane, false)
+            hasFx = Utils.LoadPtfx(fxAsset)
+            if hasFx then
+                for _, x in ipairs({ -5.403, 6.629 }) do
+                    UseParticleFxAsset(fxAsset)
+                    local fx = StartParticleFxLoopedOnEntity('scr_mp_intro_plane_exhaust', plane, x, -8.0, -2.2, 0.0, 0.0, 0.0, 1.0, false, false, false)
+                    Utils.Track('legal_cutscene', 'ptfx', fx)
+                end
+            end
+            SetEntityVisible(plane, true, false)
+            RegisterEntityForCutscene(plane, 'MP_Plane', 0, 0, 0)
+        else
+            plane = nil
+            Utils.Warn(('Cutscene-Flugzeug "%s" konnte nicht erzeugt werden'):format(cfg.PlaneModel))
+        end
+    end
+
     local coords = GetEntityCoords(ped)
     for i = 1, 7 do
         local handle = ('MP_Plane_Passenger_%d'):format(i)
@@ -660,6 +690,8 @@ local function playIntroCutscene(token)
     end
 
     pcall(Config.SetHudVisible, false)
+    LoadCloudHat('CONTRAILS', 0.0)
+    SetSrlReadaheadTimes(9, 9, 9, 9)
     StartCutscene(4)
     Utils.WaitFor(IsCutscenePlaying, 5000)
     DoScreenFadeIn(300) -- schnell einblenden, damit die Tennis-Szene von Anfang an zu sehen ist
@@ -667,12 +699,20 @@ local function playIntroCutscene(token)
     -- Die Cutscene läuft vollständig durch (Abspielliste enthält nur Tennis, Flug und Landung)
     local deadline = GetGameTimer() + cfg.MaxDuration
     local cutAfter = cfg.CutAfterSection
-    local section, cutEarly = -1, false
+    local section, cutEarly, touchdown = -1, false, false
     while IsCutscenePlaying() and GetGameTimer() < deadline and Einreise.IsValid(token) do
         local current = GetCutsceneConcatSectionPlaying()
         if current ~= section then
             section = current
-            Utils.Debug(('Intro-Cutscene: Abschnitt %d'):format(section))
+            Utils.Debug(('Intro-Cutscene: Abschnitt %d (%d ms)'):format(section, GetCutsceneTime()))
+        end
+        -- Aufsetzen auf der Landebahn (Zeitpunkt aus dem Original-Script)
+        if plane and hasFx and not touchdown and section == 2 and GetCutsceneTime() > 23146 and DoesEntityExist(plane) then
+            touchdown = true
+            for _, x in ipairs({ -2.508, 3.508 }) do
+                UseParticleFxAsset(fxAsset)
+                StartParticleFxNonLoopedOnEntity('scr_mp_plane_landing_tyre_smoke', plane, x, -3.666, -3.584, 0.0, 0.0, -90.0, 1.0, false, false, false)
+            end
         end
         if cutAfter and section > cutAfter then
             cutEarly = true
@@ -686,6 +726,7 @@ local function playIntroCutscene(token)
     Utils.FadeOut(800)
     if IsCutsceneActive() then StopCutsceneImmediately() end
     RemoveCutscene()
+    UnloadCloudHat('CONTRAILS', 0.0)
     Einreise.cutscenePlaying = false
     Utils.CleanupPhase('legal_cutscene')
     return true
@@ -718,27 +759,210 @@ local function smooth(t)
     return t * t * (3.0 - 2.0 * t)
 end
 
+-- Stadtteil des gezeigten Ortes (z. B. "Pillbox Hill") für die Zeile unter dem Namen
+local function shotZone(shot)
+    local p = shot.lookAt or shot.coords
+    if not p and shot.from and shot.to then
+        p = vector3((shot.from.x + shot.to.x) / 2.0, (shot.from.y + shot.to.y) / 2.0, (shot.from.z + shot.to.z) / 2.0)
+    end
+    if not p then return nil end
+    local zone = GetNameOfZone(p.x + 0.0, p.y + 0.0, p.z + 0.0)
+    if not zone or zone == '' then return nil end
+    local label = GetLabelText(zone)
+    if not label or label == '' or label == 'NULL' then return nil end
+    return label
+end
+
 -- Einblenden, Text, update(t) jeden Frame, kurz vor Ende ausblenden
 local function runShot(shot, token, update)
     local duration = shot.duration or 7000
     local start = GetGameTimer()
-    local fading = false
+    local fading, captioned = false, false
+    local captionMode = Config.Legal.Arrival.Captions or 'nui'
     DoScreenFadeIn(700)
-    if shot.text then Utils.Subtitle(('~g~%s'):format(shot.text), duration - TOUR_FADE) end
+    if shot.text and captionMode == 'subtitle' then Utils.Subtitle(('~g~%s'):format(shot.text), duration - TOUR_FADE) end
     if shot.help then Utils.Help(shot.help, shot.helpDuration or duration) end
     while Einreise.IsValid(token) do
         local elapsed = GetGameTimer() - start
         local t = math.min(1.0, elapsed / duration)
         if update then update(t) end
+        -- Name unter dem Gebäude: kurz nach dem Einblenden rein, vor dem Ausblenden wieder raus
+        if shot.text and captionMode == 'nui' and not captioned and elapsed >= 500 then
+            captioned = true
+            local sub = shot.sub
+            if sub == nil and Config.Legal.Arrival.CaptionZone then sub = shotZone(shot) end
+            Utils.Caption.Show(shot.text, sub or nil)
+        end
         if not fading and elapsed >= duration - TOUR_FADE then
             fading = true
+            Utils.Caption.Hide()
             DoScreenFadeOut(TOUR_FADE)
         end
         if t >= 1.0 then break end
         Wait(0)
     end
+    Utils.Caption.Hide()
     Utils.WaitFor(IsScreenFadedOut, 1500)
     return Einreise.IsValid(token)
+end
+
+---------------------------------------------------------------------------
+-- Tuning-Konvoi (Vorbeifahrt einer Tuning-Gruppe)
+---------------------------------------------------------------------------
+
+-- Reproduzierbarer Zufall: gleiche Zahl = gleiches Tuning bei jedem Spieler und jedem Durchlauf
+local function seededRandom(seed)
+    local state = math.floor(math.abs(seed)) % 2147483646 + 1
+    return function(a, b)
+        state = (state * 48271) % 2147483647
+        local r = (state - 1) / 2147483646
+        if not a then return r end
+        if not b then a, b = 1, a end
+        return a + math.floor(r * (b - a + 1))
+    end
+end
+
+local function shuffled(list, rnd)
+    local copy = {}
+    for i, v in ipairs(list) do copy[i] = v end
+    for i = #copy, 2, -1 do
+        local j = rnd(1, i)
+        copy[i], copy[j] = copy[j], copy[i]
+    end
+    return copy
+end
+
+-- Sichtbare Tuning-Teile (Spoiler, Stoßstangen, Schweller, Auspuff, Grill, Haube, Kotflügel, Dach, Felgen, Innenraum …)
+local VISUAL_MODS = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 25, 27, 33, 39, 40, 42, 43, 44, 46, 48 }
+local PERFORMANCE_MODS = { 11, 12, 13, 15 } -- Motor, Bremsen, Getriebe, Fahrwerk (ganz tief)
+local WHEEL_TYPES = { 0, 5, 7, 11, 12 } -- Sport, Tuner, High End, Street, Track
+
+local function applyTuning(vehicle, rnd, look)
+    SetVehicleModKit(vehicle, 0)
+    SetVehicleWheelType(vehicle, WHEEL_TYPES[rnd(#WHEEL_TYPES)])
+    for _, modType in ipairs(VISUAL_MODS) do
+        local count = GetNumVehicleMods(vehicle, modType)
+        if count and count > 0 then SetVehicleMod(vehicle, modType, rnd(0, count - 1), false) end
+    end
+    local wheels = GetNumVehicleMods(vehicle, 23)
+    if wheels and wheels > 0 then SetVehicleMod(vehicle, 23, rnd(0, wheels - 1), false) end
+    for _, modType in ipairs(PERFORMANCE_MODS) do
+        local count = GetNumVehicleMods(vehicle, modType)
+        if count and count > 0 then SetVehicleMod(vehicle, modType, count - 1, false) end
+    end
+    ToggleVehicleMod(vehicle, 18, true) -- Turbo
+    ToggleVehicleMod(vehicle, 22, true) -- Xenon
+    SetVehicleXenonLightColorIndex(vehicle, look.xenon)
+    ToggleVehicleMod(vehicle, 20, true) -- farbiger Reifenqualm
+    SetVehicleTyreSmokeColor(vehicle, look.neon[1], look.neon[2], look.neon[3])
+
+    SetVehicleCustomPrimaryColour(vehicle, look.primary[1], look.primary[2], look.primary[3])
+    SetVehicleCustomSecondaryColour(vehicle, look.secondary[1], look.secondary[2], look.secondary[3])
+    SetVehicleExtraColours(vehicle, rnd(0, 159), rnd(0, 159)) -- Perleffekt, Felgenfarbe
+    SetVehicleWindowTint(vehicle, rnd(1, 3))
+    SetVehicleNumberPlateTextIndex(vehicle, rnd(0, 5))
+
+    -- Unterbodenbeleuchtung rundherum
+    for side = 0, 3 do SetVehicleNeonEnabled(vehicle, side, true) end
+    SetVehicleNeonColour(vehicle, look.neon[1], look.neon[2], look.neon[3])
+    SetVehicleDirtLevel(vehicle, 0.0)
+end
+
+-- Ersatzmodell für Addon-Autos, die auf dem Server nicht gestreamt sind (jedes nur einmal, damit alle verschieden sind)
+local function resolveConvoyModel(model, fallbacks, used)
+    if Utils.IsModelAvailable(model) and not used[model] then
+        used[model] = true
+        return model
+    end
+    for _, fallback in ipairs(fallbacks or {}) do
+        if not used[fallback] and Utils.IsModelAvailable(fallback) then
+            used[fallback] = true
+            Utils.Debug(('Tuning-Konvoi: "%s" nicht verfügbar, nutze "%s"'):format(model, fallback))
+            return fallback
+        end
+    end
+    return nil
+end
+
+local function groundBelow(pos)
+    local found, z = GetGroundZFor_3dCoord(pos.x + 0.0, pos.y + 0.0, pos.z + 3.0, false)
+    if found and math.abs(z - pos.z) < 6.0 then return z end
+    return pos.z - 1.0
+end
+
+-- Konvoi neben der Kamerafahrt erzeugen. Rückgabe: Steuerung, die jeden Frame aufgerufen wird
+local function spawnConvoy(shot)
+    local cfg = shot.convoy
+    local from, to = shot.from, shot.to
+    local dx, dy = to.x - from.x, to.y - from.y
+    local length = math.sqrt(dx * dx + dy * dy)
+    if length < 1.0 then return nil end
+    local travelHeading = Utils.HeadingTo(from, to)
+    local camSpeed = length / ((shot.duration or 8000) / 1000.0)
+    local oncoming = cfg.mode == 'oncoming'
+    local carHeading = oncoming and (travelHeading + 180.0) % 360.0 or travelHeading
+    local speed = oncoming and (cfg.speed or 16.0) or (camSpeed + (cfg.extraSpeed or 9.0))
+    local base = vector3(from.x, from.y, from.z)
+    local lane = cfg.lane or -3.6
+
+    local seed = cfg.seed or 1337
+    local palette = shuffled(cfg.paint or {}, seededRandom(seed))
+    local neons = shuffled(cfg.neon or {}, seededRandom(seed * 3 + 1))
+    local used, cars = {}, {}
+
+    ClearAreaOfVehicles(from.x, from.y, from.z, length + 80.0, false, false, false, false, false, false, 0)
+    for i, entry in ipairs(cfg.models or {}) do
+        local model = resolveConvoyModel(entry, cfg.fallbackModels, used)
+        if model then
+            local along
+            if oncoming then
+                along = (cfg.ahead or 120.0) + (i - 1) * (cfg.gap or 14.0)
+            else
+                along = -((cfg.behind or 16.0) + (i - 1) * (cfg.gap or 14.0))
+            end
+            local p = Utils.Offset(base, travelHeading, vector3(lane, along, 0.0))
+            p = vector3(p.x, p.y, groundBelow(p))
+            RequestCollisionAtCoord(p.x, p.y, p.z)
+            local plate = cfg.plates and cfg.plates[i] or ('TUNER %02d'):format(i)
+            local vehicle = Utils.SpawnVehicle(TOUR_PHASE, model, vector4(p.x, p.y, p.z + 0.6, carHeading), { plate = plate })
+            if vehicle then
+                SetVehicleOnGroundProperly(vehicle)
+                local rnd = seededRandom(seed + i * 7919 + (GetHashKey(model) & 0x7fffffff))
+                local paint = palette[((i - 1) % math.max(#palette, 1)) + 1] or { rnd(0, 255), rnd(0, 255), rnd(0, 255) }
+                local accent = palette[(i % math.max(#palette, 1)) + 1] or paint
+                local neon = neons[((i - 1) % math.max(#neons, 1)) + 1] or { 255, 0, 255 }
+                applyTuning(vehicle, rnd, { primary = paint, secondary = rnd(2) == 1 and paint or accent, neon = neon, xenon = rnd(1, 12) })
+                SetVehicleEngineOn(vehicle, true, true, false)
+                SetVehicleLights(vehicle, 2)
+                SetVehicleRadioEnabled(vehicle, false)
+                local driverModel = Utils.ResolveModel(cfg.drivers or { 'a_m_y_carclub_01' }, { 'a_m_y_stbla_02', 'a_m_y_hipster_01' })
+                if driverModel then Utils.SpawnPedInVehicle(TOUR_PHASE, driverModel, vehicle, -1, {}) end
+                cars[#cars + 1] = { vehicle = vehicle, lane = lane }
+            end
+        end
+    end
+    if #cars == 0 then return nil end
+
+    -- Fahrlinie halten: Tempo jeden Frame setzen, seitliche Abweichung sanft über die Fahrtrichtung korrigieren
+    local right = Utils.Offset(vector3(0.0, 0.0, 0.0), travelHeading, vector3(1.0, 0.0, 0.0))
+    return function()
+        SetVehicleDensityMultiplierThisFrame(0.0)
+        SetRandomVehicleDensityMultiplierThisFrame(0.0)
+        for _, car in ipairs(cars) do
+            local vehicle = car.vehicle
+            if DoesEntityExist(vehicle) then
+                local pos = GetEntityCoords(vehicle)
+                local offset = (pos.x - base.x) * right.x + (pos.y - base.y) * right.y
+                local err = offset - car.lane
+                if oncoming then err = -err end
+                if math.abs(err) > 0.15 then
+                    local fix = math.max(-4.0, math.min(4.0, err * 2.0))
+                    SetEntityHeading(vehicle, carHeading + fix)
+                end
+                SetVehicleForwardSpeed(vehicle, speed)
+            end
+        end
+    end
 end
 
 local TourShots = {}
@@ -768,6 +992,8 @@ function TourShots.drive(shot, token)
     local pitch = (shot.pitch or 0.0) + 0.0
     local startPos = vector3(from.x, from.y, from.z + height)
     preloadAt(startPos, token)
+    local convoy = shot.convoy and spawnConvoy(shot)
+    if shot.convoy and not convoy then Utils.Warn('Tuning-Konvoi konnte nicht erzeugt werden (keine Fahrzeuge verfügbar)') end
     local cam = Utils.CreateCam(TOUR_PHASE, startPos, shot.fov or 55.0)
     SetCamRot(cam, pitch, 0.0, from.w + 0.0, 2)
     SetCamActive(cam, true)
@@ -782,6 +1008,7 @@ function TourShots.drive(shot, token)
         SetCamCoord(cam, x, y, z)
         SetCamRot(cam, pitch, 0.0, lerpHeading(from.w, to.w, t), 2)
         SetFocusPosAndVel(x, y, z, vx, vy, vz)
+        if convoy then convoy() end
     end)
 end
 

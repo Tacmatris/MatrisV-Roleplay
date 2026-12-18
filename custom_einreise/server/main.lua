@@ -359,7 +359,9 @@ local function takePabloVehicle(src, session, netId)
     table.remove(session.entities, index)
     SetEntityRoutingBucket(vehicle, 0)
     Entity(vehicle).state:set('einreiseEgg', src, true)
-    EasterEggs[src] = { netId = netId, charId = session.charId, model = modelName, registered = false, test = session.test == true }
+    -- Benno wartet nur Config.Benno.AvailableFor (+30 s Puffer für einen offenen Dialog); danach nie wieder
+    local expires = os.time() + math.ceil((Config.Benno.AvailableFor or 600000) / 1000) + 30
+    EasterEggs[src] = { netId = netId, charId = session.charId, model = modelName, registered = false, test = session.test == true, expires = expires }
     return netId
 end
 
@@ -672,6 +674,10 @@ lib.callback.register('custom_einreise:server:bennoRegister', function(src, netI
     local egg = EasterEggs[src]
     if not egg or egg.netId ~= netId then return { ok = false, reason = 'not_egg' } end
     if egg.registered then return { ok = false, reason = 'already' } end
+    if egg.expires and os.time() > egg.expires then
+        EasterEggs[src] = nil -- verpasst: das Auto bleibt nur bis zum Restart, eine zweite Chance gibt es nicht
+        return { ok = false, reason = 'expired' }
+    end
     local vehicle = NetworkGetEntityFromNetworkId(netId)
     if not vehicle or vehicle == 0 or not DoesEntityExist(vehicle) or pabloModelName(vehicle) ~= egg.model then
         return { ok = false, reason = 'vehicle' }

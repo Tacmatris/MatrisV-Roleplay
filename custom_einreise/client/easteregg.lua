@@ -5,7 +5,7 @@
     Fahrt einfach weiter. Benno erscheint nur für Spieler, die so ein Auto haben.
 ]]
 
-EasterEgg = { netId = nil, done = false, busy = false, point = nil, ped = nil, blip = nil, prompt = false }
+EasterEgg = { netId = nil, done = false, busy = false, point = nil, ped = nil, blip = nil, prompt = false, expiresAt = 0, expired = false }
 
 local function showPrompt(state)
     if EasterEgg.prompt == state then return end
@@ -68,6 +68,9 @@ local function registerVehicle(vehicle)
         Utils.Subtitle(cfg.Lines.NoMoney:format(cfg.Price), 6000)
     elseif response and response.reason == 'already' then
         EasterEgg.done = true
+    elseif response and response.reason == 'expired' then
+        EasterEgg.expired = true
+        Utils.Subtitle(cfg.Lines.Expired, 5000)
     else
         Utils.Subtitle(cfg.Lines.Failed, 6000)
     end
@@ -112,7 +115,7 @@ local function spawnBenno()
             icon = 'fa-solid fa-wrench',
             distance = 2.5,
             canInteract = function()
-                if EasterEgg.done or EasterEgg.busy then return false end
+                if EasterEgg.done or EasterEgg.busy or EasterEgg.expired then return false end
                 local vehicle = eggVehicle()
                 return vehicle ~= nil and #(GetEntityCoords(vehicle) - vector3(c.x, c.y, c.z)) < cfg.InteractDistance + 12.0
             end,
@@ -124,12 +127,56 @@ local function spawnBenno()
     })
 end
 
+-- Nach Ablauf der Wartezeit: Benno geht weg (falls man ihn gerade sieht) und verschwindet für immer
+local function retireBenno()
+    EasterEgg.expired = true
+    showPrompt(false)
+    if EasterEgg.point then
+        EasterEgg.point:remove()
+        EasterEgg.point = nil
+    end
+    if EasterEgg.blip and DoesBlipExist(EasterEgg.blip) then RemoveBlip(EasterEgg.blip) end
+    EasterEgg.blip = nil
+
+    local ped = EasterEgg.ped
+    if not ped or not DoesEntityExist(ped) then
+        EasterEgg.ped = nil
+        return
+    end
+    exports.ox_target:removeLocalEntity(ped, 'custom_einreise_benno')
+    EasterEgg.ped = nil
+    CreateThread(function()
+        FreezeEntityPosition(ped, false)
+        ClearPedTasks(ped)
+        TaskWanderStandard(ped, 10.0, 10)
+        Wait(12000)
+        for alpha = 255, 0, -15 do
+            if not DoesEntityExist(ped) then return end
+            SetEntityAlpha(ped, alpha, false)
+            Wait(50)
+        end
+        Utils.DeleteEntity(ped)
+    end)
+end
+
 -- Wird nach dem Abschluss der illegalen Einreise mit dem Netzwerk-ID von Pablos Auto aufgerufen
 function EasterEgg.Start(netId)
     local cfg = Config.Benno
     if not cfg.Enabled or type(netId) ~= 'number' then return end
-    EasterEgg.netId, EasterEgg.done, EasterEgg.busy = netId, false, false
+    EasterEgg.netId, EasterEgg.done, EasterEgg.busy, EasterEgg.expired = netId, false, false, false
+    EasterEgg.expiresAt = GetGameTimer() + (cfg.AvailableFor or 600000)
     if EasterEgg.point then return end
+
+    -- Benno wartet höchstens AvailableFor (Standard 10 Minuten)
+    CreateThread(function()
+        while not EasterEgg.expired do
+            if GetGameTimer() >= EasterEgg.expiresAt and not EasterEgg.busy then
+                retireBenno()
+                break
+            end
+            Wait(1000)
+        end
+    end)
 
     local c = cfg.Coords
     if cfg.Blip and cfg.Blip.Enabled then
@@ -150,7 +197,7 @@ function EasterEgg.Start(netId)
         onEnter = spawnBenno,
         onExit = removeBenno,
         nearby = function(point)
-            if EasterEgg.done or EasterEgg.busy then
+            if EasterEgg.done or EasterEgg.busy or EasterEgg.expired then
                 showPrompt(false)
                 return
             end

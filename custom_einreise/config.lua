@@ -339,9 +339,13 @@ Config.Legal.Arrival = {
     Cutscene = 'MP_INTRO_CONCAT',
     -- Abschnitte von MP_INTRO_CONCAT (Bitmaske): 0 = Tennis-Montage, 1 = Flug im Flugzeug, 2 = Landeanflug/Landung,
     -- danach (Mann 3+4 / Frau 5+6) = Ankunft am Flughafen mit Lamar. Original-GTA: 31 (Mann) / 103 (Frau).
-    -- 7 = nur Abschnitte 0–2 → komplette Tennis-Szene, Flug und Landung, KEIN Lamar.
+    -- 7 = nur Abschnitte 0–2 → komplettes Tennisspiel, Flug und Landung bis zum Aufsetzen, KEIN Lamar.
     PlaybackListMale = 7,
     PlaybackListFemale = 7,
+    -- Den Jet der Cutscene stellt wie im Original das Script (ohne ihn fehlt das Flugzeug beim Überflug und bei der
+    -- Landung), inkl. Triebwerks-Abgasen und Reifenqualm beim Aufsetzen. nil = nicht erzeugen.
+    PlaneModel = 'p_cs_mp_jet_01_s',
+    PlanePtfxAsset = 'scr_mp_creator',
     HideLamar = true, -- Lamar + sein Auto zusätzlich ausblenden
     -- Die Cutscene läuft vollständig bis zu ihrem Ende. Notbremse: nach diesem Abschnitt abbrechen (nil = nie)
     CutAfterSection = nil,
@@ -353,20 +357,52 @@ Config.Legal.Arrival = {
         'a_m_y_hipster_01', 'a_f_y_hipster_02', 'a_m_m_tourist_01',
     },
 
+    -- Name unter jedem gezeigten Gebäude: 'nui' = große Einblendung unten mittig (+ Stadtteil darunter),
+    -- 'subtitle' = GTA-Untertitel, 'none' = aus
+    Captions = 'nui',
+    CaptionZone = true, -- Stadtteil automatisch unter den Namen schreiben (sub = '…' im Eintrag überschreibt das)
+
     -- Rundtour nach der Cutscene (Reihenfolge = Reihenfolge der Einträge)
+    -- text = Name, der unter dem Gebäude eingeblendet wird
     -- type 'flight': Kameraflug von from nach to mit Blick auf lookAt
     -- type 'drive' : Vorbeifahrt wie aus einem Auto heraus, from/to = vector4 (Position + Blickrichtung)
     -- type 'static': feste Kamera an coords (Position + Blickrichtung), leichter Schwenk (pan °) und Zufahrt (push m)
     -- type 'ped'   : Kamera auf eine Person (z. B. Schlüsseldienst), optional Hilfe-Text oben links (help)
     -- pitch = Neigung der Kamera in Grad (negativ = nach unten), duration in ms
     Tour = {
-        { type = 'flight', from = vector3(1450.0, 2380.0, 170.0), to = vector3(1530.0, 2460.0, 135.0), lookAt = vector3(1690.0, 2600.0, 45.0), duration = 7000, text = 'San Andreas Strafanstalt (Staatsgefängnis)' },
+        { type = 'flight', from = vector3(1450.0, 2380.0, 170.0), to = vector3(1530.0, 2460.0, 135.0), lookAt = vector3(1690.0, 2600.0, 45.0), duration = 7000, text = 'San Andreas Strafanstalt', sub = 'Staatsgefängnis' },
         { type = 'flight', from = vector3(95.0, -1075.0, 120.0), to = vector3(270.0, -1055.0, 100.0), lookAt = vector3(195.0, -935.0, 30.0), duration = 7000, text = 'Legion Square' },
         { type = 'drive', from = vector4(-49.0884, -1185.1077, 44.0580, 28.7326), to = vector4(-153.2332, -1186.8737, 40.5794, 357.9061), height = 0.5, pitch = 8.0, shake = 0.6, duration = 8000, text = 'Mile High Club' },
         { type = 'flight', from = vector3(-2000.0, -1450.0, 95.0), to = vector3(-1820.0, -1260.0, 70.0), lookAt = vector3(-1650.0, -1100.0, 15.0), duration = 7000, text = 'Del Perro Pier' },
         { type = 'static', coords = vector4(-627.9956, 209.8751, 116.5808, 24.8350), pitch = -15.0, pan = 6.0, push = 8.0, duration = 6500, text = 'San Andreas Medical Department' },
         { type = 'static', coords = vector4(-457.9359, -284.0736, 88.6428, 42.6303), pitch = -15.0, pan = 6.0, push = 8.0, duration = 6500, text = 'Department of Justice (DOJ)' },
         { type = 'static', coords = vector4(-484.9241, -679.9279, 65.3997, 45.0319), pitch = -12.0, pan = 6.0, push = 8.0, duration = 6500, text = 'San Andreas Mega Mall' },
+        { type = 'drive', from = vector4(-833.2903, -2030.7203, 9.1579, 263.7081), to = vector4(-761.2784, -1960.9106, 8.8144, 219.2711), height = 0.5, pitch = 4.0, shake = 0.5, duration = 8000, text = 'Rebhub' },
+        -- Vorbeifahrt einer Tuning-Gruppe: die Kamera fährt wie aus dem Auto, der Konvoi überholt auf der linken Spur
+        {
+            type = 'drive', from = vector4(171.6649, -528.1617, 34.0853, 271.4162), to = vector4(327.5585, -526.4977, 34.0598, 270.7326),
+            height = 0.5, pitch = 1.0, shake = 0.5, duration = 10000, text = 'Tuning-Szene von Los Santos',
+            convoy = {
+                models = { 'm3g80', 'elegy', 'elegyxa19', 'gstrz1' }, -- Reihenfolge = Reihenfolge im Konvoi
+                -- Falls ein Addon-Auto auf dem Server fehlt, kommt stattdessen eins von diesen (jedes nur einmal)
+                fallbackModels = { 'zr350', 'jester4', 'euros', 'calico', 'futo2', 'remus', 'sultan3', 'comet6' },
+                plates = { 'M3 G80', 'ELEGY', 'XA19', 'GSTR Z1' },
+                drivers = { 'a_m_y_carclub_01', 'a_m_y_stbla_02' },
+                mode = 'overtake', -- 'overtake' = überholt von hinten | 'oncoming' = kommt entgegen
+                lane = -3.6, -- m seitlich der Kamera (negativ = links)
+                behind = 16.0, -- m: so weit hinter der Kamera startet das erste Auto
+                gap = 14.0, -- m Abstand zwischen den Autos
+                extraSpeed = 9.0, -- m/s schneller als die Kamera
+                -- Zufalls-Tuning mit festem Startwert: sieht bei jedem Spieler und jedem Durchlauf gleich aus,
+                -- jedes Auto anders (Lack, Teile, Felgen, Xenon, Neon). Andere Zahl = neues Zufalls-Tuning.
+                seed = 1337,
+                paint = {
+                    { 255, 0, 110 }, { 0, 200, 255 }, { 255, 140, 0 }, { 120, 255, 0 }, { 140, 60, 255 },
+                    { 255, 230, 0 }, { 20, 20, 20 }, { 240, 240, 240 }, { 200, 0, 0 }, { 0, 90, 255 },
+                },
+                neon = { { 255, 0, 255 }, { 0, 255, 255 }, { 255, 80, 0 }, { 0, 255, 60 }, { 80, 80, 255 }, { 255, 255, 0 } },
+            },
+        },
         -- Schlüsseldienst aus ms_carkeys (Config.Locksmith.Coords). Hinweis oben links + Wegpunkt nach der Ankunft.
         {
             type = 'ped', coords = vector4(158.7240, 6653.3477, 31.6672, 143.3575),
@@ -389,17 +425,19 @@ Config.Illegal = {}
 
 Config.Illegal.Kidnap = {
     Enabled = true,
-    -- Ablauf wie im GTA-V-Zufallsereignis "Snatched": Der Spieler steht fest an einem Punkt neben der Straße,
-    -- der Van fährt vor und hält, zwei Entführer springen hinten aus der Seitentür und ziehen ihn hinein.
+    -- Ablauf wie im GTA-V-Zufallsereignis "Snatched": Die Entführung findet genau dort statt, wo der Spieler gerade
+    -- steht. Er kann sich umsehen, aber nicht bewegen. Der Van fährt geradeaus heran und hält so, dass der Spieler
+    -- exakt neben der Schiebetür steht; zwei Entführer springen hinten heraus und ziehen ihn hinein.
+    -- Die Fahrtrichtung sucht sich das Script selbst: Der Van braucht Platz, und dahinter eine freie Gerade.
     VanModel = 'burrito3', -- muss ein Burrito sein (die Tür-Animation gehört zum Burrito-Modell)
-    VanCoords = vector4(4228.3, -5271.0, 19.1, 0.0), -- Haltepunkt des Vans (Seitentür zeigt zum Laden)
-    VanStart = vector4(4230.0864, -5318.0, 18.9, 0.0), -- hier startet der Van und fährt zum Haltepunkt
+    PreferredHeading = nil, -- nil = so, dass sich der Spieler nicht drehen muss | Zahl = Wunsch-Fahrtrichtung in Grad
+    ApproachDistance = 35.0, -- m Anlauf (freie Gerade), von hier fährt der Van los
+    MinApproach = 12.0, -- m: Richtungen mit weniger freier Strecke werden nur genommen, wenn es keine bessere gibt
     VanSpeed = 11.0, -- m/s beim Heranfahren
-    ApproachTimeout = 15000, -- ms, spätestens dann steht der Van am Haltepunkt
+    ApproachTimeout = 12000, -- ms, spätestens dann hält der Van
     DriverModel = 'g_m_y_mexgoon_02',
     KidnapperModels = { 'g_m_y_mexgoon_01', 'g_m_y_mexgoon_03' },
-    -- Synchronisierte Szene aus dem Original (Opfer + 2 Entführer + Van-Türen). Der Standpunkt des Spielers wird
-    -- automatisch aus der Animation berechnet, damit er exakt neben der Schiebetür steht.
+    -- Synchronisierte Szene aus dem Original (Opfer + 2 Entführer + Van-Türen)
     DragScene = {
         dict = 'random@kidnap_girl',
         victim = 'ig_1_girl_drag_into_van',
@@ -408,11 +446,6 @@ Config.Illegal.Kidnap = {
         van = 'drag_into_van_burr',
         rate = 1.25, -- wie im Original
         fadeAtPhase = 0.82, -- ab diesem Fortschritt (0–1) wird abgeblendet (Spieler ist dann im Van)
-    },
-    -- Kameras relativ zum Haltepunkt des Vans: x = rechts, y = vorne, z = hoch
-    Cameras = {
-        Approach = { Offset = vector3(5.5, 9.0, 1.5), LookAt = vector3(1.0, -8.0, 0.6), Fov = 45.0 },
-        Drag = { Offset = vector3(5.2, 2.8, 1.4), LookAt = vector3(1.2, -0.8, 0.4), Fov = 42.0 },
     },
     MaxDuration = 16000, -- ms Sicherheitslimit für die Zieh-Szene
     BlackscreenTime = 2500, -- ms Schwarzbild nach der Entführung ("Stunden später")
@@ -428,6 +461,9 @@ Config.Illegal.Chair = {
     Coords = vector4(3730.9319, -5516.2349, 18.5893, 106.5980),
     SpawnChairProp = true, -- false, falls an der Stelle bereits ein Stuhl im MLO steht
     ChairProp = 'prop_torture_ch_01', -- Folterstuhl aus der GTA-V-Mission "By the Book"
+    -- Der Stuhl wird automatisch mit seiner Unterkante auf den Fußboden gestellt (Modellmaße), der Spieler sitzt
+    -- mit. Steht er trotzdem zu tief/hoch: hier in Metern nachjustieren (z. B. 0.1 = 10 cm höher).
+    HeightOffset = 0.0,
     -- Gefesselt auf dem Stuhl: synchronisierte Szene aus derselben Mission. Stuhl- und Opfer-Animation gehören
     -- zusammen, dadurch sitzt der Charakter wirklich auf dem Stuhl (Blickrichtung = Coords.w).
     TiedScene = { dict = 'missfbi3_wrench', victim = 'wrench_idle_victim', chair = 'wrench_idle_chair' },
@@ -488,15 +524,16 @@ Config.Illegal.Dock = {
 }
 
 Config.Illegal.Storm = {
-    TriggerAfter = 120000, -- ms im Tug (2 Minuten), danach kommt der Sturm
-    TriggerDistance = 0.0, -- m Fahrstrecke ab dem Steg, die den Sturm schon früher auslöst (0 = aus)
+    -- Rein zeitbasiert (keine Strecke): Gezählt wird nur die Zeit, in der der Spieler im Tug sitzt.
+    -- TriggerAfter + Duration = 30 Sekunden Fahrt, dann sinkt der Tug.
+    TriggerAfter = 10000, -- ms im Tug, danach zieht der Sturm auf
     Weather = 'THUNDER',
-    Transition = 15.0, -- Sekunden Wetterübergang
+    Transition = 8.0, -- Sekunden Wetterübergang (kurz, damit der Sturm in 20 s voll da ist)
     RainLevel = 1.0,
     WindSpeed = 12.0,
     WaveIntensity = 3.5,
     Lightning = true,
-    Duration = 40000, -- ms Sturm, danach Knall und der Tug sinkt (40 Sekunden)
+    Duration = 20000, -- ms Sturm, danach Knall und der Tug sinkt (10 s + 20 s = nach 30 Sekunden Fahrt)
     Subtitle = '~c~Ein Sturm zieht auf...',
     Explosion = {
         Type = 15, -- EXP_TAG_BOAT
@@ -733,8 +770,11 @@ Config.Illegal.Pablo = {
 Config.Benno = {
     Enabled = true,
     Model = 's_m_y_xmech_02', -- Mechaniker
-    Coords = vector4(106.3038, 6631.7173, 31.7761, 50.8088),
+    Coords = vector4(105.4374, 6630.7378, 31.7872, 48.5493),
     Scenario = 'WORLD_HUMAN_CLIPBOARD',
+    -- Benno wartet höchstens so lange nach dem Ende der Einreise (10 Minuten), dann geht er und kommt nie wieder.
+    -- Nicht angemeldet bleibt Pablos Auto nur bis zum nächsten Server-Restart und ist danach für immer weg.
+    AvailableFor = 600000,
     Price = 1000, -- $ vom Bankkonto
     SpawnDistance = 80.0, -- m: ab hier steht Benno da
     InteractDistance = 8.0, -- m: mit dem Auto so nah heranfahren, dann [E]
@@ -747,6 +787,7 @@ Config.Benno = {
         Done = 'Benno: Erledigt! Die Karre läuft jetzt auf dich (Kennzeichen %s). Gute Fahrt!',
         NoMoney = 'Benno: Ohne %s$ auf dem Konto läuft hier gar nichts, Kumpel.',
         Failed = 'Benno: Da ist was schiefgelaufen. Versuch es gleich nochmal.',
+        Expired = 'Benno: Zu spät, Kumpel. Ich hab Feierabend.',
     },
     -- Eigene Garage/Datenbank? Funktion zurückgeben lassen, ob es geklappt hat (true/false). nil = Standard
     -- (ESX: owned_vehicles | QBCore: player_vehicles | Qbox: qbx_vehicles-Export)
