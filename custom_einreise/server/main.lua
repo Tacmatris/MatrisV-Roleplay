@@ -560,6 +560,67 @@ lib.callback.register('custom_einreise:server:checkpoint', function(src, checkpo
     return buildResponse(session, false)
 end)
 
+---------------------------------------------------------------------------
+-- Rundtour: Einstellungen mit publicDimension = true (RevHub) zeigen die echte Welt (Dimension 0)
+---------------------------------------------------------------------------
+
+local function publicShotCount()
+    local count = 0
+    for _, shot in ipairs(Config.Legal.Arrival.Tour or {}) do
+        if shot.publicDimension then count = count + 1 end
+    end
+    return count
+end
+
+local function leavePublicDimension(src, session)
+    if not session.public then return end
+    session.public = false
+    if Sessions[src] == session and isConnected(src) then
+        SetPlayerRoutingBucket(src, session.bucket)
+    end
+end
+
+-- enable = true → für eine Einstellung in Dimension 0, false → zurück in die eigene Einreise-Dimension.
+-- Der Client stellt seinen unsichtbaren, nicht kollidierenden Ped vorher unter die Kamera (für andere unsichtbar).
+lib.callback.register('custom_einreise:server:publicDimension', function(src, enable)
+    local session = Sessions[src]
+    if not session then return false end
+    if not enable then
+        leavePublicDimension(src, session)
+        return true
+    end
+
+    if session.checkpoint ~= 'legal_jet' then return false end
+    if rateLimited(src, 'publicDimension', 1500) then return false end
+    -- erst nach dem Flug (die Rundtour läuft nach der Landung)
+    local required = Config.Legal.Flight.Duration / 1000 - Config.Security.FlightTimeTolerance
+    local elapsed = os.time() - (session.data.flightStartedAt or os.time())
+    if not session.skipFlight and elapsed < required then
+        violation(src, 'Dimension 0 während des Flugs angefragt')
+        return false
+    end
+    session.publicCount = (session.publicCount or 0) + 1
+    -- Puffer für eine erneut abgespielte Rundtour (z. B. nach einem Resync)
+    if session.publicCount > publicShotCount() * 3 then
+        violation(src, 'Dimension 0 öfter angefragt als die Rundtour vorsieht')
+        return false
+    end
+
+    session.public = true
+    session.publicGeneration = (session.publicGeneration or 0) + 1
+    local generation = session.publicGeneration
+    SetPlayerRoutingBucket(src, 0)
+    log(src, 'Rundtour: Einstellung in Dimension 0')
+
+    -- Sicherheitsnetz: spätestens nach PublicDimensionMaxTime zurück in die eigene Dimension
+    SetTimeout(Config.Legal.Arrival.PublicDimensionMaxTime or 30000, function()
+        if Sessions[src] == session and session.public and session.publicGeneration == generation then
+            leavePublicDimension(src, session)
+        end
+    end)
+    return true
+end)
+
 -- extra = { vehicle = netId } → illegale Einreise: der Spieler sitzt in Pablos Auto
 lib.callback.register('custom_einreise:server:finish', function(src, extra)
     local session = Sessions[src]

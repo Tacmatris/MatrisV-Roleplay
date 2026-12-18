@@ -699,6 +699,68 @@ function Utils.Weather.Restore()
 end
 
 ---------------------------------------------------------------------------
+-- Uhrzeit + Wetter nur für diesen Client festhalten (Ankunft/Rundtour) und danach zurückgeben
+---------------------------------------------------------------------------
+
+Utils.Clock = { active = false, generation = 0 }
+
+-- Hält Uhrzeit (hour:minute) und Wetter fest, bis Utils.Clock.Restore() aufgerufen wird. Der Wettersync des
+-- Servers wird solange pausiert (Config.WeatherSync); andere Spieler sind davon nicht betroffen.
+function Utils.Clock.Override(hour, minute, weather)
+    local state = Utils.Clock
+    if not state.active then
+        state.previous = { GetClockHours(), GetClockMinutes(), GetClockSeconds() }
+        state.wasOverridden = NetworkIsClockTimeOverridden()
+        state.startedAt = GetGameTimer()
+        state.msPerMinute = GetMillisecondsPerGameMinute()
+    end
+    state.hour, state.minute = math.floor(hour or 20), math.floor(minute or 0)
+    state.weather = weather or 'EXTRASUNNY'
+    Utils.Weather.Set(state.weather, 0) -- pausiert auch den Wettersync
+    setRain(0.0)
+    NetworkOverrideClockTime(state.hour, state.minute, 0)
+    if state.active then return end
+
+    state.active = true
+    state.generation = state.generation + 1
+    local generation = state.generation
+    CreateThread(function()
+        local nextWeather = 0
+        -- jeden Frame setzen: Wetter-Scripts (z. B. qb-weathersync im pausierten Zustand) überschreiben sonst
+        while state.active and state.generation == generation do
+            NetworkOverrideClockTime(state.hour, state.minute, 0)
+            SetOverrideWeather(state.weather)
+            local now = GetGameTimer()
+            if now > nextWeather then
+                nextWeather = now + 1000
+                SetWeatherTypeNowPersist(state.weather)
+                setRain(0.0)
+            end
+            Wait(0)
+        end
+    end)
+end
+
+-- Gibt die echte Uhrzeit zurück: Hatte vorher ein Zeit-/Wetter-Script die Uhr gesetzt, läuft sie dort weiter,
+-- wo sie ohne die Rundtour jetzt wäre (der Wettersync korrigiert danach ohnehin), sonst gilt wieder die Serverzeit.
+function Utils.Clock.Restore()
+    local state = Utils.Clock
+    if not state.active then return end
+    state.active = false
+    state.generation = state.generation + 1
+    Utils.Weather.Restore()
+    local previous = state.previous
+    if state.wasOverridden and previous then
+        local perMinute = (state.msPerMinute and state.msPerMinute > 0) and state.msPerMinute or 2000
+        local elapsed = (GetGameTimer() - state.startedAt) / perMinute
+        local total = (previous[1] * 60 + previous[2] + math.floor(elapsed)) % 1440
+        NetworkOverrideClockTime(total // 60, total % 60, previous[3] or 0)
+    else
+        NetworkClearClockTimeOverride()
+    end
+end
+
+---------------------------------------------------------------------------
 -- Cayo Perico laden/entladen
 ---------------------------------------------------------------------------
 

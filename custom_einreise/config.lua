@@ -244,8 +244,18 @@ Config.Legal.Taxi = {
     DrivingStyle = 786603,
     IgnoreRoads = true, -- lokale Navmesh-Wegfindung (wichtig auf Cayo, dort gibt es kaum Straßenknoten)
     WaypointRadius = 7.0, -- m: Radius für den letzten Punkt (Despawn)
-    -- Zwischenpunkte werden nur durchfahren: Sobald das Taxi so nah ist (oder den Punkt schon passiert hat),
-    -- bekommt es den nächsten Punkt. Dadurch bremst es nicht vor jedem Wegpunkt ab.
+    -- Autopilot: Das Taxi fährt Spawn → Route → Despawn als EINE durchgehende Linie mit gleichmäßigem Tempo und
+    -- bleibt an keinem Wegpunkt stehen (die GTA-KI bremst sonst vor jedem Ziel ab). Angehalten wird nur, wenn der
+    -- Spieler vor dem Taxi auf der Fahrbahn steht oder es herangepfiffen wurde.
+    Autopilot = {
+        Enabled = true, -- false = GTA-KI fährt Punkt für Punkt (alte Variante)
+        TurnRate = 45.0, -- °/s maximale Drehung (weiche Kurven)
+        Acceleration = 2.5, -- m/s² Anfahren
+        Braking = 7.0, -- m/s² Bremsen
+        BrakeDistance = 12.0, -- m: steht der Spieler so weit vor dem Taxi auf der Spur, hält es an
+        LookAhead = 9.0, -- m: Lenkpunkt voraus auf der Strecke
+    },
+    -- Nur ohne Autopilot: Zwischenpunkte gelten in diesem Radius schon als erreicht
     PassRadius = 22.0,
     -- Das Taxi startet am Spawn-Punkt und fährt die Route bis zum Despawn-Punkt ab. Erst wenn es dort ankommt
     -- (= der Spieler hat es verpasst), erscheint der Countdown und nach RespawnDelay startet ein neues Taxi.
@@ -342,6 +352,10 @@ Config.Legal.Arrival = {
     -- 7 = nur Abschnitte 0–2 → komplettes Tennisspiel, Flug und Landung bis zum Aufsetzen, KEIN Lamar.
     PlaybackListMale = 7,
     PlaybackListFemale = 7,
+    -- Wie im Original-Script steht der (unsichtbare) Spieler während der Cutscene am Vespucci Beach bei den
+    -- Tennisplätzen. Nur dann lädt GTA die Umgebung dort – sonst fehlt der Tennis-Abschnitt am Anfang komplett.
+    CutsceneStartCoords = vector3(-1148.286, -1639.737, 5.1067),
+    CutsceneLoadRadius = 150.0, -- m, die dort vor dem Start geladen werden
     -- Den Jet der Cutscene stellt wie im Original das Script (ohne ihn fehlt das Flugzeug beim Überflug und bei der
     -- Landung), inkl. Triebwerks-Abgasen und Reifenqualm beim Aufsetzen. nil = nicht erzeugen.
     PlaneModel = 'p_cs_mp_jet_01_s',
@@ -362,12 +376,39 @@ Config.Legal.Arrival = {
     Captions = 'nui',
     CaptionZone = true, -- Stadtteil automatisch unter den Namen schreiben (sub = '…' im Eintrag überschreibt das)
 
+    -- Uhrzeit und Wetter NUR für den einreisenden Spieler (clientseitig). Der Wettersync wird solange pausiert,
+    -- danach bekommt der Spieler wieder die echte Uhrzeit und das echte Wetter.
+    Environment = {
+        Enabled = true,
+        Hour = 20, Minute = 0,
+        Weather = 'EXTRASUNNY',
+        DuringCutscene = true, -- auch schon während der Tennis-Cutscene (false = erst ab der Rundtour)
+    },
+
+    -- Musik während der Rundtour (Datei in html/sounds/ ablegen, z. B. html/sounds/tour_song.mp3)
+    Music = {
+        Enabled = true,
+        File = 'sounds/tour_song.mp3', -- relativ zu html/
+        Volume = 0.15, -- 0.0 – 1.0
+        FadeIn = 2000, -- ms
+        FadeOut = 3000, -- ms am Ende der Rundtour
+        Loop = true, -- Song wiederholen, falls die Tour länger ist als der Song
+    },
+
+    -- Einstellungen mit publicDimension = true laufen in Dimension 0 (echte Welt, andere Spieler sind zu sehen).
+    -- Der einreisende Spieler bleibt dabei unsichtbar, ohne Kollision und steht HiddenDepth m unter der Kamera
+    -- im Boden – andere Spieler sehen ihn nicht. Danach geht es sofort zurück in die eigene Dimension.
+    HiddenDepth = 15.0,
+    PublicDimensionDelay = 1500, -- ms Schwarzbild, damit Spieler und Fahrzeuge in der Nähe geladen sind
+    PublicDimensionMaxTime = 30000, -- ms: Server holt den Spieler spätestens dann zurück (Sicherheitsnetz)
+
     -- Rundtour nach der Cutscene (Reihenfolge = Reihenfolge der Einträge)
     -- text = Name, der unter dem Gebäude eingeblendet wird
     -- type 'flight': Kameraflug von from nach to mit Blick auf lookAt
     -- type 'drive' : Vorbeifahrt wie aus einem Auto heraus, from/to = vector4 (Position + Blickrichtung)
     -- type 'static': feste Kamera an coords (Position + Blickrichtung), leichter Schwenk (pan °) und Zufahrt (push m)
     -- type 'ped'   : Kamera auf eine Person (z. B. Schlüsseldienst), optional Hilfe-Text oben links (help)
+    -- publicDimension = true: diese Einstellung zeigt Dimension 0 (siehe oben), nur dort, wo es gesetzt ist
     -- pitch = Neigung der Kamera in Grad (negativ = nach unten), duration in ms
     Tour = {
         { type = 'flight', from = vector3(1450.0, 2380.0, 170.0), to = vector3(1530.0, 2460.0, 135.0), lookAt = vector3(1690.0, 2600.0, 45.0), duration = 7000, text = 'San Andreas Strafanstalt', sub = 'Staatsgefängnis' },
@@ -377,7 +418,7 @@ Config.Legal.Arrival = {
         { type = 'static', coords = vector4(-627.9956, 209.8751, 116.5808, 24.8350), pitch = -15.0, pan = 6.0, push = 8.0, duration = 6500, text = 'San Andreas Medical Department' },
         { type = 'static', coords = vector4(-457.9359, -284.0736, 88.6428, 42.6303), pitch = -15.0, pan = 6.0, push = 8.0, duration = 6500, text = 'Department of Justice (DOJ)' },
         { type = 'static', coords = vector4(-484.9241, -679.9279, 65.3997, 45.0319), pitch = -12.0, pan = 6.0, push = 8.0, duration = 6500, text = 'San Andreas Mega Mall' },
-        { type = 'drive', from = vector4(-833.2903, -2030.7203, 9.1579, 263.7081), to = vector4(-761.2784, -1960.9106, 8.8144, 219.2711), height = 0.5, pitch = 4.0, shake = 0.5, duration = 8000, text = 'Rebhub' },
+        { type = 'drive', from = vector4(-833.2903, -2030.7203, 9.1579, 263.7081), to = vector4(-761.2784, -1960.9106, 8.8144, 219.2711), height = 0.5, pitch = 4.0, shake = 0.5, duration = 8000, text = 'RevHub', publicDimension = true },
         -- Vorbeifahrt einer Tuning-Gruppe: die Kamera fährt wie aus dem Auto, der Konvoi überholt auf der linken Spur
         {
             type = 'drive', from = vector4(171.6649, -528.1617, 34.0853, 271.4162), to = vector4(327.5585, -526.4977, 34.0598, 270.7326),

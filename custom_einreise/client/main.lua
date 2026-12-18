@@ -139,6 +139,7 @@ function Einreise.ResetWorld(keepAudio)
     SetPedCanRagdoll(ped, true)
     FreezeEntityPosition(ped, false)
     SetEntityVisible(ped, true, false)
+    SetEntityCollision(ped, true, true) -- Rundtour: Ped war unsichtbar und ohne Kollision unter der Kamera
 
     if Einreise.cutscenePlaying then
         Einreise.cutscenePlaying = false
@@ -149,6 +150,7 @@ function Einreise.ResetWorld(keepAudio)
     Utils.Loading.Hide()
     Utils.Caption.Hide()
     if not keepAudio then Utils.Audio.Stop() end
+    Utils.Clock.Restore()
     Utils.Weather.Restore()
     Einreise.SetForceFirstPerson(false)
     Einreise.allowDamage = false
