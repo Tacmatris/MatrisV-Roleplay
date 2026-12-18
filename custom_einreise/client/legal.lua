@@ -1111,14 +1111,14 @@ end
 
 -- Ersatzmodell für Addon-Autos, die auf dem Server nicht gestreamt sind (jedes nur einmal, damit alle verschieden sind)
 local function resolveConvoyModel(model, fallbacks, used)
-    if Utils.IsModelAvailable(model) and not used[model] then
+    if model and not used[model] and Utils.IsModelAvailable(model) then
         used[model] = true
         return model
     end
     for _, fallback in ipairs(fallbacks or {}) do
         if not used[fallback] and Utils.IsModelAvailable(fallback) then
             used[fallback] = true
-            Utils.Debug(('Tuning-Konvoi: "%s" nicht verfügbar, nutze "%s"'):format(model, fallback))
+            Utils.Debug(('Tuning-Konvoi: "%s" nicht verfügbar, nutze "%s"'):format(tostring(model), fallback))
             return fallback
         end
     end
@@ -1129,6 +1129,34 @@ local function groundBelow(pos)
     local found, z = GetGroundZFor_3dCoord(pos.x + 0.0, pos.y + 0.0, pos.z + 3.0, false)
     if found and math.abs(z - pos.z) < 6.0 then return z end
     return pos.z - 1.0
+end
+
+-- Alle Modelle der Tuning-Gruppe (Autos, Ersatzautos, Fahrer) einer Liste von Tour-Einträgen
+local function convoyModels(shots)
+    local list = {}
+    for _, shot in ipairs(shots or {}) do
+        local cfg = shot.convoy
+        if cfg then
+            for _, group in ipairs({ cfg.models or {}, cfg.fallbackModels or {}, cfg.drivers or {} }) do
+                for _, model in ipairs(group) do list[#list + 1] = model end
+            end
+        end
+    end
+    return list
+end
+
+-- Schon zu Beginn der Ankunft anfordern: Addon-Autos brauchen beim ersten Laden oft mehrere Sekunden.
+-- So sind sie fertig, wenn die Vorbeifahrt kommt (die Cutscene davor dauert über eine Minute).
+local function prefetchConvoyModels()
+    for _, model in ipairs(convoyModels(Config.Legal.Arrival.Tour)) do
+        if Utils.IsModelAvailable(model) then RequestModel(GetHashKey(model)) end
+    end
+end
+
+local function releaseConvoyModels(shot)
+    for _, model in ipairs(convoyModels({ shot })) do
+        if Utils.IsModelAvailable(model) then SetModelAsNoLongerNeeded(GetHashKey(model)) end
+    end
 end
 
 -- Konvoi neben der Kamerafahrt erzeugen. Rückgabe: Steuerung, die jeden Frame aufgerufen wird.
@@ -1179,34 +1207,45 @@ local function spawnConvoy(shot, token)
 
     ClearAreaOfVehicles(from.x, from.y, from.z, length + 80.0, false, false, false, false, false, false, 0)
     for i, slot in ipairs(slots) do
+        local p = slot.pos
+        local plate = cfg.plates and cfg.plates[i] or ('TUNER %02d'):format(i)
         local model = resolveConvoyModel(slot.entry, cfg.fallbackModels, used)
-        if not model then
-            Utils.Warn(('Tuning-Konvoi: "%s" und kein Ersatzmodell verfügbar'):format(tostring(slot.entry)))
-        else
-            local p = slot.pos
-            local plate = cfg.plates and cfg.plates[i] or ('TUNER %02d'):format(i)
-            local vehicle = Utils.SpawnVehicle(TOUR_PHASE, model, vector4(p.x, p.y, slot.ground + 0.6, carHeading), {
+        local vehicle
+        -- Lädt ein Auto nicht (z. B. Addon fehlerhaft), kommt das nächste Ersatzauto
+        for _ = 1, 3 do
+            if not model then break end
+            vehicle = Utils.SpawnVehicle(TOUR_PHASE, model, vector4(p.x, p.y, slot.ground + 0.6, carHeading), {
                 plate = plate, frozen = true, invincible = true,
             })
-            if vehicle then
-                SetEntityLoadCollisionFlag(vehicle, true, 1)
-                SetEntityLodDist(vehicle, 600)
-                SetEntityVisible(vehicle, true, false)
-                local rnd = seededRandom(seed + i * 7919 + (GetHashKey(model) & 0x7fffffff))
-                local paint = palette[((i - 1) % math.max(#palette, 1)) + 1] or { rnd(0, 255), rnd(0, 255), rnd(0, 255) }
-                local accent = palette[(i % math.max(#palette, 1)) + 1] or paint
-                local neon = neons[((i - 1) % math.max(#neons, 1)) + 1] or { 255, 0, 255 }
-                applyTuning(vehicle, rnd, { primary = paint, secondary = rnd(2) == 1 and paint or accent, neon = neon, xenon = rnd(1, 12) })
-                SetVehicleEngineOn(vehicle, true, true, false)
-                SetVehicleLights(vehicle, 2)
-                SetVehicleRadioEnabled(vehicle, false)
-                local driverModel = Utils.ResolveModel(cfg.drivers or { 'a_m_y_carclub_01' }, { 'a_m_y_stbla_02', 'a_m_y_hipster_01' })
-                if driverModel then Utils.SpawnPedInVehicle(TOUR_PHASE, driverModel, vehicle, -1, {}) end
-                cars[#cars + 1] = { vehicle = vehicle, lane = lane, ground = slot.ground }
-                names[#names + 1] = model
+            if vehicle then break end
+            model = resolveConvoyModel(nil, cfg.fallbackModels, used)
+        end
+        if not vehicle then
+            Utils.Warn(('Tuning-Konvoi: "%s" und kein Ersatzmodell verfügbar'):format(tostring(slot.entry)))
+        else
+            SetEntityLoadCollisionFlag(vehicle, true, 1)
+            SetEntityLodDist(vehicle, 600)
+            SetEntityVisible(vehicle, true, false)
+            local rnd = seededRandom(seed + i * 7919 + (GetHashKey(model) & 0x7fffffff))
+            local paint = palette[((i - 1) % math.max(#palette, 1)) + 1] or { rnd(0, 255), rnd(0, 255), rnd(0, 255) }
+            local accent = palette[(i % math.max(#palette, 1)) + 1] or paint
+            local neon = neons[((i - 1) % math.max(#neons, 1)) + 1] or { 255, 0, 255 }
+            applyTuning(vehicle, rnd, { primary = paint, secondary = rnd(2) == 1 and paint or accent, neon = neon, xenon = rnd(1, 12) })
+            SetVehicleEngineOn(vehicle, true, true, false)
+            SetVehicleLights(vehicle, 2)
+            SetVehicleRadioEnabled(vehicle, false)
+            -- Fahrer abwechselnd aus der Liste
+            local drivers = cfg.drivers or { 'a_m_y_carclub_01' }
+            local driverModel = drivers[((i - 1) % math.max(#drivers, 1)) + 1]
+            if not driverModel or not Utils.IsModelAvailable(driverModel) then
+                driverModel = Utils.ResolveModel(drivers, { 'a_m_y_stbla_02', 'a_m_y_hipster_01' })
             end
+            local driver = driverModel and Utils.SpawnPedInVehicle(TOUR_PHASE, driverModel, vehicle, -1, {})
+            cars[#cars + 1] = { vehicle = vehicle, driver = driver, lane = lane, ground = slot.ground }
+            names[#names + 1] = model
         end
     end
+    releaseConvoyModels(shot)
     if #cars == 0 then return nil end
 
     -- Kollision rund um die Autos abwarten, dann sauber auf die Straße stellen (sonst fallen sie durch die Map)
@@ -1231,7 +1270,11 @@ local function spawnConvoy(shot, token)
         for _, car in ipairs(cars) do
             local vehicle = car.vehicle
             if DoesEntityExist(vehicle) then
-                if not released then FreezeEntityPosition(vehicle, false) end
+                if not released then
+                    FreezeEntityPosition(vehicle, false)
+                    -- Fahrer gibt Gas (ein Fahrer ohne Aufgabe hält sonst die Bremse, die Reifen würden quietschen)
+                    if car.driver and DoesEntityExist(car.driver) then TaskVehicleTempAction(car.driver, vehicle, 9, 60000) end
+                end
                 local pos = GetEntityCoords(vehicle)
                 local offset = (pos.x - base.x) * right.x + (pos.y - base.y) * right.y
                 local err = offset - car.lane
@@ -1244,7 +1287,8 @@ local function spawnConvoy(shot, token)
                     SetEntityCoordsNoOffset(vehicle, fix.x, fix.y, expected + 0.6, false, false, false)
                     SetEntityHeading(vehicle, carHeading)
                 elseif math.abs(err) > 0.15 then
-                    SetEntityHeading(vehicle, carHeading + math.max(-4.0, math.min(4.0, err * 2.0)))
+                    local rot = GetEntityRotation(vehicle, 2)
+                    SetEntityRotation(vehicle, rot.x, rot.y, carHeading + math.max(-4.0, math.min(4.0, err * 2.0)), 2, true)
                 end
                 SetVehicleForwardSpeed(vehicle, speed)
             end
@@ -1442,6 +1486,7 @@ end
 local function playArrival(token)
     local cfg = Config.Legal.Arrival
     Utils.SetCayoLoaded(false)
+    prefetchConvoyModels()
     local useCutscene = cfg.Mode == 'cutscene' or cfg.Mode == 'both'
     local env = cfg.Environment
     if not useCutscene or (type(env) == 'table' and env.DuringCutscene ~= false) then arrivalEnvironment(cfg) end
