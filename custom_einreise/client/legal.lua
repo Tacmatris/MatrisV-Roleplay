@@ -15,13 +15,17 @@ local function taxiDrive(taxi, coords, speed)
         GetEntityModel(taxi.vehicle), style, 3.0, true)
 end
 
-local function spawnTaxi()
+-- networked = false nur als Notfall-Fallback, falls ein Anticheat/Lockdown Netzwerk-Entities sofort löscht
+local function spawnTaxi(networked)
     local cfg = Config.Legal.Taxi
-    local vehicle = Utils.SpawnVehicle('legal_taxi', cfg.VehicleModel, cfg.Spawn, {
-        networked = true, plate = cfg.Plate, invincible = true, locked = 2,
+    local spawn = cfg.Spawn
+    RequestCollisionAtCoord(spawn.x, spawn.y, spawn.z)
+    local vehicle = Utils.SpawnVehicle('legal_taxi', cfg.VehicleModel, spawn, {
+        networked = networked, plate = cfg.Plate, invincible = true, locked = 2, onGround = true,
     })
     if not vehicle then return nil end
-    local driver = Utils.SpawnPedInVehicle('legal_taxi', cfg.DriverModel, vehicle, -1, { networked = true })
+    SetEntityLoadCollisionFlag(vehicle, true, 1)
+    local driver = Utils.SpawnPedInVehicle('legal_taxi', cfg.DriverModel, vehicle, -1, { networked = networked })
     if not driver then
         Utils.Release('legal_taxi', vehicle)
         return nil
@@ -31,7 +35,17 @@ local function spawnTaxi()
     SetVehicleEngineOn(vehicle, true, true, false)
     SetTaxiLights(vehicle, true)
     local blip = Utils.AddBlip('legal_taxi', vehicle, cfg.Blip)
-    return { vehicle = vehicle, driver = driver, blip = blip }
+    return { vehicle = vehicle, driver = driver, blip = blip, spawnedAt = GetGameTimer() }
+end
+
+-- 60000 → "1 Minute", 90000 → "1 Minute 30 Sekunden", 30000 → "30 Sekunden"
+local function formatDuration(ms)
+    local total = math.max(0, math.floor((ms or 0) / 1000 + 0.5))
+    local minutes, seconds = total // 60, total % 60
+    local parts = {}
+    if minutes > 0 then parts[#parts + 1] = ('%d %s'):format(minutes, minutes == 1 and 'Minute' or 'Minuten') end
+    if seconds > 0 or minutes == 0 then parts[#parts + 1] = ('%d %s'):format(seconds, seconds == 1 and 'Sekunde' or 'Sekunden') end
+    return table.concat(parts, ' ')
 end
 
 local function despawnTaxi(taxi)
@@ -212,6 +226,8 @@ local function runTaxiLoop(token)
 
     local taxi, state, index = nil, 'spawn', 1
     local respawnAt, hailedAt, stoppedAt, boardingAt = 0, 0, 0, 0
+    local countdown = false -- Countdown nur anzeigen, nachdem der Spieler das Taxi verpasst hat
+    local networked, vanished = true, 0
     local lastPos, lastMove = nil, 0
     local stopPoint
     local shownText
@@ -233,13 +249,13 @@ local function runTaxiLoop(token)
         stoppedAt = GetGameTimer()
     end
 
-    -- Nur am Despawn-Punkt (oder wenn das Taxi von außen gelöscht wurde) → neues Taxi nach "delay"
-    local function resetTaxi(delay, message)
+    -- Neues Taxi nach "delay". Mit showCountdown (nur nach einem verpassten Taxi) läuft der Countdown sichtbar.
+    local function resetTaxi(delay, showCountdown)
         despawnTaxi(taxi)
         taxi = nil
         state = 'waiting'
+        countdown = showCountdown == true
         respawnAt = GetGameTimer() + delay
-        if message then Utils.Subtitle(message, 6000) end
     end
 
     while Einreise.IsValid(token) do
@@ -249,28 +265,41 @@ local function runTaxiLoop(token)
         local sleep = 200
 
         if state == 'spawn' then
-            taxi = spawnTaxi()
-            if taxi then
+            taxi = spawnTaxi(networked)
+            if taxi and DoesEntityExist(taxi.vehicle) and DoesEntityExist(taxi.driver) then
+                -- startet am Spawn-Punkt und fährt die Route ab
                 index = 1
                 taxiDrive(taxi, route[index])
                 state = 'driving'
-                lastPos, lastMove = GetEntityCoords(taxi.vehicle), now
+                lastPos, lastMove = GetEntityCoords(taxi.vehicle), GetGameTimer()
             else
-                state = 'waiting'
-                respawnAt = now + 10000
+                Utils.Warn(('Taxi (%s) konnte nicht erstellt werden – neuer Versuch in 3 Sekunden.'):format(cfg.VehicleModel))
+                resetTaxi(3000, false)
             end
         elseif state == 'waiting' then
             local left = respawnAt - now
             if left <= 0 then
                 showText(nil)
+                countdown = false
                 state = 'spawn'
             else
-                showText(('Nächstes Taxi in %s'):format(Utils.FormatTime(left)))
-                sleep = 500
+                showText(countdown and cfg.CountdownText:format(Utils.FormatTime(left)) or nil)
+                sleep = countdown and 500 or 200
             end
         elseif not taxi or not DoesEntityExist(taxi.vehicle) or not DoesEntityExist(taxi.driver) then
+            -- Taxi wurde von außen gelöscht (nicht vom Script) → still ein neues schicken, ohne Countdown
             showText(nil)
-            resetTaxi(5000)
+            if taxi and now - (taxi.spawnedAt or 0) < 10000 then
+                vanished = vanished + 1
+                Utils.Warn(('Taxi wurde direkt nach dem Spawn von außen gelöscht (%dx). Ursache ist meist der '
+                    .. 'Entity-Lockdown (Config.Buckets.LockdownMode muss \'inactive\' sein) oder ein Anticheat, '
+                    .. 'das Netzwerk-Fahrzeuge löscht.'):format(vanished))
+                if networked and vanished >= 2 then
+                    networked = false
+                    Utils.Warn('Taxi wird ab jetzt nur lokal erstellt (Fallback), damit die Einreise weiterläuft.')
+                end
+            end
+            resetTaxi(2000, false)
         elseif state == 'driving' or state == 'hailed' then
             local vehicleCoords = GetEntityCoords(taxi.vehicle)
             if #(vehicleCoords - lastPos) > 1.0 then
@@ -291,8 +320,11 @@ local function runTaxiLoop(token)
                 local target = route[index]
                 if #(vehicleCoords - Utils.ToVec3(target)) < cfg.WaypointRadius then
                     if index >= #route then
+                        -- Despawn-Punkt erreicht = Spieler hat das Taxi verpasst → erst jetzt Countdown
                         showText(nil)
-                        resetTaxi(cfg.RespawnDelay, ('Du hast das Taxi verpasst. Das nächste kommt in %s.'):format(Utils.FormatTime(cfg.RespawnDelay)))
+                        vanished = 0
+                        resetTaxi(cfg.RespawnDelay, true)
+                        Utils.Subtitle(cfg.MissedMessage:format(formatDuration(cfg.RespawnDelay)), 7000)
                         goto continue
                     end
                     index = index + 1

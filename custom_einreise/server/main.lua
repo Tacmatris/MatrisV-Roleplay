@@ -838,6 +838,11 @@ CreateThread(function()
     if Utils.IsZeroVector(Config.JetInteriorCoords) then
         print('^3[custom_einreise]^7 Config.JetInteriorCoords ist noch ein Platzhalter → legaler Flug nutzt den Fallback (fliegender Luxor).')
     end
+    if Config.Buckets.LockdownMode ~= 'inactive' then
+        Utils.Warn(('Config.Buckets.LockdownMode = "%s": Clients dürfen in der Einreise-Dimension keine Script-Entities '
+            .. 'erstellen → Taxi, Boot, Velum und Ersatz-Jet verschwinden sofort. Empfohlen: \'inactive\'.')
+            :format(tostring(Config.Buckets.LockdownMode)))
+    end
 
     Wait(3000)
     if GetResourceState('ox_inventory') ~= 'started' then

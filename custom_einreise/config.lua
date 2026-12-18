@@ -36,7 +36,13 @@ Config.Buckets = {
     Min = 1000,
     Max = 10000,
     DisablePopulation = true, -- keine NPC-/Verkehrs-Population in der Einreise-Dimension
-    LockdownMode = 'relaxed', -- 'relaxed' = nur Script-Entities erlaubt (empfohlen)
+    -- Entity-Lockdown der Einreise-Dimension (FiveM: SetRoutingBucketEntityLockdownMode):
+    --   'inactive' = Clients dürfen Entities erstellen  → NÖTIG (Taxi, Fahrer, Tug, Velum, Ersatz-Jet usw.
+    --                werden vom Client des Spielers erstellt und als Netzwerk-Entities synchronisiert)
+    --   'relaxed'  = vom Client erstellte SCRIPT-Entities werden blockiert → Taxi & Co. verschwinden sofort!
+    --   'strict'   = Clients dürfen gar keine Entities erstellen
+    -- NPC-/Verkehrs-Population bleibt über DisablePopulation trotzdem aus, die Dimension gehört nur dem Spieler.
+    LockdownMode = 'inactive',
 }
 
 ---------------------------------------------------------------------------
@@ -221,7 +227,11 @@ Config.Legal.Taxi = {
     DrivingStyle = 786603,
     IgnoreRoads = true, -- lokale Navmesh-Wegfindung (wichtig auf Cayo, dort gibt es kaum Straßenknoten)
     WaypointRadius = 7.0,
-    RespawnDelay = 120000, -- ms bis ein neues Taxi kommt, wenn der Spieler es verpasst hat
+    -- Das Taxi startet am Spawn-Punkt und fährt die Route bis zum Despawn-Punkt ab. Erst wenn es dort ankommt
+    -- (= der Spieler hat es verpasst), erscheint der Countdown und nach RespawnDelay startet ein neues Taxi.
+    RespawnDelay = 60000, -- ms (60000 = 1 Minute)
+    MissedMessage = 'Du hast das Taxi verpasst. In %s kommt ein neues Taxi.', -- %s = z. B. "1 Minute"
+    CountdownText = 'Nächstes Taxi in %s', -- %s = mm:ss
     -- Gelöscht wird ein Taxi NUR am Despawn-Punkt. Hängt es fest (StuckTimeout ms ohne Bewegung), setzt es
     -- kurz zurück und fährt neu an; ist es gerade nicht zu sehen, wird es zum nächsten Wegpunkt versetzt.
     StuckTimeout = 20000,

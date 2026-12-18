@@ -195,6 +195,8 @@ exports.custom_einreise:GetEinreiseCheckpoint(source)
 
 ## Hinweise
 
+- **Taxi:** Das Taxi startet am Spawn-Punkt, fährt die Route ab und verschwindet erst am Despawn-Punkt. Erst dann, also wenn der Spieler es verpasst hat, erscheint der Countdown „Nächstes Taxi in 01:00“ (`Config.Legal.Taxi.RespawnDelay`, Standard 1 Minute).
+- **Entity-Lockdown:** `Config.Buckets.LockdownMode` muss `'inactive'` bleiben. Bei `'relaxed'` oder `'strict'` blockiert FiveM die vom Client erstellten Script-Entities (Taxi, Tug, Velum, Ersatz-Jet), und sie verschwinden sofort wieder. Die Population bleibt trotzdem aus (`DisablePopulation`). Löscht ein Anticheat die Fahrzeuge, steht ein Hinweis in F8, und das Taxi wird ersatzweise nur lokal erstellt.
 - **Wetter:** Für Sturm und Strand pausiert das Script den Wettersync und setzt ihn danach fort. Erkannt werden qb-weathersync, Renewed-Weathersync, cd_easytime und vSync. Für andere Ressourcen `Config.WeatherSync` erweitern.
 - **HUD:** In Cutscenes wird das Radar ausgeblendet. Dein eigenes HUD bindest du in `Config.SetHudVisible` an.
 - **Fahrzeugschlüssel:** `Config.GiveVehicleKeys` bzw. `Config.GiveVehicleKeysServer`. ms_carkeys, qb-vehiclekeys, qbx_vehiclekeys, wasabi_carlock und MrNewbVehicleKeys sind vorbereitet.
