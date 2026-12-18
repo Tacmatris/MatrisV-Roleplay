@@ -662,7 +662,7 @@ end
 function Utils.Weather.Set(weather, transition, opts)
     opts = opts or {}
     if not Utils.Weather.overridden then
-        pcall(Config.WeatherSync, false)
+        pcall(Config.WeatherSync, false, opts.hour)
         Utils.Weather.overridden = true
     end
     Utils.Weather.current = weather
@@ -686,8 +686,9 @@ function Utils.Weather.Set(weather, transition, opts)
     if opts.waves then Citizen.InvokeNative(0xB96B00E976BE977F, opts.waves + 0.0) end -- SET_DEEP_OCEAN_SCALER
 end
 
+-- Rückgabe true = ein Zeit-/Wetter-Script (z. B. cd_easytime) übernimmt wieder
 function Utils.Weather.Restore()
-    if not Utils.Weather.overridden then return end
+    if not Utils.Weather.overridden then return false end
     Utils.Weather.overridden = false
     Utils.Weather.current = nil
     ClearOverrideWeather()
@@ -695,7 +696,8 @@ function Utils.Weather.Restore()
     setRain(-1.0)
     SetWindSpeed(1.0)
     Citizen.InvokeNative(0x5E5E99285AE812DB) -- RESET_DEEP_OCEAN_SCALER
-    pcall(Config.WeatherSync, true)
+    local ok, handled = pcall(Config.WeatherSync, true)
+    return ok and handled == true
 end
 
 ---------------------------------------------------------------------------
@@ -716,7 +718,7 @@ function Utils.Clock.Override(hour, minute, weather)
     end
     state.hour, state.minute = math.floor(hour or 20), math.floor(minute or 0)
     state.weather = weather or 'EXTRASUNNY'
-    Utils.Weather.Set(state.weather, 0) -- pausiert auch den Wettersync
+    Utils.Weather.Set(state.weather, 0, { hour = state.hour }) -- pausiert auch den Zeit-/Wettersync
     setRain(0.0)
     NetworkOverrideClockTime(state.hour, state.minute, 0)
     if state.active then return end
@@ -741,14 +743,14 @@ function Utils.Clock.Override(hour, minute, weather)
     end)
 end
 
--- Gibt die echte Uhrzeit zurück: Hatte vorher ein Zeit-/Wetter-Script die Uhr gesetzt, läuft sie dort weiter,
--- wo sie ohne die Rundtour jetzt wäre (der Wettersync korrigiert danach ohnehin), sonst gilt wieder die Serverzeit.
+-- Gibt die echte Uhrzeit zurück. Mit Zeit-Script (cd_easytime …) holt dieses sofort die für alle Spieler gleiche
+-- Serverzeit (Rückgabe true). Ohne läuft die Uhr dort weiter, wo sie ohne die Rundtour jetzt wäre.
 function Utils.Clock.Restore()
     local state = Utils.Clock
-    if not state.active then return end
+    if not state.active then return false end
     state.active = false
     state.generation = state.generation + 1
-    Utils.Weather.Restore()
+    if Utils.Weather.Restore() then return true end
     local previous = state.previous
     if state.wasOverridden and previous then
         local perMinute = (state.msPerMinute and state.msPerMinute > 0) and state.msPerMinute or 2000
@@ -758,6 +760,7 @@ function Utils.Clock.Restore()
     else
         NetworkClearClockTimeOverride()
     end
+    return false
 end
 
 ---------------------------------------------------------------------------

@@ -163,19 +163,34 @@ Config.RevivePlayer = function()
 end
 
 -- Wettersync pausieren/fortsetzen (Sturm & Strand). Unterstützt gängige Ressourcen automatisch.
-Config.WeatherSync = function(enabled)
+-- hour: Stunde, die das Sync-Script während der Pause halten soll (cd_easytime; nil = aktuelle Stunde).
+-- Rückgabe true = ein Sync-Script setzt danach selbst wieder die für alle Spieler gleiche Zeit und das Wetter.
+Config.WeatherSync = function(enabled, hour)
+    local handled = false
     if GetResourceState('qb-weathersync') == 'started' then
         TriggerEvent(enabled and 'qb-weathersync:client:EnableSync' or 'qb-weathersync:client:DisableSync')
+        handled = true
     end
     if GetResourceState('Renewed-Weathersync') == 'started' then
         LocalPlayer.state:set('syncWeather', enabled, false)
+        handled = true
     end
     if GetResourceState('cd_easytime') == 'started' then
-        TriggerEvent('cd_easytime:PauseSync', not enabled)
+        if enabled then
+            TriggerEvent('cd_easytime:PauseSync', false)
+            -- sofort die Serverzeit und das Serverwetter holen, ohne Zeitraffer-Übergang
+            TriggerServerEvent('cd_easytime:SyncMe', true)
+        else
+            -- cd_easytime hält während der Pause selbst eine Stunde fest (ohne Angabe wäre das immer 20 Uhr)
+            TriggerEvent('cd_easytime:PauseSync', true, hour or GetClockHours())
+        end
+        handled = true
     end
     if GetResourceState('vSync') == 'started' then
         TriggerEvent('vSync:toggle', enabled)
+        handled = true
     end
+    return handled
 end
 
 -- Welches Carkeys-Script läuft? (ms_carkeys heißt intern nx_carkeys – beide Ordnernamen werden erkannt)
@@ -439,6 +454,9 @@ Config.Legal.Arrival = {
         Hour = 20, Minute = 0,
         Weather = 'EXTRASUNNY',
         DuringCutscene = true, -- auch schon während der Tennis-Cutscene (false = erst ab der Rundtour)
+        -- Danach (noch im Schwarzbild vor dem Spawn) gilt sofort wieder die für alle Spieler gleiche Serverzeit
+        -- deines Zeit-Scripts (cd_easytime, qb-weathersync, Renewed, vSync). So lange bleibt das Bild schwarz:
+        SyncDelay = 1500, -- ms
     },
 
     -- Musik während der Rundtour (Datei in html/sounds/ ablegen, z. B. html/sounds/tour_song.mp3)
@@ -483,24 +501,39 @@ Config.Legal.Arrival = {
             type = 'drive', from = vector4(171.6649, -528.1617, 34.0853, 271.4162), to = vector4(327.5585, -526.4977, 34.0598, 270.7326),
             height = 0.5, pitch = 1.0, shake = 0.5, duration = 10000, text = 'Tuning-Szene von Los Santos',
             convoy = {
-                models = { 'm3g80', 'elegy', 'elegyxa19', 'gstrz1' }, -- Reihenfolge = Reihenfolge im Konvoi
-                -- Falls ein Addon-Auto auf dem Server fehlt, kommt stattdessen eins von diesen (jedes nur einmal)
-                fallbackModels = { 'zr350', 'jester4', 'euros', 'calico', 'futo2', 'remus', 'sultan3', 'comet6' },
-                plates = { 'M3 G80', 'ELEGY', 'XA19', 'GSTR Z1' },
+                -- Genau diese Autos in dieser Reihenfolge, jedes mit festem Tuning (keine Ersatz- oder Zufallsautos).
+                -- paint: GTA-Farbindex (primary/secondary = Lack, pearl = Perllack, wheels = Felgenfarbe)
+                -- mods : Teil = Index wie in den ESX/QB-Fahrzeugdaten (modSpoilers = 4 → spoiler = 4).
+                --        Teile: spoiler, frontBumper, rearBumper, sideSkirt, exhaust, frame, grille, hood, fender,
+                --        rightFender, roof, livery … – zählt dein Tuning-Menü ab 1, jeweils 1 abziehen.
+                -- neon : Unterbodenbeleuchtung (R, G, B), optional xenon (0–12), windowTint (0–6), livery
+                -- alternatives: weitere Spawnnamen, falls das Addon auf deinem Server anders heißt
+                cars = {
+                    {
+                        model = 'm3g80', plate = 'M3 G80',
+                        paint = { primary = 0, secondary = 0 }, -- Lackierung 0 (Metallic Black)
+                        mods = { spoiler = 4 },
+                        neon = { 255, 5, 190 }, -- Pink
+                    },
+                    {
+                        model = 'elegy2', plate = 'ELEGY',
+                        paint = { primary = 84, secondary = 84, pearl = 92 }, -- Primär/Sekundär 84, Perllack 92
+                        neon = { 94, 255, 1 }, -- Grün
+                    },
+                    {
+                        model = 'gstrz1', alternatives = { 'gstjrz1' }, plate = 'GSTR Z1',
+                        -- Schneeweiß: 111 = Metallic White (Eisweiß), andere Weißtöne: 112 Frost White, 134 Pure White
+                        paint = { primary = 111, secondary = 111 },
+                        mods = { spoiler = 4, frontBumper = 12, rearBumper = 5, sideSkirt = 6, exhaust = 4, hood = 2 },
+                        neon = { 0, 255, 255 }, -- Cyan
+                    },
+                },
                 drivers = { 'a_m_y_carclub_01', 'a_m_y_stbla_02' },
                 mode = 'overtake', -- 'overtake' = überholt von hinten | 'oncoming' = kommt entgegen
                 lane = -3.6, -- m seitlich der Kamera (negativ = links)
                 behind = 16.0, -- m: so weit hinter der Kamera startet das erste Auto
                 gap = 14.0, -- m Abstand zwischen den Autos
                 extraSpeed = 9.0, -- m/s schneller als die Kamera
-                -- Zufalls-Tuning mit festem Startwert: sieht bei jedem Spieler und jedem Durchlauf gleich aus,
-                -- jedes Auto anders (Lack, Teile, Felgen, Xenon, Neon). Andere Zahl = neues Zufalls-Tuning.
-                seed = 1337,
-                paint = {
-                    { 255, 0, 110 }, { 0, 200, 255 }, { 255, 140, 0 }, { 120, 255, 0 }, { 140, 60, 255 },
-                    { 255, 230, 0 }, { 20, 20, 20 }, { 240, 240, 240 }, { 200, 0, 0 }, { 0, 90, 255 },
-                },
-                neon = { { 255, 0, 255 }, { 0, 255, 255 }, { 255, 80, 0 }, { 0, 255, 60 }, { 80, 80, 255 }, { 255, 255, 0 } },
             },
         },
         -- Schlüsseldienst aus ms_carkeys (Config.Locksmith.Coords). Hinweis oben links + Wegpunkt nach der Ankunft.

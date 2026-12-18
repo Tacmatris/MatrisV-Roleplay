@@ -1052,78 +1052,63 @@ end
 -- Tuning-Konvoi (Vorbeifahrt einer Tuning-Gruppe)
 ---------------------------------------------------------------------------
 
--- Reproduzierbarer Zufall: gleiche Zahl = gleiches Tuning bei jedem Spieler und jedem Durchlauf
-local function seededRandom(seed)
-    local state = math.floor(math.abs(seed)) % 2147483646 + 1
-    return function(a, b)
-        state = (state * 48271) % 2147483647
-        local r = (state - 1) / 2147483646
-        if not a then return r end
-        if not b then a, b = 1, a end
-        return a + math.floor(r * (b - a + 1))
-    end
-end
+-- Tuning-Teile nach Namen (Werte wie in den ESX/QB-Fahrzeugdaten, z. B. modSpoilers = 4)
+local MOD_TYPES = {
+    spoiler = 0, frontBumper = 1, rearBumper = 2, sideSkirt = 3, exhaust = 4, frame = 5, grille = 6,
+    hood = 7, fender = 8, rightFender = 9, roof = 10, engine = 11, brakes = 12, transmission = 13,
+    horns = 14, suspension = 15, armor = 16, frontWheels = 23, backWheels = 24, livery = 48,
+}
 
-local function shuffled(list, rnd)
-    local copy = {}
-    for i, v in ipairs(list) do copy[i] = v end
-    for i = #copy, 2, -1 do
-        local j = rnd(1, i)
-        copy[i], copy[j] = copy[j], copy[i]
-    end
-    return copy
-end
-
--- Sichtbare Tuning-Teile (Spoiler, Stoßstangen, Schweller, Auspuff, Grill, Haube, Kotflügel, Dach, Felgen, Innenraum …)
-local VISUAL_MODS = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 25, 27, 33, 39, 40, 42, 43, 44, 46, 48 }
-local PERFORMANCE_MODS = { 11, 12, 13, 15 } -- Motor, Bremsen, Getriebe, Fahrwerk (ganz tief)
-local WHEEL_TYPES = { 0, 5, 7, 11, 12 } -- Sport, Tuner, High End, Street, Track
-
-local function applyTuning(vehicle, rnd, look)
+-- Festes Tuning eines Konvoi-Autos aus der Config (Lack, Perllack, Teile, Unterbodenbeleuchtung)
+local function applyTuning(vehicle, car, model)
     SetVehicleModKit(vehicle, 0)
-    SetVehicleWheelType(vehicle, WHEEL_TYPES[rnd(#WHEEL_TYPES)])
-    for _, modType in ipairs(VISUAL_MODS) do
-        local count = GetNumVehicleMods(vehicle, modType)
-        if count and count > 0 then SetVehicleMod(vehicle, modType, rnd(0, count - 1), false) end
+    local paint = car.paint or {}
+    if paint.primary or paint.secondary then
+        local primary, secondary = GetVehicleColours(vehicle)
+        ClearVehicleCustomPrimaryColour(vehicle)
+        ClearVehicleCustomSecondaryColour(vehicle)
+        SetVehicleColours(vehicle, paint.primary or primary, paint.secondary or paint.primary or secondary)
     end
-    local wheels = GetNumVehicleMods(vehicle, 23)
-    if wheels and wheels > 0 then SetVehicleMod(vehicle, 23, rnd(0, wheels - 1), false) end
-    for _, modType in ipairs(PERFORMANCE_MODS) do
-        local count = GetNumVehicleMods(vehicle, modType)
-        if count and count > 0 then SetVehicleMod(vehicle, modType, count - 1, false) end
+    if paint.pearl or paint.wheels then
+        local pearl, wheel = GetVehicleExtraColours(vehicle)
+        SetVehicleExtraColours(vehicle, paint.pearl or pearl, paint.wheels or wheel)
     end
-    ToggleVehicleMod(vehicle, 18, true) -- Turbo
-    ToggleVehicleMod(vehicle, 22, true) -- Xenon
-    SetVehicleXenonLightsColor(vehicle, look.xenon)
-    ToggleVehicleMod(vehicle, 20, true) -- farbiger Reifenqualm
-    SetVehicleTyreSmokeColor(vehicle, look.neon[1], look.neon[2], look.neon[3])
-
-    SetVehicleCustomPrimaryColour(vehicle, look.primary[1], look.primary[2], look.primary[3])
-    SetVehicleCustomSecondaryColour(vehicle, look.secondary[1], look.secondary[2], look.secondary[3])
-    SetVehicleExtraColours(vehicle, rnd(0, 159), rnd(0, 159)) -- Perleffekt, Felgenfarbe
-    SetVehicleWindowTint(vehicle, rnd(1, 3))
-    SetVehicleNumberPlateTextIndex(vehicle, rnd(0, 5))
-
-    -- Unterbodenbeleuchtung rundherum
-    for side = 0, 3 do SetVehicleNeonLightEnabled(vehicle, side, true) end
-    SetVehicleNeonLightsColour(vehicle, look.neon[1], look.neon[2], look.neon[3])
+    for name, index in pairs(car.mods or {}) do
+        local modType = type(name) == 'number' and name or MOD_TYPES[name]
+        if not modType then
+            Utils.Warn(('Tuning-Konvoi: unbekanntes Tuning-Teil "%s" bei %s'):format(tostring(name), model))
+        else
+            local count = GetNumVehicleMods(vehicle, modType)
+            if not count or count <= 0 then
+                Utils.Warn(('Tuning-Konvoi: %s hat keine Teile für "%s"'):format(model, tostring(name)))
+            else
+                local value = math.floor(index)
+                if value >= count then
+                    Utils.Warn(('Tuning-Konvoi: %s "%s" %d gibt es nicht (0–%d), nehme %d'):format(model, tostring(name), value, count - 1, count - 1))
+                    value = count - 1
+                end
+                SetVehicleMod(vehicle, modType, value, false)
+            end
+        end
+    end
+    if car.livery then SetVehicleLivery(vehicle, car.livery) end
+    if car.windowTint then SetVehicleWindowTint(vehicle, car.windowTint) end
+    if car.xenon then
+        ToggleVehicleMod(vehicle, 22, true)
+        SetVehicleXenonLightsColor(vehicle, car.xenon)
+    end
+    if car.neon then
+        for side = 0, 3 do SetVehicleNeonLightEnabled(vehicle, side, true) end
+        SetVehicleNeonLightsColour(vehicle, car.neon[1], car.neon[2], car.neon[3])
+    end
     SetVehicleDirtLevel(vehicle, 0.0)
 end
 
--- Ersatzmodell für Addon-Autos, die auf dem Server nicht gestreamt sind (jedes nur einmal, damit alle verschieden sind)
-local function resolveConvoyModel(model, fallbacks, used)
-    if model and not used[model] and Utils.IsModelAvailable(model) then
-        used[model] = true
-        return model
-    end
-    for _, fallback in ipairs(fallbacks or {}) do
-        if not used[fallback] and Utils.IsModelAvailable(fallback) then
-            used[fallback] = true
-            Utils.Debug(('Tuning-Konvoi: "%s" nicht verfügbar, nutze "%s"'):format(tostring(model), fallback))
-            return fallback
-        end
-    end
-    return nil
+-- Modellname eines Konvoi-Autos: model, sonst die erste verfügbare Schreibweise aus alternatives
+local function convoyCandidates(car)
+    local list = { car.model }
+    for _, alt in ipairs(car.alternatives or {}) do list[#list + 1] = alt end
+    return list
 end
 
 local function groundBelow(pos)
@@ -1138,9 +1123,10 @@ local function convoyModels(shots)
     for _, shot in ipairs(shots or {}) do
         local cfg = shot.convoy
         if cfg then
-            for _, group in ipairs({ cfg.models or {}, cfg.fallbackModels or {}, cfg.drivers or {} }) do
-                for _, model in ipairs(group) do list[#list + 1] = model end
+            for _, car in ipairs(cfg.cars or {}) do
+                for _, model in ipairs(convoyCandidates(car)) do list[#list + 1] = model end
             end
+            for _, model in ipairs(cfg.drivers or {}) do list[#list + 1] = model end
         end
     end
     return list
@@ -1176,14 +1162,11 @@ local function spawnConvoy(shot, token)
     local base = vector3(from.x, from.y, from.z)
     local lane = cfg.lane or -3.6
 
-    local seed = cfg.seed or 1337
-    local palette = shuffled(cfg.paint or {}, seededRandom(seed))
-    local neons = shuffled(cfg.neon or {}, seededRandom(seed * 3 + 1))
-    local used, cars, names = {}, {}, {}
+    local cars, names = {}, {}
 
     -- Startpunkte berechnen und Kollision dort anfordern
     local slots = {}
-    for i, entry in ipairs(cfg.models or {}) do
+    for i, entry in ipairs(cfg.cars or {}) do
         local along
         if oncoming then
             along = (cfg.ahead or 120.0) + (i - 1) * (cfg.gap or 14.0)
@@ -1209,29 +1192,28 @@ local function spawnConvoy(shot, token)
     ClearAreaOfVehicles(from.x, from.y, from.z, length + 80.0, false, false, false, false, false, false, 0)
     for i, slot in ipairs(slots) do
         local p = slot.pos
-        local plate = cfg.plates and cfg.plates[i] or ('TUNER %02d'):format(i)
-        local model = resolveConvoyModel(slot.entry, cfg.fallbackModels, used)
-        local vehicle
-        -- Lädt ein Auto nicht (z. B. Addon fehlerhaft), kommt das nächste Ersatzauto
-        for _ = 1, 3 do
-            if not model then break end
-            vehicle = Utils.SpawnVehicle(TOUR_PHASE, model, vector4(p.x, p.y, slot.ground + 0.6, carHeading), {
-                plate = plate, frozen = true, invincible = true,
-            })
-            if vehicle then break end
-            model = resolveConvoyModel(nil, cfg.fallbackModels, used)
+        local entry = slot.entry
+        local plate = entry.plate or ('TUNER %02d'):format(i)
+        local vehicle, model
+        -- Nur genau dieses Auto (bzw. eine seiner Schreibweisen aus alternatives), keine Ersatzautos
+        for _, candidate in ipairs(convoyCandidates(entry)) do
+            if Utils.IsModelAvailable(candidate) then
+                vehicle = Utils.SpawnVehicle(TOUR_PHASE, candidate, vector4(p.x, p.y, slot.ground + 0.6, carHeading), {
+                    plate = plate, frozen = true, invincible = true,
+                })
+                if vehicle then
+                    model = candidate
+                    break
+                end
+            end
         end
         if not vehicle then
-            Utils.Warn(('Tuning-Konvoi: "%s" und kein Ersatzmodell verfügbar'):format(tostring(slot.entry)))
+            Utils.Warn(('Tuning-Konvoi: "%s" ist auf dem Server nicht verfügbar (Spawnname prüfen) – das Auto fehlt in der Szene'):format(table.concat(convoyCandidates(entry), '" / "')))
         else
             SetEntityLoadCollisionFlag(vehicle, true, 1)
             SetEntityLodDist(vehicle, 600)
             SetEntityVisible(vehicle, true, false)
-            local rnd = seededRandom(seed + i * 7919 + (GetHashKey(model) & 0x7fffffff))
-            local paint = palette[((i - 1) % math.max(#palette, 1)) + 1] or { rnd(0, 255), rnd(0, 255), rnd(0, 255) }
-            local accent = palette[(i % math.max(#palette, 1)) + 1] or paint
-            local neon = neons[((i - 1) % math.max(#neons, 1)) + 1] or { 255, 0, 255 }
-            applyTuning(vehicle, rnd, { primary = paint, secondary = rnd(2) == 1 and paint or accent, neon = neon, xenon = rnd(1, 12) })
+            applyTuning(vehicle, entry, model)
             SetVehicleEngineOn(vehicle, true, true, false)
             SetVehicleLights(vehicle, 2)
             SetVehicleRadioEnabled(vehicle, false)
@@ -1521,8 +1503,16 @@ local function playArrival(token)
     end
 
     Utils.FadeOut(500)
+    -- Noch im Schwarzbild: zurück zur echten, für alle Spieler gleichen Uhrzeit (cd_easytime …) und zum echten Wetter.
+    -- Das Zeit-Script braucht einen Moment (Server-Antwort), deshalb vor dem Teleport und danach kurz warten.
+    local restoredAt = GetGameTimer()
+    local synced = Utils.Clock.Restore()
     Utils.Teleport(cfg.SpawnCoords)
-    Utils.Clock.Restore() -- noch im Schwarzbild: zurück zur echten Uhrzeit und zum echten Wetter
+    if synced then
+        local env = type(cfg.Environment) == 'table' and cfg.Environment or {}
+        local left = (env.SyncDelay or 1500) - (GetGameTimer() - restoredAt)
+        if left > 0 and not Einreise.Wait(left, token) then return false end
+    end
     Einreise.SetHud(true)
     return true
 end
