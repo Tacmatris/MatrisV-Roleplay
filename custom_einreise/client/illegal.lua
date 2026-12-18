@@ -1,7 +1,7 @@
 --[[
     custom_einreise – Pfad 2: Illegale Einreise
     Entführung → Stuhl-Szene mit Trevor → Tug & Sturm → Strand (Drunk/Puke)
-    → an den Wachen vorbeischleichen → José & Velum → Fallschirmsprung über dem Festland
+    → an den Wachen vorbeischleichen → José & Velum → Flug zum Absprungpunkt → Fallschirmsprung
 ]]
 
 local PARACHUTE = `GADGET_PARACHUTE`
@@ -1069,6 +1069,37 @@ local function doorPosition(vehicle, bone)
     return GetEntityCoords(vehicle)
 end
 
+-- Velum rollt am Airfield los (kurze Kamerafahrt), danach Blackscreen → Punkt in der Luft
+local function playTakeoff(token, plane, pilot)
+    local cfg = Config.Illegal.Plane.Takeoff
+    if not cfg or not cfg.Enabled then return true end
+
+    local start = GetEntityCoords(plane)
+    local heading = GetEntityHeading(plane)
+    Utils.BlockControls('takeoff', Utils.ControlSets.exit)
+    FreezeEntityPosition(plane, false)
+    SetVehicleOnGroundProperly(plane)
+    SetVehicleEngineOn(plane, true, true, false)
+
+    -- José startet: Ziel geradeaus auf der Piste und dann in die Luft
+    local target = cfg.Target or Utils.Offset(start, heading, vector3(0.0, cfg.Distance, cfg.Climb))
+    TaskPlaneMission(pilot, plane, 0, 0, target.x + 0.0, target.y + 0.0, target.z + 0.0, 4, cfg.Speed + 0.0, 0.0,
+        heading, target.z + 150.0, start.z, false)
+    SetPedKeepTask(pilot, true)
+
+    local camCfg = cfg.Camera
+    if camCfg and camCfg.Enabled ~= false then
+        local camPos = Utils.Offset(start, heading, camCfg.Offset)
+        local cam = Utils.CreateCam('illegal_takeoff', camPos, camCfg.Fov or 45.0)
+        PointCamAtEntity(cam, plane, 0.0, 0.0, 0.0, true)
+        SetCamActive(cam, true)
+        RenderScriptCams(true, true, 800, true, true)
+        pcall(Config.SetHudVisible, false)
+    end
+    if cfg.Subtitle then Utils.Subtitle(cfg.Subtitle, cfg.Duration) end
+    return Einreise.Wait(cfg.Duration, token)
+end
+
 local function boardVelum(token, world)
     local cfgJ = Config.Illegal.Jose
     local plane, jose = world.plane, world.jose
@@ -1124,8 +1155,10 @@ local function boardVelum(token, world)
     if not Einreise.IsValid(token) then return false end
 
     SetVehicleDoorsShut(plane, false)
+    SetVehicleDoorsLocked(plane, 4)
     SetVehicleEngineOn(plane, true, true, false)
-    return Einreise.Wait(Config.Illegal.Plane.EngineWarmup, token)
+    if not Einreise.Wait(Config.Illegal.Plane.EngineWarmup, token) then return false end
+    return playTakeoff(token, plane, jose)
 end
 
 Einreise.Handlers.illegal_beach = function(token, _, resumed)
@@ -1158,6 +1191,10 @@ Einreise.Handlers.illegal_beach = function(token, _, resumed)
     if not boardVelum(token, world) then return end
 
     Utils.FadeOut(1500)
+    RenderScriptCams(false, false, 0, true, false)
+    Utils.CleanupPhase('illegal_takeoff')
+    Utils.UnblockControls('takeoff')
+    pcall(Config.SetHudVisible, true)
     local ok, response = Einreise.Advance('illegal_plane')
     if not ok then return end
     world.done = true
@@ -1170,10 +1207,15 @@ end
 -- Velum-Flug & Fallschirmsprung
 ---------------------------------------------------------------------------
 
-local function flyTo(pilot, plane, target, speed)
-    local heading = Utils.HeadingTo(GetEntityCoords(plane), target)
+local function flyTo(pilot, plane, target, speed, targetHeading)
+    local heading = targetHeading or Utils.HeadingTo(GetEntityCoords(plane), target)
     TaskPlaneMission(pilot, plane, 0, 0, target.x + 0.0, target.y + 0.0, target.z + 0.0, 4, speed + 0.0, 0.0,
-        heading, target.z + 200.0, target.z - 300.0, false)
+        heading + 0.0, target.z + 200.0, target.z - 300.0, false)
+end
+
+-- Spieler springt gerade ab bzw. hat das Flugzeug verlassen (CTaskExitVehicle = 2)
+local function isJumping(ped, plane)
+    return not IsPedInVehicle(ped, plane, false) or GetIsTaskActive(ped, 2)
 end
 
 -- Über dem Festland (innerhalb der Kartengrenzen und kein Wasser unter dem Flugzeug)?
@@ -1218,65 +1260,90 @@ Einreise.Handlers.illegal_plane = function(token)
     SetVehicleEngineOn(plane, true, true, false)
     ControlLandingGear(plane, 3)
     SetVehicleForwardSpeed(plane, cfg.Speed + 0.0)
-    local route, index = cfg.Route, 1
-    flyTo(pilot, plane, route[index], cfg.Speed)
+
+    -- Flug vom Punkt in der Luft direkt zum Absprungpunkt
+    local dest = cfg.Destination
+    local destPos = Utils.ToVec3(dest)
+    flyTo(pilot, plane, destPos, cfg.Speed, dest.w)
+    local dropBlip = Utils.AddBlip('illegal_plane', destPos, cfg.DestinationBlip)
 
     Utils.FadeIn(1500)
     Utils.Subtitle(cfg.Subtitle, 8000)
 
-    -- Flug: Absprung erst über Land, nach ForceJumpAfter wird der Spieler rausgeworfen
+    -- Flug: Absprung frei über Land, nahe am Ziel oder nach JumpAllowedAfter;
+    -- spätestens am Absprungpunkt (oder nach ForceJumpAfter als Sicherheitsnetz) wird der Spieler rausgeworfen
+    local music = Config.Illegal.Music
+    local musicStarted = false
+    local function startMusic()
+        if musicStarted or not music.Enabled then return end
+        musicStarted = true
+        Utils.Audio.Play(music)
+    end
+
     local start = GetGameTimer()
+    local startPos = GetEntityCoords(plane)
+    local dirX, dirY = destPos.x - startPos.x, destPos.y - startPos.y
     local allowed = not cfg.OnlyJumpOverLand
     if not allowed then Utils.BlockControls('plane_exit', Utils.ControlSets.exit) end
     local forcedAt, lastCheck = nil, 0
+    local function forceJump()
+        forcedAt = GetGameTimer()
+        setPrompt(nil)
+        Utils.UnblockControls('plane_exit')
+        Utils.Subtitle(cfg.ForceJumpLine, 4000)
+        startMusic()
+        TaskLeaveVehicle(ped, plane, 4160)
+    end
+
     while Einreise.IsValid(token) do
         ped = PlayerPedId()
-        if not IsPedInVehicle(ped, plane, false) then break end
+        if isJumping(ped, plane) then
+            startMusic() -- Song startet genau beim Absprung
+            if not IsPedInVehicle(ped, plane, false) then break end
+        end
         local now = GetGameTimer()
 
-        if now - lastCheck >= 500 then
+        if now - lastCheck >= 250 then
             lastCheck = now
             local pos = GetEntityCoords(plane)
-            if Utils.Dist2D(pos, route[index]) < cfg.WaypointRadius then
-                index = index % #route + 1
-                flyTo(pilot, plane, route[index], cfg.Speed)
-            end
+            local toDest = Utils.Dist2D(pos, destPos)
+            local passed = (destPos.x - pos.x) * dirX + (destPos.y - pos.y) * dirY < 0.0
             if GetEntityHeightAboveGround(plane) < 350.0 then
                 SetEntityCoords(plane, pos.x, pos.y, pos.z + 300.0, false, false, false, false)
                 SetVehicleForwardSpeed(plane, cfg.Speed + 0.0)
             end
-            if not allowed and (isOverLand(pos) or now - start >= cfg.JumpAllowedAfter) then
+            if not forcedAt and (toDest <= cfg.DestinationRadius or passed or now - start >= cfg.ForceJumpAfter) then
+                forceJump()
+            end
+            if not allowed and (isOverLand(pos) or toDest <= cfg.JumpAllowedDistance or now - start >= cfg.JumpAllowedAfter) then
                 allowed = true
                 Utils.UnblockControls('plane_exit')
                 PlaySoundFrontend(-1, 'CHECKPOINT_NORMAL', 'HUD_MINI_GAME_SOUNDSET', true)
-                Utils.Subtitle(cfg.Subtitle, 6000)
+                Utils.Subtitle(cfg.JumpAllowedLine, 6000)
             end
-            if allowed then
-                setPrompt(('[%s] Abspringen'):format(cfg.JumpKeyLabel), 'parachute-box')
+            if forcedAt then
+                setPrompt(nil)
+            elseif allowed then
+                setPrompt(('[%s] Abspringen · Absprungpunkt in %d m'):format(cfg.JumpKeyLabel, math.floor(toDest)), 'parachute-box')
             else
-                setPrompt('Warte, bis ihr über dem Festland seid', 'plane')
+                setPrompt(('Warte auf Josés Zeichen · Absprungpunkt in %d m'):format(math.floor(toDest)), 'plane')
             end
         end
 
-        if not forcedAt and now - start >= cfg.ForceJumpAfter then
-            forcedAt = now
-            Utils.UnblockControls('plane_exit')
-            Utils.Subtitle(cfg.ForceJumpLine, 4000)
-            TaskLeaveVehicle(ped, plane, 4160)
-        elseif forcedAt and now - forcedAt > 3500 then
+        if forcedAt and now - forcedAt > 2500 and IsPedInVehicle(ped, plane, false) then
             ClearPedTasksImmediately(ped)
             local out = GetOffsetFromEntityInWorldCoords(plane, 4.0, -3.0, -4.0)
             SetEntityCoords(ped, out.x, out.y, out.z, false, false, false, false)
         end
-        Wait(100)
+        Wait(0)
     end
     if not Einreise.IsValid(token) then return end
 
-    -- Absprung: Musik starten, Flugzeug fliegt weiter und wird später gelöscht
+    -- Abgesprungen: Flugzeug fliegt weiter und wird später gelöscht
     setPrompt(nil)
     Utils.UnblockControls('plane_exit')
-    local music = Config.Illegal.Music
-    if music.Enabled then Utils.Audio.Play(music) end
+    if dropBlip then Utils.Release('illegal_plane', dropBlip) end
+    startMusic()
     Utils.Help('Drücke ~INPUT_PARACHUTE_DEPLOY~, um den Fallschirm zu öffnen', 8000)
     SetTimeout(cfg.DeleteAfterJump, function()
         if Einreise.token ~= token then return end

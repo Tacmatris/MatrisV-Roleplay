@@ -494,6 +494,10 @@ end)
 
 RegisterNUICallback('audioState', function(data, cb)
     Utils.Debug('Audio:', json.encode(data))
+    if type(data) == 'table' and data.state == 'error' then
+        Utils.Warn(('Musik "%s" konnte nicht abgespielt werden (%s). Liegt die MP3 unter custom_einreise/html/%s?')
+            :format(tostring(data.file), tostring(data.message or 'Datei nicht gefunden'), tostring(data.file)))
+    end
     cb('ok')
 end)
 

@@ -3,7 +3,7 @@
 Einreise-System für FiveM (Lua 5.4, `fx_version 'cerulean'`) mit zwei Wegen nach Los Santos:
 
 - **Legal:** Tür-Cutscene → Angel → Taxi heranpfeifen → Cayo Perico Airfield → Luxor → Jet (Fiv3Devs-Cockpit-MLO oder automatischer Fallback-Flug, 4 Minuten) → GTA-Online-Intro (`MP_INTRO_CONCAT`, nur Tennis-Szene, Flug und Landung, ohne Lamar) → LSIA, Ausweis + Wasser + Sandwich
-- **Illegal:** Entführung in einen Van → gefesselt auf dem Folterstuhl, Trevor → Bootssteg (Blip mit Route) → Tug, nach 2 Minuten Sturm → Wrack, Strand, Kater (First Person, Drunk, 2× Kotzen) → an Kartellwachen vorbeischleichen → José & Velum → Fallschirmsprung über dem Festland (mit Musik), `Fallschirmrot` + `willkommenspaket`
+- **Illegal:** Entführung in einen Van → gefesselt auf dem Folterstuhl, Trevor → Bootssteg (Blip mit Route) → Tug, nach 2 Minuten Sturm → Wrack, Strand, Kater (First Person, Drunk, 2× Kotzen) → an Kartellwachen vorbeischleichen → José & Velum (rollt sichtbar am Airfield los) → Flug zum Absprungpunkt, dort spätestens Absprung, Song startet beim Absprung, `Fallschirmrot` + `willkommenspaket`
 
 Jeder Spieler läuft die Einreise in einem **eigenen Routing-Bucket** (10–100, einstellbar in `Config.Buckets`) und landet am Ende wieder in Bucket 0. Der Fortschritt wird in der Datenbank gespeichert. Nach Disconnect, Crash oder `/relog` geht es am letzten Checkpoint weiter, in einem neuen Bucket.
 
@@ -187,7 +187,7 @@ exports.custom_einreise:GetEinreiseCheckpoint(source)
 - **`ig_trevor` gibt es in GTA V nicht.** Trevors Model heißt `player_two` und ist so eingetragen (`Config.Illegal.Chair.TrevorModel`).
 - **Taxi-Route 1 und Route 2 waren identisch** (`4228.9546, -5205.8979`). Der doppelte Wegpunkt wurde entfernt, sonst stünde das Taxi sofort „am Ziel“.
 - **Ausweis-Item:** `identitycard` statt `id_card`, passend zu deiner um-multicharacter-Config.
-- **Velum-Flugziel:** Die Startposition in der Luft liegt westlich vor der Küste. Das Flugzeug fliegt deshalb eine Route über das Festland (Paleto Bay → Mount Chiliad → Grapeseed) und kreist dort. Abspringen geht erst über Land (`OnlyJumpOverLand`), spätestens nach `JumpAllowedAfter` aber immer.
+- **Velum-Flug:** Nach dem Einsteigen rollt die Velum am Airfield sichtbar los (`Config.Illegal.Plane.Takeoff`). Nach dem Blackscreen fliegt sie vom Punkt in der Luft direkt zum Absprungpunkt `Destination` (695.4, 7177.3, 2100.7). Dort wird der Spieler spätestens rausgeworfen. Freiwillig abspringen geht über Land, in den letzten `JumpAllowedDistance` m vor dem Ziel oder nach `JumpAllowedAfter`. Der Song (`html/sounds/jump_song.mp3`) startet genau beim Absprung. Fehlt die Datei, steht ein Hinweis in F8.
 - **Doppelte Starter-Items:** um-multicharacter vergibt eigene Starter-Items. Diese müssen geleert werden (siehe oben).
 - **Cayo Perico** wird geladen, solange sich der Spieler auf der Insel befindet, und danach wieder entladen (`Config.CayoPerico`). Hast du schon einen eigenen Cayo-Loader, setz `Config.CayoPerico.Enabled = false`.
 

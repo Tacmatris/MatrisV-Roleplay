@@ -547,22 +547,37 @@ Config.Illegal.Jose = {
 Config.Illegal.Plane = {
     Model = 'velum2',
     Coords = vector4(-12313.6689, 2919.3647, 3.2510, 267.9504),
-    AirCoords = vector4(-3429.5059, 6521.1025, 2576.5649, 283.5209),
-    -- Flugroute über dem Festland (Paleto Bay → Mount Chiliad → Grapeseed), danach kreist die Velum auf dieser Route
-    Route = {
-        vector3(-250.0, 6350.0, 2450.0),
-        vector3(500.0, 5600.0, 2400.0),
-        vector3(1700.0, 4700.0, 2400.0),
+    EngineWarmup = 2500, -- ms Motor läuft, bevor die Velum losrollt
+
+    -- Start am Airfield: Die Velum rollt sichtbar los (Kamerafahrt), danach Blackscreen → Punkt in der Luft
+    Takeoff = {
+        Enabled = true,
+        Duration = 9000, -- ms, so lange sieht man die Velum losrollen
+        Speed = 40.0, -- m/s Zielgeschwindigkeit beim Start
+        Distance = 1500.0, -- m geradeaus in Blickrichtung der Velum (Coords.w) liegt das Startziel
+        Climb = 150.0, -- m Höhe des Startziels über der Piste
+        Target = nil, -- optional vector3 als eigenes Startziel (z. B. Pistenende), sonst geradeaus
+        -- Kamera relativ zur Startposition der Velum: x = rechts (minus = links), y = vorne, z = hoch
+        Camera = { Enabled = true, Offset = vector3(-16.0, 35.0, 2.5), Fov = 45.0 },
+        Subtitle = 'José: Festhalten, Amigo! Es geht los.',
     },
-    WaypointRadius = 450.0,
-    OnlyJumpOverLand = true, -- Absprung erst möglich, wenn die Velum über Land fliegt
-    JumpAllowedAfter = 60000, -- ms, danach ist der Absprung in jedem Fall erlaubt
-    Speed = 55.0,
-    EngineWarmup = 2500, -- ms Motor läuft, bevor der Blackscreen kommt
-    ForceJumpAfter = 150000, -- ms, danach wird der Spieler aus dem Flugzeug geworfen
+
+    AirCoords = vector4(-3429.5059, 6521.1025, 2576.5649, 283.5209), -- Punkt in der Luft nach dem Blackscreen
+    -- Von dort fliegt die Velum direkt zum Absprungpunkt. Spätestens dort wird der Spieler rausgeworfen.
+    Destination = vector4(695.4043, 7177.2788, 2100.6816, 271.0190),
+    DestinationRadius = 150.0, -- m um den Absprungpunkt (wird er überflogen, zählt das auch)
+    DestinationBlip = { Enabled = true, Sprite = 94, Color = 1, Scale = 0.9, Label = 'Absprungpunkt' },
+    Speed = 55.0, -- m/s (Strecke ≈ 4,2 km → ca. 75 Sekunden Flug)
+
+    -- Freiwillig abspringen: über Land, in den letzten JumpAllowedDistance m vor dem Ziel oder nach JumpAllowedAfter
+    OnlyJumpOverLand = true, -- false = Absprung ab dem ersten Moment erlaubt
+    JumpAllowedDistance = 1500.0,
+    JumpAllowedAfter = 60000, -- ms
+    ForceJumpAfter = 150000, -- ms, Sicherheitsnetz, falls der Absprungpunkt nicht erreicht wird
     DeleteAfterJump = 45000,
     JumpKeyLabel = 'F',
-    Subtitle = 'Spring ab, sobald du über dem ~g~Festland~s~ bist!',
+    Subtitle = 'José: Wir fliegen zur Nordküste. Spätestens am ~r~Absprungpunkt~s~ musst du raus!',
+    JumpAllowedLine = 'José: Jetzt kannst du springen! ¡Buena suerte!',
     ForceJumpLine = 'José: Raus jetzt, Amigo! ¡Vamos!',
 }
 
@@ -574,6 +589,7 @@ Config.Illegal.Parachute = {
     AutoDeployHeight = 120.0, -- m über Grund: Fallschirm öffnet automatisch (0 = aus)
 }
 
+-- Song startet genau in dem Moment, in dem der Spieler aus der Velum springt (oder rausgeworfen wird)
 Config.Illegal.Music = {
     Enabled = true,
     File = 'sounds/jump_song.mp3', -- relativ zu html/

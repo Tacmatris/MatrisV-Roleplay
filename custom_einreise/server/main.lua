@@ -218,7 +218,8 @@ local Anchors = {
     legal_jet = { coords = Config.Legal.Airfield.Luxor.Coords, radius = 120.0 },
     illegal_boat = { coords = Config.Illegal.Chair.Coords, radius = 250.0 },
     illegal_beach = { coords = Config.Illegal.Dock.Boat.Coords, radius = Config.Security.BoatSinkMaxDistance },
-    illegal_plane = { coords = Config.Illegal.Plane.Coords, radius = 150.0 },
+    -- größerer Radius, weil die Velum beim Start schon ein Stück die Piste entlangrollt
+    illegal_plane = { coords = Config.Illegal.Plane.Coords, radius = Config.Illegal.Plane.Takeoff.Enabled and 800.0 or 150.0 },
 }
 
 local function validatePosition(src, anchor)
