@@ -2,10 +2,10 @@
 
 Einreise-System für FiveM (Lua 5.4, `fx_version 'cerulean'`) mit zwei Wegen nach Los Santos:
 
-- **Legal:** Tür-Cutscene → Angel → Taxi heranpfeifen → Cayo Perico Airfield → Luxor → Jet (Fiv3Devs-Cockpit-MLO oder automatischer Fallback-Flug, 4 Minuten) → GTA-Online-Ankunftscutscene (`MP_INTRO_CONCAT`) → LSIA, Ausweis + Wasser + Sandwich
-- **Illegal:** Entführung in einen Van → Stuhl-Szene mit Trevor → Tug & Sturm → Wrack, Strand, Kater (First Person, Drunk, 2× Kotzen) → an Kartellwachen vorbeischleichen → José & Velum → Fallschirmsprung über dem Festland (mit Musik), `Fallschirmrot` + `willkommenspaket`
+- **Legal:** Tür-Cutscene → Angel → Taxi heranpfeifen → Cayo Perico Airfield → Luxor → Jet (Fiv3Devs-Cockpit-MLO oder automatischer Fallback-Flug, 4 Minuten) → GTA-Online-Intro (`MP_INTRO_CONCAT`, nur Tennis-Szene, Flug und Landung, ohne Lamar) → LSIA, Ausweis + Wasser + Sandwich
+- **Illegal:** Entführung in einen Van → gefesselt auf dem Folterstuhl, Trevor → Bootssteg (Blip mit Route) → Tug, nach 2 Minuten Sturm → Wrack, Strand, Kater (First Person, Drunk, 2× Kotzen) → an Kartellwachen vorbeischleichen → José & Velum → Fallschirmsprung über dem Festland (mit Musik), `Fallschirmrot` + `willkommenspaket`
 
-Jeder Spieler läuft die Einreise in einem **eigenen Routing-Bucket** (1000–10000) und landet am Ende wieder in Bucket 0. Der Fortschritt wird in der Datenbank gespeichert. Nach Disconnect, Crash oder `/relog` geht es am letzten Checkpoint weiter, in einem neuen Bucket.
+Jeder Spieler läuft die Einreise in einem **eigenen Routing-Bucket** (10–100, einstellbar in `Config.Buckets`) und landet am Ende wieder in Bucket 0. Der Fortschritt wird in der Datenbank gespeichert. Nach Disconnect, Crash oder `/relog` geht es am letzten Checkpoint weiter, in einem neuen Bucket.
 
 ---
 
@@ -197,6 +197,10 @@ exports.custom_einreise:GetEinreiseCheckpoint(source)
 
 - **Taxi:** Das Taxi startet am Spawn-Punkt, fährt die Route ab und verschwindet erst am Despawn-Punkt. Erst dann, also wenn der Spieler es verpasst hat, erscheint der Countdown „Nächstes Taxi in 01:00“ (`Config.Legal.Taxi.RespawnDelay`, Standard 1 Minute).
 - **Entity-Lockdown:** `Config.Buckets.LockdownMode` muss `'inactive'` bleiben. Bei `'relaxed'` oder `'strict'` blockiert FiveM die vom Client erstellten Script-Entities (Taxi, Tug, Velum, Ersatz-Jet), und sie verschwinden sofort wieder. Die Population bleibt trotzdem aus (`DisablePopulation`). Löscht ein Anticheat die Fahrzeuge, steht ein Hinweis in F8, und das Taxi wird ersatzweise nur lokal erstellt.
+- **Intro-Cutscene:** Es laufen nur die Abschnitte 0–2 von `MP_INTRO_CONCAT` (Tennis-Szene, Flug, Landung). Lamar und sein Auto werden ausgeblendet, und die Cutscene endet, bevor die Ankunft mit Lamar beginnt (`Config.Legal.Arrival.HideLamar`, `LastSection`).
+- **Folterstuhl:** Der Charakter sitzt gefesselt auf `prop_torture_ch_01`, mit der synchronisierten Szene aus der Mission „By the Book“ (`Config.Illegal.Chair.TiedScene`). Stuhl und Charakter passen so exakt zusammen.
+- **Sturm:** Er kommt nach `Config.Illegal.Storm.TriggerAfter` (Standard 2 Minuten) im Tug. Gezählt wird nur die Zeit, in der der Spieler im Tug sitzt.
+- **Dimensionen 10–100:** Der Bereich ist klein und überschneidet sich mit Spieler-IDs. Das Script meidet deshalb zuerst Buckets, die einer aktuellen Spieler-ID entsprechen, weil viele Multichar- und Instanz-Scripts „Bucket = Spieler-ID“ nutzen.
 - **Wetter:** Für Sturm und Strand pausiert das Script den Wettersync und setzt ihn danach fort. Erkannt werden qb-weathersync, Renewed-Weathersync, cd_easytime und vSync. Für andere Ressourcen `Config.WeatherSync` erweitern.
 - **HUD:** In Cutscenes wird das Radar ausgeblendet. Dein eigenes HUD bindest du in `Config.SetHudVisible` an.
 - **Fahrzeugschlüssel:** `Config.GiveVehicleKeys` bzw. `Config.GiveVehicleKeysServer`. ms_carkeys, qb-vehiclekeys, qbx_vehiclekeys, wasabi_carlock und MrNewbVehicleKeys sind vorbereitet.

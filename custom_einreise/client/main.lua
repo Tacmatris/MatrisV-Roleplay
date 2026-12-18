@@ -133,6 +133,10 @@ function Einreise.ResetWorld(keepAudio)
     SetPedIsDrunk(ped, false)
     SetPedConfigFlag(ped, 100, false)
     if IsEntityAttached(ped) then DetachEntity(ped, true, true) end
+    -- Abbruch während der Folterstuhl-Szene → Spieler nicht sitzend zurücklassen
+    local tied = Config.Illegal.Chair.TiedScene
+    if tied and IsEntityPlayingAnim(ped, tied.dict, tied.victim, 3) then ClearPedTasksImmediately(ped) end
+    SetPedCanRagdoll(ped, true)
     FreezeEntityPosition(ped, false)
     SetEntityVisible(ped, true, false)
 

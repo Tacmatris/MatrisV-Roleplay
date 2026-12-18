@@ -163,6 +163,76 @@ end
 -- Stuhl-Szene mit Trevor
 ---------------------------------------------------------------------------
 
+-- Spieler gefesselt auf den Folterstuhl setzen. Wie in der Folter-Mission von GTA V läuft das als synchronisierte
+-- Szene: Stuhl-Prop und Opfer-Animation gehören zusammen, dadurch sitzt der Charakter exakt auf dem Stuhl.
+local function sitOnChair(ped, coords, cfg, phase)
+    local tied = cfg.TiedScene
+    local groundZ = Utils.GetGroundZ(coords.x, coords.y, coords.z)
+    local seat = { ped = ped }
+
+    if tied and Utils.LoadAnimDict(tied.dict) then
+        -- Szene so drehen, dass der Spieler in Blickrichtung coords.w sitzt
+        local rel = GetAnimInitialOffsetRotation(tied.dict, tied.victim, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2)
+        local heading = (coords.w - rel.z) % 360.0
+        if cfg.SpawnChairProp then
+            seat.chair = Utils.SpawnObject(phase, cfg.ChairProp, vector3(coords.x, coords.y, groundZ), heading, { frozen = false })
+        end
+        FreezeEntityPosition(ped, false)
+        SetPedCanRagdoll(ped, false)
+        local scene = CreateSynchronizedScene(coords.x, coords.y, groundZ, 0.0, 0.0, heading, 2)
+        SetSynchronizedSceneLooped(scene, true)
+        TaskSynchronizedScene(ped, scene, tied.dict, tied.victim, 1000.0, -1000.0, 4 | 1024, 0, 1000.0, 0)
+        if seat.chair then
+            SetEntityNoCollisionEntity(ped, seat.chair, false)
+            PlaySynchronizedEntityAnim(seat.chair, scene, tied.chair, tied.dict, 1000.0, -1000.0, 0, 1000.0)
+        end
+        if Utils.WaitFor(function() return IsEntityPlayingAnim(ped, tied.dict, tied.victim, 3) end, 2500, 50) then
+            seat.scene = scene
+            return seat
+        end
+        Utils.Warn(('Folterstuhl-Szene (%s/%s) startet nicht – nutze einfache Sitz-Animation'):format(tied.dict, tied.victim))
+        ClearPedTasksImmediately(ped)
+        if seat.chair then
+            Utils.Release(phase, seat.chair)
+            seat.chair = nil
+        end
+    end
+
+    -- Fallback: Stuhl-Prop + Sitz-Animation
+    if cfg.SpawnChairProp then
+        local pos = Utils.Offset(coords, coords.w, cfg.ChairOffset)
+        seat.chair = Utils.SpawnObject(phase, cfg.ChairProp, vector3(pos.x, pos.y, groundZ), coords.w + cfg.ChairHeadingOffset)
+        if seat.chair then SetEntityNoCollisionEntity(ped, seat.chair, false) end
+    end
+    SetEntityCoords(ped, coords.x, coords.y, coords.z, false, false, false, false)
+    SetEntityHeading(ped, coords.w)
+    FreezeEntityPosition(ped, true)
+    Utils.PlayAnim(ped, cfg.SitAnim, 1, -1, 1000.0, -8.0)
+    return seat
+end
+
+-- Vom Stuhl aufstehen (kurz abgeblendet, damit es keinen sichtbaren Ruck gibt)
+local function standUpFromChair(seat, coords, token)
+    local ped = seat.ped
+    Utils.FadeOut(350)
+    local chair = seat.chair
+    if seat.scene and chair and DoesEntityExist(chair) then
+        local pos, rot = GetEntityCoords(chair), GetEntityRotation(chair, 2)
+        StopSynchronizedEntityAnim(chair, -1000.0, false)
+        SetEntityCoordsNoOffset(chair, pos.x, pos.y, pos.z, false, false, false)
+        SetEntityRotation(chair, rot.x, rot.y, rot.z, 2, true)
+        FreezeEntityPosition(chair, true)
+    end
+    ClearPedTasksImmediately(ped)
+    SetPedCanRagdoll(ped, true)
+    FreezeEntityPosition(ped, false)
+    local stand = Utils.Offset(coords, coords.w, vector3(0.0, 0.9, 0.0))
+    SetEntityCoords(ped, stand.x, stand.y, coords.z, false, false, false, false)
+    SetEntityHeading(ped, coords.w)
+    Einreise.Wait(150, token)
+    DoScreenFadeIn(600)
+end
+
 local function playChairScene(token)
     local cfg = Config.Illegal.Chair
     local coords = cfg.Coords
@@ -174,13 +244,7 @@ local function playChairScene(token)
     Utils.Teleport(coords, { keepFrozen = true, loadRadius = 50.0 })
     ClearPedTasksImmediately(ped)
     SetEntityHeading(ped, coords.w)
-
-    if cfg.SpawnChairProp then
-        local pos = Utils.Offset(coords, coords.w, cfg.ChairOffset)
-        local chair = Utils.SpawnObject(phase, cfg.ChairProp, vector3(pos.x, pos.y, Utils.GetGroundZ(pos.x, pos.y, coords.z)), coords.w + cfg.ChairHeadingOffset)
-        if chair then SetEntityNoCollisionEntity(ped, chair, true) end
-    end
-    Utils.PlayAnim(ped, cfg.SitAnim, 1, -1, 8.0, -8.0)
+    local seat = sitOnChair(ped, coords, cfg, phase)
 
     -- Kartell
     local cartel = {}
@@ -252,11 +316,8 @@ local function playChairScene(token)
     end
 
     -- Aufstehen, Kartell senkt die Waffen
-    StopAnimTask(ped, cfg.SitAnim.dict, cfg.SitAnim.clip, 2.0)
-    ClearPedTasks(ped)
-    FreezeEntityPosition(ped, false)
-    local standPos = Utils.Offset(coords, coords.w, vector3(0.0, 0.8, 0.0))
-    TaskGoStraightToCoord(ped, standPos.x, standPos.y, standPos.z, 1.0, 2500, coords.w, 0.2)
+    standUpFromChair(seat, coords, token)
+    if not Einreise.IsValid(token) then return false end
     for _, guard in ipairs(cartel) do
         if DoesEntityExist(guard) then
             ClearPedTasks(guard)
@@ -430,6 +491,55 @@ local function runStorm(token, boat)
     return Einreise.IsValid(token)
 end
 
+-- Tug am Steg erzeugen. networked = false nur als Notfall-Fallback (Anticheat/Lockdown löscht Netzwerk-Fahrzeuge).
+local function spawnTug(cfg, networked)
+    local c = cfg.Boat.Coords
+    RequestCollisionAtCoord(c.x, c.y, c.z)
+    local boat = Utils.SpawnVehicle('illegal_boat', cfg.Boat.Model, c, {
+        networked = networked, plate = cfg.Boat.Plate, invincible = true, locked = 2, frozen = true,
+    })
+    if boat then SetEntityLoadCollisionFlag(boat, true, 1) end
+    return boat
+end
+
+-- Hält den Tug am Leben: verschwindet er (von außen gelöscht), wird sofort ein neuer erzeugt
+local function ensureTug(tug, cfg)
+    if tug.vehicle and DoesEntityExist(tug.vehicle) then return tug.vehicle, false end
+    if tug.vehicle then
+        tug.vanished = tug.vanished + 1
+        Utils.Warn(('Tug wurde von außen gelöscht (%dx). Ursache ist meist der Entity-Lockdown '
+            .. '(Config.Buckets.LockdownMode muss \'inactive\' sein) oder ein Anticheat.'):format(tug.vanished))
+        if tug.blip then Utils.Release('illegal_boat', tug.blip) tug.blip = nil end
+        Utils.Release('illegal_boat', tug.vehicle)
+        tug.vehicle = nil
+        if tug.networked and tug.vanished >= 2 then
+            tug.networked = false
+            Utils.Warn('Tug wird ab jetzt nur lokal erstellt (Fallback), damit die Einreise weiterläuft.')
+        end
+    end
+    for attempt = 1, 3 do
+        tug.vehicle = spawnTug(cfg, tug.networked)
+        if tug.vehicle and DoesEntityExist(tug.vehicle) then return tug.vehicle, true end
+        Utils.Warn(('Tug (%s) konnte nicht erstellt werden (Versuch %d/3)'):format(cfg.Boat.Model, attempt))
+        Wait(1000)
+    end
+    return nil, false
+end
+
+-- Tug für den Spieler freigeben: entsperren, Schlüssel, Blip
+local function releaseTugToPlayer(tug, cfg)
+    local boat = tug.vehicle
+    SetVehicleDoorsLocked(boat, 1)
+    FreezeEntityPosition(boat, false)
+    SetVehicleEngineOn(boat, false, true, false)
+    pcall(Config.GiveVehicleKeys, boat, cfg.Boat.Plate)
+    if NetworkGetEntityIsNetworked(boat) then
+        TriggerServerEvent('custom_einreise:server:vehicleKeys', NetworkGetNetworkIdFromEntity(boat))
+    end
+    if tug.blip then Utils.Release('illegal_boat', tug.blip) end
+    tug.blip = Utils.AddBlip('illegal_boat', boat, cfg.BoatBlip)
+end
+
 Einreise.Handlers.illegal_boat = function(token, _, resumed)
     local cfg = Config.Illegal.Dock
     local dock = cfg.TrevorCoords
@@ -446,10 +556,8 @@ Einreise.Handlers.illegal_boat = function(token, _, resumed)
         Utils.CleanupPhase('illegal_chair')
     end)
 
-    local boat = Utils.SpawnVehicle('illegal_boat', cfg.Boat.Model, cfg.Boat.Coords, {
-        networked = true, plate = cfg.Boat.Plate, invincible = true, locked = 2, frozen = true,
-    })
-    if not boat then error('Tug konnte nicht gespawnt werden') end
+    local tug = { networked = true, vanished = 0 }
+    if not ensureTug(tug, cfg) then error('Tug konnte nicht gespawnt werden') end
 
     local state = { trevorAtDock = true, handover = false }
     local trevor = Einreise.trevor
@@ -463,6 +571,7 @@ Einreise.Handlers.illegal_boat = function(token, _, resumed)
     end
 
     local trevorBlip = Utils.AddBlip('illegal_boat', trevor, cfg.Blip)
+    local dockBlip = Utils.AddBlip('illegal_boat', Utils.ToVec3(dock), cfg.DockBlip)
     Utils.AddTarget('illegal_boat', trevor, {
         {
             name = 'custom_einreise_keys',
@@ -475,32 +584,48 @@ Einreise.Handlers.illegal_boat = function(token, _, resumed)
     })
     Utils.Subtitle(cfg.Subtitles.GoToDock, 7000)
 
-    while Einreise.IsValid(token) and not state.handover do Wait(200) end
+    local nextCheck = 0
+    while Einreise.IsValid(token) and not state.handover do
+        if GetGameTimer() >= nextCheck then
+            nextCheck = GetGameTimer() + 1000
+            if not ensureTug(tug, cfg) then error('Tug konnte nicht gespawnt werden') end
+        end
+        Wait(200)
+    end
     if not Einreise.IsValid(token) then return end
 
+    if dockBlip then Utils.Release('illegal_boat', dockBlip) end
     handoverKeys(token, trevor)
     if not Einreise.IsValid(token) then return end
 
     -- Tug freigeben + Schlüssel (ms_carkeys & Co.)
-    SetVehicleDoorsLocked(boat, 1)
-    FreezeEntityPosition(boat, false)
-    SetVehicleEngineOn(boat, false, true, false)
-    pcall(Config.GiveVehicleKeys, boat, cfg.Boat.Plate)
-    TriggerServerEvent('custom_einreise:server:vehicleKeys', NetworkGetNetworkIdFromEntity(boat))
+    if not ensureTug(tug, cfg) then error('Tug konnte nicht gespawnt werden') end
+    releaseTugToPlayer(tug, cfg)
     if trevorBlip then Utils.Release('illegal_boat', trevorBlip) end
-    Utils.AddBlip('illegal_boat', boat, cfg.BoatBlip)
     Utils.Subtitle(cfg.Subtitles.Drive, 7000)
 
-    -- Warten, bis der Spieler mit dem Tug weit genug draußen ist
+    -- Sturm: nach Storm.TriggerAfter ms im Tug (Zeit wird nur gezählt, solange der Spieler im Tug sitzt)
+    local stormCfg = Config.Illegal.Storm
     local start = Utils.ToVec3(cfg.Boat.Coords)
-    local triggerDistance = Config.Illegal.Storm.TriggerDistance
+    local inBoat, last = 0, GetGameTimer()
     while Einreise.IsValid(token) do
-        if IsPedInVehicle(PlayerPedId(), boat, false) and Utils.Dist2D(GetEntityCoords(boat), start) >= triggerDistance then break end
+        local now = GetGameTimer()
+        local boat, respawned = ensureTug(tug, cfg)
+        if not boat then error('Tug konnte nicht gespawnt werden') end
+        if respawned then releaseTugToPlayer(tug, cfg) end
+        if IsPedInVehicle(PlayerPedId(), boat, false) then
+            inBoat = inBoat + (now - last)
+            if inBoat >= (stormCfg.TriggerAfter or 120000) then break end
+            local distance = stormCfg.TriggerDistance or 0.0
+            if distance > 0.0 and Utils.Dist2D(GetEntityCoords(boat), start) >= distance then break end
+        end
+        last = now
         Wait(250)
     end
     if not Einreise.IsValid(token) then return end
+    Utils.Debug(('Sturm startet nach %d s im Tug'):format(math.floor(inBoat / 1000)))
 
-    if not runStorm(token, boat) then return end
+    if not runStorm(token, tug.vehicle) then return end
 
     local ok, response = Einreise.Advance('illegal_beach')
     if not ok then return end

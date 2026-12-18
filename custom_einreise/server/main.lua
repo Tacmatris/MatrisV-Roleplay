@@ -1,6 +1,6 @@
 --[[
     custom_einreise – Server
-    • Routing-Bucket-Verwaltung (eindeutige Dimension 1000–10000 pro Spieler)
+    • Routing-Bucket-Verwaltung (eindeutige Dimension 10–100 pro Spieler)
     • Einreise-Status & Checkpoints in der Datenbank (Disconnect-/Crash-Schutz)
     • Serverseitige Validierung aller Phasenwechsel (Reihenfolge, Zeit, Position)
     • Item-Vergabe über ox_inventory, Willkommenspaket, Admin-Befehle
@@ -110,21 +110,26 @@ end
 ---------------------------------------------------------------------------
 
 local function allocateBucket(src)
-    local occupied = {}
+    local occupied, playerIds = {}, {}
     for _, playerId in ipairs(GetPlayers()) do
         occupied[GetPlayerRoutingBucket(playerId)] = true
+        playerIds[tonumber(playerId)] = true
     end
 
     local min, max = Config.Buckets.Min, Config.Buckets.Max
     local range = max - min + 1
     local offset = math.random(0, range - 1)
-    for i = 0, range - 1 do
-        local bucket = min + (offset + i) % range
-        if not UsedBuckets[bucket] and not occupied[bucket] then
-            UsedBuckets[bucket] = src
-            SetRoutingBucketPopulationEnabled(bucket, not Config.Buckets.DisablePopulation)
-            SetRoutingBucketEntityLockdownMode(bucket, Config.Buckets.LockdownMode)
-            return bucket
+    -- 1. Durchgang meidet Buckets, die einer Spieler-ID entsprechen (viele Multichar-/Instanz-Scripts nutzen
+    --    "Bucket = Spieler-ID"), 2. Durchgang nimmt notfalls jeden freien Bucket im Bereich
+    for pass = 1, 2 do
+        for i = 0, range - 1 do
+            local bucket = min + (offset + i) % range
+            if not UsedBuckets[bucket] and not occupied[bucket] and (pass == 2 or not playerIds[bucket]) then
+                UsedBuckets[bucket] = src
+                SetRoutingBucketPopulationEnabled(bucket, not Config.Buckets.DisablePopulation)
+                SetRoutingBucketEntityLockdownMode(bucket, Config.Buckets.LockdownMode)
+                return bucket
+            end
         end
     end
     return nil

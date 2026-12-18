@@ -33,8 +33,8 @@ Config.TestCommands = {
 -- Routing Buckets (Dimensionen)
 ---------------------------------------------------------------------------
 Config.Buckets = {
-    Min = 1000,
-    Max = 10000,
+    Min = 10,
+    Max = 100,
     DisablePopulation = true, -- keine NPC-/Verkehrs-Population in der Einreise-Dimension
     -- Entity-Lockdown der Einreise-Dimension (FiveM: SetRoutingBucketEntityLockdownMode):
     --   'inactive' = Clients dürfen Entities erstellen  → NÖTIG (Taxi, Fahrer, Tug, Velum, Ersatz-Jet usw.
@@ -316,10 +316,15 @@ Config.Legal.Arrival = {
     -- 'tour'     = gescriptete Kamera-Rundflug über Los Santos
     Mode = 'cutscene',
     Cutscene = 'MP_INTRO_CONCAT',
-    PlaybackListMale = 31,
-    PlaybackListFemale = 103,
+    -- Abschnitte von MP_INTRO_CONCAT (Bitmaske): 0 = Tennis-Montage, 1 = Flug im Flugzeug, 2 = Landeanflug/Landung,
+    -- danach (Mann 3+4 / Frau 5+6) = Ankunft am Flughafen mit Lamar. Original-GTA: 31 (Mann) / 103 (Frau).
+    -- 7 = nur Abschnitte 0–2 → Tennis-Szene, dann im Flugzeug, KEIN Lamar.
+    PlaybackListMale = 7,
+    PlaybackListFemale = 7,
+    HideLamar = true, -- Lamar + Auto ausblenden und die Cutscene spätestens nach LastSection beenden
+    LastSection = 2, -- 2 = inkl. Landung, 1 = endet schon im Flugzeug vor der Landung
     LoadTimeout = 10000,
-    MaxDuration = 75000, -- ms Sicherheitslimit
+    MaxDuration = 180000, -- ms Sicherheitslimit
     HidePassengers = false,
     PassengerModels = {
         'a_m_y_business_02', 'a_f_y_business_02', 'a_m_m_business_01', 'a_f_y_tourist_01',
@@ -360,7 +365,11 @@ Config.Illegal.Kidnap = {
 Config.Illegal.Chair = {
     Coords = vector4(3731.7944, -5515.9775, 18.5954, 106.5980),
     SpawnChairProp = true, -- false, falls an der Stelle bereits ein Stuhl im MLO steht
-    ChairProp = 'prop_chair_01a',
+    ChairProp = 'prop_torture_ch_01', -- Folterstuhl aus der GTA-V-Mission "By the Book"
+    -- Gefesselt auf dem Stuhl: synchronisierte Szene aus derselben Mission. Stuhl- und Opfer-Animation gehören
+    -- zusammen, dadurch sitzt der Charakter wirklich auf dem Stuhl (Blickrichtung = Coords.w).
+    TiedScene = { dict = 'missfbi3_wrench', victim = 'wrench_idle_victim', chair = 'wrench_idle_chair' },
+    -- Nur Fallback, falls die Szene nicht startet:
     ChairOffset = vector3(0.0, -0.25, 0.0), -- relativ zur Sitzposition (rechts, vorne, hoch)
     ChairHeadingOffset = 180.0, -- Drehung des Stuhl-Props relativ zur Blickrichtung des Spielers
     SitAnim = { dict = 'timetable@ron@ig_5_p3', clip = 'ig_5_p3_base' },
@@ -403,16 +412,19 @@ Config.Illegal.Dock = {
     KeyProp = 'p_car_keys_01',
     TargetLabel = 'Schlüssel von Trevor nehmen',
     Blip = { Enabled = true, Sprite = 280, Color = 1, Scale = 0.85, Label = 'Trevor' },
+    -- Wegpunkt zum Bootssteg (mit GPS-Route), verschwindet bei der Schlüsselübergabe
+    DockBlip = { Enabled = true, Sprite = 356, Color = 5, Scale = 0.9, Label = 'Bootssteg', Route = true },
     BoatBlip = { Enabled = true, Sprite = 410, Color = 3, Scale = 0.85, Label = 'Tug' },
     Subtitles = {
-        GoToDock = 'Folge ~y~Trevor~s~ zum Bootssteg',
+        GoToDock = 'Folge ~y~Trevor~s~ zum ~y~Bootssteg~s~ (Markierung auf der Karte)',
         Handover = 'Trevor: Hier, die Schlüssel für den Tug. Bring ihn heil rüber... oder auch nicht.',
         Drive = 'Steig in den ~b~Tug~s~ und fahr aufs Meer hinaus',
     },
 }
 
 Config.Illegal.Storm = {
-    TriggerDistance = 150.0, -- m Fahrstrecke ab dem Steg
+    TriggerAfter = 120000, -- ms im Tug (2 Minuten), danach kommt der Sturm
+    TriggerDistance = 0.0, -- m Fahrstrecke ab dem Steg, die den Sturm schon früher auslöst (0 = aus)
     Weather = 'THUNDER',
     Transition = 15.0, -- Sekunden Wetterübergang
     RainLevel = 1.0,

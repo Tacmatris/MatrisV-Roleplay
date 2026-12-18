@@ -620,6 +620,11 @@ local function playIntroCutscene(token)
     RegisterEntityForCutscene(ped, selfHandle, 0, 0, 0)
     SetCutsceneEntityStreamingFlags(selfHandle, 0, 1)
     RegisterEntityForCutscene(0, otherHandle, 3, 0, 64)
+    if cfg.HideLamar then
+        -- Lamar und sein Auto gar nicht erst erzeugen (3 = Entity in der Cutscene nicht anzeigen)
+        RegisterEntityForCutscene(0, 'LAMAR', 3, 0, 64)
+        RegisterEntityForCutscene(0, 'MP_Lamar_Car', 3, 0, 64)
+    end
 
     local coords = GetEntityCoords(ped)
     for i = 1, 7 do
@@ -643,9 +648,18 @@ local function playIntroCutscene(token)
     DoScreenFadeIn(1000)
 
     local deadline = GetGameTimer() + cfg.MaxDuration
+    local lastSection = cfg.LastSection or 2
+    local cutEarly = false
     while IsCutscenePlaying() and GetGameTimer() < deadline and Einreise.IsValid(token) do
-        Wait(250)
+        -- Ab Abschnitt 3 beginnt die Ankunft mit Lamar → vorher beenden
+        if cfg.HideLamar and GetCutsceneConcatSectionPlaying() > lastSection then
+            cutEarly = true
+            DoScreenFadeOut(0)
+            break
+        end
+        Wait(0)
     end
+    Utils.Debug(('Intro-Cutscene beendet (Abschnitt %d, vorzeitig: %s)'):format(GetCutsceneConcatSectionPlaying(), tostring(cutEarly)))
 
     Utils.FadeOut(800)
     if IsCutsceneActive() then StopCutsceneImmediately() end
