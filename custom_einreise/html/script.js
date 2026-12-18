@@ -1,4 +1,4 @@
-// custom_einreise – Audio-NUI (Fallschirm-Musik mit Fade-in / Fade-out)
+// custom_einreise – Audio-NUI (Fallschirm-Musik mit Fade-in / Fade-out) und Ladebildschirm
 
 const resourceName = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'custom_einreise';
 
@@ -96,6 +96,26 @@ function fadeOut(duration) {
     });
 }
 
+// Ladebildschirm mit Fortschrittsbalken über "duration" ms
+function setLoading(data) {
+    const root = document.getElementById('loading');
+    if (!root) return;
+    const fill = root.querySelector('.fill');
+    if (!data.show) {
+        root.classList.remove('visible');
+        return;
+    }
+    root.querySelector('.title').textContent = data.title || '';
+    root.querySelector('.text').textContent = data.text || '';
+    const duration = Math.max(0, Number(data.duration ?? 10000));
+    fill.style.transition = 'none';
+    fill.style.width = '0%';
+    void fill.offsetWidth; // Neustart der Animation erzwingen
+    fill.style.transition = `width ${duration}ms linear`;
+    fill.style.width = '100%';
+    root.classList.add('visible');
+}
+
 window.addEventListener('message', (event) => {
     const data = event.data || {};
     switch (data.action) {
@@ -111,6 +131,9 @@ window.addEventListener('message', (event) => {
             break;
         case 'stop':
             stop();
+            break;
+        case 'loading':
+            setLoading(data);
             break;
         default:
             break;

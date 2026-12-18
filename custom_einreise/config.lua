@@ -122,12 +122,20 @@ Config.WeatherSync = function(enabled)
     end
 end
 
--- Fahrzeugschlüssel für den Tug (clientseitig, Fahrzeug wurde vom Spieler-Client gespawnt)
-Config.GiveVehicleKeys = function(vehicle, plate)
-    if GetResourceState('ms_carkeys') == 'started' then
-        exports.ms_carkeys:SetNoKeyVehicle(vehicle)
-    elseif GetResourceState('nx_carkeys') == 'started' then
-        exports.nx_carkeys:SetNoKeyVehicle(vehicle)
+-- Welches Carkeys-Script läuft? (ms_carkeys heißt intern nx_carkeys – beide Ordnernamen werden erkannt)
+local function carkeysResource()
+    if GetResourceState('ms_carkeys') == 'started' then return 'ms_carkeys' end
+    if GetResourceState('nx_carkeys') == 'started' then return 'nx_carkeys' end
+    return nil
+end
+
+-- Fahrzeugschlüssel (clientseitig). kind: 'tug' = Boot in der Einreise, 'pablo' = Pablos Auto,
+-- 'owned' = Pablos Auto nach dem Anmelden bei Benno (neues Kennzeichen)
+Config.GiveVehicleKeys = function(vehicle, plate, kind)
+    local carkeys = carkeysResource()
+    if carkeys then
+        -- Tug: ohne Schlüssel fahrbar. Pablos Auto bekommt einen echten Schlüssel vom Server (siehe unten).
+        if kind == 'tug' then exports[carkeys]:SetNoKeyVehicle(vehicle) end
     elseif GetResourceState('qb-vehiclekeys') == 'started' then
         TriggerEvent('vehiclekeys:client:SetOwner', plate)
     elseif GetResourceState('wasabi_carlock') == 'started' then
@@ -137,9 +145,14 @@ Config.GiveVehicleKeys = function(vehicle, plate)
     end
 end
 
--- Serverseitiger Teil der Schlüsselvergabe (z. B. qbx_vehiclekeys arbeitet nur serverseitig)
-Config.GiveVehicleKeysServer = function(source, vehicle, plate)
-    if GetResourceState('qbx_vehiclekeys') == 'started' then
+-- Serverseitiger Teil der Schlüsselvergabe (ms_carkeys: Leih-Schlüssel aufs Kennzeichen, qbx_vehiclekeys)
+Config.GiveVehicleKeysServer = function(source, vehicle, plate, kind)
+    local carkeys = carkeysResource()
+    if carkeys then
+        if kind == 'pablo' or kind == 'owned' then exports[carkeys]:GiveTempKey(source, plate) end
+        -- angemeldetes Auto: Besitzliste neu laden, damit auch der Schlüsselbund vom Schlüsseldienst passt
+        if kind == 'owned' then exports[carkeys]:RefreshOwnedVehicles(source) end
+    elseif GetResourceState('qbx_vehiclekeys') == 'started' then
         exports.qbx_vehiclekeys:GiveKeys(source, vehicle)
     end
 end
@@ -197,7 +210,7 @@ Config.Angel = {
         },
         illegal = {
             header = 'Illegale Einreise',
-            content = 'Du lässt dich vom Kartell rüberschmuggeln. **Kein Ausweis**, dafür ein Willkommenspaket.  \nDiese Entscheidung kann nicht rückgängig gemacht werden.',
+            content = 'Du lässt dich vom Kartell rüberschmuggeln. **Kein Ausweis**, dafür wartet nach der Landung Pablo mit deiner Startausrüstung.  \nDiese Entscheidung kann nicht rückgängig gemacht werden.',
         },
     },
     Lines = {
@@ -230,7 +243,10 @@ Config.Legal.Taxi = {
     Speed = 9.0, -- m/s (≈ 32 km/h)
     DrivingStyle = 786603,
     IgnoreRoads = true, -- lokale Navmesh-Wegfindung (wichtig auf Cayo, dort gibt es kaum Straßenknoten)
-    WaypointRadius = 7.0,
+    WaypointRadius = 7.0, -- m: Radius für den letzten Punkt (Despawn)
+    -- Zwischenpunkte werden nur durchfahren: Sobald das Taxi so nah ist (oder den Punkt schon passiert hat),
+    -- bekommt es den nächsten Punkt. Dadurch bremst es nicht vor jedem Wegpunkt ab.
+    PassRadius = 22.0,
     -- Das Taxi startet am Spawn-Punkt und fährt die Route bis zum Despawn-Punkt ab. Erst wenn es dort ankommt
     -- (= der Spieler hat es verpasst), erscheint der Countdown und nach RespawnDelay startet ein neues Taxi.
     RespawnDelay = 60000, -- ms (60000 = 1 Minute)
@@ -316,30 +332,52 @@ Config.Legal.Flight = {
 }
 
 Config.Legal.Arrival = {
-    -- 'cutscene' = originale GTA-Online-Intro-Cutscene (MP_INTRO_CONCAT), automatischer Fallback auf 'tour'
-    -- 'tour'     = gescriptete Kamera-Rundflug über Los Santos
-    Mode = 'cutscene',
+    -- 'both'     = erst die originale GTA-Online-Intro-Cutscene (Tennis, Flug, Landung), danach die Rundtour
+    -- 'cutscene' = nur die Cutscene (lädt sie nicht, wird automatisch die Rundtour gezeigt)
+    -- 'tour'     = nur die Rundtour
+    Mode = 'both',
     Cutscene = 'MP_INTRO_CONCAT',
     -- Abschnitte von MP_INTRO_CONCAT (Bitmaske): 0 = Tennis-Montage, 1 = Flug im Flugzeug, 2 = Landeanflug/Landung,
     -- danach (Mann 3+4 / Frau 5+6) = Ankunft am Flughafen mit Lamar. Original-GTA: 31 (Mann) / 103 (Frau).
-    -- 7 = nur Abschnitte 0–2 → Tennis-Szene, dann im Flugzeug, KEIN Lamar.
+    -- 7 = nur Abschnitte 0–2 → komplette Tennis-Szene, Flug und Landung, KEIN Lamar.
     PlaybackListMale = 7,
     PlaybackListFemale = 7,
-    HideLamar = true, -- Lamar + Auto ausblenden und die Cutscene spätestens nach LastSection beenden
-    LastSection = 2, -- 2 = inkl. Landung, 1 = endet schon im Flugzeug vor der Landung
-    LoadTimeout = 10000,
-    MaxDuration = 180000, -- ms Sicherheitslimit
+    HideLamar = true, -- Lamar + sein Auto zusätzlich ausblenden
+    -- Die Cutscene läuft vollständig bis zu ihrem Ende. Notbremse: nach diesem Abschnitt abbrechen (nil = nie)
+    CutAfterSection = nil,
+    LoadTimeout = 15000,
+    MaxDuration = 240000, -- ms Sicherheitslimit
     HidePassengers = false,
     PassengerModels = {
         'a_m_y_business_02', 'a_f_y_business_02', 'a_m_m_business_01', 'a_f_y_tourist_01',
         'a_m_y_hipster_01', 'a_f_y_hipster_02', 'a_m_m_tourist_01',
     },
+
+    -- Rundtour nach der Cutscene (Reihenfolge = Reihenfolge der Einträge)
+    -- type 'flight': Kameraflug von from nach to mit Blick auf lookAt
+    -- type 'drive' : Vorbeifahrt wie aus einem Auto heraus, from/to = vector4 (Position + Blickrichtung)
+    -- type 'static': feste Kamera an coords (Position + Blickrichtung), leichter Schwenk (pan °) und Zufahrt (push m)
+    -- type 'ped'   : Kamera auf eine Person (z. B. Schlüsseldienst), optional Hilfe-Text oben links (help)
+    -- pitch = Neigung der Kamera in Grad (negativ = nach unten), duration in ms
     Tour = {
-        { from = vector3(-2100.0, -3800.0, 240.0), to = vector3(-1600.0, -3300.0, 170.0), lookAt = vector3(-1100.0, -2800.0, 30.0), duration = 7000, text = 'Los Santos International Airport' },
-        { from = vector3(-700.0, -2300.0, 280.0), to = vector3(-350.0, -1500.0, 270.0), lookAt = vector3(-120.0, -820.0, 220.0), duration = 8000, text = 'Downtown Los Santos' },
-        { from = vector3(350.0, 550.0, 520.0), to = vector3(560.0, 900.0, 470.0), lookAt = vector3(716.0, 1200.0, 345.0), duration = 7000, text = 'Vinewood Hills' },
-        { from = vector3(-2000.0, -1450.0, 95.0), to = vector3(-1820.0, -1260.0, 70.0), lookAt = vector3(-1650.0, -1100.0, 15.0), duration = 7000, text = 'Del Perro Pier' },
+        { type = 'flight', from = vector3(1450.0, 2380.0, 170.0), to = vector3(1530.0, 2460.0, 135.0), lookAt = vector3(1690.0, 2600.0, 45.0), duration = 7000, text = 'San Andreas Strafanstalt (Staatsgefängnis)' },
+        { type = 'flight', from = vector3(95.0, -1075.0, 120.0), to = vector3(270.0, -1055.0, 100.0), lookAt = vector3(195.0, -935.0, 30.0), duration = 7000, text = 'Legion Square' },
+        { type = 'drive', from = vector4(-49.0884, -1185.1077, 44.0580, 28.7326), to = vector4(-153.2332, -1186.8737, 40.5794, 357.9061), height = 0.5, pitch = 8.0, shake = 0.6, duration = 8000, text = 'Mile High Club' },
+        { type = 'flight', from = vector3(-2000.0, -1450.0, 95.0), to = vector3(-1820.0, -1260.0, 70.0), lookAt = vector3(-1650.0, -1100.0, 15.0), duration = 7000, text = 'Del Perro Pier' },
+        { type = 'static', coords = vector4(-627.9956, 209.8751, 116.5808, 24.8350), pitch = -15.0, pan = 6.0, push = 8.0, duration = 6500, text = 'San Andreas Medical Department' },
+        { type = 'static', coords = vector4(-457.9359, -284.0736, 88.6428, 42.6303), pitch = -15.0, pan = 6.0, push = 8.0, duration = 6500, text = 'Department of Justice (DOJ)' },
+        { type = 'static', coords = vector4(-484.9241, -679.9279, 65.3997, 45.0319), pitch = -12.0, pan = 6.0, push = 8.0, duration = 6500, text = 'San Andreas Mega Mall' },
+        -- Schlüsseldienst aus ms_carkeys (Config.Locksmith.Coords). Hinweis oben links + Wegpunkt nach der Ankunft.
+        {
+            type = 'ped', coords = vector4(158.7240, 6653.3477, 31.6672, 143.3575),
+            model = 's_m_m_autoshop_01', scenario = 'WORLD_HUMAN_CLIPBOARD',
+            distance = 4.5, side = 1.4, height = 0.5, duration = 8000,
+            text = 'Schlüsseldienst für dein Fahrzeug',
+            help = 'Geh hier zuerst hin bevor du dir ein Auto Kaufst', helpDuration = 10000,
+            waypoint = true, -- nach der Ankunft GPS-Wegpunkt hierhin setzen
+        },
     },
+    HelpAfterSpawn = 8000, -- ms: Hinweis des Wegpunkt-Ziels nach der Ankunft noch einmal oben links (0 = aus)
     SpawnCoords = vector4(-1094.5128, -2881.0078, 18.4464, 329.9240),
     Shard = { Enabled = true, Title = '~g~Willkommen in Los Santos', Subtitle = 'Deine legale Einreise ist abgeschlossen', Duration = 6000 },
 }
@@ -351,14 +389,32 @@ Config.Illegal = {}
 
 Config.Illegal.Kidnap = {
     Enabled = true,
-    VanModel = 'burrito3',
-    VanCoords = vector4(4228.3, -5271.0, 19.1, 180.0), -- Van parkt auf der Straße neben Angel
+    -- Ablauf wie im GTA-V-Zufallsereignis "Snatched": Der Spieler steht fest an einem Punkt neben der Straße,
+    -- der Van fährt vor und hält, zwei Entführer springen hinten aus der Seitentür und ziehen ihn hinein.
+    VanModel = 'burrito3', -- muss ein Burrito sein (die Tür-Animation gehört zum Burrito-Modell)
+    VanCoords = vector4(4228.3, -5271.0, 19.1, 0.0), -- Haltepunkt des Vans (Seitentür zeigt zum Laden)
+    VanStart = vector4(4230.0864, -5318.0, 18.9, 0.0), -- hier startet der Van und fährt zum Haltepunkt
+    VanSpeed = 11.0, -- m/s beim Heranfahren
+    ApproachTimeout = 15000, -- ms, spätestens dann steht der Van am Haltepunkt
+    DriverModel = 'g_m_y_mexgoon_02',
     KidnapperModels = { 'g_m_y_mexgoon_01', 'g_m_y_mexgoon_03' },
-    Weapon = 'WEAPON_PISTOL',
-    HandsUpAnim = { dict = 'missminuteman_1ig_2', clip = 'handsup_base' },
-    GrabAnimAggressor = { dict = 'anim@gangops@hostage@', clip = 'perp_idle' },
-    GrabAnimVictim = { dict = 'anim@gangops@hostage@', clip = 'victim_idle' },
-    MaxDuration = 16000,
+    -- Synchronisierte Szene aus dem Original (Opfer + 2 Entführer + Van-Türen). Der Standpunkt des Spielers wird
+    -- automatisch aus der Animation berechnet, damit er exakt neben der Schiebetür steht.
+    DragScene = {
+        dict = 'random@kidnap_girl',
+        victim = 'ig_1_girl_drag_into_van',
+        guy1 = 'ig_1_guy1_drag_into_van',
+        guy2 = 'ig_1_guy2_drag_into_van',
+        van = 'drag_into_van_burr',
+        rate = 1.25, -- wie im Original
+        fadeAtPhase = 0.82, -- ab diesem Fortschritt (0–1) wird abgeblendet (Spieler ist dann im Van)
+    },
+    -- Kameras relativ zum Haltepunkt des Vans: x = rechts, y = vorne, z = hoch
+    Cameras = {
+        Approach = { Offset = vector3(5.5, 9.0, 1.5), LookAt = vector3(1.0, -8.0, 0.6), Fov = 45.0 },
+        Drag = { Offset = vector3(5.2, 2.8, 1.4), LookAt = vector3(1.2, -0.8, 0.4), Fov = 42.0 },
+    },
+    MaxDuration = 16000, -- ms Sicherheitslimit für die Zieh-Szene
     BlackscreenTime = 2500, -- ms Schwarzbild nach der Entführung ("Stunden später")
     Lines = {
         'Entführer: ¡No te muevas! Keine Bewegung!',
@@ -367,7 +423,9 @@ Config.Illegal.Kidnap = {
 }
 
 Config.Illegal.Chair = {
-    Coords = vector4(3731.7944, -5515.9775, 18.5954, 106.5980),
+    -- Position des Stuhls (Spieler-Koordinate wie von /coords). Der Fußboden darunter wird automatisch gesucht,
+    -- der Stuhl steht fest (eingefroren) genau dort – nichts kann mehr unter die Map fallen.
+    Coords = vector4(3730.9319, -5516.2349, 18.5893, 106.5980),
     SpawnChairProp = true, -- false, falls an der Stelle bereits ein Stuhl im MLO steht
     ChairProp = 'prop_torture_ch_01', -- Folterstuhl aus der GTA-V-Mission "By the Book"
     -- Gefesselt auf dem Stuhl: synchronisierte Szene aus derselben Mission. Stuhl- und Opfer-Animation gehören
@@ -393,6 +451,9 @@ Config.Illegal.Chair = {
     -- HINWEIS: 'ig_trevor' existiert in GTA V nicht. Das Trevor-Model heißt 'player_two'.
     TrevorModel = 'player_two',
     TrevorStartOffset = vector3(0.0, 4.0, 0.0),
+    -- Trevor läuft seitlich um den Stuhl herum (nicht durch ihn hindurch) und stellt sich direkt dahinter
+    TrevorSideOffset = 1.1, -- m seitlich vom Stuhl
+    TrevorBehindDistance = 0.8, -- m hinter dem Spieler
     UntieAnim = { dict = 'mp_arresting', clip = 'a_uncuff' },
     Dialog = {
         { text = 'Trevor: Na sieh mal einer an, Dornröschen ist wach.', duration = 4500 },
@@ -435,7 +496,7 @@ Config.Illegal.Storm = {
     WindSpeed = 12.0,
     WaveIntensity = 3.5,
     Lightning = true,
-    Duration = 14000, -- ms Sturm bis zum Knall
+    Duration = 40000, -- ms Sturm, danach Knall und der Tug sinkt (40 Sekunden)
     Subtitle = '~c~Ein Sturm zieht auf...',
     Explosion = {
         Type = 15, -- EXP_TAG_BOAT
@@ -452,6 +513,13 @@ Config.Illegal.Storm = {
         FadeOutAfter = 4000, -- ms nach Beginn des Sinkens → Blackscreen
     },
     SinkSubtitle = '~r~Der Tug sinkt!',
+    -- Ladebildschirm nach dem Untergang (liegt über allem, im Hintergrund wird der Strand geladen)
+    LoadingScreen = {
+        Enabled = true,
+        Duration = 10000, -- ms (10 Sekunden)
+        Title = 'Stunden später …',
+        Text = 'Du treibst bewusstlos im Meer',
+    },
 }
 
 Config.Illegal.Beach = {
@@ -606,7 +674,76 @@ Config.Illegal.Music = {
 
 Config.Illegal.Landing = {
     GroundTime = 1500, -- ms, die der Spieler sicher am Boden sein muss
+    -- Wird angezeigt, sobald die Einreise abgeschlossen ist (Einsteigen in Pablos Auto)
     Shard = { Enabled = true, Title = '~r~Willkommen in Los Santos', Subtitle = 'Du bist illegal eingereist. Lass dich nicht erwischen.', Duration = 6000 },
+}
+
+---------------------------------------------------------------------------
+-- Nach der Landung: Pablo (Startausrüstung + Autoschlüssel)
+-- Die illegale Einreise ist abgeschlossen, sobald der Spieler in Pablos Auto einsteigt.
+---------------------------------------------------------------------------
+Config.Illegal.Pablo = {
+    Model = 'g_m_m_mexboss_02', -- mexikanischer Ped
+    Coords = vector4(-1573.9032, 5172.0957, 19.5977, 160.5176),
+    Scenario = 'WORLD_HUMAN_SMOKING',
+    -- Blip erscheint schon beim Absprung, damit man in Pablos Richtung gleiten kann
+    Blip = { Enabled = true, Sprite = 280, Color = 1, Scale = 0.9, Label = 'Pablo', Route = true },
+    -- Startausrüstung (ersetzt bei der illegalen Einreise das Willkommenspaket), gibt es nur einmal
+    Items = {
+        { item = 'money', count = 1000 },
+        { item = 'sandwich', count = 5 },
+        { item = 'water', count = 5 },
+    },
+    GiveAnim = { dict = 'mp_common', clip = 'givetake1_a' },
+    ReceiveAnim = { dict = 'mp_common', clip = 'givetake1_b' },
+    Target = {
+        Distance = 2.5,
+        ItemsLabel = 'Anfangsitems abholen',
+        ItemsIcon = 'fa-solid fa-box-open',
+        KeyLabel = 'Autoschlüssel anfordern',
+        KeyIcon = 'fa-solid fa-key',
+    },
+    Vehicle = {
+        Model = 'gbhades', -- Addon-Fahrzeug
+        FallbackModel = 'manana', -- falls 'gbhades' auf dem Server nicht gestreamt ist
+        Coords = vector4(-1576.9437, 5167.3931, 19.5720, 188.1028),
+        PlatePrefix = 'PABLO', -- + 3 Ziffern (vorläufiges Kennzeichen)
+        Blip = { Enabled = true, Sprite = 225, Color = 5, Scale = 0.8, Label = 'Pablos Auto' },
+    },
+    Lines = {
+        Arrive = 'Geh zu ~y~Pablo~s~ (Markierung auf der Karte), er hat deine Startausrüstung',
+        Greeting = 'Pablo: ¡Hola, amigo! Du bist also der Neue. Hier, das hilft dir am Anfang.',
+        AfterItems = 'Pablo: Willst du fahren? Für die Karre da drüben hab ich noch den Schlüssel.',
+        Key = 'Pablo: Hier, der Schlüssel. Bau keinen Unfall, sí?',
+        Drive = 'Steig in ~b~Pablos Auto~s~ ein',
+    },
+}
+
+---------------------------------------------------------------------------
+-- Easter Egg: Mechaniker Benno meldet Pablos Auto auf den Spieler an (eigene Garage)
+-- Nur für Spieler, die die illegale Einreise mit Pablos Auto beendet haben und damit hier vorfahren.
+---------------------------------------------------------------------------
+Config.Benno = {
+    Enabled = true,
+    Model = 's_m_y_xmech_02', -- Mechaniker
+    Coords = vector4(106.3038, 6631.7173, 31.7761, 50.8088),
+    Scenario = 'WORLD_HUMAN_CLIPBOARD',
+    Price = 1000, -- $ vom Bankkonto
+    SpawnDistance = 80.0, -- m: ab hier steht Benno da
+    InteractDistance = 8.0, -- m: mit dem Auto so nah heranfahren, dann [E]
+    Key = 38, KeyLabel = 'E', -- 38 = INPUT_PICKUP (E)
+    PlatePrefix = 'PB', -- neues Kennzeichen: Präfix + Ziffern (insgesamt 8 Zeichen)
+    Blip = { Enabled = false, Sprite = 446, Color = 5, Scale = 0.8, Label = 'Benno' },
+    Lines = {
+        Prompt = 'Benno: Auto in deine Garage eintragen (%s$ vom Bankkonto)',
+        Confirm = 'Benno meldet Pablos Auto auf dich an und stellt es in deine Garage.  \n**%s$** werden von deinem Bankkonto abgebucht.',
+        Done = 'Benno: Erledigt! Die Karre läuft jetzt auf dich (Kennzeichen %s). Gute Fahrt!',
+        NoMoney = 'Benno: Ohne %s$ auf dem Konto läuft hier gar nichts, Kumpel.',
+        Failed = 'Benno: Da ist was schiefgelaufen. Versuch es gleich nochmal.',
+    },
+    -- Eigene Garage/Datenbank? Funktion zurückgeben lassen, ob es geklappt hat (true/false). nil = Standard
+    -- (ESX: owned_vehicles | QBCore: player_vehicles | Qbox: qbx_vehicles-Export)
+    CustomRegister = nil, -- function(source, charId, plate, props, modelName) return true end
 }
 
 ---------------------------------------------------------------------------
@@ -617,11 +754,11 @@ Config.Rewards = {
         { item = 'identitycard', count = 1, idcard = true }, -- Ausweis (Item-Name an dein Inventar anpassen, z. B. 'id_card')
         { item = 'water', count = 1 },
         { item = 'sandwich', count = 1 },
-        { item = 'willkommenspaket', count = 1 }, -- beide Wege bekommen das Willkommenspaket
+        { item = 'willkommenspaket', count = 1 }, -- Willkommenspaket nur noch bei der legalen Einreise
     },
+    -- Kein Willkommenspaket bei der illegalen Einreise: die Startausrüstung gibt es bei Pablo (Config.Illegal.Pablo.Items)
     Illegal = {
         { item = 'Fallschirmrot', count = 1, ensure = true }, -- ensure = bei Reconnect erneut geben, falls keiner mehr da ist
-        { item = 'willkommenspaket', count = 1 },
     },
 }
 
@@ -652,9 +789,9 @@ Config.Security = {
         illegal_boat = 8,
         illegal_beach = 8,
         illegal_plane = 15,
+        illegal_pablo = 10, -- Absprung bis Landung
     },
     FlightTimeTolerance = 5, -- s Toleranz für den 4-Minuten-Flug
-    MinSkydiveSeconds = 10, -- s, die zwischen Absprung-Checkpoint und Landung mindestens vergehen
     BoatSinkMaxDistance = 2500.0, -- m, wie weit der Tug vom Steg entfernt sinken darf
     RateLimit = 750, -- ms zwischen zwei Checkpoint-Anfragen
 }

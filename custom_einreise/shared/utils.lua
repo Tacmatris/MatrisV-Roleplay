@@ -26,6 +26,7 @@ Utils.CheckpointPath = {
     illegal_boat = 'illegal',
     illegal_beach = 'illegal',
     illegal_plane = 'illegal',
+    illegal_pablo = 'illegal',
 }
 
 Utils.Transitions = {
@@ -35,10 +36,11 @@ Utils.Transitions = {
     illegal_chair = { illegal_boat = true },
     illegal_boat = { illegal_beach = true },
     illegal_beach = { illegal_plane = true },
+    illegal_plane = { illegal_pablo = true },
 }
 
 -- Letzter Checkpoint je Pfad, von dem aus die Einreise abgeschlossen werden darf
-Utils.FinalCheckpoint = { legal = 'legal_jet', illegal = 'illegal_plane' }
+Utils.FinalCheckpoint = { legal = 'legal_jet', illegal = 'illegal_pablo' }
 
 function Utils.IsCheckpoint(checkpoint)
     return checkpoint == 'start' or Utils.CheckpointPath[checkpoint] ~= nil
@@ -278,6 +280,15 @@ function Utils.IsTracked(phase, handle)
     return false
 end
 
+-- Entity aus der Registry nehmen, OHNE sie zu löschen (z. B. Fahrzeug, das der Spieler behalten darf)
+function Utils.Forget(phase, handle)
+    local list = Registry[phase]
+    if not list then return end
+    for i = #list, 1, -1 do
+        if list[i].handle == handle then table.remove(list, i) end
+    end
+end
+
 -- Objekt in eine andere Phase verschieben (z. B. Trevor läuft vom Stuhl zum Steg mit)
 function Utils.Transfer(fromPhase, toPhase, handle)
     local list = Registry[fromPhase]
@@ -430,10 +441,29 @@ function Utils.StopCams(phase, easeTime)
     if phase then Utils.CleanupPhase(phase) end
 end
 
-function Utils.GetGroundZ(x, y, z)
-    local found, groundZ = GetGroundZFor_3dCoord(x + 0.0, y + 0.0, z + 2.0, false)
+-- probe = wie weit über z die Suche beginnt (Standard 2 m). In Innenräumen klein halten (z. B. 0.3),
+-- sonst trifft die Suche die Decke bzw. das Dach statt des Fußbodens.
+function Utils.GetGroundZ(x, y, z, probe)
+    local found, groundZ = GetGroundZFor_3dCoord(x + 0.0, y + 0.0, z + (probe or 2.0), false)
     if found then return groundZ end
     return z - 1.0
+end
+
+-- Fußbodenhöhe unter einer Ped-Koordinate (Ped-Z liegt ca. 1 m über dem Boden). Wartet auf die Kollision
+-- und nimmt nur Treffer knapp unter den Füßen an – so landet nichts auf dem Dach oder unter der Map.
+function Utils.GetFloorZ(coords, timeout)
+    local x, y, z = coords.x + 0.0, coords.y + 0.0, coords.z + 0.0
+    local floor
+    Utils.WaitFor(function()
+        RequestCollisionAtCoord(x, y, z)
+        local found, groundZ = GetGroundZFor_3dCoord(x, y, z + 0.3, false)
+        if found and groundZ <= z + 0.3 and groundZ >= z - 2.5 then
+            floor = groundZ
+            return true
+        end
+        return false
+    end, timeout or 2500, 50)
+    return floor or (z - 1.0)
 end
 
 ---------------------------------------------------------------------------
@@ -571,17 +601,31 @@ Utils.ControlSets = {
     movement = { 30, 31, 32, 33, 34, 35, 21, 22, 36 },
 }
 
+-- Bleiben frei, wenn mit 'all' gesperrt wird: Kamera umsehen, Pause/ESC, Chat, Push-to-Talk
+Utils.AlwaysAllowedControls = { 1, 2, 199, 200, 245, 249, 322 }
+
 local controlBlocks = {}
 local controlThread = false
 
+-- controls = Liste von Control-IDs oder 'all' (sperrt alles außer Utils.AlwaysAllowedControls)
 function Utils.BlockControls(name, controls)
     controlBlocks[name] = controls
     if controlThread then return end
     controlThread = true
     CreateThread(function()
         while next(controlBlocks) do
+            local all = false
             for _, list in pairs(controlBlocks) do
-                for i = 1, #list do DisableControlAction(0, list[i], true) end
+                if list == 'all' then
+                    all = true
+                else
+                    for i = 1, #list do DisableControlAction(0, list[i], true) end
+                end
+            end
+            if all then
+                DisableAllControlActions(0)
+                local allowed = Utils.AlwaysAllowedControls
+                for i = 1, #allowed do EnableControlAction(0, allowed[i], true) end
             end
             Wait(0)
         end
@@ -682,4 +726,38 @@ end
 
 function Utils.Audio.Stop()
     SendNUIMessage({ action = 'stop' })
+end
+
+---------------------------------------------------------------------------
+-- NUI-Ladebildschirm (liegt über allem, auch über Blackscreens)
+---------------------------------------------------------------------------
+
+Utils.Loading = { visible = false, untilTime = 0 }
+
+-- cfg = { Duration, Title, Text }
+function Utils.Loading.Show(cfg)
+    Utils.Loading.visible = true
+    Utils.Loading.untilTime = GetGameTimer() + (cfg.Duration or 10000)
+    SendNUIMessage({
+        action = 'loading',
+        show = true,
+        title = cfg.Title or '',
+        text = cfg.Text or '',
+        duration = cfg.Duration or 10000,
+    })
+end
+
+-- Wartet, bis die Mindestanzeigedauer vorbei ist (z. B. während im Hintergrund geladen wird)
+function Utils.Loading.WaitUntilDone(token)
+    while Utils.Loading.visible and GetGameTimer() < Utils.Loading.untilTime do
+        if token and not Einreise.IsValid(token) then return false end
+        Wait(100)
+    end
+    return true
+end
+
+function Utils.Loading.Hide()
+    if not Utils.Loading.visible then return end
+    Utils.Loading.visible = false
+    SendNUIMessage({ action = 'loading', show = false })
 end

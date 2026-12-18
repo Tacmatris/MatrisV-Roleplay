@@ -73,6 +73,21 @@ local function unstickTaxi(taxi, target, nextTarget, speed)
     if nextTarget then taxiDrive(taxi, nextTarget, speed) end
 end
 
+-- Wegpunkt erreicht? Zwischenpunkte gelten schon im Vorausradius (oder wenn sie bereits passiert wurden) als
+-- erreicht, damit das Taxi durchfährt statt vor jedem Punkt abzubremsen. Nur der letzte Punkt wird angefahren.
+local function waypointReached(pos, path, index, previous)
+    local cfg = Config.Legal.Taxi
+    local target = Utils.ToVec3(path[index])
+    local distance = #(pos - target)
+    if index >= #path then return distance < cfg.WaypointRadius end
+    local radius = math.max(cfg.WaypointRadius, cfg.PassRadius or 22.0)
+    if distance < radius then return true end
+    if not previous or distance > radius * 3.0 then return false end
+    -- schon vorbeigefahren: Position liegt hinter dem Wegpunkt (in Fahrtrichtung vom vorherigen Punkt aus)
+    local dx, dy = target.x - previous.x, target.y - previous.y
+    return (pos.x - target.x) * dx + (pos.y - target.y) * dy > 0.0
+end
+
 -- Nach dem Absetzen: zurück zur Taxistrecke (Spawn → Route) und erst am Despawn-Punkt löschen
 local function returnTaxiToDespawn(taxi)
     local cfg = Config.Legal.Taxi
@@ -82,17 +97,19 @@ local function returnTaxiToDespawn(taxi)
 
     CreateThread(function()
         local index = 1
+        local previous = GetEntityCoords(taxi.vehicle)
         taxiDrive(taxi, path[index], cfg.ReturnSpeed)
         local lastPos, lastMove = GetEntityCoords(taxi.vehicle), GetGameTimer()
         while Einreise.active and Utils.IsTracked('legal_taxi', taxi.vehicle)
             and DoesEntityExist(taxi.vehicle) and DoesEntityExist(taxi.driver) do
             local pos = GetEntityCoords(taxi.vehicle)
             local now = GetGameTimer()
-            if #(pos - Utils.ToVec3(path[index])) < cfg.WaypointRadius then
+            if waypointReached(pos, path, index, previous) then
                 if index >= #path then
                     despawnTaxi(taxi)
                     return
                 end
+                previous = Utils.ToVec3(path[index])
                 index = index + 1
                 taxiDrive(taxi, path[index], cfg.ReturnSpeed)
             end
@@ -102,7 +119,7 @@ local function returnTaxiToDespawn(taxi)
                 unstickTaxi(taxi, path[index], path[index + 1], cfg.ReturnSpeed)
                 lastPos, lastMove = GetEntityCoords(taxi.vehicle), GetGameTimer()
             end
-            Wait(500)
+            Wait(150)
         end
     end)
 end
@@ -317,8 +334,9 @@ local function runTaxiLoop(token)
             end
 
             if state == 'driving' then
-                local target = route[index]
-                if #(vehicleCoords - Utils.ToVec3(target)) < cfg.WaypointRadius then
+                sleep = math.min(sleep, 100)
+                local previous = index > 1 and Utils.ToVec3(route[index - 1]) or Utils.ToVec3(cfg.Spawn)
+                if waypointReached(vehicleCoords, route, index, previous) then
                     if index >= #route then
                         -- Despawn-Punkt erreicht = Spieler hat das Taxi verpasst → erst jetzt Countdown
                         showText(nil)
@@ -642,59 +660,194 @@ local function playIntroCutscene(token)
     end
 
     pcall(Config.SetHudVisible, false)
-    NewLoadSceneStartSphere(-1212.79, -1673.52, 7.0, 1000.0, 0)
     StartCutscene(4)
     Utils.WaitFor(IsCutscenePlaying, 5000)
-    DoScreenFadeIn(1000)
+    DoScreenFadeIn(300) -- schnell einblenden, damit die Tennis-Szene von Anfang an zu sehen ist
 
+    -- Die Cutscene läuft vollständig durch (Abspielliste enthält nur Tennis, Flug und Landung)
     local deadline = GetGameTimer() + cfg.MaxDuration
-    local lastSection = cfg.LastSection or 2
-    local cutEarly = false
+    local cutAfter = cfg.CutAfterSection
+    local section, cutEarly = -1, false
     while IsCutscenePlaying() and GetGameTimer() < deadline and Einreise.IsValid(token) do
-        -- Ab Abschnitt 3 beginnt die Ankunft mit Lamar → vorher beenden
-        if cfg.HideLamar and GetCutsceneConcatSectionPlaying() > lastSection then
+        local current = GetCutsceneConcatSectionPlaying()
+        if current ~= section then
+            section = current
+            Utils.Debug(('Intro-Cutscene: Abschnitt %d'):format(section))
+        end
+        if cutAfter and section > cutAfter then
             cutEarly = true
             DoScreenFadeOut(0)
             break
         end
         Wait(0)
     end
-    Utils.Debug(('Intro-Cutscene beendet (Abschnitt %d, vorzeitig: %s)'):format(GetCutsceneConcatSectionPlaying(), tostring(cutEarly)))
+    Utils.Debug(('Intro-Cutscene beendet (Abschnitt %d, vorzeitig: %s)'):format(section, tostring(cutEarly)))
 
     Utils.FadeOut(800)
     if IsCutsceneActive() then StopCutsceneImmediately() end
     RemoveCutscene()
-    NewLoadSceneStop()
     Einreise.cutscenePlaying = false
     Utils.CleanupPhase('legal_cutscene')
     return true
 end
 
+---------------------------------------------------------------------------
+-- Rundtour (nach der Cutscene)
+---------------------------------------------------------------------------
+
+local TOUR_PHASE = 'legal_tour'
+local TOUR_FADE = 600
+
+-- Umgebung an der Kameraposition laden, solange das Bild schwarz ist
+local function preloadAt(pos, token)
+    SetFocusPosAndVel(pos.x, pos.y, pos.z, 0.0, 0.0, 0.0)
+    NewLoadSceneStartSphere(pos.x, pos.y, pos.z, 200.0, 0)
+    local deadline = GetGameTimer() + 3000
+    while GetGameTimer() < deadline and not IsNewLoadSceneLoaded() and Einreise.IsValid(token) do Wait(50) end
+    NewLoadSceneStop()
+    Einreise.Wait(250, token)
+end
+
+-- kürzester Weg zwischen zwei Blickrichtungen (z. B. 28° → 358° = -30°)
+local function lerpHeading(from, to, t)
+    local delta = ((to - from + 540.0) % 360.0) - 180.0
+    return from + delta * t
+end
+
+local function smooth(t)
+    return t * t * (3.0 - 2.0 * t)
+end
+
+-- Einblenden, Text, update(t) jeden Frame, kurz vor Ende ausblenden
+local function runShot(shot, token, update)
+    local duration = shot.duration or 7000
+    local start = GetGameTimer()
+    local fading = false
+    DoScreenFadeIn(700)
+    if shot.text then Utils.Subtitle(('~g~%s'):format(shot.text), duration - TOUR_FADE) end
+    if shot.help then Utils.Help(shot.help, shot.helpDuration or duration) end
+    while Einreise.IsValid(token) do
+        local elapsed = GetGameTimer() - start
+        local t = math.min(1.0, elapsed / duration)
+        if update then update(t) end
+        if not fading and elapsed >= duration - TOUR_FADE then
+            fading = true
+            DoScreenFadeOut(TOUR_FADE)
+        end
+        if t >= 1.0 then break end
+        Wait(0)
+    end
+    Utils.WaitFor(IsScreenFadedOut, 1500)
+    return Einreise.IsValid(token)
+end
+
+local TourShots = {}
+
+-- Kameraflug von from nach to, Blick auf lookAt
+function TourShots.flight(shot, token)
+    preloadAt(shot.from, token)
+    local camA = Utils.CreateCam(TOUR_PHASE, shot.from, shot.fov or 50.0)
+    local camB = Utils.CreateCam(TOUR_PHASE, shot.to, shot.fov or 50.0)
+    PointCamAtCoord(camA, shot.lookAt.x, shot.lookAt.y, shot.lookAt.z)
+    PointCamAtCoord(camB, shot.lookAt.x, shot.lookAt.y, shot.lookAt.z)
+    SetCamActive(camA, true)
+    RenderScriptCams(true, false, 0, true, true)
+    SetCamActiveWithInterp(camB, camA, shot.duration or 7000, 1, 1)
+    return runShot(shot, token, function(t)
+        local x = shot.from.x + (shot.to.x - shot.from.x) * t
+        local y = shot.from.y + (shot.to.y - shot.from.y) * t
+        local z = shot.from.z + (shot.to.z - shot.from.z) * t
+        SetFocusPosAndVel(x, y, z, 0.0, 0.0, 0.0)
+    end)
+end
+
+-- Vorbeifahrt: gleichmäßige Fahrt mit leichtem Straßenwackeln, Blickrichtung dreht mit
+function TourShots.drive(shot, token)
+    local from, to = shot.from, shot.to
+    local height = shot.height or 0.5
+    local pitch = (shot.pitch or 0.0) + 0.0
+    local startPos = vector3(from.x, from.y, from.z + height)
+    preloadAt(startPos, token)
+    local cam = Utils.CreateCam(TOUR_PHASE, startPos, shot.fov or 55.0)
+    SetCamRot(cam, pitch, 0.0, from.w + 0.0, 2)
+    SetCamActive(cam, true)
+    RenderScriptCams(true, false, 0, true, true)
+    if shot.shake and shot.shake > 0 then ShakeCam(cam, 'ROAD_VIBRATION_SHAKE', shot.shake + 0.0) end
+    local duration = (shot.duration or 8000) / 1000.0
+    local vx, vy, vz = (to.x - from.x) / duration, (to.y - from.y) / duration, (to.z - from.z) / duration
+    return runShot(shot, token, function(t)
+        local x = from.x + (to.x - from.x) * t
+        local y = from.y + (to.y - from.y) * t
+        local z = from.z + (to.z - from.z) * t + height
+        SetCamCoord(cam, x, y, z)
+        SetCamRot(cam, pitch, 0.0, lerpHeading(from.w, to.w, t), 2)
+        SetFocusPosAndVel(x, y, z, vx, vy, vz)
+    end)
+end
+
+-- Feste Kamera (Position + Blickrichtung) mit leichtem Schwenk und langsamer Zufahrt
+function TourShots.static(shot, token)
+    local c = shot.coords
+    local pitch = (shot.pitch or -12.0) + 0.0
+    local pan, push = shot.pan or 0.0, shot.push or 0.0
+    preloadAt(c, token)
+    local cam = Utils.CreateCam(TOUR_PHASE, vector3(c.x, c.y, c.z), shot.fov or 50.0)
+    SetCamRot(cam, pitch, 0.0, c.w - pan / 2.0, 2)
+    SetCamActive(cam, true)
+    RenderScriptCams(true, false, 0, true, true)
+    return runShot(shot, token, function(t)
+        local e = smooth(t)
+        local pos = Utils.Offset(c, c.w, vector3(0.0, push * e, 0.0))
+        SetCamCoord(cam, pos.x, pos.y, pos.z)
+        SetCamRot(cam, pitch, 0.0, c.w - pan / 2.0 + pan * e, 2)
+        SetFocusPosAndVel(pos.x, pos.y, pos.z, 0.0, 0.0, 0.0)
+    end)
+end
+
+-- Kamera auf eine Person (Schlüsseldienst): NPC wird nur für die Aufnahme erzeugt
+function TourShots.ped(shot, token)
+    local c = shot.coords
+    local distance, side, height = shot.distance or 4.5, shot.side or 1.2, shot.height or 0.5
+    local camStart = Utils.Offset(c, c.w, vector3(side, distance, height))
+    local camEnd = Utils.Offset(c, c.w, vector3(side * 0.7, math.max(1.8, distance - 1.4), height - 0.1))
+    preloadAt(camStart, token)
+    if shot.model then
+        RequestCollisionAtCoord(c.x, c.y, c.z)
+        Utils.SpawnPed(TOUR_PHASE, shot.model, c, { frozen = true, scenario = shot.scenario })
+    end
+    local target = vector3(c.x, c.y, c.z + 0.3)
+    local cam = Utils.CreateCam(TOUR_PHASE, camStart, shot.fov or 45.0)
+    PointCamAtCoord(cam, target.x, target.y, target.z)
+    SetCamActive(cam, true)
+    RenderScriptCams(true, false, 0, true, true)
+    return runShot(shot, token, function(t)
+        local e = smooth(t)
+        SetCamCoord(cam, camStart.x + (camEnd.x - camStart.x) * e, camStart.y + (camEnd.y - camStart.y) * e,
+            camStart.z + (camEnd.z - camStart.z) * e)
+        PointCamAtCoord(cam, target.x, target.y, target.z)
+    end)
+end
+
 local function playTour(token)
     local shots = Config.Legal.Arrival.Tour
+    if type(shots) ~= 'table' or #shots == 0 then return true end
     pcall(Config.SetHudVisible, false)
-    SetEntityVisible(PlayerPedId(), false, false)
+    local ped = PlayerPedId()
+    SetEntityVisible(ped, false, false)
+    FreezeEntityPosition(ped, true)
+    Utils.FadeOut(500)
 
     for i, shot in ipairs(shots) do
         if not Einreise.IsValid(token) then break end
-        SetFocusPosAndVel(shot.from.x, shot.from.y, shot.from.z, 0.0, 0.0, 0.0)
-        local camA = Utils.CreateCam('legal_tour', shot.from, 50.0)
-        local camB = Utils.CreateCam('legal_tour', shot.to, 50.0)
-        PointCamAtCoord(camA, shot.lookAt.x, shot.lookAt.y, shot.lookAt.z)
-        PointCamAtCoord(camB, shot.lookAt.x, shot.lookAt.y, shot.lookAt.z)
-        SetCamActive(camA, true)
-        RenderScriptCams(true, false, 0, true, true)
-        Einreise.Wait(i == 1 and 1500 or 600, token)
-        DoScreenFadeIn(700)
-        SetCamActiveWithInterp(camB, camA, shot.duration, 1, 1)
-        if shot.text then Utils.Subtitle(('~g~%s'):format(shot.text), shot.duration - 600) end
-        Einreise.Wait(shot.duration, token)
-        Utils.FadeOut(500)
-        Utils.CleanupPhase('legal_tour')
+        local runner = TourShots[shot.type or 'flight'] or TourShots.flight
+        local ok, err = pcall(runner, shot, token)
+        if not ok then Utils.Warn(('Rundtour-Einstellung %d (%s): %s'):format(i, tostring(shot.text), tostring(err))) end
+        Utils.FadeOut(300)
+        Utils.CleanupPhase(TOUR_PHASE)
     end
 
     RenderScriptCams(false, false, 0, true, false)
-    Utils.CleanupPhase('legal_tour')
+    Utils.CleanupPhase(TOUR_PHASE)
     ClearFocus()
     SetEntityVisible(PlayerPedId(), true, false)
     return true
@@ -706,7 +859,7 @@ local function playArrival(token)
     Utils.Teleport(cfg.SpawnCoords, { keepFrozen = true })
 
     local played = false
-    if cfg.Mode == 'cutscene' then
+    if cfg.Mode == 'cutscene' or cfg.Mode == 'both' then
         local ok, result = pcall(playIntroCutscene, token)
         played = ok and result
         if not ok then
@@ -716,13 +869,28 @@ local function playArrival(token)
             RemoveCutscene()
         end
     end
-    if not played and Einreise.IsValid(token) then playTour(token) end
+    if Einreise.IsValid(token) and (cfg.Mode == 'both' or cfg.Mode == 'tour' or not played) then
+        playTour(token)
+    end
     if not Einreise.IsValid(token) then return false end
 
     Utils.FadeOut(500)
     Utils.Teleport(cfg.SpawnCoords)
     pcall(Config.SetHudVisible, true)
     return true
+end
+
+-- Nach der Ankunft: GPS-Wegpunkt zum Ziel der Tour mit waypoint = true (Schlüsseldienst)
+local function setArrivalWaypoint()
+    local cfg = Config.Legal.Arrival
+    for _, shot in ipairs(cfg.Tour or {}) do
+        if shot.waypoint and shot.coords then
+            SetNewWaypoint(shot.coords.x, shot.coords.y)
+            if shot.help and (cfg.HelpAfterSpawn or 0) > 0 then Utils.Help(shot.help, cfg.HelpAfterSpawn) end
+            Utils.Notify(('Wegpunkt gesetzt: %s'):format(shot.text or 'Ziel'), 'inform', 8000)
+            return
+        end
+    end
 end
 
 Einreise.Handlers.legal_jet = function(token, data)
@@ -781,5 +949,6 @@ Einreise.Handlers.legal_jet = function(token, data)
         local shard = Config.Legal.Arrival.Shard
         if shard.Enabled then Utils.ShowShard(shard.Title, shard.Subtitle, shard.Duration) end
         Utils.Subtitle('Willkommen in ~g~Los Santos~s~!', 6000)
+        setArrivalWaypoint()
     end
 end

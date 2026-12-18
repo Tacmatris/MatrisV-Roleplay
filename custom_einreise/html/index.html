@@ -13,10 +13,81 @@
             background: transparent;
             pointer-events: none;
         }
+
+        /* Ladebildschirm (z. B. nach dem Untergang des Tugs) – liegt über allem, kein NUI-Fokus */
+        #loading {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            color: #f2f2f2;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.6s ease, visibility 0s linear 0.6s;
+        }
+
+        #loading.visible {
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.6s ease;
+        }
+
+        #loading .title {
+            font-size: 3.2vh;
+            letter-spacing: 0.4vh;
+            text-transform: uppercase;
+        }
+
+        #loading .text {
+            margin-top: 1.2vh;
+            font-size: 1.8vh;
+            color: #b5b5b5;
+        }
+
+        #loading .bar {
+            width: 28vw;
+            height: 0.45vh;
+            margin-top: 4vh;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 1vh;
+            overflow: hidden;
+        }
+
+        #loading .fill {
+            width: 0;
+            height: 100%;
+            background: #e3e3e3;
+        }
+
+        #loading .spinner {
+            position: absolute;
+            right: 3vw;
+            bottom: 4vh;
+            width: 2.6vh;
+            height: 2.6vh;
+            border: 0.35vh solid rgba(255, 255, 255, 0.25);
+            border-top-color: #fff;
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
     </style>
 </head>
 <body>
-    <!-- Reine Audio-NUI: keine sichtbaren Elemente, kein Fokus -->
+    <div id="loading">
+        <div class="title"></div>
+        <div class="text"></div>
+        <div class="bar"><div class="fill"></div></div>
+        <div class="spinner"></div>
+    </div>
+    <!-- Audio-NUI + Ladebildschirm: kein Fokus, keine Maus -->
     <script src="script.js"></script>
 </body>
 </html>

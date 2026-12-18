@@ -146,6 +146,7 @@ function Einreise.ResetWorld(keepAudio)
         RemoveCutscene()
     end
 
+    Utils.Loading.Hide()
     if not keepAudio then Utils.Audio.Stop() end
     Utils.Weather.Restore()
     Einreise.SetForceFirstPerson(false)
@@ -235,9 +236,10 @@ function Einreise.Advance(checkpoint)
 end
 
 -- Einreise abschließen (Server vergibt Items und setzt Bucket 0)
-function Einreise.Finish()
+-- extra = { vehicle = netId }: Pablos Auto zieht mit in die normale Welt um (illegale Einreise)
+function Einreise.Finish(extra)
     Utils.CleanupAll()
-    local response = lib.callback.await('custom_einreise:server:finish', false)
+    local response = lib.callback.await('custom_einreise:server:finish', false, extra)
     if not response or not response.ok then
         Utils.Warn(('Abschluss abgelehnt: %s'):format(response and response.reason or 'keine Antwort'))
         CreateThread(Einreise.Resync)
@@ -247,7 +249,7 @@ function Einreise.Finish()
     Einreise.Stop('finished')
     TriggerEvent('custom_einreise:client:finished', response.path, test)
     if test then Utils.Notify('Testlauf abgeschlossen – es wurde nichts gespeichert.', 'success') end
-    return true
+    return true, response
 end
 
 function Einreise.Stop(reason)

@@ -2,8 +2,9 @@
 
 Einreise-System für FiveM (Lua 5.4, `fx_version 'cerulean'`) mit zwei Wegen nach Los Santos:
 
-- **Legal:** Tür-Cutscene → Angel → Taxi heranpfeifen → Cayo Perico Airfield → Luxor → Jet (Fiv3Devs-Cockpit-MLO oder automatischer Fallback-Flug, 4 Minuten) → GTA-Online-Intro (`MP_INTRO_CONCAT`, nur Tennis-Szene, Flug und Landung, ohne Lamar) → LSIA, Ausweis + Wasser + Sandwich + `willkommenspaket`
-- **Illegal:** Entführung in einen Van → gefesselt auf dem Folterstuhl, Trevor → Bootssteg (Blip mit Route) → Tug, nach 2 Minuten Sturm → Wrack, Strand, Kater (First Person, Drunk, 2× Kotzen) → an Kartellwachen vorbeischleichen → José & Velum (rollt sichtbar am Airfield los) → Flug zum Absprungpunkt (Absprung jederzeit möglich, dort spätestens), Song startet beim Absprung, `Fallschirmrot` + `willkommenspaket`
+- **Legal:** Tür-Cutscene → Angel → Taxi heranpfeifen (fährt die Route ohne Zwischenstopps) → Cayo Perico Airfield → Luxor → Jet (Fiv3Devs-Cockpit-MLO oder automatischer Fallback-Flug, 4 Minuten) → komplette GTA-Online-Intro (`MP_INTRO_CONCAT`: Tennis-Szene, Flug, Landung, ohne Lamar) → Rundtour durch Los Santos bis zum Schlüsseldienst → LSIA, Ausweis + Wasser + Sandwich + `willkommenspaket`
+- **Illegal:** Spieler steht fest, ein Van hält, zwei Entführer ziehen ihn hinein → gefesselt auf dem Folterstuhl, Trevor → Bootssteg (Blip mit Route) → Tug, nach 2 Minuten Sturm, 40 Sekunden später sinkt der Tug → 10 Sekunden Ladebildschirm → Strand, Kater (First Person, Drunk, 2× Kotzen) → an Kartellwachen vorbeischleichen → José & Velum (rollt sichtbar am Airfield los) → Flug zum Absprungpunkt (Absprung jederzeit möglich, dort spätestens), Song startet beim Absprung, `Fallschirmrot` → **Pablo** (Startausrüstung, Autoschlüssel) → Einsteigen in Pablos `gbhades` = Einreise abgeschlossen
+- **Easter Egg:** Mit Pablos Auto zu **Mechaniker Benno** fahren (Paleto Bay): Für 1000 $ vom Bankkonto meldet er das Auto auf den Spieler an und stellt es in seine Garage.
 
 Jeder Spieler läuft die Einreise in einem **eigenen Routing-Bucket** (10–100, einstellbar in `Config.Buckets`) und landet am Ende wieder in Bucket 0. Der Fortschritt wird in der Datenbank gespeichert. Nach Disconnect, Crash oder `/relog` geht es am letzten Checkpoint weiter, in einem neuen Bucket.
 
@@ -20,7 +21,8 @@ Jeder Spieler läuft die Einreise in einem **eigenen Routing-Bucket** (10–100,
 | oxmysql | Speichert den Fortschritt |
 | ESX / QBCore / Qbox / Standalone | Wird automatisch erkannt (`Config.Framework = 'auto'`) |
 | um-multicharacter | Hook siehe unten |
-| ms_carkeys (optional) | Schlüssel für den Tug werden automatisch vergeben |
+| ms_carkeys (optional) | Schlüssel für Tug und Pablos Auto werden automatisch vergeben |
+| `gbhades` (optional) | Addon-Fahrzeug für Pablo. Fehlt es, steht `Config.Illegal.Pablo.Vehicle.FallbackModel` da |
 
 **Gamebuild:** Für die Cayo-Perico-Wachen `g_m_m_cartelguards_01/02` wird Gamebuild **2944 oder höher** empfohlen (`sv_enforceGameBuild 2944` oder neuer). Bei älteren Builds nimmt das Script automatisch `Config.Illegal.Stealth.FallbackModels`.
 
@@ -46,7 +48,7 @@ Jeder Spieler läuft die Einreise in einem **eigenen Routing-Bucket** (10–100,
 4. **Datenbank:** Die Tabelle `custom_einreise` wird beim Start automatisch angelegt. Falls dein DB-User keine `CREATE`-Rechte hat, `sql/custom_einreise.sql` manuell importieren.
 5. **Items:** Inhalt von `install/ox_inventory_items.lua` in `ox_inventory/data/items.lua` einfügen. Bilder `Fallschirmrot.png` und `willkommenspaket.png` nach `ox_inventory/web/images/` legen.
    - Das Script prüft beim Start, ob alle Belohnungs-Items existieren, und schreibt fehlende in die Server-Konsole.
-   - **Willkommenspaket:** Beide Wege bekommen eins. Beim Benutzen gibt es den Inhalt aus `Config.WelcomePackage` (Standard: 1000 $, 5 Sandwiches, 5 Wasser), vorher wird der Platz im Inventar geprüft. Es funktioniert mit dem Eintrag aus `install/ox_inventory_items.lua` (`server.export`). Fehlt dort `server.export`, ist es trotzdem benutzbar, weil das Script das Item zusätzlich bei ESX, QBCore oder Qbox als benutzbar registriert.
+   - **Willkommenspaket:** Gibt es nur noch bei der legalen Einreise (`Config.Rewards.Legal`). Bei der illegalen Einreise holt man sich die Startausrüstung bei Pablo (`Config.Illegal.Pablo.Items`, Standard ebenfalls 1000 $, 5 Sandwiches, 5 Wasser). Beim Benutzen gibt es den Inhalt aus `Config.WelcomePackage` (Standard: 1000 $, 5 Sandwiches, 5 Wasser), vorher wird der Platz im Inventar geprüft. Es funktioniert mit dem Eintrag aus `install/ox_inventory_items.lua` (`server.export`). Fehlt dort `server.export`, ist es trotzdem benutzbar, weil das Script das Item zusätzlich bei ESX, QBCore oder Qbox als benutzbar registriert.
    - Ausweis-Item: Standard ist `identitycard` (so heißt es in deiner um-multicharacter-Config). Anpassen in `Config.Rewards.Legal`, die Art der Metadaten in `Config.IdCard.Mode` (`ox`, `um-idcard`, `bl_idcard`, `none`).
 6. **um-multicharacter anpassen** (nächster Abschnitt).
 7. `config.lua` durchgehen, vor allem `Config.JetInteriorCoords` (siehe unten).
@@ -124,6 +126,7 @@ Config.JetInteriorCoords = vector4(0.0, 0.0, 0.0, 0.0)
 | `illegal_boat` | Trevor am Steg, Schlüssel, Tug, Sturm | an der Stuhl-Position, Trevor wartet am Steg |
 | `illegal_beach` | Strand, Kater, Stealth, José | am Strand (ohne Kater-Sequenz) |
 | `illegal_plane` | Velum-Flug, Fallschirmsprung | erneut im Flugzeug in der Luft |
+| `illegal_pablo` | Pablo: Startausrüstung, Schlüssel, Einsteigen = Abschluss | direkt vor Pablo (bereits abgeholte Items gibt es nicht doppelt) |
 
 Der Server prüft jeden Checkpoint-Wechsel: erlaubte Reihenfolge, Mindestzeiten, Position des Spielers und Rate-Limit. Belohnungen werden pro Charakter nur einmal vergeben.
 
@@ -159,6 +162,9 @@ Ein Testlauf nutzt einen eigenen Bucket und den echten Ablauf mit allen Prüfung
 | `boot` | – | Trevor am Steg, Tug & Sturm |
 | `strand` | – | Strand mit Kater, Stealth, José |
 | `flug` | – | Velum in der Luft, Fallschirmsprung |
+| `pablo` | – | direkt vor Pablo, sein Auto steht bereit |
+
+Im Testlauf wird auch Benno nur simuliert: kein Geld, kein Datenbank-Eintrag.
 
 Beispiele: `/testillegalentry strand`, `/testlegalentry ankunft 12`, `/testlegalentry` (alles ab der Tür).
 Ein laufender Test lässt sich mit `/einreise abort [id]` abbrechen; die Datenbank bleibt dabei unberührt. Läuft beim Spieler gerade eine echte Einreise, wird sie durch den Test ersetzt, bleibt aber gespeichert und geht nach dem nächsten Einloggen weiter.
@@ -196,16 +202,21 @@ exports.custom_einreise:GetEinreiseCheckpoint(source)
 
 ## Hinweise
 
-- **Taxi:** Das Taxi startet am Spawn-Punkt, fährt die Route ab und verschwindet erst am Despawn-Punkt. Erst dann, also wenn der Spieler es verpasst hat, erscheint der Countdown „Nächstes Taxi in 01:00“ (`Config.Legal.Taxi.RespawnDelay`, Standard 1 Minute).
+- **Taxi:** Das Taxi startet am Spawn-Punkt, fährt die Route ab und verschwindet erst am Despawn-Punkt. Erst dann, also wenn der Spieler es verpasst hat, erscheint der Countdown „Nächstes Taxi in 01:00“ (`Config.Legal.Taxi.RespawnDelay`, Standard 1 Minute). Die Wegpunkte werden nur durchfahren: Ab `PassRadius` (22 m) bekommt das Taxi schon den nächsten Punkt und bremst deshalb nicht vor jedem ab.
 - **Entity-Lockdown:** `Config.Buckets.LockdownMode` muss `'inactive'` bleiben. Bei `'relaxed'` oder `'strict'` blockiert FiveM die vom Client erstellten Script-Entities (Taxi, Tug, Velum, Ersatz-Jet), und sie verschwinden sofort wieder. Die Population bleibt trotzdem aus (`DisablePopulation`). Löscht ein Anticheat die Fahrzeuge, steht ein Hinweis in F8, und das Taxi wird ersatzweise nur lokal erstellt.
 - **Tür-Szene:** Der Spieler startet im Laden vor der Tür (`Config.Start.DoorCoords`), drückt die Tür auf und läuft zum Endpunkt draußen (`Config.Start.DoorExitCoords`). Die Kamera steht fest draußen (`Config.DoorScene.Camera.Coords`), schaut auf den Laden und schwenkt nur dem Spieler hinterher. Hängt er fest, wird er kurz abgeblendet am Endpunkt abgesetzt. Rücksetzungen (Taxi-Bereich verlassen, Reconnect) landen am Endpunkt.
-- **Intro-Cutscene:** Es laufen nur die Abschnitte 0–2 von `MP_INTRO_CONCAT` (Tennis-Szene, Flug, Landung). Lamar und sein Auto werden ausgeblendet, und die Cutscene endet, bevor die Ankunft mit Lamar beginnt (`Config.Legal.Arrival.HideLamar`, `LastSection`).
-- **Folterstuhl:** Der Charakter sitzt gefesselt auf `prop_torture_ch_01`, mit der synchronisierten Szene aus der Mission „By the Book“ (`Config.Illegal.Chair.TiedScene`). Stuhl und Charakter passen so exakt zusammen.
-- **Sturm:** Er kommt nach `Config.Illegal.Storm.TriggerAfter` (Standard 2 Minuten) im Tug. Gezählt wird nur die Zeit, in der der Spieler im Tug sitzt.
+- **Intro-Cutscene:** Es laufen die Abschnitte 0–2 von `MP_INTRO_CONCAT` (komplette Tennis-Szene, Flug, Landung) bis zu ihrem Ende, ohne vorzeitigen Schnitt. Die Abschnitte mit Lamar sind gar nicht in der Abspielliste, Lamar und sein Auto werden zusätzlich ausgeblendet (`Config.Legal.Arrival.HideLamar`).
+- **Rundtour (`Config.Legal.Arrival.Tour`):** Nach der Cutscene (`Mode = 'both'`) zeigt die Kamera nacheinander die San Andreas Strafanstalt, Legion Square, eine Vorbeifahrt am Mile High Club, Del Perro Pier, das Medical Department, das DOJ, die Mega Mall und den Schlüsseldienst. Beim Schlüsseldienst steht oben links der Hinweis „Geh hier zuerst hin bevor du dir ein Auto Kaufst“, nach der Ankunft wird dorthin ein GPS-Wegpunkt gesetzt. Die Kamerapositionen für Gefängnis und Legion Square habe ich selbst gewählt; Neigung (`pitch`), Schwenk (`pan`) und Dauer sind pro Einstellung anpassbar.
+- **Schlüsseldienst:** Die Position stammt aus deiner ms_carkeys-Config (`Config.Locksmith.Coords`, Paleto Bay: `158.72, 6653.35`). Der zweite Eintrag dort (`-3499.5, -4104.3, 1101.0`) liegt außerhalb der Karte (Interior). Soll die Tour ihn zeigen, die Koordinate im letzten Tour-Eintrag tauschen.
+- **Entführung:** Wie im GTA-V-Zufallsereignis „Snatched“ (`Config.Illegal.Kidnap.DragScene`, `random@kidnap_girl`). Der Spieler steht fest an seinem Punkt; der ergibt sich aus der Animation, damit er genau neben der Schiebetür steht. Der Van fährt von `VanStart` zu `VanCoords`, zwei Entführer springen aus der Seitentür und ziehen ihn hinein. Kein Take-Hostage mehr.
+- **Folterstuhl:** Der Charakter sitzt gefesselt auf `prop_torture_ch_01`, mit der synchronisierten Szene aus der Mission „By the Book“ (`Config.Illegal.Chair.TiedScene`). Der Stuhl steht eingefroren auf dem Fußboden unter `Config.Illegal.Chair.Coords`. Bis Trevor ihn losbindet, kann der Spieler nicht aufstehen: Die Steuerung ist gesperrt (außer Umsehen, Chat, Funk, Pause), und wird die Animation von außen abgebrochen (Emote-Menü, `/e c` …), sitzt er sofort wieder. Trevor läuft seitlich um den Stuhl herum und stellt sich direkt dahinter (`TrevorSideOffset`, `TrevorBehindDistance`).
+- **Sturm:** Er kommt nach `Config.Illegal.Storm.TriggerAfter` (Standard 2 Minuten) im Tug. Gezählt wird nur die Zeit, in der der Spieler im Tug sitzt. Nach `Duration` (40 Sekunden) explodiert und sinkt der Tug. Danach läuft 10 Sekunden ein Ladebildschirm (`Config.Illegal.Storm.LoadingScreen`), währenddessen wird der Strand geladen.
+- **Pablo (`Config.Illegal.Pablo`):** Nach der Landung wartet Pablo bei `-1573.90, 5172.10`. Sein Blip erscheint schon beim Absprung, so kann man in seine Richtung gleiten. Per ox_target gibt es zuerst die Startausrüstung, danach den Autoschlüssel für den `gbhades` daneben (vorher ist er abgeschlossen). Steigt der Spieler ein, ist die Einreise abgeschlossen; das Auto zieht mit in die normale Welt um und bleibt stehen. Der Server prüft dabei Position, Reihenfolge und dass der Spieler wirklich in diesem Auto sitzt.
+- **Benno (`Config.Benno`):** Nur für Spieler, die mit Pablos Auto unterwegs sind, steht in Paleto Bay (`106.30, 6631.72`) Mechaniker Benno. Mit dem Auto heranfahren und `E` drücken (oder zu Fuß per ox_target). Nach einer Bestätigung zieht er 1000 $ vom Bankkonto ab, trägt das Auto mit neuem Kennzeichen in die Garage ein (ESX `owned_vehicles`, QBCore `player_vehicles`, Qbox `qbx_vehicles`) und der Spieler fährt einfach weiter. Mit ms_carkeys bekommt er einen Leih-Schlüssel aufs neue Kennzeichen, die Besitzliste wird neu geladen. Den Schlüsselbund gibt es beim Schlüsseldienst gleich nebenan. Eigene Garage: `Config.Benno.CustomRegister`.
 - **Dimensionen 10–100:** Der Bereich ist klein und überschneidet sich mit Spieler-IDs. Das Script meidet deshalb zuerst Buckets, die einer aktuellen Spieler-ID entsprechen, weil viele Multichar- und Instanz-Scripts „Bucket = Spieler-ID“ nutzen.
 - **Wetter:** Für Sturm und Strand pausiert das Script den Wettersync und setzt ihn danach fort. Erkannt werden qb-weathersync, Renewed-Weathersync, cd_easytime und vSync. Für andere Ressourcen `Config.WeatherSync` erweitern.
 - **HUD:** In Cutscenes wird das Radar ausgeblendet. Dein eigenes HUD bindest du in `Config.SetHudVisible` an.
-- **Fahrzeugschlüssel:** `Config.GiveVehicleKeys` bzw. `Config.GiveVehicleKeysServer`. ms_carkeys, qb-vehiclekeys, qbx_vehiclekeys, wasabi_carlock und MrNewbVehicleKeys sind vorbereitet.
+- **Fahrzeugschlüssel:** `Config.GiveVehicleKeys` bzw. `Config.GiveVehicleKeysServer` (Parameter `kind`: `'tug'`, `'pablo'`, `'owned'`). ms_carkeys, qb-vehiclekeys, qbx_vehiclekeys, wasabi_carlock und MrNewbVehicleKeys sind vorbereitet. Mit ms_carkeys ist der Tug ohne Schlüssel fahrbar; Pablos Auto bekommt einen echten Leih-Schlüssel (`GiveTempKey`), damit es nach der Einreise nicht jeder fahren kann.
 - **Fallschirm und ox_inventory:** Der Fallschirm wird als Gadget (`GADGET_PARACHUTE`) angelegt, wie beim eingebauten Parachute-Item von ox_inventory. Falls `inventory:weaponmismatch` bei dir Probleme macht, `GADGET_PARACHUTE` in `inventory:ignoreweapons` aufnehmen.
 - **Stealth:** `Config.Illegal.Stealth.OnDetect = 'reset'` setzt bei Entdeckung an den Strand zurück. `'combat'` lässt die Wachen angreifen: Der Spieler ist dann verwundbar, nach dem Tod wird er wiederbelebt und zurückgesetzt.
 - **Debug:** Mit `Config.Debug = true` werden Zonen angezeigt und Ablauf-Logs in F8 bzw. die Server-Konsole geschrieben.

@@ -4,6 +4,8 @@
     • Einreise-Status & Checkpoints in der Datenbank (Disconnect-/Crash-Schutz)
     • Serverseitige Validierung aller Phasenwechsel (Reihenfolge, Zeit, Position)
     • Item-Vergabe über ox_inventory, Willkommenspaket, Admin-Befehle
+    • Illegale Einreise: Pablo (Startausrüstung, Autoschlüssel), Abschluss beim Einsteigen in Pablos Auto
+    • Easter Egg: Benno meldet Pablos Auto gegen 1000$ (Bank) auf den Spieler an
 ]]
 
 local Sessions = {} -- [src] = Session der laufenden Einreise
@@ -12,6 +14,7 @@ local LastBucket = {} -- [src] = zuletzt von uns vergebener Bucket
 local NewCharacters = {} -- [src] = charId (Framework hat einen neuen Charakter gemeldet)
 local AdminGranted = {} -- [src] = charId (Admin hat den Start freigegeben)
 local RateLimits = {} -- [src] = { [key] = GetGameTimer() }
+local EasterEggs = {} -- [src] = { netId, charId, model, registered, test } Pablos Auto nach der Einreise
 
 local DefaultLockdown = GetConvar('sv_entityLockdown', 'inactive')
 
@@ -198,6 +201,10 @@ local function buildResponse(session, resumed)
         local duration = Config.Legal.Flight.Duration / 1000
         local started = session.data.flightStartedAt or os.time()
         response.flightRemaining = session.skipFlight and 0 or math.max(0, duration - (os.time() - started)) * 1000
+    elseif session.checkpoint == 'illegal_pablo' then
+        local rewards = session.data.rewards or {}
+        response.pabloItems = rewards.pablo_items == true
+        response.pabloKey = session.data.pabloKey == true
     end
     return response
 end
@@ -307,6 +314,67 @@ local function giveRewardList(src, session, list, prefix)
 end
 
 ---------------------------------------------------------------------------
+-- Pablos Auto
+---------------------------------------------------------------------------
+
+local function unsignedHash(hash)
+    return hash and (hash % 0x100000000) or nil
+end
+
+-- Modellname von Pablos Auto (Model oder FallbackModel), nil = kein Pablo-Auto
+local function pabloModelName(vehicle)
+    local cfg = Config.Illegal.Pablo.Vehicle
+    local model = unsignedHash(GetEntityModel(vehicle))
+    for _, name in ipairs({ cfg.Model, cfg.FallbackModel }) do
+        if name and unsignedHash(GetHashKey(name)) == model then return name end
+    end
+    return nil
+end
+
+-- Fahrzeug der Session (vom Client gespawnt und bei uns registriert)
+local function sessionVehicle(session, netId)
+    if type(netId) ~= 'number' then return nil end
+    for i, id in ipairs(session.entities) do
+        if id == netId then
+            local vehicle = NetworkGetEntityFromNetworkId(netId)
+            if vehicle ~= 0 and DoesEntityExist(vehicle) and GetEntityType(vehicle) == 2 then return vehicle, i end
+            return nil
+        end
+    end
+    return nil
+end
+
+-- Beim Abschluss: Pablos Auto mit dem Spieler in Bucket 0 umziehen (wird dadurch nicht gelöscht)
+local function takePabloVehicle(src, session, netId)
+    local vehicle, index = sessionVehicle(session, netId)
+    if not vehicle then return nil end
+    local modelName = pabloModelName(vehicle)
+    if not modelName then return nil end
+    -- Der Sitzplatz wird mit kurzer Verzögerung synchronisiert → bis zu 2 s darauf warten
+    local deadline = GetGameTimer() + 2000
+    while GetVehiclePedIsIn(GetPlayerPed(src), false) ~= vehicle do
+        if GetGameTimer() > deadline or Sessions[src] ~= session or not DoesEntityExist(vehicle) then return nil end
+        Wait(100)
+    end
+    table.remove(session.entities, index)
+    SetEntityRoutingBucket(vehicle, 0)
+    Entity(vehicle).state:set('einreiseEgg', src, true)
+    EasterEggs[src] = { netId = netId, charId = session.charId, model = modelName, registered = false, test = session.test == true }
+    return netId
+end
+
+local function generatePlate(prefix)
+    prefix = tostring(prefix or ''):upper():gsub('[^%w]', ''):sub(1, 6)
+    local digits = 8 - #prefix
+    for _ = 1, 50 do
+        local plate = prefix
+        for _ = 1, digits do plate = plate .. tostring(math.random(0, 9)) end
+        if not Bridge.IsPlateTaken(plate) then return plate end
+    end
+    return nil
+end
+
+---------------------------------------------------------------------------
 -- Framework-Events
 ---------------------------------------------------------------------------
 
@@ -327,6 +395,7 @@ local function onLogout(src)
     endSession(src, { reason = 'logout' })
     NewCharacters[src] = nil
     AdminGranted[src] = nil
+    EasterEggs[src] = nil
 end
 
 AddEventHandler('esx:playerLogout', function(playerId) onLogout(playerId) end)
@@ -339,6 +408,7 @@ AddEventHandler('playerDropped', function()
     AdminGranted[src] = nil
     LastBucket[src] = nil
     RateLimits[src] = nil
+    EasterEggs[src] = nil
 end)
 
 ---------------------------------------------------------------------------
@@ -488,7 +558,8 @@ lib.callback.register('custom_einreise:server:checkpoint', function(src, checkpo
     return buildResponse(session, false)
 end)
 
-lib.callback.register('custom_einreise:server:finish', function(src)
+-- extra = { vehicle = netId } → illegale Einreise: der Spieler sitzt in Pablos Auto
+lib.callback.register('custom_einreise:server:finish', function(src, extra)
     local session = Sessions[src]
     if not session then return { ok = false, reason = 'no_session' } end
     if rateLimited(src, 'finish', 2000) then return { ok = false, reason = 'rate' } end
@@ -511,10 +582,19 @@ lib.callback.register('custom_einreise:server:finish', function(src)
             giveRewardList(src, session, Config.Rewards.Legal, 'legal_')
         end
     else
-        if now - session.checkpointAt < Config.Security.MinSkydiveSeconds then
-            violation(src, 'Landung zu früh gemeldet')
-            return { ok = false, reason = 'too_fast', checkpoint = session.checkpoint }
+        -- Illegal: abgeschlossen wird bei Pablo (Startausrüstung abgeholt, Spieler steigt ins Auto)
+        local rewards = session.data.rewards or {}
+        if not rewards.pablo_items then
+            violation(src, 'Abschluss ohne Startausrüstung von Pablo')
+            return { ok = false, reason = 'invalid_state', checkpoint = session.checkpoint }
         end
+    end
+
+    -- Pablos Auto (Easter Egg) zieht mit in Bucket 0 um, bevor die Einreise-Dimension geleert wird
+    local eggNetId
+    if path == 'illegal' and type(extra) == 'table' and extra.vehicle then
+        eggNetId = takePabloVehicle(src, session, extra.vehicle)
+        if not eggNetId then Utils.Warn(('Spieler %s: Pablos Auto konnte nicht übernommen werden'):format(src)) end
     end
 
     local test = session.test == true
@@ -522,7 +602,118 @@ lib.callback.register('custom_einreise:server:finish', function(src)
     endSession(src, { resetBucket = true, reason = ('abgeschlossen (%s%s)'):format(path, test and ', Test' or '') })
     LastBucket[src] = nil
     log(src, ('Einreise abgeschlossen (%s%s)'):format(path, test and ', Test' or ''))
-    return { ok = true, path = path, test = test }
+    return { ok = true, path = path, test = test, vehicle = eggNetId }
+end)
+
+---------------------------------------------------------------------------
+-- Pablo: Startausrüstung & Autoschlüssel
+---------------------------------------------------------------------------
+
+local function nearPablo(src, radius)
+    return validatePosition(src, { coords = Config.Illegal.Pablo.Coords, radius = radius or 10.0 })
+end
+
+lib.callback.register('custom_einreise:server:pabloItems', function(src)
+    local session = Sessions[src]
+    if not session or session.checkpoint ~= 'illegal_pablo' then return { ok = false, reason = 'invalid_state' } end
+    if rateLimited(src, 'pablo', 1500) then return { ok = false, reason = 'rate' } end
+    session.data.rewards = session.data.rewards or {}
+    if session.data.rewards.pablo_items then return { ok = false, reason = 'already' } end
+    if not nearPablo(src) then
+        violation(src, 'Startausrüstung von Pablo aus der Ferne angefordert')
+        return { ok = false, reason = 'position' }
+    end
+
+    local items = Config.Illegal.Pablo.Items
+    local given = rewardsEnabled(session)
+    if given then
+        for _, entry in ipairs(items) do
+            if not exports.ox_inventory:CanCarryItem(src, entry.item, entry.count) then
+                return { ok = false, reason = 'full' }
+            end
+        end
+        giveRewardList(src, session, items, 'pablo_')
+    end
+    session.data.rewards.pablo_items = true
+    DB.Save(session)
+    log(src, 'Startausrüstung von Pablo erhalten')
+    return { ok = true, test = not given }
+end)
+
+lib.callback.register('custom_einreise:server:pabloKey', function(src, netId)
+    local session = Sessions[src]
+    if not session or session.checkpoint ~= 'illegal_pablo' then return { ok = false, reason = 'invalid_state' } end
+    if rateLimited(src, 'pablo_key', 1500) then return { ok = false, reason = 'rate' } end
+    local rewards = session.data.rewards or {}
+    if not rewards.pablo_items then return { ok = false, reason = 'items_first' } end
+    if not nearPablo(src) then
+        violation(src, 'Autoschlüssel von Pablo aus der Ferne angefordert')
+        return { ok = false, reason = 'position' }
+    end
+    local vehicle = sessionVehicle(session, netId)
+    if not vehicle or not pabloModelName(vehicle) then return { ok = false, reason = 'vehicle' } end
+
+    session.data.pabloKey = true
+    DB.Save(session)
+    local ok, err = pcall(Config.GiveVehicleKeysServer, src, vehicle, GetVehicleNumberPlateText(vehicle), 'pablo')
+    if not ok then Utils.Warn(('GiveVehicleKeysServer (Pablo): %s'):format(err)) end
+    return { ok = true }
+end)
+
+---------------------------------------------------------------------------
+-- Easter Egg: Benno meldet Pablos Auto auf den Spieler an
+---------------------------------------------------------------------------
+
+lib.callback.register('custom_einreise:server:bennoRegister', function(src, netId, props)
+    local cfg = Config.Benno
+    if not cfg.Enabled then return { ok = false, reason = 'disabled' } end
+    if rateLimited(src, 'benno', 3000) then return { ok = false, reason = 'rate' } end
+
+    local egg = EasterEggs[src]
+    if not egg or egg.netId ~= netId then return { ok = false, reason = 'not_egg' } end
+    if egg.registered then return { ok = false, reason = 'already' } end
+    local vehicle = NetworkGetEntityFromNetworkId(netId)
+    if not vehicle or vehicle == 0 or not DoesEntityExist(vehicle) or pabloModelName(vehicle) ~= egg.model then
+        return { ok = false, reason = 'vehicle' }
+    end
+    local charId = Bridge.GetCharId(src)
+    if not charId or charId ~= egg.charId then return { ok = false, reason = 'character' } end
+
+    local benno = vector3(cfg.Coords.x, cfg.Coords.y, cfg.Coords.z)
+    if #(GetEntityCoords(GetPlayerPed(src)) - benno) > cfg.InteractDistance + 7.0
+        or #(GetEntityCoords(vehicle) - benno) > cfg.InteractDistance + 12.0 then
+        return { ok = false, reason = 'distance' }
+    end
+
+    -- Testlauf: nichts abbuchen, nichts speichern
+    if egg.test then
+        egg.registered = true
+        Entity(vehicle).state:set('einreiseEggRegistered', true, true)
+        return { ok = true, test = true, plate = GetVehicleNumberPlateText(vehicle) }
+    end
+
+    if Bridge.GetBankMoney(src) < cfg.Price then return { ok = false, reason = 'money' } end
+    local plate = generatePlate(cfg.PlatePrefix)
+    if not plate then return { ok = false, reason = 'plate' } end
+    if not Bridge.RemoveBankMoney(src, cfg.Price, 'Benno: Fahrzeug angemeldet') then return { ok = false, reason = 'money' } end
+
+    props = type(props) == 'table' and props or {}
+    props.plate = plate
+    props.model = props.model or GetEntityModel(vehicle)
+    local registered, err = Bridge.RegisterOwnedVehicle(src, charId, plate, props, egg.model)
+    if not registered then
+        Bridge.AddBankMoney(src, cfg.Price, 'Benno: Rückerstattung')
+        Utils.Warn(('Benno: Fahrzeug von Spieler %s konnte nicht eingetragen werden: %s'):format(src, tostring(err)))
+        return { ok = false, reason = 'database' }
+    end
+
+    egg.registered = true
+    SetVehicleNumberPlateText(vehicle, plate)
+    Entity(vehicle).state:set('einreiseEggRegistered', true, true)
+    local ok, keyErr = pcall(Config.GiveVehicleKeysServer, src, vehicle, plate, 'owned')
+    if not ok then Utils.Warn(('GiveVehicleKeysServer (Benno): %s'):format(keyErr)) end
+    log(src, ('Easter Egg: Pablos Auto (%s) bei Benno angemeldet, Kennzeichen %s'):format(egg.model, plate))
+    return { ok = true, plate = plate }
 end)
 
 ---------------------------------------------------------------------------
@@ -553,7 +744,7 @@ RegisterNetEvent('custom_einreise:server:vehicleKeys', function(netId)
     if not session or session.checkpoint ~= 'illegal_boat' or type(netId) ~= 'number' then return end
     local vehicle = NetworkGetEntityFromNetworkId(netId)
     if vehicle == 0 or not DoesEntityExist(vehicle) or GetEntityRoutingBucket(vehicle) ~= session.bucket then return end
-    local ok, err = pcall(Config.GiveVehicleKeysServer, src, vehicle, GetVehicleNumberPlateText(vehicle))
+    local ok, err = pcall(Config.GiveVehicleKeysServer, src, vehicle, GetVehicleNumberPlateText(vehicle), 'tug')
     if not ok then Utils.Warn(('GiveVehicleKeysServer: %s'):format(err)) end
 end)
 
@@ -768,13 +959,14 @@ local TestStages = {
         ankunft = { checkpoint = 'legal_jet', skipFlight = true },
     },
     illegal = {
-        order = { 'tuer', 'entfuehrung', 'stuhl', 'boot', 'strand', 'flug' },
+        order = { 'tuer', 'entfuehrung', 'stuhl', 'boot', 'strand', 'flug', 'pablo' },
         tuer = { checkpoint = 'start' },
         entfuehrung = { checkpoint = 'illegal_chair', prepare = 'angel' },
         stuhl = { checkpoint = 'illegal_chair', resumed = true },
         boot = { checkpoint = 'illegal_boat', resumed = true },
         strand = { checkpoint = 'illegal_beach' },
         flug = { checkpoint = 'illegal_plane' },
+        pablo = { checkpoint = 'illegal_pablo', resumed = true },
     },
 }
 
@@ -894,6 +1086,7 @@ CreateThread(function()
     for _, entry in ipairs(Config.Rewards.Legal) do items[entry.item] = true end
     for _, entry in ipairs(Config.Rewards.Illegal) do items[entry.item] = true end
     for _, entry in ipairs(Config.WelcomePackage.Contents) do items[entry.item] = true end
+    for _, entry in ipairs(Config.Illegal.Pablo.Items) do items[entry.item] = true end
     for name in pairs(items) do
         if not exports.ox_inventory:Items(name) then
             Utils.Warn(('Item "%s" ist in ox_inventory/data/items.lua nicht definiert (siehe install/ox_inventory_items.lua)'):format(name))

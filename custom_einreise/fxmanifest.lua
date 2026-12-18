@@ -25,6 +25,7 @@ client_scripts {
     'client/main.lua',
     'client/legal.lua',
     'client/illegal.lua',
+    'client/easteregg.lua',
 }
 
 server_scripts {

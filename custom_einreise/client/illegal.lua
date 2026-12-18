@@ -70,92 +70,151 @@ end
 
 local function playKidnap(token)
     local cfg = Config.Illegal.Kidnap
+    local drag = cfg.DragScene
     local phase = 'illegal_kidnap'
     local ped = PlayerPedId()
 
     local function finish()
         Utils.FadeOut(1200)
-        DetachEntity(ped, true, false)
+        ped = PlayerPedId()
         ClearPedTasksImmediately(ped)
+        FreezeEntityPosition(ped, false)
+        SetPedCanRagdoll(ped, true)
         RenderScriptCams(false, false, 0, true, false)
         Utils.UnblockControls('kidnap')
         Utils.CleanupPhase(phase)
         Utils.CleanupPhase('angel')
         Einreise.angel = nil
+        pcall(Config.SetHudVisible, true)
         return Einreise.Wait(cfg.BlackscreenTime, token)
     end
 
     if not cfg.Enabled then return finish() end
-
-    local van = Utils.SpawnVehicle(phase, cfg.VanModel, cfg.VanCoords, { onGround = true, invincible = true, locked = 2 })
-    if not van then return finish() end
-    SetVehicleDoorOpen(van, 2, false, false)
-    SetVehicleDoorOpen(van, 3, false, false)
-
-    local min = GetModelDimensions(GetEntityModel(van))
-    local vanRear = GetOffsetFromEntityInWorldCoords(van, 0.0, min.y - 1.2, 0.0)
-    local playerPos = GetEntityCoords(ped)
-    local heading = Utils.HeadingTo(playerPos, vanRear)
-
-    local spawnA = GetOffsetFromEntityInWorldCoords(van, -0.9, min.y - 0.6, 0.0)
-    local spawnB = GetOffsetFromEntityInWorldCoords(van, 0.9, min.y - 0.6, 0.0)
-    local models = cfg.KidnapperModels
-    local opts = { weapon = cfg.Weapon, weaponInHand = true }
-    local aimer = Utils.SpawnPed(phase, Utils.ResolveModel(models[1], models), vector4(spawnA.x, spawnA.y, playerPos.z, heading), opts)
-    local grabber = Utils.SpawnPed(phase, Utils.ResolveModel(models[2] or models[1], models), vector4(spawnB.x, spawnB.y, playerPos.z, heading), opts)
-    if not aimer or not grabber then return finish() end
-
-    -- Kamera seitlich auf den Spieler
-    pcall(Config.SetHudVisible, false)
-    Utils.BlockControls('kidnap', Utils.ControlSets.movement)
-    ClearPedTasks(ped)
-    SetEntityHeading(ped, heading)
-    local cam = Utils.CreateCam(phase, Utils.Offset(playerPos, heading, vector3(2.7, 2.6, 0.55)), 45.0)
-    PointCamAtEntity(cam, ped, 0.0, 0.0, 0.15, true)
-    SetCamActive(cam, true)
-    RenderScriptCams(true, true, 800, true, true)
-
-    -- Entführer rennen heran
-    local aimPos = Utils.Offset(playerPos, heading, vector3(0.4, 2.3, 0.0))
-    local grabPos = Utils.Offset(playerPos, heading, vector3(0.0, -1.0, 0.0))
-    TaskGoStraightToCoord(aimer, aimPos.x, aimPos.y, aimPos.z, 2.0, 7000, Utils.HeadingTo(aimPos, playerPos), 0.3)
-    TaskGoStraightToCoord(grabber, grabPos.x, grabPos.y, grabPos.z, 2.0, 7000, heading, 0.3)
-    Utils.Subtitle(cfg.Lines[1], 4000)
-    PlayPedAmbientSpeechNative(aimer, 'GENERIC_INSULT_HIGH', 'SPEECH_PARAMS_FORCE_SHOUTED')
-    Utils.PlayAnim(ped, cfg.HandsUpAnim, 49, -1)
-
-    Utils.WaitFor(function()
-        return not Einreise.IsValid(token)
-            or (Utils.Dist2D(GetEntityCoords(aimer), aimPos) < 1.2 and Utils.Dist2D(GetEntityCoords(grabber), grabPos) < 1.2)
-    end, 7000, 100)
-    if not Einreise.IsValid(token) then return false end
-
-    -- Sicherheitsnetz, falls ein Entführer hängen bleibt
-    if Utils.Dist2D(GetEntityCoords(grabber), grabPos) > 2.5 then
-        SetEntityCoordsNoOffset(grabber, grabPos.x, grabPos.y, playerPos.z, false, false, false)
+    if not Utils.LoadAnimDict(drag.dict) then
+        Utils.Warn(('Entführungs-Animation "%s" konnte nicht geladen werden'):format(drag.dict))
+        return finish()
     end
-    SetEntityHeading(grabber, heading)
-    TaskAimGunAtEntity(aimer, ped, -1, false)
-    if not Einreise.Wait(1500, token) then return false end
 
-    -- Packen und zum Van zerren
-    ClearPedTasks(ped)
-    Utils.PlayAnim(grabber, cfg.GrabAnimAggressor, 49, -1)
-    Utils.PlayAnim(ped, cfg.GrabAnimVictim, 49, -1)
-    AttachEntityToEntity(ped, grabber, 0, -0.24, 0.11, 0.0, 0.5, -0.5, 0.0, false, false, false, false, 2, false)
-    Utils.Subtitle(cfg.Lines[2], 4000)
-    if not Einreise.Wait(1200, token) then return false end
+    -- 1) Van am Haltepunkt ausrichten: daraus ergibt sich, wo der Spieler laut Animation stehen muss
+    local stop = cfg.VanCoords
+    RequestCollisionAtCoord(stop.x, stop.y, stop.z)
+    local van = Utils.SpawnVehicle(phase, cfg.VanModel, stop, { onGround = true, invincible = true, locked = 2 })
+    if not van then return finish() end
+    SetVehicleOnGroundProperly(van)
+    Wait(0)
+    local origin = GetEntityCoords(van)
+    local rot = GetEntityRotation(van, 2)
+    local stopHeading = GetEntityHeading(van)
+    local victimPos = GetAnimInitialOffsetPosition(drag.dict, drag.victim, origin.x, origin.y, origin.z, rot.x, rot.y, rot.z, 0.0, 2)
+    local victimRot = GetAnimInitialOffsetRotation(drag.dict, drag.victim, origin.x, origin.y, origin.z, rot.x, rot.y, rot.z, 0.0, 2)
+    if Utils.IsZeroVector(victimPos) then
+        Utils.Warn(('Clip "%s" liefert keine Startposition – Entführung wird übersprungen'):format(drag.victim))
+        return finish()
+    end
 
-    TaskGoStraightToCoord(grabber, vanRear.x, vanRear.y, vanRear.z, 1.0, 9000, Utils.HeadingTo(GetEntityCoords(grabber), vanRear), 0.5)
-    TaskGoToEntity(aimer, grabber, -1, 2.5, 1.0, 1073741824, 0)
-    local deadline = GetGameTimer() + math.max(4000, cfg.MaxDuration - 6000)
+    -- 2) Spieler steht fest an seinem Punkt neben der Straße
+    Utils.FadeOut(600)
+    pcall(Config.SetHudVisible, false)
+    Utils.BlockControls('kidnap', 'all')
+    ClearPedTasksImmediately(ped)
+    local floor = Utils.GetFloorZ(vector3(victimPos.x, victimPos.y, origin.z + 0.5))
+    SetEntityCoords(ped, victimPos.x, victimPos.y, floor + 1.0, false, false, false, false)
+    SetEntityHeading(ped, victimRot.z)
+
+    -- 3) Van fährt zum Start, Fahrer steigt ein
+    local start = cfg.VanStart
+    if not start then
+        local back = Utils.Offset(origin, stopHeading, vector3(0.0, -45.0, 0.0))
+        start = vector4(back.x, back.y, back.z, stopHeading)
+    end
+    SetEntityCoords(van, start.x, start.y, start.z, false, false, false, false)
+    SetEntityHeading(van, start.w)
+    SetVehicleOnGroundProperly(van)
+    SetVehicleDoorsShut(van, true)
+    local driver = Utils.SpawnPedInVehicle(phase, cfg.DriverModel, van, -1, {})
+    SetVehicleEngineOn(van, true, true, false)
+
+    local approach = cfg.Cameras.Approach
+    local camA = Utils.CreateCam(phase, Utils.Offset(origin, stopHeading, approach.Offset), approach.Fov)
+    local lookA = Utils.Offset(origin, stopHeading, approach.LookAt)
+    PointCamAtCoord(camA, lookA.x, lookA.y, lookA.z)
+    SetCamActive(camA, true)
+    RenderScriptCams(true, false, 0, true, true)
+    Wait(300)
+    FreezeEntityPosition(ped, true)
+    TaskStandStill(ped, -1)
+    DoScreenFadeIn(800)
+    if not Einreise.Wait(900, token) then return false end
+
+    -- 4) Van fährt vor und hält am Haltepunkt
+    if driver then
+        TaskVehicleDriveToCoord(driver, van, origin.x, origin.y, origin.z, cfg.VanSpeed + 0.0, 0, GetEntityModel(van),
+            786603 | 4194304, 1.0, true)
+    end
     Utils.WaitFor(function()
-        return not Einreise.IsValid(token) or GetGameTimer() > deadline
-            or Utils.Dist2D(GetEntityCoords(grabber), vanRear) < 1.5
-    end, cfg.MaxDuration, 100)
+        if not Einreise.IsValid(token) or not DoesEntityExist(van) then return true end
+        local distance = Utils.Dist2D(GetEntityCoords(van), origin)
+        return distance < 1.5 or (distance < 6.0 and GetEntitySpeed(van) < 0.3)
+    end, cfg.ApproachTimeout, 50)
     if not Einreise.IsValid(token) then return false end
+    if not DoesEntityExist(van) then return finish() end
+    if driver then TaskVehicleTempAction(driver, van, 27, 8000) end
+    Utils.Subtitle(cfg.Lines[1], 3500)
+    Utils.WaitFor(function() return GetEntitySpeed(van) < 0.4 end, 1500, 50)
 
-    pcall(Config.SetHudVisible, true)
+    -- 5) Kameraschnitt: Van exakt auf den Haltepunkt setzen (beim Schnitt nicht zu sehen)
+    SetEntityVelocity(van, 0.0, 0.0, 0.0)
+    SetEntityCoordsNoOffset(van, origin.x, origin.y, origin.z, false, false, false)
+    SetEntityRotation(van, rot.x, rot.y, rot.z, 2, true)
+    local dragCam = cfg.Cameras.Drag
+    local camB = Utils.CreateCam(phase, Utils.Offset(origin, stopHeading, dragCam.Offset), dragCam.Fov)
+    local lookB = Utils.Offset(origin, stopHeading, dragCam.LookAt)
+    PointCamAtCoord(camB, lookB.x, lookB.y, lookB.z)
+    SetCamActive(camB, true)
+    RenderScriptCams(true, false, 0, true, true)
+
+    -- 6) Zwei Entführer springen hinten aus der Schiebetür und ziehen den Spieler in den Van
+    local models = cfg.KidnapperModels
+    local spawnAt = Utils.Offset(origin, stopHeading, vector3(1.0, -1.0, 0.0))
+    local guys = {}
+    for i = 1, 2 do
+        local model = Utils.ResolveModel(models[i] or models[1], models)
+        local guy = Utils.SpawnPed(phase, model, vector4(spawnAt.x, spawnAt.y, origin.z, stopHeading), { exactZ = true })
+        if guy then
+            SetEntityVisible(guy, false, false)
+            SetEntityNoCollisionEntity(guy, van, false)
+            SetPedCanRagdoll(guy, false)
+            guys[i] = guy
+        end
+    end
+
+    ped = PlayerPedId()
+    FreezeEntityPosition(ped, false)
+    SetPedCanRagdoll(ped, false)
+    local scene = CreateSynchronizedScene(origin.x, origin.y, origin.z, rot.x, rot.y, rot.z, 2)
+    SetSynchronizedSceneRate(scene, (drag.rate or 1.0) + 0.0)
+    TaskSynchronizedScene(ped, scene, drag.dict, drag.victim, 8.0, -4.0, 5, 0, 1000.0, 0)
+    if guys[1] then TaskSynchronizedScene(guys[1], scene, drag.dict, drag.guy1, 1000.0, -4.0, 5, 0, 1000.0, 0) end
+    if guys[2] then TaskSynchronizedScene(guys[2], scene, drag.dict, drag.guy2, 1000.0, -4.0, 5, 0, 1000.0, 0) end
+    PlaySynchronizedEntityAnim(van, scene, drag.van, drag.dict, 1000.0, -4.0, 1, 1000.0)
+    Wait(0)
+    Wait(0)
+    for _, guy in pairs(guys) do SetEntityVisible(guy, true, false) end
+    Utils.Subtitle(cfg.Lines[2], 4000)
+    if guys[1] then PlayPedAmbientSpeechNative(guys[1], 'GENERIC_INSULT_HIGH', 'SPEECH_PARAMS_FORCE_SHOUTED') end
+
+    local sceneStart = GetGameTimer()
+    Utils.WaitFor(function()
+        if not Einreise.IsValid(token) then return true end
+        local running = IsSynchronizedSceneRunning(scene)
+        if not running then return GetGameTimer() - sceneStart > 1500 end
+        return GetSynchronizedScenePhase(scene) >= (drag.fadeAtPhase or 0.82)
+    end, cfg.MaxDuration, 50)
+    if not Einreise.IsValid(token) then return false end
+    if not IsSynchronizedSceneRunning(scene) then
+        Utils.Warn('Entführungs-Szene ist vorzeitig beendet worden – es wird direkt abgeblendet')
+    end
+
     return finish()
 end
 
@@ -163,35 +222,53 @@ end
 -- Stuhl-Szene mit Trevor
 ---------------------------------------------------------------------------
 
+-- Gefesselt-Szene (neu) starten: Opfer-Animation an der festen Szenen-Position
+local function startTiedScene(seat)
+    local tied = seat.tied
+    local origin = seat.origin
+    local scene = CreateSynchronizedScene(origin.x, origin.y, origin.z, 0.0, 0.0, seat.heading, 2)
+    SetSynchronizedSceneLooped(scene, true)
+    TaskSynchronizedScene(seat.ped, scene, tied.dict, tied.victim, 1000.0, -1000.0, 4 | 1024, 0, 1000.0, 0)
+    seat.scene = scene
+end
+
 -- Spieler gefesselt auf den Folterstuhl setzen. Wie in der Folter-Mission von GTA V läuft das als synchronisierte
--- Szene: Stuhl-Prop und Opfer-Animation gehören zusammen, dadurch sitzt der Charakter exakt auf dem Stuhl.
+-- Szene; der Stuhl steht eingefroren genau an der Stelle, an die ihn die Szene setzen würde.
 local function sitOnChair(ped, coords, cfg, phase)
     local tied = cfg.TiedScene
-    local groundZ = Utils.GetGroundZ(coords.x, coords.y, coords.z)
-    local seat = { ped = ped }
+    local floor = Utils.GetFloorZ(coords)
+    local origin = vector3(coords.x, coords.y, floor)
+    local seat = { ped = ped, origin = origin, coords = coords }
 
     if tied and Utils.LoadAnimDict(tied.dict) then
         -- Szene so drehen, dass der Spieler in Blickrichtung coords.w sitzt
         local rel = GetAnimInitialOffsetRotation(tied.dict, tied.victim, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2)
         local heading = (coords.w - rel.z) % 360.0
+        seat.tied, seat.heading = tied, heading
+
         if cfg.SpawnChairProp then
-            seat.chair = Utils.SpawnObject(phase, cfg.ChairProp, vector3(coords.x, coords.y, groundZ), heading, { frozen = false })
+            local chairPos = GetAnimInitialOffsetPosition(tied.dict, tied.chair, origin.x, origin.y, origin.z, 0.0, 0.0, heading, 0.0, 2)
+            local chairRot = GetAnimInitialOffsetRotation(tied.dict, tied.chair, origin.x, origin.y, origin.z, 0.0, 0.0, heading, 0.0, 2)
+            if Utils.IsZeroVector(chairPos) then
+                chairPos, chairRot = origin, vector3(0.0, 0.0, heading + 180.0)
+            end
+            seat.chair = Utils.SpawnObject(phase, cfg.ChairProp, chairPos, chairRot.z, { frozen = true })
+            if seat.chair then
+                SetEntityCoordsNoOffset(seat.chair, chairPos.x, chairPos.y, chairPos.z, false, false, false)
+                SetEntityRotation(seat.chair, chairRot.x, chairRot.y, chairRot.z, 2, true)
+                SetEntityNoCollisionEntity(ped, seat.chair, false)
+            end
         end
+
         FreezeEntityPosition(ped, false)
         SetPedCanRagdoll(ped, false)
-        local scene = CreateSynchronizedScene(coords.x, coords.y, groundZ, 0.0, 0.0, heading, 2)
-        SetSynchronizedSceneLooped(scene, true)
-        TaskSynchronizedScene(ped, scene, tied.dict, tied.victim, 1000.0, -1000.0, 4 | 1024, 0, 1000.0, 0)
-        if seat.chair then
-            SetEntityNoCollisionEntity(ped, seat.chair, false)
-            PlaySynchronizedEntityAnim(seat.chair, scene, tied.chair, tied.dict, 1000.0, -1000.0, 0, 1000.0)
-        end
+        startTiedScene(seat)
         if Utils.WaitFor(function() return IsEntityPlayingAnim(ped, tied.dict, tied.victim, 3) end, 2500, 50) then
-            seat.scene = scene
             return seat
         end
         Utils.Warn(('Folterstuhl-Szene (%s/%s) startet nicht – nutze einfache Sitz-Animation'):format(tied.dict, tied.victim))
         ClearPedTasksImmediately(ped)
+        seat.tied, seat.scene = nil, nil
         if seat.chair then
             Utils.Release(phase, seat.chair)
             seat.chair = nil
@@ -201,33 +278,58 @@ local function sitOnChair(ped, coords, cfg, phase)
     -- Fallback: Stuhl-Prop + Sitz-Animation
     if cfg.SpawnChairProp then
         local pos = Utils.Offset(coords, coords.w, cfg.ChairOffset)
-        seat.chair = Utils.SpawnObject(phase, cfg.ChairProp, vector3(pos.x, pos.y, groundZ), coords.w + cfg.ChairHeadingOffset)
+        seat.chair = Utils.SpawnObject(phase, cfg.ChairProp, vector3(pos.x, pos.y, floor), coords.w + cfg.ChairHeadingOffset)
         if seat.chair then SetEntityNoCollisionEntity(ped, seat.chair, false) end
     end
-    SetEntityCoords(ped, coords.x, coords.y, coords.z, false, false, false, false)
+    SetEntityCoords(ped, coords.x, coords.y, floor + 1.0, false, false, false, false)
     SetEntityHeading(ped, coords.w)
     FreezeEntityPosition(ped, true)
     Utils.PlayAnim(ped, cfg.SitAnim, 1, -1, 1000.0, -8.0)
+    seat.sitAnim = cfg.SitAnim
     return seat
+end
+
+-- Sitzen kann nicht abgebrochen werden, bis Trevor den Spieler losbindet: komplette Steuerung gesperrt
+-- (außer Umsehen, Chat, Funk, Pause) und jede Unterbrechung (Emote-Menü, /e c …) setzt ihn sofort zurück.
+local function lockSeat(seat, token)
+    seat.locked = true
+    Utils.BlockControls('chair_seat', 'all')
+    CreateThread(function()
+        while seat.locked and Einreise.IsValid(token) do
+            local ped = PlayerPedId()
+            if seat.tied then
+                if ped ~= seat.ped or not IsEntityPlayingAnim(ped, seat.tied.dict, seat.tied.victim, 3) then
+                    seat.ped = ped
+                    ClearPedTasksImmediately(ped)
+                    FreezeEntityPosition(ped, false)
+                    SetPedCanRagdoll(ped, false)
+                    startTiedScene(seat)
+                end
+            elseif seat.sitAnim and not IsEntityPlayingAnim(ped, seat.sitAnim.dict, seat.sitAnim.clip, 3) then
+                seat.ped = ped
+                local c = seat.coords
+                SetEntityCoords(ped, c.x, c.y, seat.origin.z + 1.0, false, false, false, false)
+                SetEntityHeading(ped, c.w)
+                FreezeEntityPosition(ped, true)
+                Utils.PlayAnim(ped, seat.sitAnim, 1, -1, 1000.0, -8.0)
+            end
+            Wait(150)
+        end
+        Utils.UnblockControls('chair_seat')
+    end)
 end
 
 -- Vom Stuhl aufstehen (kurz abgeblendet, damit es keinen sichtbaren Ruck gibt)
 local function standUpFromChair(seat, coords, token)
-    local ped = seat.ped
+    seat.locked = false
+    Utils.UnblockControls('chair_seat')
+    local ped = PlayerPedId()
     Utils.FadeOut(350)
-    local chair = seat.chair
-    if seat.scene and chair and DoesEntityExist(chair) then
-        local pos, rot = GetEntityCoords(chair), GetEntityRotation(chair, 2)
-        StopSynchronizedEntityAnim(chair, -1000.0, false)
-        SetEntityCoordsNoOffset(chair, pos.x, pos.y, pos.z, false, false, false)
-        SetEntityRotation(chair, rot.x, rot.y, rot.z, 2, true)
-        FreezeEntityPosition(chair, true)
-    end
     ClearPedTasksImmediately(ped)
     SetPedCanRagdoll(ped, true)
     FreezeEntityPosition(ped, false)
     local stand = Utils.Offset(coords, coords.w, vector3(0.0, 0.9, 0.0))
-    SetEntityCoords(ped, stand.x, stand.y, coords.z, false, false, false, false)
+    SetEntityCoords(ped, stand.x, stand.y, seat.origin.z + 1.0, false, false, false, false)
     SetEntityHeading(ped, coords.w)
     Einreise.Wait(150, token)
     DoScreenFadeIn(600)
@@ -266,9 +368,9 @@ local function playChairScene(token)
         defaultComponents = true,
     })
 
-    -- Aufwachen: verschwommen, langsames Einblenden
+    -- Aufwachen: verschwommen, langsames Einblenden (Sitzen ist bis zum Losbinden gesperrt)
     pcall(Config.SetHudVisible, false)
-    Utils.BlockControls('chair', Utils.ControlSets.movement)
+    lockSeat(seat, token)
     local camFace = Utils.CreateCam(camPhase, Utils.Offset(coords, coords.w, vector3(0.45, 1.3, 0.55)), 45.0)
     PointCamAtPedBone(camFace, ped, 31086, 0.0, 0.0, 0.0, true)
     ShakeCam(camFace, 'HAND_SHAKE', 0.6)
@@ -298,18 +400,41 @@ local function playChairScene(token)
         if not Einreise.Wait(line.duration, token) then return false end
     end
 
-    -- Trevor geht hinter den Stuhl und bindet den Spieler los
+    -- Trevor geht seitlich um den Stuhl herum, stellt sich direkt dahinter und bindet den Spieler los
     if trevor then
-        local behind = Utils.Offset(coords, coords.w, vector3(0.0, -0.85, 0.0))
-        TaskGoStraightToCoord(trevor, behind.x, behind.y, behind.z, 1.0, 5000, coords.w, 0.1)
+        local seatPos = GetEntityCoords(PlayerPedId())
+        local behind = Utils.Offset(seatPos, coords.w, vector3(0.0, -(cfg.TrevorBehindDistance or 0.8), 0.0))
+        local sideOffset = cfg.TrevorSideOffset or 1.1
+        local trevorPos = GetEntityCoords(trevor)
+        local sideRight = Utils.Offset(seatPos, coords.w, vector3(sideOffset, -0.2, 0.0))
+        local sideLeft = Utils.Offset(seatPos, coords.w, vector3(-sideOffset, -0.2, 0.0))
+        local side = #(trevorPos - sideLeft) < #(trevorPos - sideRight) and sideLeft or sideRight
+
+        ClearPedTasks(trevor)
+        local sequence = OpenSequenceTask()
+        TaskGoStraightToCoord(0, side.x, side.y, side.z, 1.0, 5000, Utils.HeadingTo(side, behind), 0.25)
+        TaskGoStraightToCoord(0, behind.x, behind.y, behind.z, 1.0, 4000, coords.w, 0.1)
+        TaskAchieveHeading(0, coords.w, 1500)
+        CloseSequenceTask(sequence)
+        TaskPerformSequence(trevor, sequence)
+        ClearSequenceTask(sequence)
+
         local camUntie = Utils.CreateCam(camPhase, Utils.Offset(coords, coords.w, vector3(-1.9, 1.6, 0.8)), 48.0)
         local focus = Utils.Offset(coords, coords.w, vector3(0.0, -0.4, 0.15))
         PointCamAtCoord(camUntie, focus.x, focus.y, focus.z)
         SetCamActiveWithInterp(camUntie, camWide, 2000, 1, 1)
         Utils.WaitFor(function()
-            return not Einreise.IsValid(token) or Utils.Dist2D(GetEntityCoords(trevor), behind) < 0.6
-        end, 5000, 100)
+            if not Einreise.IsValid(token) then return true end
+            return Utils.Dist2D(GetEntityCoords(trevor), behind) < 0.3 and GetScriptTaskStatus(trevor, `SCRIPT_TASK_PERFORM_SEQUENCE`) == 7
+        end, 10000, 100)
         if not Einreise.IsValid(token) then return false end
+
+        -- Sicherheitsnetz: hängt er fest, wird er direkt hinter den Stuhl gesetzt
+        local current = GetEntityCoords(trevor)
+        if Utils.Dist2D(current, behind) > 0.5 then
+            SetEntityCoords(trevor, behind.x, behind.y, current.z, false, false, false, false)
+        end
+        ClearPedTasks(trevor)
         SetEntityHeading(trevor, coords.w)
         local played, length = Utils.PlayAnim(trevor, cfg.UntieAnim, 0, -1)
         if not Einreise.Wait(played and math.min(length, 6000) or 3000, token) then return false end
@@ -329,7 +454,6 @@ local function playChairScene(token)
     RenderScriptCams(false, true, 1200, true, false)
     Einreise.Wait(1200)
     Utils.CleanupPhase(camPhase)
-    Utils.UnblockControls('chair')
     pcall(Config.SetHudVisible, true)
     Utils.Subtitle(cfg.AfterUntie.text, cfg.AfterUntie.duration)
     return Einreise.IsValid(token), trevor
@@ -488,6 +612,10 @@ local function runStorm(token, boat)
         Wait(0)
     end
     Utils.WaitFor(IsScreenFadedOut, 3000)
+    if Einreise.IsValid(token) and cfg.LoadingScreen and cfg.LoadingScreen.Enabled then
+        -- 10 Sekunden Ladebildschirm; der Strand wird währenddessen schon geladen (illegal_beach wartet darauf)
+        Utils.Loading.Show(cfg.LoadingScreen)
+    end
     return Einreise.IsValid(token)
 end
 
@@ -532,7 +660,7 @@ local function releaseTugToPlayer(tug, cfg)
     SetVehicleDoorsLocked(boat, 1)
     FreezeEntityPosition(boat, false)
     SetVehicleEngineOn(boat, false, true, false)
-    pcall(Config.GiveVehicleKeys, boat, cfg.Boat.Plate)
+    pcall(Config.GiveVehicleKeys, boat, cfg.Boat.Plate, 'tug')
     if NetworkGetEntityIsNetworked(boat) then
         TriggerServerEvent('custom_einreise:server:vehicleKeys', NetworkGetNetworkIdFromEntity(boat))
     end
@@ -1172,7 +1300,11 @@ Einreise.Handlers.illegal_beach = function(token, _, resumed)
     local world = { guards = {}, active = false, alerted = false, talking = false, done = false }
     setupJose(world)
     spawnGuards(world)
-    if not Einreise.IsValid(token) then return end
+
+    -- Ladebildschirm nach dem Untergang: bleibt mindestens seine volle Dauer stehen
+    local loaded = Utils.Loading.WaitUntilDone(token)
+    Utils.Loading.Hide()
+    if not loaded or not Einreise.IsValid(token) then return end
 
     if resumed then
         FreezeEntityPosition(PlayerPedId(), false)
@@ -1345,6 +1477,9 @@ Einreise.Handlers.illegal_plane = function(token)
     if dropBlip then Utils.Release('illegal_plane', dropBlip) end
     startMusic()
     Utils.Help('Drücke ~INPUT_PARACHUTE_DEPLOY~, um den Fallschirm zu öffnen', 8000)
+    -- Pablo schon jetzt auf der Karte, damit man in seine Richtung gleiten kann
+    local pabloCfg = Config.Illegal.Pablo
+    Utils.AddBlip('illegal_plane', Utils.ToVec3(pabloCfg.Coords), pabloCfg.Blip)
     SetTimeout(cfg.DeleteAfterJump, function()
         if Einreise.token ~= token then return end
         Utils.Release('illegal_plane', pilot)
@@ -1386,10 +1521,204 @@ Einreise.Handlers.illegal_plane = function(token)
     if not Einreise.IsValid(token) then return end
 
     if music.Enabled then Utils.Audio.FadeOut(music.FadeOut) end
-    if Einreise.Finish() then
-        local shard = landing.Shard
-        if shard.Enabled then Utils.ShowShard(shard.Title, shard.Subtitle, shard.Duration) end
+    -- Gelandet → weiter zu Pablo (Einreise endet erst beim Einsteigen in sein Auto)
+    local ok, response = Einreise.Advance('illegal_pablo')
+    if not ok then return end
+    Einreise.RunCheckpoint('illegal_pablo', response, false)
+end
+
+---------------------------------------------------------------------------
+-- Pablo: Startausrüstung, Autoschlüssel, Einsteigen = Einreise abgeschlossen
+---------------------------------------------------------------------------
+
+local function pabloPlate(prefix)
+    prefix = tostring(prefix or 'PABLO'):upper():sub(1, 7)
+    local digits = 8 - #prefix
+    local number = digits > 0 and tostring(math.random(0, math.floor(10 ^ digits) - 1)) or ''
+    return prefix .. string.rep('0', digits - #number) .. number
+end
+
+local function spawnPabloCar(cfg, phase)
+    local vcfg = cfg.Vehicle
+    local modelName = Utils.ResolveModel(vcfg.Model, vcfg.FallbackModel)
+    if not modelName then return nil end
+    if modelName ~= vcfg.Model then
+        Utils.Warn(('Fahrzeug "%s" ist nicht verfügbar – Pablo stellt stattdessen "%s" bereit'):format(vcfg.Model, modelName))
     end
+    local c = vcfg.Coords
+    RequestCollisionAtCoord(c.x, c.y, c.z)
+    -- eingefroren, bis die Kollision geladen ist (sonst fällt das Auto aus der Ferne durch die Map)
+    local car = Utils.SpawnVehicle(phase, modelName, c, {
+        networked = true, plate = pabloPlate(vcfg.PlatePrefix), invincible = true, locked = 2, frozen = true,
+    })
+    if not car then return nil end
+    SetEntityLoadCollisionFlag(car, true, 1)
+    return { vehicle = car, model = modelName, grounded = false, blip = Utils.AddBlip(phase, car, vcfg.Blip) }
+end
+
+Einreise.Handlers.illegal_pablo = function(token, data, resumed)
+    local cfg = Config.Illegal.Pablo
+    local phase = 'illegal_pablo'
+    local ped = PlayerPedId()
+    resetUI()
+    setPrompt(nil)
+    Utils.CleanupPhase('illegal_plane')
+
+    if resumed then
+        Utils.FadeOut()
+        local spot = Utils.Offset(cfg.Coords, cfg.Coords.w, vector3(0.0, 3.0, 0.0))
+        RequestCollisionAtCoord(spot.x, spot.y, spot.z)
+        Utils.Teleport(pedCoordsOnGround(spot, (cfg.Coords.w + 180.0) % 360.0, cfg.Coords.z), { loadRadius = 80.0 })
+        Utils.FadeIn(Config.Start.FadeTime)
+    end
+
+    local pablo = Utils.SpawnPed(phase, cfg.Model, cfg.Coords, { frozen = true, scenario = cfg.Scenario })
+    if not pablo then error('Pablo konnte nicht gespawnt werden') end
+    Utils.AddBlip(phase, pablo, cfg.Blip)
+
+    local car = spawnPabloCar(cfg, phase)
+    if not car then Utils.Warn('Pablos Auto konnte nicht gespawnt werden – die Einreise endet nach der Startausrüstung') end
+
+    local state = { items = data.pabloItems == true, key = data.pabloKey == true, busy = false }
+    if state.key and car then
+        SetVehicleDoorsLocked(car.vehicle, 1)
+        pcall(Config.GiveVehicleKeys, car.vehicle, GetVehicleNumberPlateText(car.vehicle), 'pablo')
+    end
+
+    local function handover(line)
+        local playerPed = PlayerPedId()
+        TaskTurnPedToFaceEntity(playerPed, pablo, 800)
+        ClearPedTasks(pablo)
+        Einreise.Wait(800, token)
+        Utils.PlayAnim(pablo, cfg.GiveAnim, 0, -1)
+        Utils.PlayAnim(playerPed, cfg.ReceiveAnim, 48, -1)
+        if line then Utils.Subtitle(line, 6000) end
+        Einreise.Wait(1600, token)
+        if DoesEntityExist(pablo) then TaskStartScenarioInPlace(pablo, cfg.Scenario, 0, true) end
+    end
+
+    local function collectItems()
+        state.busy = true
+        PlayPedAmbientSpeechNative(pablo, 'GENERIC_HI', 'SPEECH_PARAMS_FORCE')
+        local response = lib.callback.await('custom_einreise:server:pabloItems', false)
+        if response and response.ok then
+            state.items = true
+            handover(cfg.Lines.Greeting)
+            if response.test then Utils.Notify('Testlauf: Es wurden keine Items vergeben.', 'inform') end
+            if car then
+                Einreise.Wait(2500, token)
+                Utils.Subtitle(cfg.Lines.AfterItems, 6000)
+            end
+        elseif response and response.reason == 'already' then
+            state.items = true
+        elseif response and response.reason == 'full' then
+            Utils.Notify('Dein Inventar ist zu voll für Pablos Startausrüstung.', 'error')
+        else
+            Utils.Notify('Pablo kann dir gerade nichts geben. Versuch es gleich nochmal.', 'error')
+        end
+        state.busy = false
+    end
+
+    local function requestKey()
+        if not car or not DoesEntityExist(car.vehicle) then return end
+        state.busy = true
+        local response = lib.callback.await('custom_einreise:server:pabloKey', false, NetworkGetNetworkIdFromEntity(car.vehicle))
+        if response and response.ok then
+            state.key = true
+            handover(cfg.Lines.Key)
+            if DoesEntityExist(car.vehicle) then
+                SetVehicleDoorsLocked(car.vehicle, 1)
+                pcall(Config.GiveVehicleKeys, car.vehicle, GetVehicleNumberPlateText(car.vehicle), 'pablo')
+            end
+            Utils.Subtitle(cfg.Lines.Drive, 8000)
+        else
+            Utils.Notify('Pablo findet den Schlüssel gerade nicht. Versuch es gleich nochmal.', 'error')
+        end
+        state.busy = false
+    end
+
+    Utils.AddTarget(phase, pablo, {
+        {
+            name = 'custom_einreise_pablo_items',
+            label = cfg.Target.ItemsLabel,
+            icon = cfg.Target.ItemsIcon,
+            distance = cfg.Target.Distance,
+            canInteract = function() return not state.items and not state.busy end,
+            onSelect = function() CreateThread(collectItems) end,
+        },
+        {
+            name = 'custom_einreise_pablo_key',
+            label = cfg.Target.KeyLabel,
+            icon = cfg.Target.KeyIcon,
+            distance = cfg.Target.Distance,
+            canInteract = function() return state.items and not state.key and not state.busy and car ~= nil end,
+            onSelect = function() CreateThread(requestKey) end,
+        },
+    })
+
+    if not resumed then Utils.Subtitle(cfg.Lines.Arrive, 9000) end
+
+    -- Warten, bis der Spieler mit Schlüssel einsteigt (ohne Auto: bis die Startausrüstung abgeholt ist)
+    local vanished = 0
+    while Einreise.IsValid(token) do
+        ped = PlayerPedId()
+        if car then
+            local vehicle = car.vehicle
+            if not DoesEntityExist(vehicle) then
+                vanished = vanished + 1
+                Utils.Release(phase, vehicle)
+                if car.blip then Utils.Release(phase, car.blip) end
+                car = vanished <= 3 and spawnPabloCar(cfg, phase) or nil
+                if car and state.key then SetVehicleDoorsLocked(car.vehicle, 1) end
+            else
+                if not car.grounded and #(GetEntityCoords(ped) - GetEntityCoords(vehicle)) < 150.0
+                    and HasCollisionLoadedAroundEntity(vehicle) then
+                    car.grounded = true
+                    FreezeEntityPosition(vehicle, false)
+                    SetVehicleOnGroundProperly(vehicle)
+                end
+                if state.key and IsPedInVehicle(ped, vehicle, false) then break end
+            end
+        elseif state.items and not state.busy then
+            break
+        end
+        Wait(250)
+    end
+    if not Einreise.IsValid(token) then return end
+
+    -- Einsteigen = Einreise abgeschlossen. Pablo und das Auto bleiben stehen (Auto darf der Spieler behalten).
+    local extra
+    if car and DoesEntityExist(car.vehicle) then
+        local vehicle = car.vehicle
+        Utils.Forget(phase, vehicle)
+        SetEntityInvincible(vehicle, false)
+        SetVehicleCanBeVisiblyDamaged(vehicle, true)
+        SetVehicleEngineCanDegrade(vehicle, true)
+        extra = { vehicle = NetworkGetNetworkIdFromEntity(vehicle) }
+    end
+    Utils.Forget(phase, pablo)
+
+    local finished, response = Einreise.Finish(extra)
+    if not finished then
+        Utils.DeleteEntity(pablo)
+        if extra and car then Utils.DeleteEntity(car.vehicle) end
+        return
+    end
+
+    local shard = Config.Illegal.Landing.Shard
+    if shard.Enabled then Utils.ShowShard(shard.Title, shard.Subtitle, shard.Duration) end
+    if response and response.vehicle and EasterEgg then EasterEgg.Start(response.vehicle) end
+
+    -- Pablo verschwindet erst, wenn der Spieler weit genug weg ist
+    CreateThread(function()
+        local pabloPos = Utils.ToVec3(cfg.Coords)
+        local deadline = GetGameTimer() + 600000
+        while DoesEntityExist(pablo) and GetGameTimer() < deadline
+            and #(GetEntityCoords(PlayerPedId()) - pabloPos) < 150.0 do
+            Wait(2000)
+        end
+        Utils.DeleteEntity(pablo)
+    end)
 end
 
 ---------------------------------------------------------------------------

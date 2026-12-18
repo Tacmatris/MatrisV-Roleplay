@@ -1,6 +1,7 @@
 --[[
     Framework-Bridge (Server): ESX / QBCore / Qbox / Standalone
-    Liefert die Charakter-ID (für den Einreise-Status in der Datenbank) und Charakterdaten (Ausweis).
+    Liefert die Charakter-ID (für den Einreise-Status in der Datenbank) und Charakterdaten (Ausweis),
+    Bankkonto und Fahrzeug-Eintrag (Easter Egg bei Benno).
 ]]
 
 Bridge = {}
@@ -126,6 +127,100 @@ function Bridge.RegisterUsableItem(name, cb)
         return true -- Standalone: nur der ox_inventory-Export
     end
     return false
+end
+
+---------------------------------------------------------------------------
+-- Bankkonto
+---------------------------------------------------------------------------
+
+function Bridge.GetBankMoney(src)
+    if Bridge.Name == 'esx' then
+        local esx = getESX()
+        local xPlayer = esx and esx.GetPlayerFromId(src)
+        local account = xPlayer and xPlayer.getAccount('bank')
+        return account and account.money or 0
+    elseif Bridge.Name == 'qbx' then
+        return exports.qbx_core:GetMoney(src, 'bank') or 0
+    elseif Bridge.Name == 'qb' then
+        local player = getQBPlayer(src)
+        return player and player.PlayerData.money and player.PlayerData.money.bank or 0
+    end
+    return 0
+end
+
+function Bridge.RemoveBankMoney(src, amount, reason)
+    if Bridge.GetBankMoney(src) < amount then return false end
+    if Bridge.Name == 'esx' then
+        local esx = getESX()
+        local xPlayer = esx and esx.GetPlayerFromId(src)
+        if not xPlayer then return false end
+        xPlayer.removeAccountMoney('bank', amount, reason)
+        return true
+    elseif Bridge.Name == 'qbx' then
+        return exports.qbx_core:RemoveMoney(src, 'bank', amount, reason) == true
+    elseif Bridge.Name == 'qb' then
+        local player = getQBPlayer(src)
+        return player ~= nil and player.Functions.RemoveMoney('bank', amount, reason) == true
+    end
+    return false
+end
+
+function Bridge.AddBankMoney(src, amount, reason)
+    if Bridge.Name == 'esx' then
+        local esx = getESX()
+        local xPlayer = esx and esx.GetPlayerFromId(src)
+        if xPlayer then xPlayer.addAccountMoney('bank', amount, reason) end
+    elseif Bridge.Name == 'qbx' then
+        exports.qbx_core:AddMoney(src, 'bank', amount, reason)
+    elseif Bridge.Name == 'qb' then
+        local player = getQBPlayer(src)
+        if player then player.Functions.AddMoney('bank', amount, reason) end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Fahrzeug auf den Spieler eintragen (Garage)
+---------------------------------------------------------------------------
+
+local function vehicleTable()
+    return Bridge.Name == 'esx' and 'owned_vehicles' or 'player_vehicles'
+end
+
+function Bridge.IsPlateTaken(plate)
+    local ok, row = pcall(MySQL.scalar.await, ('SELECT 1 FROM `%s` WHERE `plate` = ? LIMIT 1'):format(vehicleTable()), { plate })
+    return ok and row ~= nil
+end
+
+-- Rückgabe: true bei Erfolg, sonst false + Fehlertext
+function Bridge.RegisterOwnedVehicle(src, charId, plate, props, modelName)
+    local custom = Config.Benno.CustomRegister
+    if type(custom) == 'function' then
+        local ok, result = pcall(custom, src, charId, plate, props, modelName)
+        if not ok then return false, tostring(result) end
+        return result == true, 'CustomRegister hat false geliefert'
+    end
+
+    local ok, err = pcall(function()
+        if Bridge.Name == 'esx' then
+            -- stored = 0: Auto ist gerade draußen (der Spieler fährt direkt weiter)
+            MySQL.insert.await('INSERT INTO `owned_vehicles` (`owner`, `plate`, `vehicle`, `stored`) VALUES (?, ?, ?, 0)', {
+                charId, plate, json.encode(props),
+            })
+        elseif Bridge.Name == 'qbx' then
+            local vehicleId = exports.qbx_vehicles:CreatePlayerVehicle({ model = modelName, citizenid = charId, props = props })
+            if not vehicleId then error('qbx_vehicles:CreatePlayerVehicle fehlgeschlagen') end
+        elseif Bridge.Name == 'qb' then
+            local player = getQBPlayer(src)
+            local license = player and player.PlayerData.license or GetPlayerIdentifierByType(src, 'license')
+            MySQL.insert.await('INSERT INTO `player_vehicles` (`license`, `citizenid`, `vehicle`, `hash`, `mods`, `plate`, `state`) VALUES (?, ?, ?, ?, ?, ?, 0)', {
+                license, charId, modelName, tostring(GetHashKey(modelName)), json.encode(props), plate,
+            })
+        else
+            error('Ohne Framework gibt es keine Fahrzeug-Datenbank (Config.Benno.CustomRegister nutzen)')
+        end
+    end)
+    if not ok then return false, tostring(err) end
+    return true
 end
 
 function Bridge.Notify(src, description, notifyType)
