@@ -541,8 +541,15 @@ Config.Illegal.Beach = {
         ShakeAmplitude = 2.0,
         Clipset = 'move_m@drunk@verydrunk',
         PukeTimes = { 4000, 12500 }, -- ms nach Beginn des Drunk-Effekts (2x Kotzen)
-        PukeAnim = { dict = 'oddjobs@taxi@tie', clip = 'vomit_outside' },
-        PukePtfx = { asset = 'scr_familyscenem', name = 'scr_trev_puke', bone = 31086, offset = vector3(0.0, 0.05, 0.0), rot = vector3(0.0, 0.0, 0.0), scale = 1.0, delay = 1300, duration = 3200 },
+        -- Kotz-Emote: auf allen Vieren am Boden (wie das rpemotes-Emote "puke3"). Die erste Animation, die dein
+        -- Gamebuild kennt, wird genutzt (injured_agent braucht Gamebuild 2699+, sonst Trevors Kotz-Animation).
+        PukeAnims = {
+            { dict = 'anim@scripted@ulp_missions@injured_agent@', clip = 'idle', flag = 1 },
+            { dict = 'missheistpaletoscore1leadinout', clip = 'trv_puking_leadout', flag = 0 },
+        },
+        PukeDuration = 6000, -- ms auf allen Vieren
+        PukeThirdPerson = true, -- während des Kotzens kurz Third Person, damit man das Emote sieht
+        PukePtfx = { asset = 'scr_paletoscore', name = 'scr_trev_puke', bone = 31086, offset = vector3(0.0, 0.0, 0.0), rot = vector3(0.0, 0.0, 0.0), scale = 1.0, delay = 1000, duration = 3500 },
     },
     Subtitle = 'Geh zum Flughafen und frag ~y~José~s~ ob er dich mitnimmt',
 }

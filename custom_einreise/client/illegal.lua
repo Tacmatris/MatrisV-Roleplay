@@ -783,16 +783,50 @@ local function spawnPukeFx(ped, fx)
     end
 end
 
+-- Erste Kotz-Animation, die der Gamebuild kennt
+local function pukeAnim(cfg)
+    for _, anim in ipairs(cfg.PukeAnims or {}) do
+        if DoesAnimDictExist(anim.dict) and Utils.LoadAnimDict(anim.dict) and GetAnimDuration(anim.dict, anim.clip) > 0 then
+            return anim
+        end
+    end
+end
+
 local function puke(token, cfg)
     local ped = PlayerPedId()
+    -- Erst wenn der Spieler wirklich auf dem Boden steht (nicht mitten im Stolpern oder Fallen)
+    local deadline = GetGameTimer() + 3000
+    while (IsPedFalling(ped) or IsPedRagdoll(ped) or IsEntityInAir(ped)) and GetGameTimer() < deadline do
+        if not Einreise.Wait(100, token) then return end
+    end
+    if IsPedInAnyVehicle(ped, false) or IsEntityInWater(ped) then return end
+
     Utils.BlockControls('beach_puke', Utils.ControlSets.movement)
-    local played, length = Utils.PlayAnim(ped, cfg.PukeAnim, 0, -1, 4.0, -4.0)
+    local thirdPerson = cfg.PukeThirdPerson and Einreise.forceFirstPerson
+    if thirdPerson then
+        Einreise.SetForceFirstPerson(false)
+        SetFollowPedCamViewMode(1)
+    end
+
+    local duration = cfg.PukeDuration or 6000
+    local anim = pukeAnim(cfg)
+    if anim then
+        -- Ganzkörper-Animation: der Spieler kniet auf allen Vieren am Boden
+        TaskPlayAnim(ped, anim.dict, anim.clip, 2.0, -2.0, duration, anim.flag or 1, 0.0, false, false, false)
+    end
     if cfg.PukePtfx then
         SetTimeout(cfg.PukePtfx.delay, function()
             if Einreise.IsValid(token) then spawnPukeFx(PlayerPedId(), cfg.PukePtfx) end
         end)
     end
-    Einreise.Wait(played and math.min(length, 7000) or 3500, token)
+
+    local finished = Einreise.Wait(duration, token)
+    if anim then
+        if IsEntityPlayingAnim(ped, anim.dict, anim.clip, 3) then StopAnimTask(ped, anim.dict, anim.clip, 2.0) end
+        RemoveAnimDict(anim.dict)
+    end
+    if finished then Einreise.Wait(800, token) end -- Zeit zum Aufrichten
+    if thirdPerson and Einreise.IsValid(token) then Einreise.SetForceFirstPerson(true) end
     Utils.UnblockControls('beach_puke')
 end
 
