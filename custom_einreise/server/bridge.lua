@@ -96,6 +96,38 @@ function Bridge.AllowUnflaggedStart()
     return setting == true
 end
 
+-- Item zusätzlich beim Framework als benutzbar registrieren (Fallback für ox_inventory ohne server.export)
+-- cb(source, slot); Rückgabe true = registriert
+function Bridge.RegisterUsableItem(name, cb)
+    if Bridge.Name == 'esx' then
+        local esx = getESX()
+        if esx and esx.RegisterUsableItem then
+            esx.RegisterUsableItem(name, function(source, _, itemData)
+                cb(source, type(itemData) == 'table' and itemData.slot or nil)
+            end)
+            return true
+        end
+    elseif Bridge.Name == 'qbx' then
+        if GetResourceState('qbx_core') ~= 'started' then return false end
+        return pcall(function()
+            exports.qbx_core:CreateUseableItem(name, function(source, item)
+                cb(source, type(item) == 'table' and item.slot or nil)
+            end)
+        end)
+    elseif Bridge.Name == 'qb' then
+        local core = getQB()
+        if core and core.Functions and core.Functions.CreateUseableItem then
+            core.Functions.CreateUseableItem(name, function(source, item)
+                cb(source, type(item) == 'table' and item.slot or nil)
+            end)
+            return true
+        end
+    else
+        return true -- Standalone: nur der ox_inventory-Export
+    end
+    return false
+end
+
 function Bridge.Notify(src, description, notifyType)
     TriggerClientEvent('ox_lib:notify', src, {
         title = 'Einreise',

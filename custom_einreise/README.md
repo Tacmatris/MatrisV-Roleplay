@@ -2,8 +2,8 @@
 
 Einreise-System für FiveM (Lua 5.4, `fx_version 'cerulean'`) mit zwei Wegen nach Los Santos:
 
-- **Legal:** Tür-Cutscene → Angel → Taxi heranpfeifen → Cayo Perico Airfield → Luxor → Jet (Fiv3Devs-Cockpit-MLO oder automatischer Fallback-Flug, 4 Minuten) → GTA-Online-Intro (`MP_INTRO_CONCAT`, nur Tennis-Szene, Flug und Landung, ohne Lamar) → LSIA, Ausweis + Wasser + Sandwich
-- **Illegal:** Entführung in einen Van → gefesselt auf dem Folterstuhl, Trevor → Bootssteg (Blip mit Route) → Tug, nach 2 Minuten Sturm → Wrack, Strand, Kater (First Person, Drunk, 2× Kotzen) → an Kartellwachen vorbeischleichen → José & Velum (rollt sichtbar am Airfield los) → Flug zum Absprungpunkt, dort spätestens Absprung, Song startet beim Absprung, `Fallschirmrot` + `willkommenspaket`
+- **Legal:** Tür-Cutscene → Angel → Taxi heranpfeifen → Cayo Perico Airfield → Luxor → Jet (Fiv3Devs-Cockpit-MLO oder automatischer Fallback-Flug, 4 Minuten) → GTA-Online-Intro (`MP_INTRO_CONCAT`, nur Tennis-Szene, Flug und Landung, ohne Lamar) → LSIA, Ausweis + Wasser + Sandwich + `willkommenspaket`
+- **Illegal:** Entführung in einen Van → gefesselt auf dem Folterstuhl, Trevor → Bootssteg (Blip mit Route) → Tug, nach 2 Minuten Sturm → Wrack, Strand, Kater (First Person, Drunk, 2× Kotzen) → an Kartellwachen vorbeischleichen → José & Velum (rollt sichtbar am Airfield los) → Flug zum Absprungpunkt (Absprung jederzeit möglich, dort spätestens), Song startet beim Absprung, `Fallschirmrot` + `willkommenspaket`
 
 Jeder Spieler läuft die Einreise in einem **eigenen Routing-Bucket** (10–100, einstellbar in `Config.Buckets`) und landet am Ende wieder in Bucket 0. Der Fortschritt wird in der Datenbank gespeichert. Nach Disconnect, Crash oder `/relog` geht es am letzten Checkpoint weiter, in einem neuen Bucket.
 
@@ -46,6 +46,7 @@ Jeder Spieler läuft die Einreise in einem **eigenen Routing-Bucket** (10–100,
 4. **Datenbank:** Die Tabelle `custom_einreise` wird beim Start automatisch angelegt. Falls dein DB-User keine `CREATE`-Rechte hat, `sql/custom_einreise.sql` manuell importieren.
 5. **Items:** Inhalt von `install/ox_inventory_items.lua` in `ox_inventory/data/items.lua` einfügen. Bilder `Fallschirmrot.png` und `willkommenspaket.png` nach `ox_inventory/web/images/` legen.
    - Das Script prüft beim Start, ob alle Belohnungs-Items existieren, und schreibt fehlende in die Server-Konsole.
+   - **Willkommenspaket:** Beide Wege bekommen eins. Beim Benutzen gibt es den Inhalt aus `Config.WelcomePackage` (Standard: 1000 $, 5 Sandwiches, 5 Wasser), vorher wird der Platz im Inventar geprüft. Es funktioniert mit dem Eintrag aus `install/ox_inventory_items.lua` (`server.export`). Fehlt dort `server.export`, ist es trotzdem benutzbar, weil das Script das Item zusätzlich bei ESX, QBCore oder Qbox als benutzbar registriert.
    - Ausweis-Item: Standard ist `identitycard` (so heißt es in deiner um-multicharacter-Config). Anpassen in `Config.Rewards.Legal`, die Art der Metadaten in `Config.IdCard.Mode` (`ox`, `um-idcard`, `bl_idcard`, `none`).
 6. **um-multicharacter anpassen** (nächster Abschnitt).
 7. `config.lua` durchgehen, vor allem `Config.JetInteriorCoords` (siehe unten).

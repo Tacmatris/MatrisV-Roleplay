@@ -569,14 +569,15 @@ Config.Illegal.Plane = {
     DestinationBlip = { Enabled = true, Sprite = 94, Color = 1, Scale = 0.9, Label = 'Absprungpunkt' },
     Speed = 55.0, -- m/s (Strecke ≈ 4,2 km → ca. 75 Sekunden Flug)
 
-    -- Freiwillig abspringen: über Land, in den letzten JumpAllowedDistance m vor dem Ziel oder nach JumpAllowedAfter
-    OnlyJumpOverLand = true, -- false = Absprung ab dem ersten Moment erlaubt
+    -- Freiwillig abspringen geht jederzeit (OnlyJumpOverLand = false). Mit true: erst über Land, in den letzten
+    -- JumpAllowedDistance m vor dem Ziel oder nach JumpAllowedAfter
+    OnlyJumpOverLand = false, -- false = Absprung ab dem ersten Moment in der Luft erlaubt, true = erst über Land
     JumpAllowedDistance = 1500.0,
     JumpAllowedAfter = 60000, -- ms
     ForceJumpAfter = 150000, -- ms, Sicherheitsnetz, falls der Absprungpunkt nicht erreicht wird
     DeleteAfterJump = 45000,
     JumpKeyLabel = 'F',
-    Subtitle = 'José: Wir fliegen zur Nordküste. Spätestens am ~r~Absprungpunkt~s~ musst du raus!',
+    Subtitle = 'José: Spring ab, wann du willst ~c~[F]~s~. Spätestens am ~r~Absprungpunkt~s~ musst du raus!',
     JumpAllowedLine = 'José: Jetzt kannst du springen! ¡Buena suerte!',
     ForceJumpLine = 'José: Raus jetzt, Amigo! ¡Vamos!',
 }
@@ -593,7 +594,7 @@ Config.Illegal.Parachute = {
 Config.Illegal.Music = {
     Enabled = true,
     File = 'sounds/jump_song.mp3', -- relativ zu html/
-    Volume = 0.35, -- 0.0 – 1.0
+    Volume = 0.15, -- 0.0 – 1.0 (leise im Hintergrund)
     FadeIn = 1500,
     FadeOut = 4000,
     Loop = false,
@@ -612,6 +613,7 @@ Config.Rewards = {
         { item = 'identitycard', count = 1, idcard = true }, -- Ausweis (Item-Name an dein Inventar anpassen, z. B. 'id_card')
         { item = 'water', count = 1 },
         { item = 'sandwich', count = 1 },
+        { item = 'willkommenspaket', count = 1 }, -- beide Wege bekommen das Willkommenspaket
     },
     Illegal = {
         { item = 'Fallschirmrot', count = 1, ensure = true }, -- ensure = bei Reconnect erneut geben, falls keiner mehr da ist
