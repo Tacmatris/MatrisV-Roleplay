@@ -222,7 +222,9 @@ Config.Legal.Taxi = {
     IgnoreRoads = true, -- lokale Navmesh-Wegfindung (wichtig auf Cayo, dort gibt es kaum Straßenknoten)
     WaypointRadius = 7.0,
     RespawnDelay = 120000, -- ms bis ein neues Taxi kommt, wenn der Spieler es verpasst hat
-    StuckTimeout = 20000, -- ms ohne Bewegung → Taxi wird neu gespawnt
+    -- Gelöscht wird ein Taxi NUR am Despawn-Punkt. Hängt es fest (StuckTimeout ms ohne Bewegung), setzt es
+    -- kurz zurück und fährt neu an; ist es gerade nicht zu sehen, wird es zum nächsten Wegpunkt versetzt.
+    StuckTimeout = 20000,
 
     WhistleKey = 74, WhistleKeyLabel = 'H', -- 74 = INPUT_VEH_HEADLIGHT (H)
     EnterKey = 23, EnterKeyLabel = 'F', -- 23 = INPUT_ENTER (F)
@@ -242,7 +244,8 @@ Config.Legal.Taxi = {
     RideCamOffset = vector3(-4.5, 5.5, 1.6), -- Kamera relativ zum Taxi
     Arrival = vector4(4510.3110, -4518.7144, 4.1431, 204.3039), -- Cayo Perico Airfield
     AutoExitAfter = 10000, -- ms, danach wird der Spieler automatisch ausgestiegen
-    DriveAwayDespawn = 15000, -- ms nach dem Aussteigen wird das Taxi gelöscht
+    -- Nach dem Aussteigen fährt das Taxi zurück zu seiner Strecke (Spawn → Route) und verschwindet erst am Despawn-Punkt
+    ReturnSpeed = 14.0, -- m/s auf dem Rückweg
 
     Subtitles = {
         Waiting = 'Pfeif dir an der Straße ein ~y~Taxi~s~ heran',

@@ -41,6 +41,58 @@ local function despawnTaxi(taxi)
     Utils.Release('legal_taxi', taxi.vehicle)
 end
 
+-- Taxi hängt fest: in Sichtweite kurz zurücksetzen und neu anfahren, außer Sicht zum Ziel-Wegpunkt versetzen.
+-- (Ein Taxi wird nie unterwegs gelöscht, sondern ausschließlich am Despawn-Punkt.)
+local function unstickTaxi(taxi, target, nextTarget, speed)
+    local vehicle = taxi.vehicle
+    local visible = IsEntityOnScreen(vehicle) and #(GetEntityCoords(vehicle) - GetEntityCoords(PlayerPedId())) < 150.0
+    if visible then
+        TaskVehicleTempAction(taxi.driver, vehicle, 3, 1500) -- bremsen + zurücksetzen
+        Wait(1600)
+        if DoesEntityExist(vehicle) then taxiDrive(taxi, target, speed) end
+        return
+    end
+    local heading = nextTarget and Utils.HeadingTo(target, nextTarget) or GetEntityHeading(vehicle)
+    SetEntityCoords(vehicle, target.x, target.y, target.z, false, false, false, false)
+    SetEntityHeading(vehicle, heading)
+    SetVehicleOnGroundProperly(vehicle)
+    if nextTarget then taxiDrive(taxi, nextTarget, speed) end
+end
+
+-- Nach dem Absetzen: zurück zur Taxistrecke (Spawn → Route) und erst am Despawn-Punkt löschen
+local function returnTaxiToDespawn(taxi)
+    local cfg = Config.Legal.Taxi
+    local path = { cfg.Spawn }
+    for i = 1, #cfg.Route do path[#path + 1] = cfg.Route[i] end
+    path[#path + 1] = cfg.Despawn
+
+    CreateThread(function()
+        local index = 1
+        taxiDrive(taxi, path[index], cfg.ReturnSpeed)
+        local lastPos, lastMove = GetEntityCoords(taxi.vehicle), GetGameTimer()
+        while Einreise.active and Utils.IsTracked('legal_taxi', taxi.vehicle)
+            and DoesEntityExist(taxi.vehicle) and DoesEntityExist(taxi.driver) do
+            local pos = GetEntityCoords(taxi.vehicle)
+            local now = GetGameTimer()
+            if #(pos - Utils.ToVec3(path[index])) < cfg.WaypointRadius then
+                if index >= #path then
+                    despawnTaxi(taxi)
+                    return
+                end
+                index = index + 1
+                taxiDrive(taxi, path[index], cfg.ReturnSpeed)
+            end
+            if #(pos - lastPos) > 1.0 then
+                lastPos, lastMove = pos, now
+            elseif now - lastMove > cfg.StuckTimeout then
+                unstickTaxi(taxi, path[index], path[index + 1], cfg.ReturnSpeed)
+                lastPos, lastMove = GetEntityCoords(taxi.vehicle), GetGameTimer()
+            end
+            Wait(500)
+        end
+    end)
+end
+
 -- Haltepunkt auf der Fahrlinie des Taxis (Projektion der Spielerposition auf das aktuelle Teilstück)
 local function stopPointFor(vehicleCoords, waypoint, playerCoords)
     local ax, ay = vehicleCoords.x, vehicleCoords.y
@@ -140,11 +192,14 @@ local function rideToAirfield(token, taxi)
     lib.hideTextUI()
     if not Einreise.active or Einreise.token ~= advancedToken then return end
 
-    -- Taxi fährt weg und wird gelöscht
-    if DoesEntityExist(taxi.driver) then
-        TaskVehicleDriveWander(taxi.driver, taxi.vehicle, 14.0, cfg.DrivingStyle)
+    -- Taxi fährt zurück und verschwindet erst an seinem Despawn-Punkt
+    SetVehicleDoorsShut(taxi.vehicle, false)
+    SetVehicleDoorsLocked(taxi.vehicle, 2)
+    if taxi.blip then
+        Utils.Release('legal_taxi', taxi.blip)
+        taxi.blip = nil
     end
-    SetTimeout(cfg.DriveAwayDespawn, function() Utils.CleanupPhase('legal_taxi') end)
+    returnTaxiToDespawn(taxi)
 
     Einreise.RunCheckpoint('legal_airfield', Einreise.data, false)
 end
@@ -167,6 +222,18 @@ local function runTaxiLoop(token)
         if text then lib.showTextUI(text, { icon = 'taxi' }) else lib.hideTextUI() end
     end
 
+    -- Taxi hält an und wartet auf den Spieler
+    local function stopForBoarding()
+        TaskVehicleTempAction(taxi.driver, taxi.vehicle, 27, 600000)
+        SetVehicleIndicatorLights(taxi.vehicle, 0, true)
+        SetVehicleIndicatorLights(taxi.vehicle, 1, true)
+        SetVehicleDoorsLocked(taxi.vehicle, 1)
+        PlayPedAmbientSpeechNative(taxi.driver, 'GENERIC_HI', 'SPEECH_PARAMS_FORCE')
+        state = 'stopped'
+        stoppedAt = GetGameTimer()
+    end
+
+    -- Nur am Despawn-Punkt (oder wenn das Taxi von außen gelöscht wurde) → neues Taxi nach "delay"
     local function resetTaxi(delay, message)
         despawnTaxi(taxi)
         taxi = nil
@@ -209,8 +276,14 @@ local function runTaxiLoop(token)
             if #(vehicleCoords - lastPos) > 1.0 then
                 lastPos, lastMove = vehicleCoords, now
             elseif now - lastMove > cfg.StuckTimeout then
-                showText(nil)
-                resetTaxi(3000)
+                lastPos, lastMove = vehicleCoords, now
+                if state == 'hailed' then
+                    -- steckt auf dem Weg zum Spieler fest → hier anhalten und warten
+                    stopForBoarding()
+                else
+                    unstickTaxi(taxi, route[index], route[index + 1], cfg.Speed)
+                    lastPos, lastMove = GetEntityCoords(taxi.vehicle), GetGameTimer()
+                end
                 goto continue
             end
 
@@ -242,13 +315,7 @@ local function runTaxiLoop(token)
                 end
             else
                 if #(vehicleCoords - stopPoint) < 4.0 or #(vehicleCoords - playerCoords) < 8.0 or now - hailedAt > cfg.HailTimeout then
-                    TaskVehicleTempAction(taxi.driver, taxi.vehicle, 27, 600000)
-                    SetVehicleIndicatorLights(taxi.vehicle, 0, true)
-                    SetVehicleIndicatorLights(taxi.vehicle, 1, true)
-                    SetVehicleDoorsLocked(taxi.vehicle, 1)
-                    PlayPedAmbientSpeechNative(taxi.driver, 'GENERIC_HI', 'SPEECH_PARAMS_FORCE')
-                    state = 'stopped'
-                    stoppedAt = now
+                    stopForBoarding()
                 end
             end
         elseif state == 'stopped' then

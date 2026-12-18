@@ -268,6 +268,16 @@ function Utils.Release(phase, handle)
     end
 end
 
+-- Ist das Objekt (noch) in dieser Phase registriert? (false nach Cleanup, auch wenn der Handle neu vergeben wurde)
+function Utils.IsTracked(phase, handle)
+    local list = Registry[phase]
+    if not list then return false end
+    for i = 1, #list do
+        if list[i].handle == handle then return true end
+    end
+    return false
+end
+
 -- Objekt in eine andere Phase verschieben (z. B. Trevor läuft vom Stuhl zum Steg mit)
 function Utils.Transfer(fromPhase, toPhase, handle)
     local list = Registry[fromPhase]
