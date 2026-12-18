@@ -688,7 +688,7 @@ Config.Illegal.Pablo = {
     Scenario = 'WORLD_HUMAN_SMOKING',
     -- Blip erscheint schon beim Absprung, damit man in Pablos Richtung gleiten kann
     Blip = { Enabled = true, Sprite = 280, Color = 1, Scale = 0.9, Label = 'Pablo', Route = true },
-    -- Startausrüstung (ersetzt bei der illegalen Einreise das Willkommenspaket), gibt es nur einmal
+    -- Startausrüstung der illegalen Einreise, gibt es nur einmal
     Items = {
         { item = 'money', count = 1000 },
         { item = 'sandwich', count = 5 },
@@ -754,9 +754,8 @@ Config.Rewards = {
         { item = 'identitycard', count = 1, idcard = true }, -- Ausweis (Item-Name an dein Inventar anpassen, z. B. 'id_card')
         { item = 'water', count = 1 },
         { item = 'sandwich', count = 1 },
-        { item = 'willkommenspaket', count = 1 }, -- Willkommenspaket nur noch bei der legalen Einreise
     },
-    -- Kein Willkommenspaket bei der illegalen Einreise: die Startausrüstung gibt es bei Pablo (Config.Illegal.Pablo.Items)
+    -- Die Startausrüstung der illegalen Einreise gibt es bei Pablo (Config.Illegal.Pablo.Items)
     Illegal = {
         { item = 'Fallschirmrot', count = 1, ensure = true }, -- ensure = bei Reconnect erneut geben, falls keiner mehr da ist
     },
@@ -764,15 +763,6 @@ Config.Rewards = {
 
 -- Ausweis: 'ox' = Item mit Metadaten (Name, Geburtsdatum …), 'um-idcard', 'bl_idcard' oder 'none' (Item ohne Metadaten)
 Config.IdCard = { Mode = 'ox' }
-
-Config.WelcomePackage = {
-    Item = 'willkommenspaket',
-    Contents = {
-        { item = 'money', count = 1000 },
-        { item = 'sandwich', count = 5 },
-        { item = 'water', count = 5 },
-    },
-}
 
 ---------------------------------------------------------------------------
 -- Sicherheit (Anti-Exploit)

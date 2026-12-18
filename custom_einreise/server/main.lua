@@ -3,7 +3,7 @@
     • Routing-Bucket-Verwaltung (eindeutige Dimension 10–100 pro Spieler)
     • Einreise-Status & Checkpoints in der Datenbank (Disconnect-/Crash-Schutz)
     • Serverseitige Validierung aller Phasenwechsel (Reihenfolge, Zeit, Position)
-    • Item-Vergabe über ox_inventory, Willkommenspaket, Admin-Befehle
+    • Item-Vergabe über ox_inventory, Admin-Befehle
     • Illegale Einreise: Pablo (Startausrüstung, Autoschlüssel), Abschluss beim Einsteigen in Pablos Auto
     • Easter Egg: Benno meldet Pablos Auto gegen 1000$ (Bank) auf den Spieler an
 ]]
@@ -749,95 +749,6 @@ RegisterNetEvent('custom_einreise:server:vehicleKeys', function(netId)
 end)
 
 ---------------------------------------------------------------------------
--- Willkommenspaket (ox_inventory Usable-Item)
--- items.lua: server = { export = 'custom_einreise.willkommenspaket' }
----------------------------------------------------------------------------
-
-local function contentsLabel()
-    local parts = {}
-    for _, entry in ipairs(Config.WelcomePackage.Contents) do
-        if entry.item == 'money' then
-            parts[#parts + 1] = ('%d$'):format(entry.count)
-        else
-            local data = exports.ox_inventory:Items(entry.item)
-            parts[#parts + 1] = ('%dx %s'):format(entry.count, data and data.label or entry.item)
-        end
-    end
-    return table.concat(parts, ', ')
-end
-
--- Passt der Inhalt ins Inventar? (Gewicht des Pakets selbst wird abgezogen)
-local function canOpenPackage(src)
-    local totalWeight = 0
-    for _, entry in ipairs(Config.WelcomePackage.Contents) do
-        if not exports.ox_inventory:CanCarryItem(src, entry.item, entry.count) then
-            Bridge.Notify(src, 'Du hast nicht genug Platz im Inventar, um das Paket zu öffnen.', 'error')
-            return false
-        end
-        local itemData = exports.ox_inventory:Items(entry.item)
-        totalWeight = totalWeight + ((itemData and itemData.weight or 0) * entry.count)
-    end
-    local packageData = exports.ox_inventory:Items(Config.WelcomePackage.Item)
-    totalWeight = totalWeight - (packageData and packageData.weight or 0)
-    if totalWeight > 0 then
-        local ok, canCarry = pcall(function()
-            return exports.ox_inventory:CanCarryWeight(src, totalWeight)
-        end)
-        if ok and canCarry == false then
-            Bridge.Notify(src, 'Du hast nicht genug Platz im Inventar, um das Paket zu öffnen.', 'error')
-            return false
-        end
-    end
-    return true
-end
-
-local function givePackageContents(src)
-    for _, entry in ipairs(Config.WelcomePackage.Contents) do
-        addItem(src, entry.item, entry.count)
-    end
-    Bridge.Notify(src, ('Willkommenspaket geöffnet: %s'):format(contentsLabel()), 'success')
-    log(src, 'Willkommenspaket geöffnet')
-end
-
--- Weg 1 (empfohlen): ox_inventory ruft diesen Export auf (items.lua: server.export), entfernt das Paket selbst
-exports('willkommenspaket', function(event, item, inventory, slot, data)
-    local src = inventory and inventory.id
-    if type(src) ~= 'number' then return false end
-
-    if event == 'usingItem' then
-        return canOpenPackage(src)
-    end
-
-    if event == 'usedItem' then
-        givePackageContents(src)
-    end
-end)
-
--- Weg 2 (Fallback): Das Item ist in items.lua ohne server.export/consume eingetragen → ox_inventory reicht die
--- Benutzung an das Framework weiter (ESX.RegisterUsableItem / QBCore CreateUseableItem). Dann hier öffnen.
-local opening = {}
-local function openPackageFallback(src, slot)
-    src = tonumber(src)
-    if not src or opening[src] then return end
-    opening[src] = true
-    local itemName = Config.WelcomePackage.Item
-    if exports.ox_inventory:GetItemCount(src, itemName) > 0 and canOpenPackage(src) then
-        if exports.ox_inventory:RemoveItem(src, itemName, 1, nil, slot) then
-            givePackageContents(src)
-        end
-    end
-    opening[src] = nil
-end
-
-CreateThread(function()
-    -- Framework ist evtl. noch nicht gestartet → kurz warten
-    for _ = 1, 30 do
-        if Bridge.RegisterUsableItem(Config.WelcomePackage.Item, openPackageFallback) then return end
-        Wait(1000)
-    end
-end)
-
----------------------------------------------------------------------------
 -- Server-Exports
 ---------------------------------------------------------------------------
 
@@ -1082,10 +993,9 @@ CreateThread(function()
         return
     end
 
-    local items = { [Config.WelcomePackage.Item] = true }
+    local items = {}
     for _, entry in ipairs(Config.Rewards.Legal) do items[entry.item] = true end
     for _, entry in ipairs(Config.Rewards.Illegal) do items[entry.item] = true end
-    for _, entry in ipairs(Config.WelcomePackage.Contents) do items[entry.item] = true end
     for _, entry in ipairs(Config.Illegal.Pablo.Items) do items[entry.item] = true end
     for name in pairs(items) do
         if not exports.ox_inventory:Items(name) then

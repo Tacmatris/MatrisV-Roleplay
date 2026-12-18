@@ -2,7 +2,7 @@
 
 Einreise-System für FiveM (Lua 5.4, `fx_version 'cerulean'`) mit zwei Wegen nach Los Santos:
 
-- **Legal:** Tür-Cutscene → Angel → Taxi heranpfeifen (fährt die Route ohne Zwischenstopps) → Cayo Perico Airfield → Luxor → Jet (Fiv3Devs-Cockpit-MLO oder automatischer Fallback-Flug, 4 Minuten) → komplette GTA-Online-Intro (`MP_INTRO_CONCAT`: Tennis-Szene, Flug, Landung, ohne Lamar) → Rundtour durch Los Santos bis zum Schlüsseldienst → LSIA, Ausweis + Wasser + Sandwich + `willkommenspaket`
+- **Legal:** Tür-Cutscene → Angel → Taxi heranpfeifen (fährt die Route ohne Zwischenstopps) → Cayo Perico Airfield → Luxor → Jet (Fiv3Devs-Cockpit-MLO oder automatischer Fallback-Flug, 4 Minuten) → komplette GTA-Online-Intro (`MP_INTRO_CONCAT`: Tennis-Szene, Flug, Landung, ohne Lamar) → Rundtour durch Los Santos bis zum Schlüsseldienst → LSIA, Ausweis + Wasser + Sandwich
 - **Illegal:** Spieler steht fest, ein Van hält, zwei Entführer ziehen ihn hinein → gefesselt auf dem Folterstuhl, Trevor → Bootssteg (Blip mit Route) → Tug, nach 2 Minuten Sturm, 40 Sekunden später sinkt der Tug → 10 Sekunden Ladebildschirm → Strand, Kater (First Person, Drunk, 2× Kotzen) → an Kartellwachen vorbeischleichen → José & Velum (rollt sichtbar am Airfield los) → Flug zum Absprungpunkt (Absprung jederzeit möglich, dort spätestens), Song startet beim Absprung, `Fallschirmrot` → **Pablo** (Startausrüstung, Autoschlüssel) → Einsteigen in Pablos `gbhades` = Einreise abgeschlossen
 - **Easter Egg:** Mit Pablos Auto zu **Mechaniker Benno** fahren (Paleto Bay): Für 1000 $ vom Bankkonto meldet er das Auto auf den Spieler an und stellt es in seine Garage.
 
@@ -46,9 +46,9 @@ Jeder Spieler läuft die Einreise in einem **eigenen Routing-Bucket** (10–100,
    ensure custom_einreise
    ```
 4. **Datenbank:** Die Tabelle `custom_einreise` wird beim Start automatisch angelegt. Falls dein DB-User keine `CREATE`-Rechte hat, `sql/custom_einreise.sql` manuell importieren.
-5. **Items:** Inhalt von `install/ox_inventory_items.lua` in `ox_inventory/data/items.lua` einfügen. Bilder `Fallschirmrot.png` und `willkommenspaket.png` nach `ox_inventory/web/images/` legen.
+5. **Items:** Inhalt von `install/ox_inventory_items.lua` in `ox_inventory/data/items.lua` einfügen. Bild `Fallschirmrot.png` nach `ox_inventory/web/images/` legen.
    - Das Script prüft beim Start, ob alle Belohnungs-Items existieren, und schreibt fehlende in die Server-Konsole.
-   - **Willkommenspaket:** Gibt es nur noch bei der legalen Einreise (`Config.Rewards.Legal`). Bei der illegalen Einreise holt man sich die Startausrüstung bei Pablo (`Config.Illegal.Pablo.Items`, Standard ebenfalls 1000 $, 5 Sandwiches, 5 Wasser). Beim Benutzen gibt es den Inhalt aus `Config.WelcomePackage` (Standard: 1000 $, 5 Sandwiches, 5 Wasser), vorher wird der Platz im Inventar geprüft. Es funktioniert mit dem Eintrag aus `install/ox_inventory_items.lua` (`server.export`). Fehlt dort `server.export`, ist es trotzdem benutzbar, weil das Script das Item zusätzlich bei ESX, QBCore oder Qbox als benutzbar registriert.
+   - **Startausrüstung (illegal):** Bei der illegalen Einreise holt man sie sich bei Pablo ab (`Config.Illegal.Pablo.Items`, Standard: 1000 $, 5 Sandwiches, 5 Wasser). Ein Willkommenspaket gibt es nicht mehr.
    - Ausweis-Item: Standard ist `identitycard` (so heißt es in deiner um-multicharacter-Config). Anpassen in `Config.Rewards.Legal`, die Art der Metadaten in `Config.IdCard.Mode` (`ox`, `um-idcard`, `bl_idcard`, `none`).
 6. **um-multicharacter anpassen** (nächster Abschnitt).
 7. `config.lua` durchgehen, vor allem `Config.JetInteriorCoords` (siehe unten).
