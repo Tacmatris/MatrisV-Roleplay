@@ -89,6 +89,21 @@ Config.Hud = {
     HideDuringEntry = true,
 }
 
+---------------------------------------------------------------------------
+-- Map-Laden: Vor jedem Teleport und jeder Kamera-Einstellung wartet das Script, bis die Map beim Spieler
+-- wirklich geladen ist (Gebäude, Kollision, Interiors/MLOs, Streaming). Schnelle PCs merken davon nichts,
+-- langsame bekommen mehr Zeit. In Interiors (z. B. Spawn im Flugzeug) schützt das Script zusätzlich davor,
+-- durch einen noch nicht geladenen Boden zu fallen.
+---------------------------------------------------------------------------
+Config.MapLoad = {
+    Timeout = 15000, -- ms höchstens pro Teleport (danach geht es trotzdem weiter)
+    ShotTimeout = 6000, -- ms höchstens pro Kamera-Einstellung der Rundtour
+    Radius = 80.0, -- m Umkreis, der vollständig geladen wird
+    InteriorProbe = 1000, -- ms: so lange wird nach dem Laden noch geprüft, ob an der Stelle ein Interior/MLO liegt
+    StreamWait = 4000, -- ms: so lange werden noch offene Streaming-Anfragen (Props, Texturen) abgewartet
+    SettleTime = 400, -- ms: so lange muss alles ruhig geladen sein
+}
+
 -- HUD ein-/ausblenden. visible = HUD-Elemente, radar = Minimap (nil = wie visible).
 -- In Szenen ist beides aus. Ein anderes HUD bindest du hier an.
 Config.SetHudVisible = function(visible, radar)
@@ -355,8 +370,9 @@ Config.Legal.Taxi = {
     RideCamOffset = vector3(-4.5, 5.5, 1.6), -- Kamera relativ zum Taxi
     Arrival = vector4(4510.3110, -4518.7144, 4.1431, 204.3039), -- Cayo Perico Airfield
     AutoExitAfter = 10000, -- ms, danach wird der Spieler automatisch ausgestiegen
-    -- Nach dem Aussteigen fährt das Taxi zurück zu seiner Strecke (Spawn → Route) und verschwindet erst am Despawn-Punkt
-    ReturnSpeed = 14.0, -- m/s auf dem Rückweg
+    -- Nach dem Aussteigen am Airfield fährt das Taxi an und ist nach dieser Zeit verschwunden (blendet aus)
+    DespawnAfterExit = 4000, -- ms (0 = fährt stattdessen zurück zu seiner Strecke und verschwindet am Despawn-Punkt)
+    ReturnSpeed = 14.0, -- m/s auf dem Rückweg (nur bei DespawnAfterExit = 0)
 
     Subtitles = {
         Waiting = 'Pfeif dir an der Straße ein ~y~Taxi~s~ heran',
@@ -381,9 +397,8 @@ Config.Legal.Airfield = {
 }
 
 -- Koordinaten des Fiv3Devs Private-Jet/Cockpit-MLO (Spawnpunkt im Jet).
--- PLATZHALTER: Solange hier vector4(0.0, 0.0, 0.0, 0.0) steht, nutzt das Script automatisch
--- den Fallback-Flug (Spieler sitzt in einem echten, fliegenden Luxor).
-Config.JetInteriorCoords = vector4(0.0, 0.0, 0.0, 0.0)
+-- vector4(0.0, 0.0, 0.0, 0.0) = kein MLO, dann nutzt das Script den Fallback-Flug (echter, fliegender Luxor).
+Config.JetInteriorCoords = vector4(-717.5898, 1437.6641, -81.4979, 194.5480)
 
 Config.Legal.Jet = {
     MaxRadius = 14.0, -- m um Config.JetInteriorCoords, die der Spieler sich bewegen darf

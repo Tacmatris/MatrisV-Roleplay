@@ -104,15 +104,15 @@ Die Items vergibt jetzt die Einreise am Ende. Sonst bekäme jeder neue Charakter
 
 ## Jet-Cockpit-MLO (Fiv3Devs)
 
-Die Koordinaten des Cockpit-MLOs ließen sich nicht ermitteln. Deshalb steht in der Config ein Platzhalter:
+Die Koordinaten des Cockpits sind eingetragen:
 
 ```lua
-Config.JetInteriorCoords = vector4(0.0, 0.0, 0.0, 0.0)
+Config.JetInteriorCoords = vector4(-717.5898, 1437.6641, -81.4979, 194.5480)
 ```
 
-- Solange dort `0, 0, 0` steht, nutzt das Script automatisch den **Fallback-Flug**: Der Spieler sitzt in einem echten Luxor mit Pilot, der Richtung LSIA fliegt. Die 4 Minuten laufen genauso.
-- Hast du das MLO installiert, stell dich im Spiel in die Kabine, lies die Koordinaten aus (z. B. mit einem `/coords`-Befehl) und trag sie als `vector4` ein. Der Spieler kann dann den Bereich `Config.Legal.Jet.MaxRadius` nicht verlassen.
-- Lädt das MLO nicht innerhalb von `InteriorLoadTimeout`, springt das Script automatisch auf den Fallback-Flug (`FallbackToFlight = true`).
+- Der Spieler wird nach dem Einsteigen in den Luxor ins Cockpit gesetzt, sobald das MLO geladen ist. Das MLO liegt unter der Map; fällt der Spieler durch einen noch nicht fertigen Boden, setzt das Script ihn sofort zurück. Den Bereich `Config.Legal.Jet.MaxRadius` kann er nicht verlassen.
+- Nach dem Flug (4 Minuten) kommen Cutscene und Rundtour. Danach wird der Spieler automatisch an den letzten Spawnpunkt gesetzt: `Config.Legal.Arrival.SpawnCoords` (im Flugzeug, von wo es in den Flughafen geht). Auch dort wartet das Script, bis Map und Interior geladen sind, und schützt vor dem Durchfallen.
+- Lädt das MLO nicht innerhalb von `InteriorLoadTimeout`, springt das Script automatisch auf den Fallback-Flug (`FallbackToFlight = true`). Mit `vector4(0.0, 0.0, 0.0, 0.0)` wird immer der Fallback-Flug genutzt.
 
 ---
 
@@ -204,7 +204,9 @@ exports.custom_einreise:GetEinreiseCheckpoint(source)
 
 ## Hinweise
 
-- **Taxi:** Das Taxi startet am Spawn-Punkt, fährt die Route ab und verschwindet erst am Despawn-Punkt. Erst dann, also wenn der Spieler es verpasst hat, erscheint der Countdown „Nächstes Taxi in 01:00“ (`Config.Legal.Taxi.RespawnDelay`, Standard 1 Minute). Die GTA-KI bremst vor jedem Ziel ab, deshalb fährt das Taxi mit dem **Autopiloten** (`Config.Legal.Taxi.Autopilot`): Spawn → Route → Despawn sind eine durchgehende Linie, das Script lenkt und hält das Tempo selbst, an den Wegpunkten wird nicht angehalten. Stehen bleibt es nur, wenn der Spieler vor ihm auf der Fahrbahn steht oder es herangepfiffen wurde. Die Fahr-Cutscene und die Rückfahrt nach dem Absetzen nutzen ihn ebenfalls. `Autopilot.Enabled = false` schaltet zurück auf die alte KI-Fahrt.
+- **Map-Laden (`Config.MapLoad`):** Vor jedem Teleport und jeder Kamera-Einstellung wartet das Script, bis die Map beim Spieler wirklich geladen ist: Gebäude und Props (Load-Scene), Kollision, Interiors/MLOs und die offenen Streaming-Anfragen. Schnelle PCs merken davon nichts, langsame bekommen bis zu `Timeout` (15 s) pro Teleport bzw. `ShotTimeout` (6 s) pro Tour-Einstellung. Bei Interiors (Cockpit, Spawn im Flugzeug, Laden am Start) setzt das Script den Spieler zurück, falls er durch einen noch nicht fertigen Boden fällt.
+- **Fahrzeuge auf der Straße:** Taxi, Tuning-Gruppe und Entführer-Van wurden bisher mit festem Tempo geschoben. Dabei wurde jeden Frame auch die Fallgeschwindigkeit auf 0 gesetzt, deshalb blieben die Autos in der Luft hängen, wenn sie minimal zu hoch standen oder die Straße abfiel. Jetzt bestimmt die Physik die Höhe (`Utils.DriveForward`), und jedes Auto wird erst auf die Straße gestellt, wenn die Kollision darunter geladen ist.
+- **Taxi:** Das Taxi startet am Spawn-Punkt, fährt die Route ab und verschwindet erst am Despawn-Punkt. Erst dann, also wenn der Spieler es verpasst hat, erscheint der Countdown „Nächstes Taxi in 01:00“ (`Config.Legal.Taxi.RespawnDelay`, Standard 1 Minute). Die GTA-KI bremst vor jedem Ziel ab, deshalb fährt das Taxi mit dem **Autopiloten** (`Config.Legal.Taxi.Autopilot`): Spawn → Route → Despawn sind eine durchgehende Linie, das Script lenkt und hält das Tempo selbst, an den Wegpunkten wird nicht angehalten. Stehen bleibt es nur, wenn der Spieler vor ihm auf der Fahrbahn steht oder es herangepfiffen wurde. Die Fahr-Cutscene nutzt ihn ebenfalls. `Autopilot.Enabled = false` schaltet zurück auf die alte KI-Fahrt. Steigt der Spieler am Airfield aus, um zum Luxor zu gehen, fährt das Taxi an und ist 4 Sekunden später verschwunden (`DespawnAfterExit`, blendet zum Schluss aus). Mit `0` fährt es wie früher zurück und verschwindet erst am Despawn-Punkt.
 - **Entity-Lockdown:** `Config.Buckets.LockdownMode` muss `'inactive'` bleiben. Bei `'relaxed'` oder `'strict'` blockiert FiveM die vom Client erstellten Script-Entities (Taxi, Tug, Velum, Ersatz-Jet), und sie verschwinden sofort wieder. Die Population bleibt trotzdem aus (`DisablePopulation`). Löscht ein Anticheat die Fahrzeuge, steht ein Hinweis in F8, und das Taxi wird ersatzweise nur lokal erstellt.
 - **Tür-Szene:** Der Spieler startet im Laden vor der Tür (`Config.Start.DoorCoords`), drückt die Tür auf und läuft zum Endpunkt draußen (`Config.Start.DoorExitCoords`). Die Kamera steht fest draußen (`Config.DoorScene.Camera.Coords`), schaut auf den Laden und schwenkt nur dem Spieler hinterher. Hängt er fest, wird er kurz abgeblendet am Endpunkt abgesetzt. Rücksetzungen (Taxi-Bereich verlassen, Reconnect) landen am Endpunkt.
 - **Intro-Cutscene:** Es laufen die Abschnitte 0–2 von `MP_INTRO_CONCAT` (ganzes Tennisspiel, Flug, Landung bis zum Aufsetzen) bis zu ihrem Ende, ohne vorzeitigen Schnitt. Den Jet der Cutscene (`p_cs_mp_jet_01_s` als „MP_Plane“) stellt wie im Original-Script `fm_intro` das Script selbst, mit Triebwerks-Abgasen und Reifenqualm beim Aufsetzen; vorher fehlte das Flugzeug beim Überflug und bei der Landung (`Config.Legal.Arrival.PlaneModel`). Die Abschnitte mit Lamar sind gar nicht in der Abspielliste, Lamar und sein Auto werden zusätzlich ausgeblendet (`Config.Legal.Arrival.HideLamar`). **Tennis:** Das Original-Script stellt den Spieler vor der Cutscene an den Vespucci Beach neben die Tennisplätze. Ohne das lädt GTA die Umgebung dort nicht, und der Tennis-Abschnitt fehlt. Das Script macht das jetzt genauso (`CutsceneStartCoords`, `CutsceneLoadRadius`).

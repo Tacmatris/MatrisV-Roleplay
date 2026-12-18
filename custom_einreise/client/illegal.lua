@@ -261,7 +261,7 @@ local function playKidnap(token)
             local remaining = (target.x - pos.x) * forward.x + (target.y - pos.y) * forward.y
             if remaining <= 0.35 then break end
             local speed = math.min(maxSpeed, math.sqrt(2.0 * 6.5 * remaining)) -- weich abbremsen (6,5 m/s²)
-            SetVehicleForwardSpeed(van, math.max(speed, 1.5))
+            Utils.DriveForward(van, math.max(speed, 1.5)) -- bleibt auf der Straße, schwebt nicht
             SetEntityNoCollisionEntity(van, PlayerPedId(), true)
             Wait(0)
         end

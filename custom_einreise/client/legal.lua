@@ -133,6 +133,7 @@ local function startAutopilot(taxi, points, seg, speed)
             end
             do
                 local pos = GetEntityCoords(vehicle)
+                local fall = GetEntityVelocity(vehicle).z -- vor dem Lenken lesen (SetEntityRotation setzt sie zurück)
 
                 -- Teilstück weiterschalten, sobald es durchfahren ist – am Wegpunkt selbst wird nicht gebremst
                 while ap.seg < #points - 1 do
@@ -175,7 +176,7 @@ local function startAutopilot(taxi, points, seg, speed)
                 if math.abs(headingError) > 35.0 then wanted = math.min(wanted, speed * 0.6) end
                 local rate = wanted > current and accel or braking
                 current = current + clamp(wanted - current, -rate * dt, rate * dt)
-                if not IsEntityInAir(vehicle) then SetVehicleForwardSpeed(vehicle, current) end
+                Utils.DriveForward(vehicle, current, fall) -- bleibt auf der Straße, schwebt nicht
             end
             ::continue::
             Wait(0)
@@ -217,6 +218,7 @@ local function spawnTaxi(networked)
     })
     if not vehicle then return nil end
     SetEntityLoadCollisionFlag(vehicle, true, 1)
+    Utils.PlaceOnGround(vehicle, 3000) -- erst wenn die Straße darunter geladen ist, sonst schwebt/fällt es
     local driver = Utils.SpawnPedInVehicle('legal_taxi', cfg.DriverModel, vehicle, -1, { networked = networked })
     if not driver then
         Utils.Release('legal_taxi', vehicle)
@@ -367,6 +369,32 @@ local function boundaryReset(token)
     Einreise.busy = false
 end
 
+-- Am Airfield: Taxi fährt an und ist delay ms nach dem Aussteigen verschwunden (blendet zum Schluss aus)
+local function despawnTaxiAfterExit(taxi, delay)
+    CreateThread(function()
+        local vehicle, driver = taxi.vehicle, taxi.driver
+        local fade = math.min(1000, delay // 2)
+        local start = GetGameTimer()
+        -- kurz warten, damit der Spieler von der Tür weg ist, dann losfahren
+        Wait(math.min(800, delay - fade))
+        if DoesEntityExist(vehicle) and DoesEntityExist(driver) then
+            SetVehicleDoorsShut(vehicle, false)
+            TaskVehicleDriveWander(driver, vehicle, 12.0, Config.Legal.Taxi.DrivingStyle or 786603)
+        end
+        local fadeAt = start + delay - fade
+        while GetGameTimer() < fadeAt and DoesEntityExist(vehicle) do Wait(50) end
+        while DoesEntityExist(vehicle) do
+            local t = (GetGameTimer() - fadeAt) / math.max(fade, 1)
+            if t >= 1.0 then break end
+            local alpha = math.floor(255 * (1.0 - t))
+            SetEntityAlpha(vehicle, alpha, false)
+            if DoesEntityExist(driver) then SetEntityAlpha(driver, alpha, false) end
+            Wait(0)
+        end
+        despawnTaxi(taxi)
+    end)
+end
+
 local function rideToAirfield(token, taxi)
     local cfg = Config.Legal.Taxi
     local ped = PlayerPedId()
@@ -437,14 +465,19 @@ local function rideToAirfield(token, taxi)
     lib.hideTextUI()
     if not Einreise.active or Einreise.token ~= advancedToken then return end
 
-    -- Taxi fährt zurück und verschwindet erst an seinem Despawn-Punkt
+    -- Taxi fährt los und ist DespawnAfterExit ms nach dem Aussteigen weg (0 = zurück zum Despawn-Punkt)
     SetVehicleDoorsShut(taxi.vehicle, false)
     SetVehicleDoorsLocked(taxi.vehicle, 2)
     if taxi.blip then
         Utils.Release('legal_taxi', taxi.blip)
         taxi.blip = nil
     end
-    returnTaxiToDespawn(taxi)
+    local despawnAfter = cfg.DespawnAfterExit or 4000
+    if despawnAfter > 0 then
+        despawnTaxiAfterExit(taxi, despawnAfter)
+    else
+        returnTaxiToDespawn(taxi)
+    end
 
     Einreise.RunCheckpoint('legal_airfield', Einreise.data, false)
 end
@@ -764,7 +797,7 @@ local function enterJetInterior()
     local cfg = Config.Legal.Jet
     local ped = PlayerPedId()
 
-    Utils.Teleport(coords, { keepFrozen = true, timeout = cfg.InteriorLoadTimeout })
+    Utils.Teleport(coords, { keepFrozen = true, timeout = cfg.InteriorLoadTimeout, interior = true })
 
     local interior = 0
     Utils.WaitFor(function()
@@ -784,6 +817,7 @@ local function enterJetInterior()
     SetEntityCoords(ped, coords.x, coords.y, coords.z, false, false, false, false)
     SetEntityHeading(ped, coords.w)
     FreezeEntityPosition(ped, false)
+    Utils.GuardFall(coords) -- MLO liegt unter der Map: nicht durch einen noch nicht fertigen Boden fallen
     return true
 end
 
@@ -984,10 +1018,10 @@ local TOUR_FADE = 600
 -- Umgebung an der Kameraposition laden, solange das Bild schwarz ist
 local function preloadAt(pos, token)
     SetFocusPosAndVel(pos.x, pos.y, pos.z, 0.0, 0.0, 0.0)
-    NewLoadSceneStartSphere(pos.x, pos.y, pos.z, 200.0, 0)
-    local deadline = GetGameTimer() + 3000
-    while GetGameTimer() < deadline and not IsNewLoadSceneLoaded() and Einreise.IsValid(token) do Wait(50) end
-    NewLoadSceneStop()
+    Utils.WaitForWorld(pos, {
+        radius = 200.0, interior = false, timeout = (Config.MapLoad or {}).ShotTimeout or 6000, streamWait = 2500,
+        valid = function() return Einreise.IsValid(token) end,
+    })
     Einreise.Wait(250, token)
 end
 
@@ -1234,12 +1268,7 @@ local function spawnConvoy(shot, token)
     -- Kollision rund um die Autos abwarten, dann sauber auf die Straße stellen (sonst fallen sie durch die Map)
     deadline = GetGameTimer() + 3000
     for _, car in ipairs(cars) do
-        while not HasCollisionLoadedAroundEntity(car.vehicle) and GetGameTimer() < deadline do
-            local c = GetEntityCoords(car.vehicle)
-            RequestCollisionAtCoord(c.x, c.y, c.z)
-            Wait(0)
-        end
-        SetVehicleOnGroundProperly(car.vehicle)
+        Utils.PlaceOnGround(car.vehicle, math.max(0, deadline - GetGameTimer()))
     end
     Utils.Debug(('Tuning-Konvoi: %d Fahrzeuge (%s)'):format(#cars, table.concat(names, ', ')))
 
@@ -1259,6 +1288,7 @@ local function spawnConvoy(shot, token)
                     if car.driver and DoesEntityExist(car.driver) then TaskVehicleTempAction(car.driver, vehicle, 9, 60000) end
                 end
                 local pos = GetEntityCoords(vehicle)
+                local fall = GetEntityVelocity(vehicle).z -- vor dem Lenken lesen
                 local offset = (pos.x - base.x) * right.x + (pos.y - base.y) * right.y
                 local err = offset - car.lane
                 if oncoming then err = -err end
@@ -1269,11 +1299,12 @@ local function spawnConvoy(shot, token)
                     local fix = Utils.Offset(base, travelHeading, vector3(car.lane, along, 0.0))
                     SetEntityCoordsNoOffset(vehicle, fix.x, fix.y, expected + 0.6, false, false, false)
                     SetEntityHeading(vehicle, carHeading)
+                    fall = 0.0 -- nicht mit der alten Fallgeschwindigkeit gleich wieder durchrauschen
                 elseif math.abs(err) > 0.15 then
                     local rot = GetEntityRotation(vehicle, 2)
                     SetEntityRotation(vehicle, rot.x, rot.y, carHeading + math.max(-4.0, math.min(4.0, err * 2.0)), 2, true)
                 end
-                SetVehicleForwardSpeed(vehicle, speed)
+                Utils.DriveForward(vehicle, speed, fall) -- fährt auf der Straße, schwebt nicht
             end
         end
         released = true
@@ -1507,7 +1538,8 @@ local function playArrival(token)
     -- Das Zeit-Script braucht einen Moment (Server-Antwort), deshalb vor dem Teleport und danach kurz warten.
     local restoredAt = GetGameTimer()
     local synced = Utils.Clock.Restore()
-    Utils.Teleport(cfg.SpawnCoords)
+    -- letzter Spawnpunkt (im Flugzeug am Flughafen): erst wenn Map und Interior geladen sind, mit Durchfallschutz
+    Utils.Teleport(cfg.SpawnCoords, { guardFall = true })
     if synced then
         local env = type(cfg.Environment) == 'table' and cfg.Environment or {}
         local left = (env.SyncDelay or 1500) - (GetGameTimer() - restoredAt)

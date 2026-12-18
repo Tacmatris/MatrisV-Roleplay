@@ -492,10 +492,112 @@ function Utils.FadeIn(time, wait)
     if wait then Utils.WaitFor(IsScreenFadedIn, time + 3000) end
 end
 
--- Teleportiert den Spieler (oder opts.entity, z. B. ein Fahrzeug mit Spieler) und wartet auf Kollision
+Utils.World = { guard = 0 }
+
+-- Wartet, bis die Map um coords wirklich geladen ist: Load-Scene (Gebäude, Props, LODs), Kollision unter entity,
+-- ein Interior/MLO an der Stelle und die Streaming-Warteschlange. Schnelle PCs sind sofort fertig, langsame
+-- bekommen bis zu Config.MapLoad.Timeout Zeit. opts: entity, radius, timeout, interior (true = auf ein Interior
+-- warten, false = keins erwarten), streamWait, settle, valid (Funktion; false = abbrechen). Rückgabe: geladen?, Interior-ID
+function Utils.WaitForWorld(coords, opts)
+    opts = opts or {}
+    local cfg = Config.MapLoad or {}
+    local x, y, z = coords.x + 0.0, coords.y + 0.0, coords.z + 0.0
+    local entity = opts.entity
+    local now = GetGameTimer()
+    local deadline = now + (opts.timeout or cfg.Timeout or 15000)
+    local probe, settle = cfg.InteriorProbe or 1000, opts.settle or cfg.SettleTime or 400
+    local streamWait = opts.streamWait or cfg.StreamWait or 4000
+
+    local scene = NewLoadSceneStartSphere(x, y, z, (opts.radius or cfg.Radius or 80.0) + 0.0, 0)
+    local interior, baseAt, readyAt, quietSince, loaded = 0, nil, nil, nil, false
+    while GetGameTimer() < deadline do
+        if opts.valid and not opts.valid() then break end
+        local t = GetGameTimer()
+        RequestCollisionAtCoord(x, y, z)
+        local collision = not entity or not DoesEntityExist(entity) or HasCollisionLoadedAroundEntity(entity)
+        local sceneDone = not scene or IsNewLoadSceneLoaded()
+        local base = collision and sceneDone
+        if base then baseAt = baseAt or t else baseAt = nil end
+
+        -- Liegt hier ein Interior/MLO? Erst nach der Load-Scene sicher erkennbar, deshalb noch kurz weiter prüfen
+        if interior == 0 and opts.interior ~= false then
+            interior = GetInteriorAtCoords(x, y, z)
+            if interior ~= 0 then PinInteriorInMemory(interior) end
+        end
+        local interiorDone
+        if interior ~= 0 then
+            interiorDone = IsInteriorReady(interior)
+        elseif opts.interior == false then
+            interiorDone = true
+        elseif opts.interior == true then
+            interiorDone = false
+        else
+            interiorDone = baseAt ~= nil and t - baseAt >= probe
+        end
+
+        if base and interiorDone then
+            readyAt = readyAt or t
+            -- ausstehende Streaming-Anfragen (Props, Texturen) noch abarbeiten lassen, aber nicht ewig
+            if GetNumberOfStreamingRequests() == 0 or t - readyAt >= streamWait then
+                quietSince = quietSince or t
+                if t - quietSince >= settle then
+                    loaded = true
+                    break
+                end
+            else
+                quietSince = nil
+            end
+        else
+            readyAt, quietSince = nil, nil
+        end
+        Wait(0)
+    end
+    if scene then NewLoadSceneStop() end
+    if interior ~= 0 then
+        local pinned = interior
+        SetTimeout(15000, function() UnpinInterior(pinned) end) -- der Spieler ist dann längst drin
+    end
+    if not loaded then
+        Utils.Debug(('Map bei %.1f, %.1f, %.1f nach %d ms nicht vollständig geladen'):format(x, y, z, GetGameTimer() - now))
+    end
+    return loaded, interior
+end
+
+-- Nach einem Teleport in ein Interior (MLO): Rutscht der Ped durch den noch nicht fertigen Boden, wird er
+-- zurückgesetzt. Jeder neue Teleport beendet die Überwachung des vorherigen.
+function Utils.GuardFall(coords, duration)
+    Utils.World.guard = Utils.World.guard + 1
+    local id = Utils.World.guard
+    CreateThread(function()
+        local endAt = GetGameTimer() + (duration or 4000)
+        local tries = 0
+        while GetGameTimer() < endAt and Utils.World.guard == id do
+            local ped = PlayerPedId()
+            if not IsPedInAnyVehicle(ped, false) and not IsEntityAttached(ped) and GetEntityCoords(ped).z < coords.z - 3.0 and tries < 3 then
+                tries = tries + 1
+                Utils.Debug('Durch den Boden gefallen – setze zurück', tries)
+                FreezeEntityPosition(ped, true)
+                SetEntityCoords(ped, coords.x, coords.y, coords.z, false, false, false, false)
+                if coords.w then SetEntityHeading(ped, coords.w + 0.0) end
+                Utils.WaitForWorld(coords, { entity = ped, timeout = 4000, interior = true })
+                if Utils.World.guard == id then FreezeEntityPosition(ped, false) end
+                endAt = GetGameTimer() + 2000
+            end
+            Wait(100)
+        end
+    end)
+end
+
+function Utils.CancelFallGuard()
+    Utils.World.guard = Utils.World.guard + 1
+end
+
+-- Teleport mit vollständig geladener Map. opts: fade, fadeTime, stayFaded, entity, keepVehicle, keepFrozen,
+-- loadRadius, timeout, interior (siehe Utils.WaitForWorld), guardFall (true = Durchfallschutz erzwingen)
 function Utils.Teleport(coords, opts)
     opts = opts or {}
     local ped = PlayerPedId()
+    Utils.CancelFallGuard()
     if opts.fade then Utils.FadeOut(opts.fadeTime) end
     local target = (opts.entity and DoesEntityExist(opts.entity)) and opts.entity or ped
     if target == ped and IsPedInAnyVehicle(ped, false) and not opts.keepVehicle then
@@ -505,19 +607,41 @@ function Utils.Teleport(coords, opts)
     RequestCollisionAtCoord(coords.x, coords.y, coords.z)
     SetEntityCoords(target, coords.x, coords.y, coords.z, false, false, false, false)
     if coords.w then SetEntityHeading(target, coords.w + 0.0) end
-    NewLoadSceneStartSphere(coords.x, coords.y, coords.z, opts.loadRadius or 60.0, 0)
-    local start = GetGameTimer()
-    local deadline = start + (opts.timeout or 8000)
-    while GetGameTimer() < deadline do
-        RequestCollisionAtCoord(coords.x, coords.y, coords.z)
-        local collision = HasCollisionLoadedAroundEntity(target)
-        local scene = IsNewLoadSceneLoaded() or GetGameTimer() - start > 3000
-        if collision and scene then break end
+    local _, interior = Utils.WaitForWorld(coords, {
+        entity = target, radius = opts.loadRadius, timeout = opts.timeout, interior = opts.interior,
+    })
+    -- nach dem Laden noch einmal exakt setzen (falls etwas den Ped/das Fahrzeug während des Ladens verschoben hat)
+    SetEntityCoords(target, coords.x, coords.y, coords.z, false, false, false, false)
+    if coords.w then SetEntityHeading(target, coords.w + 0.0) end
+    if not opts.keepFrozen then
+        FreezeEntityPosition(target, false)
+        if target == ped and (interior ~= 0 or opts.guardFall) then Utils.GuardFall(coords) end
+    end
+    if opts.fade and not opts.stayFaded then Utils.FadeIn(opts.fadeTime) end
+end
+
+-- Wartet, bis die Kollision unter dem Fahrzeug geladen ist, und stellt es dann sauber auf die Straße
+function Utils.PlaceOnGround(vehicle, timeout)
+    local deadline = GetGameTimer() + (timeout or 3000)
+    while DoesEntityExist(vehicle) and not HasCollisionLoadedAroundEntity(vehicle) and GetGameTimer() < deadline do
+        local c = GetEntityCoords(vehicle)
+        RequestCollisionAtCoord(c.x, c.y, c.z)
         Wait(0)
     end
-    NewLoadSceneStop()
-    if not opts.keepFrozen then FreezeEntityPosition(target, false) end
-    if opts.fade and not opts.stayFaded then Utils.FadeIn(opts.fadeTime) end
+    return DoesEntityExist(vehicle) and SetVehicleOnGroundProperly(vehicle)
+end
+
+-- Fahrzeug mit festem Tempo in Fahrtrichtung bewegen, OHNE die Schwerkraft auszuhebeln.
+-- SetVehicleForwardSpeed allein setzt jeden Frame auch die senkrechte Geschwindigkeit neu: Fällt die Straße ab
+-- oder steht das Auto minimal zu hoch, schwebt es dann in der Luft. Hier entscheidet die Physik über die Höhe,
+-- bergauf darf die Straße das Auto anheben. verticalSpeed: vor SetEntityRotation gelesen (sonst aktuell).
+function Utils.DriveForward(vehicle, speed, verticalSpeed)
+    if verticalSpeed == nil then verticalSpeed = GetEntityVelocity(vehicle).z end
+    SetVehicleForwardSpeed(vehicle, speed + 0.0) -- setzt auch die Raddrehung passend
+    local v = GetEntityVelocity(vehicle)
+    local vz = verticalSpeed
+    if v.z > vz and IsVehicleOnAllWheels(vehicle) then vz = v.z end
+    SetEntityVelocity(vehicle, v.x, v.y, vz)
 end
 
 -- Texte > 99 Zeichen müssen in mehrere Komponenten aufgeteilt werden (UTF-8-sicher)
