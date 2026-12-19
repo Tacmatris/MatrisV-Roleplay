@@ -1,0 +1,353 @@
+--[[
+    rm_job_creator :: shared/presets.lua
+    Vorlagen (Templates) und Nischen-Presets. Gehalt in Cent pro Dienststunde.
+    Admins koennen jedes Preset in der Admin-UI unter neuem Schluessel instanziieren.
+]]
+
+PresetDepartments = {
+    { key = 'justice',        label = 'Justiz & Recht',          description = 'Sheriffs, Marshals, Gerichte, Notare' },
+    { key = 'health',         label = 'Gesundheitswesen',        description = 'Aerzte, Gerichtsmedizin, Quarantaene' },
+    { key = 'administration', label = 'Stadtverwaltung',         description = 'Steuern, Zoll, Lizenzen' },
+    { key = 'commerce',       label = 'Handel & Gewerbe',        description = 'Auktionen, Handwerk, Laeden' },
+    { key = 'communication',  label = 'Kommunikation & Verkehr', description = 'Telegraph, Post, Bahn' },
+}
+
+local function grade(g, label, salary, caps, boss)
+    return { grade = g, label = label, salary = salary, boss = boss == true, caps = caps or {} }
+end
+
+local SIGNOFF = { signoff = true, signoff_min_grade = 2 }
+
+Presets = {}
+
+---------------------------------------------------------------------------
+-- Generische Templates
+---------------------------------------------------------------------------
+Presets.tpl_authority = {
+    _template = true, _label = 'Vorlage: Behoerde',
+    key = 'behoerde', label = 'Neue Behoerde', faction = 'government', department = 'administration',
+    description = 'Generische Behoerde mit drei Raengen.', whitelisted = true, maxMembers = 10,
+    probationDays = 5, noticeDays = 3, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Anwaerter', 1200, { ['job.storage'] = {} }),
+        grade(1, 'Beamter', 1800, { ['job.view_members'] = {} }),
+        grade(2, 'Amtsleiter', 2600, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.set_mentor'] = {},
+            ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 50000, signoff = true, signoff_min_grade = 2 },
+            ['job.signoff_approve'] = {}, ['job.audit_view'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'treasury:state', share = 100 } }, probationSalaryFactor = 0.75 },
+}
+
+Presets.tpl_business = {
+    _template = true, _label = 'Vorlage: Gewerbe',
+    key = 'gewerbe', label = 'Neues Gewerbe', faction = 'commerce', department = 'commerce',
+    description = 'Privates Gewerbe, finanziert ueber die eigene Kasse.', whitelisted = false, maxMembers = 8,
+    probationDays = 3, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Lehrling', 600, { ['job.storage'] = {} }),
+        grade(1, 'Geselle', 1000, {}),
+        grade(2, 'Meister', 1600, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {},
+            ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 200000 },
+            ['job.manage_contracts'] = {}, ['job.signoff_approve'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.tpl_gang = {
+    _template = true, _label = 'Vorlage: Bande',
+    key = 'bande', label = 'Neue Bande', faction = 'criminal', department = nil,
+    description = 'Kriminelle Fraktion ohne Staatsgehalt.', whitelisted = true, maxMembers = 12,
+    probationDays = 7, noticeDays = 0, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Mitlaeufer', 0, {}),
+        grade(1, 'Revolverheld', 0, { ['gang.collect_protection'] = { max_amount = 5000 } }),
+        grade(2, 'Anfuehrer', 0, { ['job.hire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {}, ['gang.claim_turf'] = {},
+            ['gang.recruit'] = {}, ['job.funds_view'] = {}, ['job.funds_withdraw'] = {}, ['job.funds_deposit'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } }, multiDuty = false },
+}
+
+---------------------------------------------------------------------------
+-- Gesetz
+---------------------------------------------------------------------------
+Presets.sheriff = {
+    key = 'sheriff', label = 'Sheriff-Buero New Hanover', faction = 'law', department = 'justice',
+    description = 'Bezirkssheriff mit Zustaendigkeit in New Hanover.', whitelisted = true, maxMembers = 20,
+    probationDays = 7, noticeDays = 3, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Hilfssheriff (Probe)', 1500, { ['law.cuff'] = { requires_mentor = true }, ['law.escort'] = {},
+            ['law.search'] = { level = 1 }, ['law.inspect_documents'] = {}, ['law.fine'] = { max_amount = 2500 }, ['job.storage'] = {} }),
+        grade(1, 'Deputy', 2200, { ['law.search'] = { level = 2 }, ['law.arrest'] = {}, ['law.jail'] = { max_minutes = 30 },
+            ['law.fine'] = { max_amount = 10000 }, ['law.wanted_set'] = {}, ['law.armory'] = {}, ['ballistics.register'] = {},
+            ['law.confiscate_license'] = {}, ['market.remove_stall'] = {} }),
+        grade(2, 'Sergeant', 2800, { ['law.search'] = { level = 3 }, ['law.seize'] = {}, ['law.jail'] = { max_minutes = 60 },
+            ['job.signoff_approve'] = {}, ['job.set_mentor'] = {}, ['law.posse'] = { delegable = true, max_uses = { count = 3, per = 'day' } } }),
+        grade(3, 'Sheriff', 3600, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {},
+            ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 100000, signoff = true, signoff_min_grade = 2 },
+            ['job.set_escalation'] = { max_level = 2 }, ['job.undercover'] = {}, ['job.audit_view'] = {}, ['job.manage_contracts'] = {},
+            ['law.search_warrantless'] = { signoff = true, signoff_min_grade = 2 }, ['law.bounty_post'] = { max_amount = 50000 },
+            ['law.override_immunity'] = { signoff = true, signoff_job = 'marshal', signoff_min_grade = 1 } }, true),
+    },
+    pools = {
+        { type = 'animal', model = 'A_C_Horse_Morgan_Bay', label = 'Dienstpferd (Morgan)', minGrade = 0, maxOut = 1 },
+        { type = 'animal', model = 'A_C_Horse_KentuckySaddle_Black', label = 'Dienstpferd (Kentucky)', minGrade = 1, maxOut = 1 },
+        { type = 'vehicle', model = 'wagonPrison01x', label = 'Gefangenenwagen', minGrade = 1, maxOut = 1 },
+    },
+    settings = {
+        inheritCaps = true,
+        jurisdiction = { 'region:new_hanover' },
+        dutyZones = { 'valentine', 'annesburg', 'van_horn' },
+        undercover = { enabled = true, minGrade = 3, coverLabel = 'Viehtreiber', zones = {} },
+        escalation = {
+            decayMinutes = 60,
+            levels = {
+                { level = 0, label = 'Normal', equipment = { 'weapon_revolver_cattleman', 'lasso' } },
+                { level = 1, label = 'Erhoehte Bereitschaft', equipment = { 'weapon_repeater_carbine' } },
+                { level = 2, label = 'Ausnahmezustand', equipment = { 'weapon_rifle_springfield', 'weapon_shotgun_pump' } },
+            },
+        },
+        salaryMix = { { source = 'treasury:valentine', share = 70 }, { source = 'job_account', share = 30 } },
+        probationSalaryFactor = 0.75,
+        dutyQuota = { minutesPerWeek = 240, penalty = 'flag' },
+        mentor = { required = true, minGrade = 2, radius = 60.0 },
+        careerPath = {
+            { from = 0, to = 1, minDays = 7, minDutyHours = 8, mentorApproval = true },
+            { from = 1, to = 2, minDays = 14, minDutyHours = 20 },
+            { from = 2, to = 3, minDays = 21, minDutyHours = 40 },
+        },
+    },
+}
+
+Presets.marshal = {
+    key = 'marshal', label = 'US Marshal Service', faction = 'law', department = 'justice',
+    description = 'Bundesweite Zustaendigkeit, Aufsicht ueber die Sheriffs.', whitelisted = true, maxMembers = 10,
+    probationDays = 10, noticeDays = 5, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Deputy Marshal', 2600, { ['law.cuff'] = {}, ['law.escort'] = {}, ['law.search'] = { level = 2 }, ['law.arrest'] = {},
+            ['law.jail'] = { max_minutes = 60 }, ['law.fine'] = { max_amount = 20000 }, ['law.inspect_documents'] = {},
+            ['law.armory'] = {}, ['ballistics.analyze'] = {}, ['job.storage'] = {} }),
+        grade(1, 'Marshal', 3400, { ['law.search'] = { level = 3 }, ['law.seize'] = {}, ['law.warrant_issue'] = { signoff = true, signoff_job = 'notary', signoff_min_grade = 0 },
+            ['job.signoff_approve'] = {}, ['job.set_mentor'] = {}, ['law.bounty_post'] = { max_amount = 200000 } }),
+        grade(2, 'US Marshal (Leitung)', 4500, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {},
+            ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 200000, signoff = true, signoff_min_grade = 1 },
+            ['job.set_escalation'] = { max_level = 2 }, ['job.undercover'] = {}, ['job.audit_view'] = {}, ['dept.manage'] = {},
+            ['law.override_immunity'] = { signoff = true, signoff_min_grade = 1 } }, true),
+    },
+    pools = {
+        { type = 'animal', model = 'A_C_Horse_Turkoman_Gold', label = 'Marshal-Pferd (Turkoman)', minGrade = 0, maxOut = 1 },
+        { type = 'vehicle', model = 'wagonPrison01x', label = 'Gefangenenwagen', minGrade = 0, maxOut = 1 },
+    },
+    settings = {
+        inheritCaps = true, jurisdiction = {}, dutyZones = {},
+        undercover = { enabled = true, minGrade = 2, coverLabel = 'Reisender', zones = {} },
+        escalation = { decayMinutes = 90, levels = {
+            { level = 0, label = 'Normal', equipment = {} },
+            { level = 1, label = 'Einsatz', equipment = { 'weapon_rifle_springfield' } },
+            { level = 2, label = 'Kriegsrecht', equipment = { 'weapon_rifle_boltaction' } },
+        } },
+        salaryMix = { { source = 'treasury:state', share = 100 } },
+        probationSalaryFactor = 0.8,
+        dutyQuota = { minutesPerWeek = 300, penalty = 'flag' },
+        mentor = { required = false, minGrade = 1, radius = 80.0 },
+        careerPath = { { from = 0, to = 1, minDays = 14, minDutyHours = 25 }, { from = 1, to = 2, minDays = 30, minDutyHours = 60 } },
+    },
+}
+
+Presets.bounty_hunter = {
+    key = 'bounty_hunter', label = 'Lizenzierte Kopfgeldjaeger', faction = 'law', department = 'justice',
+    description = 'Freischaffende Jaeger mit staatlicher Lizenz, Bezahlung ueber Kopfgelder.', whitelisted = true, maxMembers = 15,
+    probationDays = 3, noticeDays = 0, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Lizenzierter Jaeger', 0, { ['bounty.hunt_licensed'] = { offduty = false, ignore_jurisdiction = true }, ['bounty.capture_alive'] = {},
+            ['law.cuff'] = { max_uses = { count = 10, per = 'day' } }, ['law.inspect_documents'] = {} }),
+        grade(1, 'Gildenmeister', 0, { ['job.hire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = {}, ['job.signoff_approve'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } }, multiDuty = false,
+        dutyQuota = { minutesPerWeek = 0 } },
+}
+
+---------------------------------------------------------------------------
+-- Medizin
+---------------------------------------------------------------------------
+Presets.doctor = {
+    key = 'doctor', label = 'Arztpraxis', faction = 'medical', department = 'health',
+    description = 'Aerzte und Krankenpfleger.', whitelisted = true, maxMembers = 15,
+    probationDays = 5, noticeDays = 3, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Krankenpfleger', 1400, { ['medical.treat'] = {}, ['medical.inspect'] = {}, ['job.storage'] = {} }),
+        grade(1, 'Arzt', 2400, { ['medical.revive'] = {}, ['medical.prescribe'] = {}, ['medical.death_certificate'] = {} }),
+        grade(2, 'Chirurg', 3000, { ['medical.surgery'] = { skill = { difficulty = 'medium' } }, ['job.signoff_approve'] = {}, ['job.set_mentor'] = {} }),
+        grade(3, 'Chefarzt', 3800, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {}, ['job.funds_deposit'] = {},
+            ['job.funds_withdraw'] = { max_amount = 80000, signoff = true, signoff_min_grade = 2 }, ['job.manage_contracts'] = {}, ['job.audit_view'] = {} }, true),
+    },
+    pools = { { type = 'vehicle', model = 'wagonDoc01x', label = 'Arztwagen', minGrade = 1, maxOut = 1 } },
+    settings = {
+        inheritCaps = true, jurisdiction = {}, dutyZones = {},
+        salaryMix = { { source = 'treasury:state', share = 50 }, { source = 'job_account', share = 50 } },
+        probationSalaryFactor = 0.8,
+        dutyQuota = { minutesPerWeek = 180, penalty = 'flag' },
+        mentor = { required = true, minGrade = 1, radius = 40.0 },
+        careerPath = { { from = 0, to = 1, minDays = 5, minDutyHours = 6, mentorApproval = true }, { from = 1, to = 2, minDays = 14, minDutyHours = 20 } },
+    },
+}
+
+Presets.coroner = {
+    key = 'coroner', label = 'Gerichtsmedizin', faction = 'medical', department = 'health',
+    description = 'Obduktionen, Todesursachen, Beweissicherung fuer Gerichte.', whitelisted = true, maxMembers = 4,
+    probationDays = 5, noticeDays = 3, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Assistent der Gerichtsmedizin', 1600, { ['medical.inspect'] = {}, ['ballistics.analyze'] = { max_uses = { count = 20, per = 'day' } } }),
+        grade(1, 'Gerichtsmediziner', 2800, { ['medical.autopsy'] = { skill = { difficulty = 'easy' } }, ['medical.death_certificate'] = {},
+            ['archive.write_official'] = {}, ['job.signoff_approve'] = {} }),
+        grade(2, 'Leitender Gerichtsmediziner', 3400, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['archive.read_sealed'] = { signoff = true, signoff_job = 'marshal', signoff_min_grade = 1 } }, true),
+    },
+    pools = { { type = 'vehicle', model = 'wagon02x', label = 'Leichenwagen', minGrade = 0, maxOut = 1 } },
+    settings = { inheritCaps = true, salaryMix = { { source = 'treasury:state', share = 100 } }, dutyQuota = { minutesPerWeek = 120, penalty = 'flag' } },
+}
+
+Presets.quarantine = {
+    key = 'quarantine', label = 'Quarantaene-Inspektion', faction = 'medical', department = 'health',
+    description = 'Seuchenschutz: Inspektion, Sperrzonen, Quarantaene.', whitelisted = true, maxMembers = 6,
+    probationDays = 5, noticeDays = 2, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Inspektor', 1800, { ['medical.inspect'] = {}, ['civil.sanitation'] = {}, ['market.inspect'] = {} }),
+        grade(1, 'Oberinspektor', 2600, { ['medical.quarantine'] = { signoff = true, signoff_job = 'doctor', signoff_min_grade = 2, max_uses = { count = 5, per = 'day' } },
+            ['market.remove_stall'] = {}, ['job.signoff_approve'] = {} }),
+        grade(2, 'Seuchenkommissar', 3200, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.set_escalation'] = { max_level = 2 } }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'treasury:state', share = 100 } },
+        escalation = { decayMinutes = 120, levels = {
+            { level = 0, label = 'Beobachtung', equipment = {} }, { level = 1, label = 'Warnstufe', equipment = { 'medicine_mask' } },
+            { level = 2, label = 'Seuchenalarm', equipment = { 'medicine_mask', 'carbolic_soap' } } } } },
+}
+
+---------------------------------------------------------------------------
+-- Verwaltung
+---------------------------------------------------------------------------
+Presets.tax_collector = {
+    key = 'tax_collector', label = 'Steuerbehoerde', faction = 'government', department = 'administration',
+    description = 'Steuereintreiber: Gewerbe- und Grundsteuern, Pfaendungen.', whitelisted = true, maxMembers = 6,
+    probationDays = 5, noticeDays = 3, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Steuereintreiber', 1700, { ['economy.collect_tax'] = { max_amount = 50000, max_uses = { count = 30, per = 'day' } }, ['law.inspect_documents'] = {} }),
+        grade(1, 'Steuerinspektor', 2500, { ['economy.freeze_account'] = { signoff = true, signoff_job = 'notary', signoff_min_grade = 0 },
+            ['law.seize'] = { signoff = true, signoff_job = 'sheriff', signoff_min_grade = 2 }, ['job.signoff_approve'] = {} }),
+        grade(2, 'Steuerdirektor', 3300, { ['economy.set_tax'] = { max_percent = 15, signoff = true, signoff_job = 'mayor_office', signoff_min_grade = 0 },
+            ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {} }, true),
+    },
+    pools = { { type = 'animal', model = 'A_C_Horse_AmericanStandardbred_Black', label = 'Amtspferd', minGrade = 0, maxOut = 1 } },
+    settings = { inheritCaps = true, salaryMix = { { source = 'treasury:state', share = 100 } }, dutyQuota = { minutesPerWeek = 150, penalty = 'flag' } },
+}
+
+Presets.customs = {
+    key = 'customs', label = 'Hafen- & Zollamt', faction = 'government', department = 'administration',
+    description = 'Zollkontrollen an Haefen und Bahnhoefen.', whitelisted = true, maxMembers = 8,
+    probationDays = 5, noticeDays = 3, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Zollgehilfe', 1500, { ['economy.customs_inspect'] = {}, ['law.inspect_documents'] = {} }),
+        grade(1, 'Zollbeamter', 2200, { ['economy.customs_fee'] = { max_amount = 20000 }, ['law.seize'] = { max_uses = { count = 10, per = 'day' } }, ['port.manage'] = {} }),
+        grade(2, 'Hafenmeister', 3000, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.signoff_approve'] = {}, ['job.funds_view'] = {},
+            ['job.manage_contracts'] = {} }, true),
+    },
+    pools = { { type = 'vehicle', model = 'wagon02x', label = 'Zollwagen', minGrade = 1, maxOut = 1 } },
+    settings = { inheritCaps = true, jurisdiction = { 'saint_denis_port', 'van_horn_port', 'saint_denis' },
+        salaryMix = { { source = 'treasury:saint_denis', share = 60 }, { source = 'treasury:state', share = 40 } } },
+}
+
+Presets.notary = {
+    key = 'notary', label = 'Notariat', faction = 'justice', department = 'justice',
+    description = 'Beurkundungen, Vertraege, Testamente, Gegenzeichnung fuer Behoerden.', whitelisted = true, maxMembers = 4,
+    probationDays = 7, noticeDays = 5, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Notar', 2400, { ['justice.notary_seal'] = {}, ['justice.testament_certify'] = {}, ['job.signoff_approve'] = {}, ['civil.issue_id'] = {} }),
+        grade(1, 'Oberster Notar', 3200, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, immunity = { 'search' }, salaryMix = { { source = 'job_account', share = 50 }, { source = 'treasury:state', share = 50 } } },
+}
+
+Presets.mayor_office = {
+    key = 'mayor_office', label = 'Buergermeisteramt', faction = 'government', department = 'administration',
+    description = 'Gewaehlter Buergermeister und Stab (Wahl ueber rm_elections).', whitelisted = true, maxMembers = 4,
+    probationDays = 0, noticeDays = 0, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Stadtschreiber', 1500, { ['gov.issue_license'] = {}, ['job.signoff_approve'] = {} }),
+        grade(1, 'Buergermeister', 3000, { ['gov.mayor'] = {}, ['gov.revoke_license'] = {}, ['market.remove_stall'] = {},
+            ['gov.treasury_withdraw'] = { max_amount = 100000, signoff = true, signoff_min_grade = 0 },
+            ['economy.price_cap'] = { max_percent = 30 }, ['economy.subsidy'] = { max_amount = 50000, max_uses = { count = 3, per = 'week' } },
+            ['job.hire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, immunity = { 'fine' }, salaryMix = { { source = 'treasury:valentine', share = 100 } } },
+}
+
+---------------------------------------------------------------------------
+-- Handel & Kommunikation
+---------------------------------------------------------------------------
+Presets.auctioneer = {
+    key = 'auctioneer', label = 'Auktionshaus', faction = 'commerce', department = 'commerce',
+    description = 'Leitet Auktionen (rm_auctions) inkl. Sniping-Schutz.', whitelisted = true, maxMembers = 5,
+    probationDays = 3, noticeDays = 2, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Auktionsgehilfe', 900, { ['auction.host'] = {} }),
+        grade(1, 'Auktionator', 1600, { ['auction.hammer'] = { max_uses = { count = 50, per = 'day' } }, ['job.signoff_approve'] = {} }),
+        grade(2, 'Auktionshausleiter', 2400, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 300000 }, ['job.manage_contracts'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } } },
+}
+
+Presets.telegraph = {
+    key = 'telegraph', label = 'Telegraphenamt', faction = 'transport', department = 'communication',
+    description = 'Telegraphen-Operatoren fuer Nachrichten, Steckbriefe und Kurierauftraege.', whitelisted = false, maxMembers = 10,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Telegraphist', 1000, { ['telegraph.operate'] = {}, ['post.deliver'] = {} }),
+        grade(1, 'Stationsvorsteher', 1700, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.signoff_approve'] = {},
+            ['telegraph.intercept'] = { signoff = true, signoff_job = 'marshal', signoff_min_grade = 1, max_uses = { count = 2, per = 'day' } } }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'treasury:state', share = 100 } } },
+}
+
+Presets.blacksmith = {
+    key = 'blacksmith', label = 'Schmiede & Hufschmied', faction = 'craft', department = 'commerce',
+    description = 'Werkzeuge, Hufeisen, Waffenreparatur (rm_blacksmith).', whitelisted = false, maxMembers = 6,
+    probationDays = 3, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Lehrling', 500, { ['smith.repair'] = {}, ['smith.craft_tool'] = {}, ['job.storage'] = {} }),
+        grade(1, 'Geselle', 900, { ['smith.horseshoe'] = {} }),
+        grade(2, 'Schmiedemeister', 1400, { ['smith.craft_weapon'] = { skill = { difficulty = 'medium' } }, ['job.hire'] = {}, ['job.fire'] = {},
+            ['job.promote'] = {}, ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = {}, ['job.manage_contracts'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } } },
+}
+
+-- Reihenfolge der automatischen Erstanlage (Templates werden NICHT automatisch angelegt)
+PresetSeedOrder = { 'sheriff', 'marshal', 'bounty_hunter', 'doctor', 'coroner', 'quarantine', 'tax_collector',
+    'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith' }
+
+-- Standard-Aktivitaetsregeln (Rivalitaets-Quoten). Andere Module pruefen per CheckActivityRule.
+PresetActivityRules = {
+    { key = 'bank_robbery',   label = 'Banktueberfall',      requiredType = 'faction', requiredValue = 'law', minOnDuty = 3, ratio = 1.5 },
+    { key = 'train_robbery',  label = 'Zugueberfall',        requiredType = 'faction', requiredValue = 'law', minOnDuty = 2, ratio = 2.0 },
+    { key = 'store_robbery',  label = 'Ladenueberfall',      requiredType = 'faction', requiredValue = 'law', minOnDuty = 1, ratio = 2.0 },
+    { key = 'turf_war',       label = 'Revierkampf',         requiredType = 'faction', requiredValue = 'law', minOnDuty = 2, ratio = 3.0 },
+    { key = 'smuggling_run',  label = 'Schmuggelfahrt',      requiredType = 'job',     requiredValue = 'customs', minOnDuty = 1, ratio = 4.0 },
+}
+
+-- Standard-Doppeljob-Regeln
+PresetMatrix = {
+    { 'sheriff', 'marshal', 'deny' },
+    { 'doctor', 'coroner', 'allow_offduty' },
+    { 'notary', 'mayor_office', 'deny' },
+}

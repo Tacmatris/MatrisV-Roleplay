@@ -1,0 +1,47 @@
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; pointer-events: none; user-select: none; }
+
+#rm-notify-stack {
+  position: fixed;
+  top: 8vh;
+  right: 2vw;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rm-toast {
+  position: relative;
+  padding: 12px 16px 12px 46px;
+  font-family: var(--rm-font-body);
+  font-size: 16px;
+  line-height: 1.3;
+  animation: rm-in .35s ease-out;
+  word-wrap: break-word;
+}
+.rm-toast.out { animation: rm-out .35s ease-in forwards; }
+.rm-toast::before {
+  content: '';
+  position: absolute;
+  left: 12px; top: 50%;
+  width: 22px; height: 22px;
+  margin-top: -11px;
+  border-radius: 50%;
+  border: 2px solid var(--rm-brass-dark);
+  background: radial-gradient(circle at 35% 35%, var(--rm-brass-light), var(--rm-brass) 60%, var(--rm-brass-dark));
+}
+.rm-toast.success::before { background: radial-gradient(circle at 35% 35%, #9fbf7a, var(--rm-green)); }
+.rm-toast.error::before { background: radial-gradient(circle at 35% 35%, #e07a64, var(--rm-blood)); }
+.rm-toast.warning::before { background: radial-gradient(circle at 35% 35%, #f0c46a, #9a6b1c); }
+
+.rm-toast .bar {
+  position: absolute; left: 0; bottom: 0; height: 3px;
+  background: var(--rm-brass-dark);
+  animation-name: rm-bar;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes rm-in { from { opacity: 0; transform: translateX(40px) rotate(1deg); } to { opacity: 1; transform: none; } }
+@keyframes rm-out { to { opacity: 0; transform: translateX(40px); } }
+@keyframes rm-bar { from { width: 100%; } to { width: 0%; } }

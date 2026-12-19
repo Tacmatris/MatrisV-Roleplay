@@ -1,0 +1,122 @@
+--[[
+    rm_core_bridge :: config.lua
+    Alle Geldbetraege in CENT (Integer). 100 = $1.00
+]]
+Config = {}
+
+Config.Debug = false
+
+-- 'auto' erkennt vorp_core bzw. rsg-core, sonst 'standalone'
+Config.Framework = 'auto'           -- 'auto' | 'standalone' | 'vorp' | 'rsg'
+
+Config.AdminAce = 'rm.admin'
+
+Config.Money = {
+    MaxTransaction = 100000000,      -- $1.000.000 pro Einzelbuchung (Overflow-/Spoof-Schutz)
+    Currencies = { 'cash', 'gold' },
+}
+
+-- Nur fuer Framework = standalone
+Config.Standalone = {
+    StartCash = 2500,               -- $25.00
+    StartGold = 0,
+    DefaultFirstname = 'Neuer',
+    DefaultLastname = 'Siedler',
+    AllowRenameOnce = true,         -- /ausweisname Vorname Nachname (einmalig)
+    SavePositionIntervalSec = 120,
+}
+
+Config.Notify = {
+    DefaultDuration = 5000,
+    UseFrameworkNotify = false,     -- true = VORP/RSG-eigene Notifys statt RM-Western-Toasts
+}
+
+-- Stadtkassen (Treasury). Schluessel werden in Jobs/Steuern referenziert (z.B. 'treasury:valentine').
+Config.Treasury = {
+    StartBalance = 500000,          -- $5.000 je Kasse beim ersten Start
+    Cities = {
+        valentine   = 'Valentine',
+        rhodes      = 'Rhodes',
+        saint_denis = 'Saint Denis',
+        blackwater  = 'Blackwater',
+        strawberry  = 'Strawberry',
+        annesburg   = 'Annesburg',
+        armadillo   = 'Armadillo',
+        tumbleweed  = 'Tumbleweed',
+        van_horn    = 'Van Horn',
+        state       = 'Staatskasse',
+    },
+}
+
+-- Spielzeit (fuer Zeitfenster-Regeln). Optionaler Client-Sync (aus, wenn weathersync o.ae. genutzt wird).
+Config.Time = {
+    MinutesPerGameDay = 48,         -- RDR2-Standard: 1 Spieltag = 48 Echtminuten
+    SyncClients = false,
+}
+
+-- Jahreszeiten: 'cycle' (automatisch), 'manual' (Admin /saison), 'external' (rm_seasons steuert)
+Config.Season = {
+    Mode = 'cycle',
+    CycleRealDays = 7,
+    Order = { 'spring', 'summer', 'autumn', 'winter' },
+    Labels = { spring = 'Fruehling', summer = 'Sommer', autumn = 'Herbst', winter = 'Winter' },
+}
+
+-- Grobe Regionen (Bundesstaaten) als Boxen. Reihenfolge = Prioritaet. Richtwerte, ggf. anpassen.
+Config.Regions = {
+    { key = 'guarma',         label = 'Guarma',         bounds = { maxY = -4500 } },
+    { key = 'new_austin',     label = 'New Austin',     bounds = { maxX = -2000, maxY = -1700 } },
+    { key = 'ambarino',       label = 'Ambarino',       bounds = { minY = 900, maxX = 1700 } },
+    { key = 'lemoyne',        label = 'Lemoyne',        bounds = { minX = 1000, maxY = 100 } },
+    { key = 'new_hanover',    label = 'New Hanover',    bounds = { minX = -800, minY = 100 } },
+    { key = 'west_elizabeth', label = 'West Elizabeth' }, -- Fallback
+}
+
+Config.Weather = {
+    ApplyToClients = false,         -- true = Bridge setzt Wetter clientseitig (nicht mit weathersync kombinieren)
+    ChangeIntervalMinutes = 20,
+    KeepChance = 0.45,              -- Wahrscheinlichkeit, dass das Wetter beim Wechsel bleibt
+    -- Basistemperaturen in Grad Celsius je Region/Saison
+    BaseTemp = {
+        ambarino       = { spring = 2,  summer = 12, autumn = 3,  winter = -10 },
+        new_hanover    = { spring = 12, summer = 22, autumn = 12, winter = 2 },
+        west_elizabeth = { spring = 11, summer = 21, autumn = 11, winter = 1 },
+        lemoyne        = { spring = 18, summer = 29, autumn = 19, winter = 9 },
+        new_austin     = { spring = 22, summer = 35, autumn = 21, winter = 10 },
+        guarma         = { spring = 26, summer = 31, autumn = 27, winter = 24 },
+    },
+    DiurnalAmplitude = 6.0,         -- Tag/Nacht-Schwankung (+/-)
+    TempModifier = {
+        SUNNY = 2, HIGHPRESSURE = 3, CLOUDS = 0, OVERCAST = -1, OVERCASTDARK = -2, MISTY = -1, FOG = -1,
+        DRIZZLE = -2, RAIN = -3, SHOWER = -3, THUNDER = -3, THUNDERSTORM = -4, HURRICANE = -5,
+        SNOWLIGHT = -2, SNOW = -3, SLEET = -3, HAIL = -4, BLIZZARD = -8, GROUNDBLIZZARD = -6, WHITEOUT = -9,
+        SANDSTORM = 1,
+    },
+    -- Gewichtete Wetterpools je Region; Saison-Overrides optional
+    Pools = {
+        default = { SUNNY = 4, CLOUDS = 3, OVERCAST = 2, DRIZZLE = 1, RAIN = 1, FOG = 1 },
+        ambarino = {
+            default = { SUNNY = 3, CLOUDS = 3, OVERCAST = 2, SNOWLIGHT = 1, FOG = 1 },
+            winter = { SNOW = 3, SNOWLIGHT = 3, BLIZZARD = 1, OVERCAST = 2, SUNNY = 1 },
+        },
+        lemoyne = {
+            default = { SUNNY = 3, CLOUDS = 2, MISTY = 2, FOG = 1, RAIN = 2, THUNDERSTORM = 1 },
+            summer = { SUNNY = 3, HIGHPRESSURE = 2, THUNDERSTORM = 2, RAIN = 2, MISTY = 1 },
+        },
+        new_austin = {
+            default = { SUNNY = 5, HIGHPRESSURE = 3, CLOUDS = 1, SANDSTORM = 1 },
+        },
+        guarma = { default = { SUNNY = 4, CLOUDS = 2, SHOWER = 2, THUNDERSTORM = 1 } },
+        new_hanover = {
+            winter = { OVERCAST = 3, SNOWLIGHT = 2, CLOUDS = 2, SUNNY = 1, SLEET = 1 },
+        },
+        west_elizabeth = {
+            winter = { OVERCAST = 3, SNOWLIGHT = 1, CLOUDS = 2, SUNNY = 2, RAIN = 1 },
+        },
+    },
+}
+
+Config.Audit = {
+    FlushIntervalMs = 5000,
+    ConsoleSeverity = 2,            -- ab dieser Schwere zusaetzlich in die Server-Konsole
+}

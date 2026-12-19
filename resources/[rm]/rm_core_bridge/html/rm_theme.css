@@ -1,0 +1,132 @@
+/*
+  rm_core_bridge :: rm_theme.css
+  Gemeinsames Western-Theme (Pergament, Messing, dunkles Leder) fuer alle rm_* NUIs.
+  Einbinden: <link rel="stylesheet" href="https://cfx-nui-rm_core_bridge/html/rm_theme.css">
+*/
+@import url('https://fonts.googleapis.com/css2?family=Rye&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap');
+
+:root {
+  --rm-leather-900: #1b120c;
+  --rm-leather-800: #2a1b12;
+  --rm-leather-700: #3a271a;
+  --rm-leather-600: #4d3423;
+  --rm-parchment-100: #f4e9cf;
+  --rm-parchment-200: #e8d8b0;
+  --rm-parchment-300: #d8c294;
+  --rm-parchment-400: #c1a571;
+  --rm-ink: #2b1d12;
+  --rm-ink-soft: #5b4430;
+  --rm-brass: #b8924a;
+  --rm-brass-light: #e2c07a;
+  --rm-brass-dark: #7a5c26;
+  --rm-blood: #8b2a1f;
+  --rm-green: #4f6b3a;
+  --rm-blue: #3d5a73;
+  --rm-shadow: 0 10px 30px rgba(0, 0, 0, .6);
+  --rm-font-title: 'Rye', 'Georgia', serif;
+  --rm-font-body: 'IM Fell English', 'Georgia', 'Times New Roman', serif;
+  --rm-font-caps: 'IM Fell English SC', 'Georgia', serif;
+  --rm-radius: 6px;
+}
+
+.rm-hidden { display: none !important; }
+
+.rm-leather {
+  background:
+    radial-gradient(ellipse at top left, rgba(255,255,255,.05), transparent 60%),
+    repeating-linear-gradient(45deg, rgba(0,0,0,.08) 0 2px, transparent 2px 5px),
+    linear-gradient(160deg, var(--rm-leather-700), var(--rm-leather-900));
+  border: 2px solid var(--rm-brass-dark);
+  box-shadow: var(--rm-shadow), inset 0 0 0 1px rgba(226,192,122,.25), inset 0 0 40px rgba(0,0,0,.6);
+  border-radius: var(--rm-radius);
+  color: var(--rm-parchment-200);
+}
+
+.rm-parchment {
+  background:
+    radial-gradient(ellipse at center, rgba(255,250,235,.55), transparent 70%),
+    radial-gradient(ellipse at bottom right, rgba(120,80,30,.25), transparent 60%),
+    linear-gradient(180deg, var(--rm-parchment-100), var(--rm-parchment-300));
+  color: var(--rm-ink);
+  border: 1px solid var(--rm-parchment-400);
+  box-shadow: inset 0 0 25px rgba(110,70,20,.35);
+  border-radius: 3px;
+}
+
+.rm-title {
+  font-family: var(--rm-font-title);
+  color: var(--rm-brass-light);
+  letter-spacing: .06em;
+  text-shadow: 0 2px 0 #000, 0 0 10px rgba(226,192,122,.25);
+}
+
+.rm-caps { font-family: var(--rm-font-caps); letter-spacing: .05em; }
+
+.rm-btn {
+  font-family: var(--rm-font-caps);
+  font-size: 15px;
+  padding: 6px 14px;
+  color: var(--rm-leather-900);
+  background: linear-gradient(180deg, var(--rm-brass-light), var(--rm-brass) 55%, var(--rm-brass-dark));
+  border: 1px solid #3b2a10;
+  border-radius: 4px;
+  box-shadow: 0 2px 0 #2a1d0a, inset 0 1px 0 rgba(255,255,255,.45);
+  cursor: pointer;
+  transition: filter .12s, transform .06s;
+}
+.rm-btn:hover, .rm-btn:focus-visible { filter: brightness(1.12); outline: none; }
+.rm-btn:focus-visible { box-shadow: 0 0 0 2px var(--rm-parchment-100), 0 2px 0 #2a1d0a; }
+.rm-btn:active { transform: translateY(1px); }
+.rm-btn[disabled] { filter: grayscale(.8) brightness(.7); cursor: not-allowed; }
+.rm-btn.danger { background: linear-gradient(180deg, #c0553f, var(--rm-blood) 60%, #4d140d); color: var(--rm-parchment-100); }
+.rm-btn.ghost { background: transparent; color: var(--rm-brass-light); border-color: var(--rm-brass-dark); box-shadow: none; }
+
+.rm-input, .rm-select, .rm-textarea {
+  font-family: var(--rm-font-body);
+  font-size: 15px;
+  color: var(--rm-ink);
+  background: rgba(255, 250, 235, .7);
+  border: 1px solid var(--rm-parchment-400);
+  border-bottom: 2px solid var(--rm-ink-soft);
+  border-radius: 2px;
+  padding: 5px 8px;
+}
+.rm-input:focus, .rm-select:focus, .rm-textarea:focus { outline: 2px solid var(--rm-brass); background: #fffaf0; }
+.rm-textarea { font-family: 'Courier New', monospace; font-size: 13px; resize: vertical; }
+
+.rm-tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--rm-brass-dark); }
+.rm-tab {
+  font-family: var(--rm-font-caps);
+  padding: 6px 14px;
+  background: var(--rm-leather-800);
+  color: var(--rm-parchment-300);
+  border: 1px solid var(--rm-brass-dark);
+  border-bottom: none;
+  border-radius: 5px 5px 0 0;
+  cursor: pointer;
+}
+.rm-tab.active, .rm-tab:focus-visible { background: var(--rm-brass); color: var(--rm-leather-900); outline: none; }
+
+.rm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rm-table th { font-family: var(--rm-font-caps); text-align: left; border-bottom: 2px solid var(--rm-ink-soft); padding: 4px 6px; }
+.rm-table td { border-bottom: 1px dashed rgba(43,29,18,.3); padding: 4px 6px; vertical-align: top; }
+.rm-table tr:hover td { background: rgba(184,146,74,.15); }
+
+.rm-badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 12px; font-family: var(--rm-font-caps); background: var(--rm-ink-soft); color: var(--rm-parchment-100); }
+.rm-badge.ok { background: var(--rm-green); }
+.rm-badge.warn { background: #9a6b1c; }
+.rm-badge.err { background: var(--rm-blood); }
+
+.rm-stamp {
+  display: inline-block;
+  border: 3px double var(--rm-blood);
+  color: var(--rm-blood);
+  font-family: var(--rm-font-caps);
+  padding: 2px 10px;
+  transform: rotate(-6deg);
+  opacity: .85;
+}
+
+.rm-scroll::-webkit-scrollbar { width: 9px; }
+.rm-scroll::-webkit-scrollbar-track { background: rgba(0,0,0,.2); }
+.rm-scroll::-webkit-scrollbar-thumb { background: var(--rm-brass-dark); border-radius: 4px; }
