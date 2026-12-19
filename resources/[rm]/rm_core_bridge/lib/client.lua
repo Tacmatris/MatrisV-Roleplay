@@ -32,16 +32,15 @@ local function ensureResponseHandler(name)
     end)
 end
 
---- Ruft einen Server-Callback auf und wartet (yield) auf die Antwort.
---- Rueckgabe: alles, was der Server-Handler zurueckgibt (Konvention: ok, data|grund)
-function RM.TriggerCallback(name, ...)
+--- Wie RM.TriggerCallback, aber mit eigenem Timeout (z.B. fuer Anfragen, die auf einen anderen Spieler warten).
+function RM.TriggerCallbackTimeout(name, timeoutMs, ...)
     ensureResponseHandler(name)
     cbId = cbId + 1
     local id = cbId
     local p = promise.new()
     cbPending[id] = p
     TriggerServerEvent('rm:cb:' .. name, id, ...)
-    SetTimeout(15000, function()
+    SetTimeout(math.max(1000, math.min(tonumber(timeoutMs) or 15000, 120000)), function()
         if cbPending[id] then
             cbPending[id] = nil
             p:resolve(table.pack(false, 'timeout'))
@@ -49,6 +48,12 @@ function RM.TriggerCallback(name, ...)
     end)
     local res = Citizen.Await(p)
     return table.unpack(res, 1, res.n)
+end
+
+--- Ruft einen Server-Callback auf und wartet (yield) auf die Antwort (Timeout 15 s).
+--- Rueckgabe: alles, was der Server-Handler zurueckgibt (Konvention: ok, data|grund)
+function RM.TriggerCallback(name, ...)
+    return RM.TriggerCallbackTimeout(name, 15000, ...)
 end
 
 --- Antwort auf Server-Anfragen (RM.AskClient). handler(...) -> Rueckgabewerte
@@ -230,7 +235,8 @@ AddEventHandler('onResourceStop', function(res)
 end)
 
 --- Generischer NUI->Server-Callback-Proxy: NUI ruft fetch('https://<res>/rm:call', {name, args})
---- und erhaelt { ok, data }. Nur Callbacks mit Prefix der eigenen Ressource sind erlaubt.
+--- (optional n = Anzahl Argumente, timeout in ms) und erhaelt { ok, data, extra }.
+--- Nur Callbacks mit Prefix der eigenen Ressource sind erlaubt.
 RegisterNUICallback('rm:call', function(body, cb)
     local name = type(body) == 'table' and body.name
     if type(name) ~= 'string' or name:sub(1, #RM.Resource + 1) ~= (RM.Resource .. ':') then
@@ -238,8 +244,10 @@ RegisterNUICallback('rm:call', function(body, cb)
         return
     end
     local args = type(body.args) == 'table' and body.args or {}
+    local n = math.min(math.tointeger(tonumber(body.n)) or #args, 16)
+    local timeout = tonumber(body.timeout) or 15000
     CreateThread(function()
-        local res = table.pack(RM.TriggerCallback(name, table.unpack(args, 1, #args)))
+        local res = table.pack(RM.TriggerCallbackTimeout(name, timeout, table.unpack(args, 1, n)))
         cb({ ok = res[1] == true, data = res[2], extra = res[3] })
     end)
 end)

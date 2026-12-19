@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>rm_job_creator</title>
+  <link rel="stylesheet" href="https://cfx-nui-rm_core_bridge/html/rm_theme.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Hauptfenster -->
+  <div id="app" class="rm-hidden" role="dialog" aria-modal="true" aria-labelledby="app-title">
+    <div class="frame rm-leather">
+      <header class="bar">
+        <h1 id="app-title" class="rm-title">Berufsregister</h1>
+        <nav id="tabs" class="rm-tabs" role="tablist"></nav>
+        <button id="btn-close" class="rm-btn ghost close" title="Schließen (ESC)" aria-label="Schließen">&#10005;</button>
+      </header>
+      <main id="content" class="content rm-scroll" tabindex="-1"></main>
+      <footer class="status">
+        <span id="status-line" aria-live="polite"></span>
+        <span class="hint">ESC / Rücktaste = Schließen &middot; 1-4 = Reiter &middot; Strg+S = Speichern</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modaler Dialog (Bestaetigen / Eingabe) -->
+  <div id="modal" class="overlay rm-hidden" role="dialog" aria-modal="true">
+    <div class="modal rm-parchment">
+      <h2 id="modal-title" class="rm-caps"></h2>
+      <div id="modal-body"></div>
+      <div id="modal-buttons" class="row end"></div>
+    </div>
+  </div>
+
+  <!-- Einstellungs-Angebot -->
+  <div id="hire" class="overlay rm-hidden" role="alertdialog" aria-modal="true" aria-labelledby="hire-title">
+    <div class="modal letter rm-parchment">
+      <h2 id="hire-title" class="rm-title dark">Anstellungsangebot</h2>
+      <div id="hire-body"></div>
+      <div class="countdown"><div id="hire-bar"></div></div>
+      <div class="row end">
+        <button id="hire-decline" class="rm-btn danger">Ablehnen (ESC)</button>
+        <button id="hire-accept" class="rm-btn">Annehmen (J)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Skill-Check -->
+  <div id="skill" class="rm-hidden" aria-live="assertive">
+    <div class="skill-box rm-leather">
+      <div class="rm-caps small">Geschick</div>
+      <div id="skill-key" class="skill-key rm-title">-</div>
+      <div class="countdown"><div id="skill-bar"></div></div>
+      <div id="skill-progress" class="skill-progress"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
