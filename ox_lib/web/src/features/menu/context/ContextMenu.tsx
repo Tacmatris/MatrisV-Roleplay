@@ -1,0 +1,117 @@
+import { useNuiEvent } from "../../../hooks/useNuiEvent";
+import { leatherPanel, titleText } from "../../../theme/western";
+import { Box, createStyles, Flex, Stack, Text } from "@mantine/core";
+import { useEffect, useState } from "react";
+import { ContextMenuPosition, ContextMenuProps } from "../../../typings";
+import ContextButton from "./components/ContextButton";
+import { fetchNui } from "../../../utils/fetchNui";
+import ReactMarkdown from "react-markdown";
+import HeaderButton from "./components/HeaderButton";
+import ScaleFade from "../../../transitions/ScaleFade";
+import MarkdownComponents from "../../../config/MarkdownComponents";
+
+const openMenu = (id: string | undefined) => {
+  fetchNui<ContextMenuProps>("openContext", { id: id, back: true });
+};
+
+const useStyles = createStyles((theme, params: { position?: ContextMenuPosition }) => ({
+  container: {
+    position: "absolute",
+    top: params.position === "bottom-left" || params.position === "bottom-right" ? undefined : "15%",
+    bottom: params.position === "bottom-left" || params.position === "bottom-right" ? "15%" : undefined,
+    left: params.position === "top-left" || params.position === "bottom-left" ? "25%" : undefined,
+    right: params.position === "top-left" || params.position === "bottom-left" ? undefined : "25%",
+    width: 320,
+  },
+  header: {
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 10,
+    gap: 6,
+  },
+  titleContainer: {
+    ...leatherPanel,
+    outlineOffset: -4,
+    borderRadius: theme.radius.sm,
+    flex: "1 85%",
+  },
+  titleText: {
+    ...titleText,
+    fontSize: 18,
+    padding: "8px 6px",
+    textAlign: "center",
+  },
+  buttonsContainer: {
+    maxHeight: 560,
+    overflowY: "scroll",
+  },
+  buttonsFlexWrapper: {
+    gap: 3,
+  },
+}));
+
+const ContextMenu: React.FC = () => {
+  const [visible, setVisible] = useState(false);
+  const [contextMenu, setContextMenu] = useState<ContextMenuProps>({
+    title: "",
+    options: { "": { description: "", metadata: [] } },
+  });
+  const { classes } = useStyles({ position: contextMenu.position });
+
+  const closeContext = () => {
+    if (contextMenu.canClose === false) return;
+    setVisible(false);
+    fetchNui("closeContext");
+  };
+
+  // Hides the context menu on ESC
+  useEffect(() => {
+    if (!visible) return;
+
+    const keyHandler = (e: KeyboardEvent) => {
+      if (["Escape"].includes(e.code)) closeContext();
+    };
+
+    window.addEventListener("keydown", keyHandler);
+
+    return () => window.removeEventListener("keydown", keyHandler);
+  }, [visible]);
+
+  useNuiEvent("hideContext", () => setVisible(false));
+
+  useNuiEvent<ContextMenuProps>("showContext", async (data) => {
+    if (visible) {
+      setVisible(false);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    setContextMenu(data);
+    setVisible(true);
+  });
+
+  return (
+    <Box className={classes.container}>
+      <ScaleFade visible={visible}>
+        <Flex className={classes.header}>
+          {contextMenu.menu && (
+            <HeaderButton icon="chevron-left" iconSize={16} handleClick={() => openMenu(contextMenu.menu)} />
+          )}
+          <Box className={classes.titleContainer}>
+            <Text className={classes.titleText}>
+              <ReactMarkdown components={MarkdownComponents}>{contextMenu.title}</ReactMarkdown>
+            </Text>
+          </Box>
+          <HeaderButton icon="xmark" canClose={contextMenu.canClose} iconSize={18} handleClick={closeContext} />
+        </Flex>
+        <Box className={classes.buttonsContainer}>
+          <Stack className={classes.buttonsFlexWrapper}>
+            {Object.entries(contextMenu.options).map((option, index) => (
+              <ContextButton option={option} key={`context-item-${index}`} />
+            ))}
+          </Stack>
+        </Box>
+      </ScaleFade>
+    </Box>
+  );
+};
+
+export default ContextMenu;
