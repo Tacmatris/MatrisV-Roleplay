@@ -120,3 +120,23 @@ Config.Audit = {
     FlushIntervalMs = 5000,
     ConsoleSeverity = 2,            -- ab dieser Schwere zusaetzlich in die Server-Konsole
 }
+
+-- ox_inventory-Adapter (es gibt kein eigenes RM-Inventar)
+Config.Inventory = {
+    Resource = 'ox_inventory',
+    StashPrefix = 'rm_',                -- alle RM-Lager tragen dieses Praefix
+    BlockClientStashOpen = true,        -- rm_-Lager nur ueber OpenStash (Server prueft Abstand + Rechte)
+    BlockedItems = { money = true, gold = true }, -- Waehrung nur ueber AddMoney/RemoveMoney
+    MaxCount = 100000,                  -- Obergrenze je AddItem/RemoveItem-Aufruf
+    DistanceTolerance = 1.5,            -- Netzwerk-Toleranz auf den Lager-Radius (m)
+    DefaultStash = { Slots = 50, MaxWeight = 100000, Radius = 2.5 },
+    PlayerSearch = {
+        MaxDistance = 2.5,              -- Abstand Durchsuchender <-> Ziel (m)
+        LawCapability = 'law.search',   -- Capability aus dem Job-Creator
+        LawLevel = 2,                   -- Stufe 2 = Inventar durchsuchen
+        InspectLevel = 1,               -- Stufe 1 = nur ansehen (Abtasten)
+        AllowCanSteal = true,           -- ox-Raub (Haende hoch / bewusstlos) zulassen
+    },
+    AuditTransfers = true,              -- Uebergaben Spieler<->Spieler und rm_-Lager protokollieren
+    OpenRate = { Limit = 6, WindowMs = 10000 },
+}

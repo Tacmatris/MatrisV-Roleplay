@@ -1,0 +1,787 @@
+# Benötigte Item-Bilder
+
+Lege die Bilder als PNG (empfohlen 100×100 px, transparenter Hintergrund) in diesen Ordner `web/images/`.
+Die Bilder sind **nicht** enthalten – nimm eigene oder lizenzierte Grafiken (keine aus dem Spiel gerippten Dateien, wenn du sie nicht nutzen darfst).
+Fehlt ein Bild, zeigt das Inventar automatisch ein Monogramm (z. B. „KA“ für Kaffee) als Platzhalter.
+
+Ein Bild kann pro Item in `data/items.lua` über `client = { image = 'datei.png' }` umgestellt werden.
+
+Insgesamt 777 Dateien:
+
+- `ammo_22.png`
+- `ammo_22_tranquilizer.png`
+- `ammo_arrow.png`
+- `ammo_arrow_dynamite.png`
+- `ammo_arrow_fire.png`
+- `ammo_arrow_improved.png`
+- `ammo_arrow_poison.png`
+- `ammo_arrow_small_game.png`
+- `ammo_pistol.png`
+- `ammo_pistol_express.png`
+- `ammo_pistol_express_explosive.png`
+- `ammo_pistol_high_velocity.png`
+- `ammo_pistol_split_point.png`
+- `ammo_repeater.png`
+- `ammo_repeater_express.png`
+- `ammo_repeater_express_explosive.png`
+- `ammo_repeater_high_velocity.png`
+- `ammo_repeater_split_point.png`
+- `ammo_revolver.png`
+- `ammo_revolver_express.png`
+- `ammo_revolver_express_explosive.png`
+- `ammo_revolver_high_velocity.png`
+- `ammo_revolver_split_point.png`
+- `ammo_rifle.png`
+- `ammo_rifle_elephant.png`
+- `ammo_rifle_express.png`
+- `ammo_rifle_express_explosive.png`
+- `ammo_rifle_high_velocity.png`
+- `ammo_rifle_split_point.png`
+- `ammo_shotgun.png`
+- `ammo_shotgun_buckshot_incendiary.png`
+- `ammo_shotgun_slug.png`
+- `ammo_shotgun_slug_explosive.png`
+- `animal_alligator_tooth.png`
+- `animal_bear_claw.png`
+- `animal_beaver_tail.png`
+- `animal_bighorn_horn.png`
+- `animal_bison_horn.png`
+- `animal_boar_tusk.png`
+- `animal_bone.png`
+- `animal_buck_antler.png`
+- `animal_bull_horn.png`
+- `animal_cougar_fang.png`
+- `animal_coyote_fang.png`
+- `animal_elk_antler.png`
+- `animal_fat.png`
+- `animal_goat_horn.png`
+- `animal_hide_raw.png`
+- `animal_moose_antler.png`
+- `animal_pronghorn_horn.png`
+- `animal_rattlesnake_rattle.png`
+- `animal_sinew.png`
+- `animal_skull.png`
+- `animal_skunk_gland.png`
+- `animal_snake_venom.png`
+- `animal_turtle_shell.png`
+- `animal_wolf_fang.png`
+- `animal_wool_raw.png`
+- `bait_bread.png`
+- `bait_cheese.png`
+- `bait_corn.png`
+- `bait_crayfish.png`
+- `bait_cricket.png`
+- `bait_herbivore.png`
+- `bait_herbivore_potent.png`
+- `bait_lure_lake.png`
+- `bait_lure_lake_special.png`
+- `bait_lure_river.png`
+- `bait_lure_river_special.png`
+- `bait_lure_swamp.png`
+- `bait_lure_swamp_special.png`
+- `bait_predator.png`
+- `bait_predator_potent.png`
+- `bait_worm.png`
+- `carcass_armadillo.png`
+- `carcass_bat.png`
+- `carcass_beaver.png`
+- `carcass_bird.png`
+- `carcass_chicken.png`
+- `carcass_chipmunk.png`
+- `carcass_duck.png`
+- `carcass_frog.png`
+- `carcass_goose.png`
+- `carcass_muskrat.png`
+- `carcass_opossum.png`
+- `carcass_pheasant.png`
+- `carcass_quail.png`
+- `carcass_rabbit.png`
+- `carcass_raccoon.png`
+- `carcass_rat.png`
+- `carcass_skunk.png`
+- `carcass_snake.png`
+- `carcass_squirrel.png`
+- `carcass_turkey.png`
+- `collectible_antique_bottle.png`
+- `collectible_arrowhead_agate.png`
+- `collectible_arrowhead_bone.png`
+- `collectible_arrowhead_chipped.png`
+- `collectible_arrowhead_cracked.png`
+- `collectible_arrowhead_flint.png`
+- `collectible_arrowhead_jasper.png`
+- `collectible_arrowhead_obsidian.png`
+- `collectible_arrowhead_quartz.png`
+- `collectible_arrowhead_rhyolite.png`
+- `collectible_bird_egg.png`
+- `collectible_card_album.png`
+- `collectible_cigarette_card.png`
+- `collectible_coin_confederate_note.png`
+- `collectible_coin_double_eagle.png`
+- `collectible_coin_gold_eagle.png`
+- `collectible_coin_half_dime.png`
+- `collectible_coin_indian_head_cent.png`
+- `collectible_coin_large_cent.png`
+- `collectible_coin_mexican_peso.png`
+- `collectible_coin_morgan_dollar.png`
+- `collectible_coin_seated_liberty_dollar.png`
+- `collectible_coin_shield_nickel.png`
+- `collectible_coin_spanish_doubloon.png`
+- `collectible_coin_trade_dollar.png`
+- `collectible_comb.png`
+- `collectible_dreamcatcher.png`
+- `collectible_fossil_ammonite.png`
+- `collectible_fossil_bone.png`
+- `collectible_fossil_claw.png`
+- `collectible_fossil_leaf.png`
+- `collectible_fossil_skull.png`
+- `collectible_fossil_tooth.png`
+- `collectible_hairbrush.png`
+- `collectible_hand_mirror.png`
+- `collectible_meteorite.png`
+- `collectible_old_pistol.png`
+- `collectible_photograph.png`
+- `collectible_rock_specimen.png`
+- `collectible_seashell.png`
+- `collectible_souvenir_spoon.png`
+- `collectible_tarot_cups.png`
+- `collectible_tarot_major.png`
+- `collectible_tarot_pentacles.png`
+- `collectible_tarot_swords.png`
+- `collectible_tarot_wands.png`
+- `collectible_war_medal.png`
+- `collectible_wildflower.png`
+- `consumable_absinthe.png`
+- `consumable_apple.png`
+- `consumable_apple_pie.png`
+- `consumable_bacon.png`
+- `consumable_bandage.png`
+- `consumable_bandage_herbal.png`
+- `consumable_beans_bacon.png`
+- `consumable_beer.png`
+- `consumable_berry_pie.png`
+- `consumable_biscuits.png`
+- `consumable_bourbon.png`
+- `consumable_brandy.png`
+- `consumable_bread.png`
+- `consumable_candy.png`
+- `consumable_canned_apricots.png`
+- `consumable_canned_asparagus.png`
+- `consumable_canned_beans.png`
+- `consumable_canned_corn.png`
+- `consumable_canned_corned_beef.png`
+- `consumable_canned_kidney_beans.png`
+- `consumable_canned_milk.png`
+- `consumable_canned_peaches.png`
+- `consumable_canned_peas.png`
+- `consumable_canned_pineapple.png`
+- `consumable_canned_salmon.png`
+- `consumable_canned_sardines.png`
+- `consumable_canned_stew.png`
+- `consumable_canned_strawberries.png`
+- `consumable_canned_tomatoes.png`
+- `consumable_carrot.png`
+- `consumable_champagne.png`
+- `consumable_cheese.png`
+- `consumable_chewing_tobacco.png`
+- `consumable_chili.png`
+- `consumable_chocolate.png`
+- `consumable_cigar.png`
+- `consumable_cigarette.png`
+- `consumable_cocaine_gum.png`
+- `consumable_coffee.png`
+- `consumable_corn_cob.png`
+- `consumable_cornbread.png`
+- `consumable_cover_scent.png`
+- `consumable_crackers.png`
+- `consumable_egg_boiled.png`
+- `consumable_fish_stew.png`
+- `consumable_fried_chicken.png`
+- `consumable_gin.png`
+- `consumable_ham.png`
+- `consumable_hardtack.png`
+- `consumable_honey.png`
+- `consumable_horse_ointment.png`
+- `consumable_jerky.png`
+- `consumable_lemonade.png`
+- `consumable_milk.png`
+- `consumable_moonshine.png`
+- `consumable_ointment.png`
+- `consumable_orange.png`
+- `consumable_pancakes.png`
+- `consumable_peach.png`
+- `consumable_pear.png`
+- `consumable_peppermint_stick.png`
+- `consumable_perfume.png`
+- `consumable_pipe_tobacco.png`
+- `consumable_plum.png`
+- `consumable_porridge.png`
+- `consumable_potato.png`
+- `consumable_rum.png`
+- `consumable_salted_pork.png`
+- `consumable_sarsaparilla.png`
+- `consumable_sausage.png`
+- `consumable_smelling_salts.png`
+- `consumable_snuff.png`
+- `consumable_soap.png`
+- `consumable_soup.png`
+- `consumable_stale_bread.png`
+- `consumable_steak.png`
+- `consumable_stew.png`
+- `consumable_tea.png`
+- `consumable_tequila.png`
+- `consumable_tomato.png`
+- `consumable_water.png`
+- `consumable_whiskey.png`
+- `consumable_wine.png`
+- `container_ammo_box.png`
+- `container_doctor_bag.png`
+- `container_document_case.png`
+- `container_fishing_creel.png`
+- `container_herb_pouch.png`
+- `container_jewelry_box.png`
+- `container_lockbox.png`
+- `container_sack.png`
+- `container_satchel.png`
+- `container_tobacco_tin.png`
+- `container_wallet.png`
+- `document_almanac.png`
+- `document_bible.png`
+- `document_bond.png`
+- `document_book.png`
+- `document_bounty_notice.png`
+- `document_catalogue.png`
+- `document_cheque.png`
+- `document_contract.png`
+- `document_deed.png`
+- `document_envelope.png`
+- `document_fishing_license.png`
+- `document_horse_papers.png`
+- `document_hunting_license.png`
+- `document_id_papers.png`
+- `document_journal.png`
+- `document_letter.png`
+- `document_map.png`
+- `document_marriage_certificate.png`
+- `document_medical_note.png`
+- `document_newspaper.png`
+- `document_photograph.png`
+- `document_receipt.png`
+- `document_recipe.png`
+- `document_sheet_music.png`
+- `document_steamboat_ticket.png`
+- `document_telegram.png`
+- `document_train_ticket.png`
+- `document_treasure_map.png`
+- `document_wagon_papers.png`
+- `document_wanted_poster.png`
+- `document_warrant.png`
+- `document_weapon_license.png`
+- `feather_bald_eagle.png`
+- `feather_bluejay.png`
+- `feather_cardinal.png`
+- `feather_condor.png`
+- `feather_cormorant.png`
+- `feather_crane.png`
+- `feather_crow.png`
+- `feather_duck.png`
+- `feather_egret.png`
+- `feather_golden_eagle.png`
+- `feather_goose.png`
+- `feather_hawk.png`
+- `feather_heron.png`
+- `feather_loon.png`
+- `feather_oriole.png`
+- `feather_owl.png`
+- `feather_parrot.png`
+- `feather_pelican.png`
+- `feather_pheasant.png`
+- `feather_pigeon.png`
+- `feather_prairie_chicken.png`
+- `feather_quail.png`
+- `feather_raven.png`
+- `feather_robin.png`
+- `feather_rooster.png`
+- `feather_seagull.png`
+- `feather_songbird.png`
+- `feather_spoonbill.png`
+- `feather_turkey.png`
+- `feather_vulture.png`
+- `feather_woodpecker.png`
+- `fish_bluegill.png`
+- `fish_bullhead_catfish.png`
+- `fish_chain_pickerel.png`
+- `fish_channel_catfish.png`
+- `fish_crayfish.png`
+- `fish_frog_legs.png`
+- `fish_lake_sturgeon.png`
+- `fish_largemouth_bass.png`
+- `fish_legendary_bluegill.png`
+- `fish_legendary_bullhead_catfish.png`
+- `fish_legendary_chain_pickerel.png`
+- `fish_legendary_channel_catfish.png`
+- `fish_legendary_lake_sturgeon.png`
+- `fish_legendary_largemouth_bass.png`
+- `fish_legendary_longnose_gar.png`
+- `fish_legendary_muskie.png`
+- `fish_legendary_northern_pike.png`
+- `fish_legendary_perch.png`
+- `fish_legendary_redfin_pickerel.png`
+- `fish_legendary_rock_bass.png`
+- `fish_legendary_smallmouth_bass.png`
+- `fish_legendary_sockeye_salmon.png`
+- `fish_legendary_steelhead_trout.png`
+- `fish_longnose_gar.png`
+- `fish_muskie.png`
+- `fish_northern_pike.png`
+- `fish_perch.png`
+- `fish_redfin_pickerel.png`
+- `fish_rock_bass.png`
+- `fish_smallmouth_bass.png`
+- `fish_sockeye_salmon.png`
+- `fish_steelhead_trout.png`
+- `gold.png`
+- `herb_agarita.png`
+- `herb_alaskan_ginseng.png`
+- `herb_american_ginseng.png`
+- `herb_bay_bolete.png`
+- `herb_bitterweed.png`
+- `herb_black_currant.png`
+- `herb_blackberry.png`
+- `herb_blood_flower.png`
+- `herb_bulrush.png`
+- `herb_burdock_root.png`
+- `herb_cardinal_flower.png`
+- `herb_chamomile.png`
+- `herb_chanterelle.png`
+- `herb_chocolate_daisy.png`
+- `herb_creek_plum.png`
+- `herb_creeping_thyme.png`
+- `herb_desert_sage.png`
+- `herb_echinacea.png`
+- `herb_english_mace.png`
+- `herb_feverfew.png`
+- `herb_golden_currant.png`
+- `herb_goldenseal.png`
+- `herb_hops_wild.png`
+- `herb_huckleberry.png`
+- `herb_hummingbird_sage.png`
+- `herb_lobelia.png`
+- `herb_milkweed.png`
+- `herb_oleander_sage.png`
+- `herb_oregano.png`
+- `herb_parasol_mushroom.png`
+- `herb_prairie_poppy.png`
+- `herb_rams_head.png`
+- `herb_raspberry.png`
+- `herb_red_sage.png`
+- `herb_sassafras.png`
+- `herb_texas_bluebonnet.png`
+- `herb_violet_snowdrop.png`
+- `herb_wild_carrot.png`
+- `herb_wild_garlic.png`
+- `herb_wild_mint.png`
+- `herb_wild_rhubarb.png`
+- `herb_wintergreen.png`
+- `herb_wisteria.png`
+- `herb_yarrow.png`
+- `horse_apple.png`
+- `horse_carrot.png`
+- `horse_celery.png`
+- `horse_hay.png`
+- `horse_oatcake.png`
+- `horse_oats.png`
+- `horse_peppermint.png`
+- `horse_reviving_oats.png`
+- `horse_sugarcube.png`
+- `kit_axe.png`
+- `kit_banjo.png`
+- `kit_bear_trap.png`
+- `kit_bedroll.png`
+- `kit_branding_iron.png`
+- `kit_bucket.png`
+- `kit_campfire.png`
+- `kit_candle.png`
+- `kit_canteen.png`
+- `kit_chisel.png`
+- `kit_coffee_pot.png`
+- `kit_comb.png`
+- `kit_compass.png`
+- `kit_cooking_pot.png`
+- `kit_crowbar.png`
+- `kit_deputy_badge.png`
+- `kit_dice.png`
+- `kit_dominoes.png`
+- `kit_dynamite_detonator.png`
+- `kit_fiddle.png`
+- `kit_fishing_net.png`
+- `kit_flask.png`
+- `kit_frying_pan.png`
+- `kit_gold_pan.png`
+- `kit_gun_cleaning.png`
+- `kit_gun_oil.png`
+- `kit_hammer.png`
+- `kit_hand_drill.png`
+- `kit_handcuff_key.png`
+- `kit_handcuffs.png`
+- `kit_harmonica.png`
+- `kit_hoe.png`
+- `kit_hoof_pick.png`
+- `kit_horse_brush.png`
+- `kit_key.png`
+- `kit_lockbox_key.png`
+- `kit_lockpick.png`
+- `kit_magnifying_glass.png`
+- `kit_marshal_badge.png`
+- `kit_medical_bag.png`
+- `kit_mirror.png`
+- `kit_padlock.png`
+- `kit_pickaxe.png`
+- `kit_pipe.png`
+- `kit_pitchfork.png`
+- `kit_playing_cards.png`
+- `kit_pocket_watch.png`
+- `kit_quill.png`
+- `kit_rake.png`
+- `kit_razor.png`
+- `kit_saw.png`
+- `kit_scale.png`
+- `kit_scalpel.png`
+- `kit_scythe.png`
+- `kit_sewing.png`
+- `kit_shaving_kit.png`
+- `kit_sheriff_badge.png`
+- `kit_shovel.png`
+- `kit_sickle.png`
+- `kit_small_game_trap.png`
+- `kit_stethoscope.png`
+- `kit_telescope.png`
+- `kit_tent.png`
+- `kit_tongs.png`
+- `kit_watering_can.png`
+- `kit_whetstone.png`
+- `kit_whistle.png`
+- `kit_wood_carving_knife.png`
+- `meat_beef.png` – genutzt von: `meat_beef_raw`
+- `meat_beef_cooked.png` – genutzt von: `meat_beef_cooked`, `meat_beef_seasoned`
+- `meat_big_game.png` – genutzt von: `meat_big_game_raw`
+- `meat_big_game_cooked.png` – genutzt von: `meat_big_game_cooked`, `meat_big_game_seasoned`
+- `meat_bird.png` – genutzt von: `meat_bird_raw`
+- `meat_bird_cooked.png` – genutzt von: `meat_bird_cooked`, `meat_bird_seasoned`
+- `meat_crustacean.png` – genutzt von: `meat_crustacean_raw`
+- `meat_crustacean_cooked.png` – genutzt von: `meat_crustacean_cooked`, `meat_crustacean_seasoned`
+- `meat_exotic_bird.png` – genutzt von: `meat_exotic_bird_raw`
+- `meat_exotic_bird_cooked.png` – genutzt von: `meat_exotic_bird_cooked`, `meat_exotic_bird_seasoned`
+- `meat_flaky_fish.png` – genutzt von: `meat_flaky_fish_raw`
+- `meat_flaky_fish_cooked.png` – genutzt von: `meat_flaky_fish_cooked`, `meat_flaky_fish_seasoned`
+- `meat_game.png` – genutzt von: `meat_game_raw`
+- `meat_game_cooked.png` – genutzt von: `meat_game_cooked`, `meat_game_seasoned`
+- `meat_gristly_mutton.png` – genutzt von: `meat_gristly_mutton_raw`
+- `meat_gristly_mutton_cooked.png` – genutzt von: `meat_gristly_mutton_cooked`, `meat_gristly_mutton_seasoned`
+- `meat_herptile.png` – genutzt von: `meat_herptile_raw`
+- `meat_herptile_cooked.png` – genutzt von: `meat_herptile_cooked`, `meat_herptile_seasoned`
+- `meat_mature_venison.png` – genutzt von: `meat_mature_venison_raw`
+- `meat_mature_venison_cooked.png` – genutzt von: `meat_mature_venison_cooked`, `meat_mature_venison_seasoned`
+- `meat_plump_bird.png` – genutzt von: `meat_plump_bird_raw`
+- `meat_plump_bird_cooked.png` – genutzt von: `meat_plump_bird_cooked`, `meat_plump_bird_seasoned`
+- `meat_pork.png` – genutzt von: `meat_pork_raw`
+- `meat_pork_cooked.png` – genutzt von: `meat_pork_cooked`, `meat_pork_seasoned`
+- `meat_prime_beef.png` – genutzt von: `meat_prime_beef_raw`
+- `meat_prime_beef_cooked.png` – genutzt von: `meat_prime_beef_cooked`, `meat_prime_beef_seasoned`
+- `meat_stringy.png` – genutzt von: `meat_stringy_raw`
+- `meat_stringy_cooked.png` – genutzt von: `meat_stringy_cooked`, `meat_stringy_seasoned`
+- `meat_succulent_fish.png` – genutzt von: `meat_succulent_fish_raw`
+- `meat_succulent_fish_cooked.png` – genutzt von: `meat_succulent_fish_cooked`, `meat_succulent_fish_seasoned`
+- `meat_venison.png` – genutzt von: `meat_venison_raw`
+- `meat_venison_cooked.png` – genutzt von: `meat_venison_cooked`, `meat_venison_seasoned`
+- `money.png`
+- `orchid_cigar.png`
+- `orchid_clamshell.png`
+- `orchid_dragons_mouth.png`
+- `orchid_ghost.png`
+- `orchid_lady_of_the_night.png`
+- `orchid_lady_slipper.png`
+- `orchid_moccasin.png`
+- `orchid_night_scented.png`
+- `orchid_queens.png`
+- `orchid_rat_tail.png`
+- `orchid_sparrows_egg.png`
+- `orchid_spider.png`
+- `pelt_alligator.png` – genutzt von: `pelt_alligator_good`, `pelt_alligator_perfect`, `pelt_alligator_poor`
+- `pelt_armadillo.png` – genutzt von: `pelt_armadillo_good`, `pelt_armadillo_perfect`, `pelt_armadillo_poor`
+- `pelt_badger.png` – genutzt von: `pelt_badger_good`, `pelt_badger_perfect`, `pelt_badger_poor`
+- `pelt_bear_black.png` – genutzt von: `pelt_bear_black_good`, `pelt_bear_black_perfect`, `pelt_bear_black_poor`
+- `pelt_bear_grizzly.png` – genutzt von: `pelt_bear_grizzly_good`, `pelt_bear_grizzly_perfect`, `pelt_bear_grizzly_poor`
+- `pelt_beaver.png` – genutzt von: `pelt_beaver_good`, `pelt_beaver_perfect`, `pelt_beaver_poor`
+- `pelt_bighorn.png` – genutzt von: `pelt_bighorn_good`, `pelt_bighorn_perfect`, `pelt_bighorn_poor`
+- `pelt_bison.png` – genutzt von: `pelt_bison_good`, `pelt_bison_perfect`, `pelt_bison_poor`
+- `pelt_boa.png` – genutzt von: `pelt_boa_good`, `pelt_boa_perfect`, `pelt_boa_poor`
+- `pelt_boar.png` – genutzt von: `pelt_boar_good`, `pelt_boar_perfect`, `pelt_boar_poor`
+- `pelt_buck.png` – genutzt von: `pelt_buck_good`, `pelt_buck_perfect`, `pelt_buck_poor`
+- `pelt_bull.png` – genutzt von: `pelt_bull_good`, `pelt_bull_perfect`, `pelt_bull_poor`
+- `pelt_copperhead.png` – genutzt von: `pelt_copperhead_good`, `pelt_copperhead_perfect`, `pelt_copperhead_poor`
+- `pelt_coral_snake.png` – genutzt von: `pelt_coral_snake_good`, `pelt_coral_snake_perfect`, `pelt_coral_snake_poor`
+- `pelt_cottonmouth.png` – genutzt von: `pelt_cottonmouth_good`, `pelt_cottonmouth_perfect`, `pelt_cottonmouth_poor`
+- `pelt_cougar.png` – genutzt von: `pelt_cougar_good`, `pelt_cougar_perfect`, `pelt_cougar_poor`
+- `pelt_cow.png` – genutzt von: `pelt_cow_good`, `pelt_cow_perfect`, `pelt_cow_poor`
+- `pelt_coyote.png` – genutzt von: `pelt_coyote_good`, `pelt_coyote_perfect`, `pelt_coyote_poor`
+- `pelt_deer.png` – genutzt von: `pelt_deer_good`, `pelt_deer_perfect`, `pelt_deer_poor`
+- `pelt_elk.png` – genutzt von: `pelt_elk_good`, `pelt_elk_perfect`, `pelt_elk_poor`
+- `pelt_fox_gray.png` – genutzt von: `pelt_fox_gray_good`, `pelt_fox_gray_perfect`, `pelt_fox_gray_poor`
+- `pelt_fox_red.png` – genutzt von: `pelt_fox_red_good`, `pelt_fox_red_perfect`, `pelt_fox_red_poor`
+- `pelt_fox_silver.png` – genutzt von: `pelt_fox_silver_good`, `pelt_fox_silver_perfect`, `pelt_fox_silver_poor`
+- `pelt_gila_monster.png` – genutzt von: `pelt_gila_monster_good`, `pelt_gila_monster_perfect`, `pelt_gila_monster_poor`
+- `pelt_goat.png` – genutzt von: `pelt_goat_good`, `pelt_goat_perfect`, `pelt_goat_poor`
+- `pelt_iguana.png` – genutzt von: `pelt_iguana_good`, `pelt_iguana_perfect`, `pelt_iguana_poor`
+- `pelt_javelina.png` – genutzt von: `pelt_javelina_good`, `pelt_javelina_perfect`, `pelt_javelina_poor`
+- `pelt_king_snake.png` – genutzt von: `pelt_king_snake_good`, `pelt_king_snake_perfect`, `pelt_king_snake_poor`
+- `pelt_legendary_alligator.png`
+- `pelt_legendary_bear.png`
+- `pelt_legendary_beaver.png`
+- `pelt_legendary_bighorn.png`
+- `pelt_legendary_bison.png`
+- `pelt_legendary_boar.png`
+- `pelt_legendary_buck.png`
+- `pelt_legendary_cougar.png`
+- `pelt_legendary_coyote.png`
+- `pelt_legendary_elk.png`
+- `pelt_legendary_fox.png`
+- `pelt_legendary_moose.png`
+- `pelt_legendary_panther.png`
+- `pelt_legendary_pronghorn.png`
+- `pelt_legendary_wolf.png`
+- `pelt_moose.png` – genutzt von: `pelt_moose_good`, `pelt_moose_perfect`, `pelt_moose_poor`
+- `pelt_muskrat.png` – genutzt von: `pelt_muskrat_good`, `pelt_muskrat_perfect`, `pelt_muskrat_poor`
+- `pelt_opossum.png` – genutzt von: `pelt_opossum_good`, `pelt_opossum_perfect`, `pelt_opossum_poor`
+- `pelt_ox.png` – genutzt von: `pelt_ox_good`, `pelt_ox_perfect`, `pelt_ox_poor`
+- `pelt_panther.png` – genutzt von: `pelt_panther_good`, `pelt_panther_perfect`, `pelt_panther_poor`
+- `pelt_pig.png` – genutzt von: `pelt_pig_good`, `pelt_pig_perfect`, `pelt_pig_poor`
+- `pelt_pronghorn.png` – genutzt von: `pelt_pronghorn_good`, `pelt_pronghorn_perfect`, `pelt_pronghorn_poor`
+- `pelt_rabbit.png` – genutzt von: `pelt_rabbit_good`, `pelt_rabbit_perfect`, `pelt_rabbit_poor`
+- `pelt_raccoon.png` – genutzt von: `pelt_raccoon_good`, `pelt_raccoon_perfect`, `pelt_raccoon_poor`
+- `pelt_ram.png` – genutzt von: `pelt_ram_good`, `pelt_ram_perfect`, `pelt_ram_poor`
+- `pelt_rattlesnake.png` – genutzt von: `pelt_rattlesnake_good`, `pelt_rattlesnake_perfect`, `pelt_rattlesnake_poor`
+- `pelt_sheep.png` – genutzt von: `pelt_sheep_good`, `pelt_sheep_perfect`, `pelt_sheep_poor`
+- `pelt_skunk.png` – genutzt von: `pelt_skunk_good`, `pelt_skunk_perfect`, `pelt_skunk_poor`
+- `pelt_squirrel.png` – genutzt von: `pelt_squirrel_good`, `pelt_squirrel_perfect`, `pelt_squirrel_poor`
+- `pelt_water_snake.png` – genutzt von: `pelt_water_snake_good`, `pelt_water_snake_perfect`, `pelt_water_snake_poor`
+- `pelt_wolf.png` – genutzt von: `pelt_wolf_good`, `pelt_wolf_perfect`, `pelt_wolf_poor`
+- `provision_barley.png`
+- `provision_barrel.png`
+- `provision_beeswax.png`
+- `provision_bottle_alcohol.png`
+- `provision_bullet_casings.png`
+- `provision_butter.png`
+- `provision_canvas.png`
+- `provision_charcoal.png`
+- `provision_cigarette_papers.png`
+- `provision_clay.png`
+- `provision_cloth.png`
+- `provision_coal.png`
+- `provision_copper_bar.png`
+- `provision_copper_ore.png`
+- `provision_cork.png`
+- `provision_corn.png`
+- `provision_cornmeal.png`
+- `provision_cotton.png`
+- `provision_crate.png`
+- `provision_egg_chicken.png`
+- `provision_egg_duck.png`
+- `provision_egg_goose.png`
+- `provision_egg_turkey.png`
+- `provision_empty_bottle.png`
+- `provision_empty_can.png`
+- `provision_empty_jar.png`
+- `provision_empty_jug.png`
+- `provision_feather_quill.png`
+- `provision_fertilizer.png`
+- `provision_firewood.png`
+- `provision_flour.png`
+- `provision_fuse.png`
+- `provision_glass.png`
+- `provision_gold_ore.png`
+- `provision_gunpowder.png`
+- `provision_herbal_mix.png`
+- `provision_hops.png`
+- `provision_horse_blanket.png`
+- `provision_horseshoe.png`
+- `provision_ink.png`
+- `provision_iron_bar.png`
+- `provision_iron_ore.png`
+- `provision_lamp_oil.png`
+- `provision_lard.png`
+- `provision_lead.png`
+- `provision_leather.png`
+- `provision_mash.png`
+- `provision_matches.png`
+- `provision_nails.png`
+- `provision_paper.png`
+- `provision_rope.png`
+- `provision_saddle_soap.png`
+- `provision_salt.png`
+- `provision_saltpeter.png`
+- `provision_sand.png`
+- `provision_scrap_metal.png`
+- `provision_screws.png`
+- `provision_seeds_carrot.png`
+- `provision_seeds_corn.png`
+- `provision_seeds_hops.png`
+- `provision_seeds_potato.png`
+- `provision_seeds_tobacco.png`
+- `provision_seeds_wheat.png`
+- `provision_silver_ore.png`
+- `provision_steel.png`
+- `provision_stone.png`
+- `provision_sugar.png`
+- `provision_sulfur.png`
+- `provision_tallow.png`
+- `provision_thread.png`
+- `provision_tobacco_leaf.png`
+- `provision_trash.png`
+- `provision_twine.png`
+- `provision_wagon_wheel.png`
+- `provision_wheat.png`
+- `provision_wood_log.png`
+- `provision_wood_plank.png`
+- `provision_wool.png`
+- `provision_yeast.png`
+- `tonic_antidote.png`
+- `tonic_bitters.png`
+- `tonic_cough_syrup.png`
+- `tonic_ginseng_elixir.png`
+- `tonic_health_cure.png`
+- `tonic_health_cure_potent.png`
+- `tonic_health_cure_special.png`
+- `tonic_horse_medicine.png`
+- `tonic_horse_medicine_special.png`
+- `tonic_horse_reviver.png`
+- `tonic_horse_stimulant.png`
+- `tonic_horse_stimulant_special.png`
+- `tonic_laudanum.png`
+- `tonic_miracle.png`
+- `tonic_miracle_potent.png`
+- `tonic_miracle_special.png`
+- `tonic_morphine.png`
+- `tonic_snake_oil.png`
+- `tonic_snake_oil_potent.png`
+- `tonic_snake_oil_special.png`
+- `tonic_stamina.png`
+- `tonic_stamina_special.png`
+- `tonic_valerian.png`
+- `valuable_agate.png`
+- `valuable_amethyst.png`
+- `valuable_brooch.png`
+- `valuable_cameo.png`
+- `valuable_candlestick.png`
+- `valuable_cigarette_case.png`
+- `valuable_cufflinks.png`
+- `valuable_diamond.png`
+- `valuable_diamond_earrings.png`
+- `valuable_diamond_ring.png`
+- `valuable_emerald.png`
+- `valuable_emerald_ring.png`
+- `valuable_garnet.png`
+- `valuable_gold_bar.png`
+- `valuable_gold_dust.png`
+- `valuable_gold_earrings.png`
+- `valuable_gold_necklace.png`
+- `valuable_gold_nugget.png`
+- `valuable_gold_ring.png`
+- `valuable_gold_tooth.png`
+- `valuable_hairpin.png`
+- `valuable_jade.png`
+- `valuable_locket.png`
+- `valuable_opal.png`
+- `valuable_pearl.png`
+- `valuable_pearl_necklace.png`
+- `valuable_platinum_ring.png`
+- `valuable_pocket_watch_gold.png`
+- `valuable_pocket_watch_platinum.png`
+- `valuable_pocket_watch_silver.png`
+- `valuable_ruby.png`
+- `valuable_ruby_ring.png`
+- `valuable_sapphire.png`
+- `valuable_sapphire_ring.png`
+- `valuable_signet_ring.png`
+- `valuable_silver_bar.png`
+- `valuable_silver_earrings.png`
+- `valuable_silver_flask.png`
+- `valuable_silver_necklace.png`
+- `valuable_silver_ring.png`
+- `valuable_silverware.png`
+- `valuable_topaz.png`
+- `valuable_turquoise.png`
+- `valuable_wedding_ring.png`
+- `WEAPON_BOW.png`
+- `WEAPON_BOW_IMPROVED.png`
+- `WEAPON_FISHINGROD.png`
+- `WEAPON_KIT_BINOCULARS.png`
+- `WEAPON_KIT_BINOCULARS_IMPROVED.png`
+- `WEAPON_KIT_CAMERA.png`
+- `WEAPON_KIT_CAMERA_ADVANCED.png`
+- `WEAPON_KIT_METAL_DETECTOR.png`
+- `WEAPON_LASSO.png`
+- `WEAPON_LASSO_REINFORCED.png`
+- `WEAPON_MELEE_ANCIENT_HATCHET.png`
+- `WEAPON_MELEE_BROKEN_SWORD.png`
+- `WEAPON_MELEE_CLEAVER.png`
+- `WEAPON_MELEE_DAVY_LANTERN.png`
+- `WEAPON_MELEE_HAMMER.png`
+- `WEAPON_MELEE_HATCHET.png`
+- `WEAPON_MELEE_HATCHET_DOUBLE_BIT.png`
+- `WEAPON_MELEE_HATCHET_HEWING.png`
+- `WEAPON_MELEE_HATCHET_HUNTER.png`
+- `WEAPON_MELEE_HATCHET_VIKING.png`
+- `WEAPON_MELEE_KNIFE.png`
+- `WEAPON_MELEE_KNIFE_CIVIL_WAR.png`
+- `WEAPON_MELEE_KNIFE_HORROR.png`
+- `WEAPON_MELEE_KNIFE_JAWBONE.png`
+- `WEAPON_MELEE_KNIFE_MINER.png`
+- `WEAPON_MELEE_KNIFE_RUSTIC.png`
+- `WEAPON_MELEE_KNIFE_TRADER.png`
+- `WEAPON_MELEE_KNIFE_VAMPIRE.png`
+- `WEAPON_MELEE_LANTERN.png`
+- `WEAPON_MELEE_LANTERN_ELECTRIC.png`
+- `WEAPON_MELEE_LANTERN_HALLOWEEN.png`
+- `WEAPON_MELEE_MACHETE.png`
+- `WEAPON_MELEE_MACHETE_COLLECTOR.png`
+- `WEAPON_MELEE_MACHETE_HORROR.png`
+- `WEAPON_MELEE_TORCH.png`
+- `WEAPON_MOONSHINEJUG_MP.png`
+- `WEAPON_PISTOL_M1899.png`
+- `WEAPON_PISTOL_MAUSER.png`
+- `WEAPON_PISTOL_SEMIAUTO.png`
+- `WEAPON_PISTOL_VOLCANIC.png`
+- `WEAPON_REPEATER_CARBINE.png`
+- `WEAPON_REPEATER_EVANS.png`
+- `WEAPON_REPEATER_HENRY.png`
+- `WEAPON_REPEATER_WINCHESTER.png`
+- `WEAPON_REVOLVER_CATTLEMAN.png`
+- `WEAPON_REVOLVER_CATTLEMAN_MEXICAN.png`
+- `WEAPON_REVOLVER_DOUBLEACTION.png`
+- `WEAPON_REVOLVER_DOUBLEACTION_GAMBLER.png`
+- `WEAPON_REVOLVER_LEMAT.png`
+- `WEAPON_REVOLVER_NAVY.png`
+- `WEAPON_REVOLVER_NAVY_CROSSOVER.png`
+- `WEAPON_REVOLVER_SCHOFIELD.png`
+- `WEAPON_RIFLE_BOLTACTION.png`
+- `WEAPON_RIFLE_ELEPHANT.png`
+- `WEAPON_RIFLE_SPRINGFIELD.png`
+- `WEAPON_RIFLE_VARMINT.png`
+- `WEAPON_SHOTGUN_DOUBLEBARREL.png`
+- `WEAPON_SHOTGUN_DOUBLEBARREL_EXOTIC.png`
+- `WEAPON_SHOTGUN_PUMP.png`
+- `WEAPON_SHOTGUN_REPEATING.png`
+- `WEAPON_SHOTGUN_SAWEDOFF.png`
+- `WEAPON_SHOTGUN_SEMIAUTO.png`
+- `WEAPON_SNIPERRIFLE_CARCANO.png`
+- `WEAPON_SNIPERRIFLE_ROLLINGBLOCK.png`
+- `WEAPON_THROWN_BOLAS.png`
+- `WEAPON_THROWN_BOLAS_HAWKMOTH.png`
+- `WEAPON_THROWN_BOLAS_INTERTWINED.png`
+- `WEAPON_THROWN_BOLAS_IRONSPIKED.png`
+- `WEAPON_THROWN_DYNAMITE.png`
+- `WEAPON_THROWN_MOLOTOV.png`
+- `WEAPON_THROWN_POISONBOTTLE.png`
+- `WEAPON_THROWN_THROWING_KNIVES.png`
+- `WEAPON_THROWN_TOMAHAWK.png`
+- `WEAPON_THROWN_TOMAHAWK_ANCIENT.png`

@@ -1,0 +1,16 @@
+.idea
+.ox/
+.luarc.jsonc
+created_zones.lua
+
+# dist/ and fxmanifest.lua are committed on purpose (prebuilt for RedM, no local build needed)
+node_modules
+pnpm-debug.log*
+
+/package/**/*.js
+/package/**/*.js.map
+/package/**/*.d.ts
+
+/web/node_modules
+/web/build
+/package/dist

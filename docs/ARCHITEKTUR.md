@@ -1,0 +1,112 @@
+# Architektur – MatrisV Roleplay (RedM)
+
+Kompakter Überblick über das Skriptpaket. Er gilt für alle 41 Module und wird mit jeder Etappe fortgeschrieben.
+
+## Schichten
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│ E  Gesellschaft & Events   housing, immersion, auctions, player_markets,   │
+│                            elections, events_rush, fair_circus,            │
+│                            theater_boxing, tournaments                     │
+├──────────────────────────────────────────────────────────────────────────┤
+│ D  Recht & Unterwelt       justice_crime, ballistics, aliases, gangs_turf, │
+│                            smuggler_tunnels, laundering, convoys           │
+├──────────────────────────────────────────────────────────────────────────┤
+│ C  Berufe & Betriebe       shops, law, doctor, economy_jobs, blacksmith,   │
+│                            hunting_tanning, stables, vet_breeding,         │
+│                            wrangler, companions, railroad,                 │
+│                            postal_stagecoach, steamboats, cartography,     │
+│                            photography, saloon, church_legacy              │
+├──────────────────────────────────────────────────────────────────────────┤
+│ B  Kerndienste             seasons, banking, government, civil_licenses,   │
+│                            archives                                        │
+├──────────────────────────────────────────────────────────────────────────┤
+│ A  Basis                   rm_core_bridge (inkl. ox_inventory-Adapter)     │
+│                            rm_job_creator (Single Source of Truth Berufe)  │
+├──────────────────────────────────────────────────────────────────────────┤
+│    Fremdressourcen         oxmysql, require, ox_lib, vorp_core (+ VORP),   │
+│                            ox_target (RedM, eigene Umsetzung),             │
+│                            ox_inventory (RedM/VORP-Port)                   │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+Regel: Ein Modul darf nur Schichten **unter** sich hart voraussetzen. Querverbindungen auf derselben Schicht laufen über `RM.SafeExport` (weiche Abhängigkeit: Funktion fehlt → definierter Fallback) oder über Events.
+
+## Start-Reihenfolge
+
+1. `oxmysql` → `require` → `ox_lib` → `vorp_core` (+ übrige VORP-Basis außer `vorp_inventory`)
+2. `ox_target` → `ox_inventory` (ox_inventory warnt, wenn ox_target fehlt)
+3. `rm_core_bridge` → `rm_job_creator`
+4. Schicht B → C → D → E (Reihenfolge innerhalb einer Schicht beliebig)
+
+Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
+
+## Lieferetappen
+
+| Teil | Inhalt | Status |
+|---|---|---|
+| 0/1 | Job-Creator, Core-Bridge, Datenbank, Inventar-Anbindung (ox_inventory), ox_target (RedM) | **fertig** |
+| 2 | rm_shops, rm_law, rm_doctor | geplant |
+| 3 | rm_economy_jobs, rm_banking, rm_government, rm_civil_licenses | geplant |
+| 4 | rm_stables, rm_vet_breeding, rm_wrangler, rm_companions | geplant |
+| 5 | rm_justice_crime, rm_gangs_turf, rm_smuggler_tunnels, rm_laundering, rm_aliases, rm_ballistics | geplant |
+| 6 | rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion, rm_seasons | geplant |
+| 7 | rm_railroad, rm_postal_stagecoach, rm_steamboats, rm_convoys, rm_cartography | geplant |
+| 8 | rm_saloon, rm_theater_boxing, rm_fair_circus, rm_tournaments, rm_events_rush, rm_photography | geplant |
+| 9 | rm_auctions, rm_player_markets, rm_elections, rm_church_legacy, rm_archives | geplant |
+| 10 | Installations- und Testplan gesamt (fxmanifest-Beispiele, server.cfg, Exploit-Tests) | geplant |
+
+Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. B. Shops mit Bankzahlung), binden sie weich über `RM.SafeExport` an.
+
+## Basis-Bausteine
+
+### rm_core_bridge
+- **Framework-Adapter** `standalone`, `vorp`, `rsg` (`Config.Framework = 'auto'`). Mit dem ox_inventory-Port ist **VORP Pflicht**, weil der Port `vorp_core` voraussetzt.
+- **Bridge-API** (Exports und `RM.Bridge.*`): `GetPlayer`, `GetCid`, `AddMoney`, `RemoveMoney`, `TransferMoney`, `GetJob`, `SetJob`, `Notify`, `GetWeatherTemp`, `GetSeason`, `AddCityTreasury`, `HasJobCapability`, `Audit` …
+- **Inventar-Adapter** (`server/inventory.lua`, `RM.Inventory.*` = `RM.Bridge.*`):
+  - Items: `AddItem`, `RemoveItem`, `GetItemCount`, `HasItem`, `CanCarryItem`, `SearchItems`, `ItemExists`, `GetItemData`, `SetItemMetadata`, `GetInventoryItems`
+  - Lager: `RegisterStash`, `GetStash`, `CanAccessStash`, `OpenStash`
+  - Fremde Spielerinventare: `OpenPlayerInventory`, `InspectPlayerInventory`
+  - Haft: `ConfiscateInventory`, `ReturnInventory`, `ClearInventory`
+- **Sicherheits-Lib** (`lib/*.lua`, von allen Modulen eingebunden):
+  - Callbacks `rm:cb:*` mit Rate-Limit und `(true, data)`/`(false, Grund)`
+  - NUI-Proxy `rm:call` (nur eigenes Präfix)
+  - Validatoren `RM.V.*`, `RM.RateLimit`, `RM.Cooldown`
+  - Kryptografie (SHA-256/HMAC, Tokens), kanonisches JSON, SQL-Migrationen
+- **Welt**: Wetter je Region, Saison, Spielzeit, Stadtkassen.
+- **Audit**: gepuffertes Schreiben (`rm_audit_log`), ab einstellbarer Schwere auch auf der Konsole.
+
+### rm_job_creator (Single Source of Truth)
+- Berufe mit Rängen und **Capabilities** (KÖNNEN/DÜRFEN/SOLLEN): Vererbung, Parameter (Limits, Zonen, Wetter, Uhrzeit, Eskalation, Quoten, Stufen), Immunitäten, Gegenzeichnung, Mentorpflicht, Undercover, Delegationen, Vetos.
+- Abfrage für alle Module ausschließlich über `HasJobCapability(src, cap, ctx)`. **Nie** über Jobnamen im Code.
+- Dienst, Gehalt aus mehreren Quellen, Pflichten/Quoten, Doppeljob-Matrix, Versionierung, YAML-Import/Export, Konfliktprüfung, Western-NUI (Beruf, Leitung, Gegenzeichnung, Admin-Editor).
+- Spiegelt den aktiven Job nach VORP (`Config.MirrorFrameworkJob = true`). Damit folgen die ox_inventory-Gruppen (Shops, Polizei) dem Job-Creator.
+
+### Fremdressourcen
+- **ox_inventory (RedM/VORP-Port)**: Inventar, Läden, Lager, Satteltaschen, Wagen. Geld und Gold werden als Items gespiegelt; die Wahrheit liegt in VORP. RM-Module verändern Geld deshalb **nur** über `AddMoney`/`RemoveMoney`. Der Adapter sperrt `money`/`gold` als Item.
+- **ox_target (RedM)**: eigene Umsetzung mit der ox_target-API (`addModel`, `addGlobalPed`, `addBoxZone` …) im 1889-Stil. Gruppen kommen aus dem Job-Creator, Items aus ox_inventory. Siehe [`resources/[ox]/ox_target/README.md`](../resources/%5Box%5D/ox_target/README.md).
+- **ox_lib**: unverändert übernommen (1889-Theme).
+
+## Konventionen
+
+| Thema | Regel |
+|---|---|
+| Autorität | Server entscheidet alles. Client sendet nur Absichten. Distanz, Job/Capability, Cooldown, Rate-Limit und Transaktion prüft der Server. |
+| Geld | Ganzzahlige **Cent**. Keine Floats in Datenbank oder Logik. |
+| Charakter | `cid` = VARCHAR(64)-String aus dem Framework. |
+| SQL | `CREATE TABLE IF NOT EXISTS`, Migrationen versioniert (`rm_migrations`), Mehrschritt-Schreibvorgänge in `MySQL.transaction`. Keine `nil`-Löcher in Parametern (`''` + `NULLIF(?, '')`). |
+| Callbacks | `RM.RegisterCallback('<ressource>:<name>', fn)` liefert `true, data` oder `false, grund`. Gründe sind Schlüssel, die NUI übersetzt sie. |
+| State | GlobalState/State-Bags nur serverseitig setzen, nur bei Änderung. `rm_*`-Schlüssel sind gegen Manipulation geschützt (Zurücksetzen + Audit). |
+| Loops | Kein Dauer-`Wait(0)` im Leerlauf. Abfragen im Intervall, `Wait(0)` nur solange etwas jeden Frame gezeichnet oder gesperrt werden muss. |
+| NUI | Pergament/Messing/Leder, Rye + IM Fell English, Tastatur und Maus, ESC/Rücktaste schließen, Fokus wird immer zurückgegeben, Text nur per `textContent`. |
+| Lager | Präfix `rm_`. Öffnen nur über `OpenStash` (Server prüft Abstand + Rechte). Client-Anfragen blockiert ein ox-Hook. |
+| Audit | Alle sicherheitsrelevanten Aktionen über `RM.Audit(src, kategorie, aktion, daten, schwere)`. |
+
+## Datenfluss (Beispiel: Lager der Sheriff-Waffenkammer)
+
+1. `rm_law` registriert beim Start: `RM.Inventory.RegisterStash('sheriff_val_armory', { job = 'sheriff', cap = 'law.armory', coords = …, radius = 2.0 })`.
+2. Eine ox_target-Zone zeigt die Option „Waffenkammer“. Die Gruppenanzeige ist nur Komfort auf dem Client.
+3. Klick: `serverEvent = 'rm_core_bridge:openStash'` mit `stash = 'rm_sheriff_val_armory'`.
+4. Server: Rate-Limit → Abstand → `HasJobCapability(src, 'law.armory', { job = 'sheriff', coords })` (Dienst, Zone, Rang, Suspendierung …) → einmalige Freigabe → `forceOpenInventory`.
+5. Eine direkte Client-Anfrage `ox_inventory:openInventory('stash', 'rm_…')` scheitert am Hook. Der Versuch wird protokolliert.

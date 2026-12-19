@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>ox_target</title>
+    <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="root" class="hidden" aria-hidden="true">
+        <div id="eye" class="eye" aria-hidden="true">
+            <svg viewBox="0 0 100 100" class="eye-svg">
+                <defs>
+                    <radialGradient id="brass" cx="35%" cy="30%" r="75%">
+                        <stop offset="0%" stop-color="#fff0c8"/>
+                        <stop offset="35%" stop-color="#dcb874"/>
+                        <stop offset="75%" stop-color="#b48a4a"/>
+                        <stop offset="100%" stop-color="#7a5a2a"/>
+                    </radialGradient>
+                </defs>
+                <circle class="ring-outer" cx="50" cy="50" r="44"/>
+                <circle class="ring-inner" cx="50" cy="50" r="36"/>
+                <g class="ticks">
+                    <line x1="50" y1="2" x2="50" y2="12"/>
+                    <line x1="50" y1="88" x2="50" y2="98"/>
+                    <line x1="2" y1="50" x2="12" y2="50"/>
+                    <line x1="88" y1="50" x2="98" y2="50"/>
+                </g>
+                <g class="eye-shape">
+                    <path d="M18 50 Q50 22 82 50 Q50 78 18 50 Z"/>
+                    <circle class="iris" cx="50" cy="50" r="10"/>
+                    <circle class="pupil" cx="50" cy="50" r="4.5"/>
+                </g>
+                <circle class="dot" cx="50" cy="50" r="5"/>
+            </svg>
+        </div>
+
+        <section id="panel" class="panel hidden" aria-live="polite">
+            <header class="panel-head">
+                <span class="rule"></span>
+                <span class="title" id="title">Handlungen</span>
+                <span class="rule"></span>
+            </header>
+            <ul id="list" class="list" role="listbox"></ul>
+            <footer id="hint" class="hint"></footer>
+        </section>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>

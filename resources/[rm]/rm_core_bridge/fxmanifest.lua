@@ -5,7 +5,7 @@ lua54 'yes'
 
 name 'rm_core_bridge'
 author 'MatrisV Roleplay'
-description 'RM Core-Bridge: Framework-Abstraktion, Sicherheits-Lib, Migrationen, Geld, Stadtkassen, Wetter/Saison'
+description 'RM Core-Bridge: Framework-Abstraktion, Sicherheits-Lib, Migrationen, Geld, Stadtkassen, Wetter/Saison, ox_inventory-Adapter'
 version '1.0.0'
 
 shared_scripts {
@@ -24,6 +24,7 @@ server_scripts {
     'server/money.lua',
     'server/treasury.lua',
     'server/world.lua',
+    'server/inventory.lua',
     'server/main.lua',
 }
 

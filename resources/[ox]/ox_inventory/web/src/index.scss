@@ -1,0 +1,904 @@
+// =============================================================================================
+// 1889 frontier theme for the RedM port of ox_inventory.
+// Original design: dark saddle leather, aged paper and brass fittings, drawn with CSS only.
+// Fonts: Rye and IM Fell English (SIL Open Font License, bundled via @fontsource).
+// =============================================================================================
+
+// leather
+$leather: #2e2017;
+$leatherLight: #45301f;
+$leatherDark: #1a120c;
+
+// paper
+$paper: #e6d6b0;
+$paperLight: #f1e6c8;
+$paperDark: #cdb68a;
+$paperShade: #a88d5f;
+
+// ink
+$ink: #2b1d12;
+$inkSoft: #5b4531;
+$inkFaded: #7d6648;
+
+// brass & accents
+$brass: #b48a4a;
+$brassLight: #dcb874;
+$brassDark: #7a5a2a;
+$oxblood: #7d2c20;
+$sage: #4f6b34;
+
+$titleFont: 'Rye', 'Georgia', serif;
+$bodyFont: 'IM Fell English', 'Georgia', 'Times New Roman', serif;
+
+$gridCols: 6;
+$gridRows: 5;
+$gridSize: 9.2vh;
+$gridGap: 0.55vh;
+$containerSize: calc(#{$gridRows} * #{$gridSize} + #{$gridRows - 1} * #{$gridGap});
+
+@mixin leather {
+  background-color: $leather;
+  background-image:
+    radial-gradient(ellipse at 30% 20%, rgba(255, 220, 170, 0.07), transparent 60%),
+    radial-gradient(ellipse at 80% 90%, rgba(0, 0, 0, 0.35), transparent 55%),
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.012) 0 2px, rgba(0, 0, 0, 0.03) 2px 4px);
+}
+
+@mixin paper {
+  background-color: $paper;
+  background-image:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 250, 230, 0.55), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(120, 90, 40, 0.035) 0 1px, transparent 1px 3px);
+  color: $ink;
+}
+
+@mixin brass-plate {
+  background: linear-gradient(180deg, $brassLight 0%, $brass 45%, $brassDark 100%);
+  color: $leatherDark;
+  border: 1px solid $brassDark;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 200, 0.55),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.35),
+    0 0.25vh 0.6vh rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 0 rgba(255, 235, 190, 0.45);
+}
+
+body {
+  margin: 0;
+  font-family: $bodyFont;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  height: 100vh;
+  background: none !important;
+  overflow: hidden !important;
+  user-select: none;
+}
+
+#root {
+  height: 100%;
+}
+
+code,
+kbd {
+  font-family: $bodyFont;
+}
+
+::-webkit-scrollbar {
+  width: 0.5vh;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba($brass, 0.55);
+  border-radius: 1vh;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+p {
+  margin: 0;
+  padding: 0;
+  font-family: $bodyFont;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+.app-wrapper {
+  height: 100%;
+  width: 100%;
+  color: $paperLight;
+}
+
+// ---------------------------------------------------------------------------------------------
+// context menu
+// ---------------------------------------------------------------------------------------------
+.context-menu-list {
+  z-index: 100;
+  min-width: 200px;
+  @include paper;
+  padding: 0.5vh;
+  border: 1px solid $paperShade;
+  border-radius: 2px;
+  outline: none;
+  display: flex;
+  flex-direction: column;
+  box-shadow:
+    0 0.8vh 2vh rgba(0, 0, 0, 0.6),
+    inset 0 0 2vh rgba(120, 85, 35, 0.3);
+}
+
+.context-menu-item {
+  padding: 0.8vh 1vh;
+  border-radius: 2px;
+  background-color: transparent;
+  outline: none;
+  border: none;
+  color: $ink;
+  font-family: $bodyFont;
+  font-size: 1.6vh;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+  &:active {
+    transform: none;
+  }
+  &:hover {
+    background-color: rgba($brass, 0.3);
+    cursor: pointer;
+  }
+}
+
+button:active {
+  transform: translateY(2px);
+}
+
+// ---------------------------------------------------------------------------------------------
+// tooltip
+// ---------------------------------------------------------------------------------------------
+.tooltip-description {
+  padding-top: 0.6vh;
+  font-style: italic;
+  color: $inkSoft;
+}
+
+.tooltip-markdown > p {
+  margin: 0;
+}
+
+.tooltip-wrapper {
+  pointer-events: none;
+  z-index: 100;
+  display: flex;
+  @include paper;
+  width: 28vh;
+  padding: 1.2vh 1.4vh;
+  flex-direction: column;
+  gap: 0.25vh;
+  border: 1px solid $paperShade;
+  border-radius: 2px;
+  box-shadow:
+    0 1vh 2.4vh rgba(0, 0, 0, 0.65),
+    inset 0 0 2.5vh rgba(120, 85, 35, 0.35);
+  p {
+    font-size: 1.45vh;
+    line-height: 1.35;
+  }
+}
+
+.tooltip-header-wrapper {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1vh;
+  p {
+    font-family: $titleFont;
+    font-size: 1.75vh;
+    color: $ink;
+    line-height: 1.2;
+  }
+}
+
+.tooltip-category {
+  font-style: italic;
+  color: $inkFaded;
+  font-size: 1.3vh !important;
+  letter-spacing: 0.05em;
+}
+
+.tooltip-money {
+  font-family: $titleFont;
+  color: $sage;
+  font-size: 1.8vh !important;
+}
+
+.tooltip-crafting-duration {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  svg {
+    padding-right: 3px;
+    fill: $inkSoft;
+  }
+  p {
+    font-family: $bodyFont !important;
+    font-size: 1.5vh !important;
+  }
+}
+
+.tooltip-ingredients {
+  padding-top: 0.6vh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3vh;
+}
+
+.tooltip-ingredient {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.6vh;
+}
+
+.ingredient-image {
+  width: 3vh !important;
+  height: 3vh !important;
+  flex-shrink: 0;
+  position: static !important;
+  span {
+    font-size: 1.1vh !important;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// drag preview
+// ---------------------------------------------------------------------------------------------
+.item-drag-preview {
+  width: 7.5vh;
+  height: 7.5vh;
+  z-index: 1;
+  position: fixed;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 6.5vh;
+  image-rendering: -webkit-optimize-contrast;
+  will-change: transform;
+  backface-visibility: hidden;
+  filter: drop-shadow(0 0.6vh 0.8vh rgba(0, 0, 0, 0.6));
+}
+
+body.inv-dragging {
+  cursor: grabbing;
+
+  .item-slot-wrapper {
+    pointer-events: none;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// layout
+// ---------------------------------------------------------------------------------------------
+.inventory-wrapper {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  gap: 2.4vh;
+  background: radial-gradient(ellipse at center, rgba(10, 6, 3, 0.05) 30%, rgba(10, 6, 3, 0.6) 100%);
+}
+
+.inventory-panel {
+  @include leather;
+  position: relative;
+  padding: 2vh 2vh 2.2vh;
+  border-radius: 0.6vh;
+  border: 1px solid #120c08;
+  box-shadow:
+    0 1.5vh 4vh rgba(0, 0, 0, 0.7),
+    inset 0 0 0 0.35vh rgba(0, 0, 0, 0.25),
+    inset 0 0 4vh rgba(0, 0, 0, 0.55);
+
+  // stitching
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0.8vh;
+    border: 1px dashed rgba($brassLight, 0.38);
+    border-radius: 0.4vh;
+    pointer-events: none;
+  }
+
+  // brass corner rivets
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0.35vh;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 0.55vh 0.55vh, $brassLight 0 0.3vh, $brassDark 0.32vh 0.42vh, transparent 0.45vh) top left / 1.1vh 1.1vh
+        no-repeat,
+      radial-gradient(circle at 0.55vh 0.55vh, $brassLight 0 0.3vh, $brassDark 0.32vh 0.42vh, transparent 0.45vh) top right / 1.1vh
+        1.1vh no-repeat,
+      radial-gradient(circle at 0.55vh 0.55vh, $brassLight 0 0.3vh, $brassDark 0.32vh 0.42vh, transparent 0.45vh) bottom left /
+        1.1vh 1.1vh no-repeat,
+      radial-gradient(circle at 0.55vh 0.55vh, $brassLight 0 0.3vh, $brassDark 0.32vh 0.42vh, transparent 0.45vh) bottom right /
+        1.1vh 1.1vh no-repeat;
+  }
+}
+
+.inventory-grid-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2vh;
+  position: relative;
+  z-index: 1;
+}
+
+.inventory-grid-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7vh;
+}
+
+.inventory-grid-header-wrapper {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2vh;
+}
+
+.inventory-grid-title {
+  font-family: $titleFont !important;
+  font-size: 2.2vh;
+  color: $paperLight;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0.2vh 0 rgba(0, 0, 0, 0.6);
+  max-width: 34vh;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inventory-grid-weight {
+  font-size: 1.7vh;
+  color: $brassLight;
+  font-style: italic;
+  white-space: nowrap;
+}
+
+.inventory-grid-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba($brassLight, 0.6), transparent);
+}
+
+.inventory-filter {
+  display: flex;
+  gap: 0.8vh;
+
+  input,
+  select {
+    font-family: $bodyFont;
+    font-size: 1.5vh;
+    color: $paperLight;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba($brass, 0.45);
+    border-radius: 2px;
+    padding: 0.45vh 0.8vh;
+    outline: none;
+    &:focus {
+      border-color: $brassLight;
+      background: rgba(0, 0, 0, 0.5);
+    }
+    &::placeholder {
+      color: rgba($paperDark, 0.6);
+      font-style: italic;
+    }
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  select {
+    width: 16vh;
+    cursor: pointer;
+    option {
+      background: $leather;
+      color: $paperLight;
+    }
+  }
+}
+
+.inventory-grid-container {
+  display: grid;
+  height: $containerSize;
+  grid-template-columns: repeat($gridCols, $gridSize);
+  grid-auto-rows: $gridSize;
+  gap: $gridGap;
+  overflow-y: auto;
+  padding-right: 0.4vh;
+}
+
+// ---------------------------------------------------------------------------------------------
+// slots
+// ---------------------------------------------------------------------------------------------
+.inventory-slot {
+  @include paper;
+  position: relative;
+  border-radius: 2px;
+  border: 1px solid rgba($paperShade, 0.9);
+  box-shadow:
+    inset 0 0 1.4vh rgba(110, 75, 30, 0.45),
+    0 0.2vh 0.4vh rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  transition:
+    filter 150ms,
+    opacity 150ms,
+    transform 120ms;
+
+  // category mark on the left edge
+  &.filled::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0.4vh;
+    background: var(--cat-color, transparent);
+    opacity: 0.85;
+  }
+
+  &.empty {
+    background-color: rgba($paper, 0.18);
+    background-image: none;
+    border-color: rgba($paperDark, 0.25);
+    box-shadow: inset 0 0 1.2vh rgba(0, 0, 0, 0.45);
+  }
+
+  &.filled:hover {
+    transform: translateY(-1px);
+    border-color: $brass;
+  }
+
+  &.drop-over {
+    border: 1px dashed $brassLight !important;
+    background-color: rgba($brassLight, 0.35);
+  }
+
+  &.dimmed {
+    opacity: 0.25;
+    filter: grayscale(80%);
+  }
+
+  &.unavailable {
+    filter: grayscale(100%) brightness(80%);
+  }
+}
+
+.slot-image,
+.item-image-placeholder.slot-image {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 62%;
+  height: 56%;
+  object-fit: contain;
+  pointer-events: none;
+  image-rendering: -webkit-optimize-contrast;
+  filter: drop-shadow(0 0.25vh 0.25vh rgba(40, 25, 10, 0.35));
+}
+
+.item-image-placeholder {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  aspect-ratio: 1 / 1;
+  width: auto !important;
+  border: 1px solid rgba($inkSoft, 0.55);
+  box-shadow: inset 0 0 0 0.25vh rgba($paperLight, 0.6);
+  background: radial-gradient(circle, rgba($paperDark, 0.6), rgba($paperShade, 0.35));
+  span {
+    font-family: $titleFont;
+    font-size: 2.1vh;
+    color: rgba($inkSoft, 0.85);
+    letter-spacing: 0.04em;
+  }
+}
+
+.inventory-slot-label-box {
+  background: linear-gradient(180deg, rgba($paperDark, 0.85), $paperDark);
+  border-top: 1px solid rgba($paperShade, 0.9);
+  text-align: center;
+}
+
+.inventory-slot-label-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0.25vh 0.5vh 0.3vh 0.7vh;
+  font-family: $bodyFont;
+  font-size: 1.32vh;
+  color: $ink;
+}
+
+.inventory-slot-number {
+  position: absolute;
+  top: 0.4vh;
+  left: 0.6vh;
+  z-index: 2;
+  width: 2vh;
+  height: 2vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  font-family: $titleFont;
+  font-size: 1.15vh;
+  @include brass-plate;
+}
+
+.item-slot-wrapper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  z-index: 1;
+  p {
+    font-size: 1.3vh;
+  }
+}
+
+.item-slot-header-wrapper {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+  position: relative;
+  z-index: 2;
+}
+
+.item-slot-info-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 0.35vh 0.5vh 0 0;
+  gap: 0;
+  p {
+    line-height: 1.1;
+  }
+}
+
+.item-slot-weight {
+  font-style: italic;
+  color: $inkFaded;
+  font-size: 1.15vh !important;
+}
+
+.item-slot-count {
+  color: $ink;
+  font-size: 1.45vh !important;
+}
+
+.item-slot-money {
+  font-family: $titleFont;
+  color: $sage;
+  font-size: 1.35vh !important;
+  text-shadow: 0 1px 0 rgba(255, 250, 230, 0.6);
+}
+
+.item-slot-footer {
+  position: relative;
+  z-index: 2;
+}
+
+.item-slot-price {
+  position: absolute;
+  top: -6.6vh;
+  left: 0.7vh;
+  display: flex;
+  p {
+    font-family: $titleFont;
+    font-size: 1.35vh !important;
+    color: $sage;
+    background: rgba($paperLight, 0.85);
+    padding: 0 0.4vh;
+    border: 1px solid rgba($sage, 0.5);
+    border-radius: 2px;
+  }
+  &.alt-currency p {
+    color: $brassDark;
+    border-color: rgba($brassDark, 0.5);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// centre column
+// ---------------------------------------------------------------------------------------------
+.inventory-control {
+  display: flex;
+
+  .inventory-control-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 1.4vh;
+    justify-content: center;
+    align-items: center;
+    width: 15vh;
+  }
+
+  .inventory-control-caption {
+    font-family: $titleFont;
+    font-size: 1.5vh;
+    color: $brassLight;
+    letter-spacing: 0.08em;
+    text-shadow: 0 0.2vh 0 rgba(0, 0, 0, 0.7);
+    margin-bottom: -0.8vh;
+  }
+
+  .inventory-control-input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 1.2vh 0.8vh;
+    font-family: $titleFont;
+    font-size: 2vh;
+    text-align: center;
+    outline: none;
+    @include paper;
+    border: 1px solid $paperShade;
+    border-radius: 2px;
+    box-shadow:
+      inset 0 0 1.6vh rgba(110, 75, 30, 0.45),
+      0 0.4vh 1vh rgba(0, 0, 0, 0.55);
+    // ticket notches
+    -webkit-mask: radial-gradient(circle at 0 50%, transparent 0.7vh, #000 0.75vh) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 50%, transparent 0.7vh, #000 0.75vh) right / 51% 100% no-repeat;
+  }
+
+  .inventory-control-button {
+    width: 100%;
+    padding: 1.1vh 0.8vh;
+    font-family: $titleFont;
+    font-size: 1.55vh;
+    letter-spacing: 0.06em;
+    border-radius: 2px;
+    cursor: pointer;
+    @include brass-plate;
+    transition: filter 150ms;
+    &:hover {
+      filter: brightness(1.12);
+    }
+  }
+}
+
+.useful-controls-button {
+  position: absolute !important;
+  bottom: 2.5vh;
+  right: 2.5vh;
+  width: 5vh;
+  height: 5vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50% !important;
+  cursor: pointer;
+  @include brass-plate;
+  span {
+    font-family: $titleFont;
+    font-size: 2.4vh;
+  }
+  &:hover {
+    filter: brightness(1.12);
+  }
+}
+
+.useful-controls-dialog {
+  @include paper;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 52vh;
+  display: flex;
+  flex-direction: column;
+  padding: 2.4vh 2.8vh;
+  border-radius: 2px;
+  gap: 1.6vh;
+  border: 1px solid $paperShade;
+  box-shadow:
+    0 1.5vh 4vh rgba(0, 0, 0, 0.7),
+    inset 0 0 3vh rgba(120, 85, 35, 0.35);
+}
+
+.useful-controls-dialog-overlay {
+  background-color: rgba(10, 6, 3, 0.6);
+}
+
+.useful-controls-dialog-title {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  p {
+    font-family: $titleFont;
+    font-size: 2.4vh;
+    color: $ink;
+  }
+}
+
+.useful-controls-dialog-close {
+  width: 2.6vh;
+  height: 2.6vh;
+  padding: 0.5vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 2px;
+  fill: $inkSoft;
+  &:hover {
+    background-color: rgba($brass, 0.3);
+    cursor: pointer;
+  }
+}
+
+.useful-controls-content-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2vh;
+  p {
+    font-size: 1.6vh;
+    color: $inkSoft;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2vh;
+  }
+  kbd {
+    font-family: $titleFont;
+    font-size: 1.45vh;
+    color: $ink;
+  }
+}
+
+.divider {
+  width: 100%;
+  height: 1px;
+  margin: 0.3vh 0;
+  background: linear-gradient(90deg, transparent, rgba($inkSoft, 0.7), transparent);
+}
+
+// ---------------------------------------------------------------------------------------------
+// hotbar
+// ---------------------------------------------------------------------------------------------
+.hotbar-container {
+  display: flex;
+  align-items: center;
+  gap: 0.6vh;
+  justify-content: center;
+  width: 100%;
+  position: absolute;
+  bottom: 2.5vh;
+}
+
+.hotbar-item-slot {
+  @extend .inventory-slot;
+  width: $gridSize;
+  height: $gridSize;
+}
+
+// ---------------------------------------------------------------------------------------------
+// item notifications
+// ---------------------------------------------------------------------------------------------
+.item-notification-container {
+  z-index: 50;
+  display: flex;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  gap: 0.6vh;
+  position: absolute;
+  bottom: 15vh;
+  left: 50%;
+  width: 100%;
+  margin-left: calc(50% - calc($gridSize/2));
+  transform: translate(-50%);
+}
+
+.item-notification-action-box {
+  width: 100%;
+  text-align: center;
+  @include brass-plate;
+  border-width: 0 0 1px 0;
+  box-shadow: none;
+  p {
+    font-family: $titleFont;
+    font-size: 1.1vh !important;
+    padding: 0.2vh;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.item-notification-item-box {
+  @extend .inventory-slot;
+  height: $gridSize;
+  width: $gridSize;
+  flex-shrink: 0;
+  .slot-image {
+    top: 22%;
+    height: 48%;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// bars
+// ---------------------------------------------------------------------------------------------
+.durability-bar {
+  background: rgba($ink, 0.25);
+  height: 0.35vh;
+  margin: 0 0.5vh 0.25vh 0.8vh;
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.weight-bar {
+  background: rgba(0, 0, 0, 0.5);
+  border: 1px solid rgba($brass, 0.55);
+  height: 0.8vh;
+  border-radius: 0.4vh;
+  overflow: hidden;
+  box-shadow: inset 0 0.15vh 0.3vh rgba(0, 0, 0, 0.6);
+}
+
+// ---------------------------------------------------------------------------------------------
+// transitions
+// ---------------------------------------------------------------------------------------------
+.transition-fade-enter {
+  opacity: 0;
+}
+
+.transition-fade-enter-active {
+  opacity: 1;
+  transition: opacity 200ms;
+}
+
+.transition-fade-exit {
+  opacity: 1;
+}
+
+.transition-fade-exit-active {
+  opacity: 0;
+  transition: opacity 200ms;
+}
+
+.transition-slide-up-enter {
+  transform: translateY(200px);
+}
+
+.transition-slide-up-enter-active {
+  transform: translateY(0px);
+  transition: all 200ms;
+}
+
+.transition-slide-up-exit {
+  transform: translateY(0px);
+}
+
+.transition-slide-up-exit-active {
+  transform: translateY(200px);
+  transition: all 200ms;
+}

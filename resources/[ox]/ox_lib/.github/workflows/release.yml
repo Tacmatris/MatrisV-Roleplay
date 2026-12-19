@@ -1,0 +1,102 @@
+name: Create release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  id-token: write
+  contents: write
+
+env:
+  TGT_RELEASE_VERSION: ${{ github.ref_name }}
+
+jobs:
+  create-release:
+    if: github.actor_id != 278903378
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install zip
+        run: sudo apt install zip
+
+      - name: Checkout tagged commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Checkout cfxlua-require
+        uses: actions/checkout@v4
+        with:
+          repository: overextended/cfxlua-require
+          path: cfxlua-require
+          persist-credentials: false
+
+      - name: Setup Nub.js
+        uses: nubjs/setup-nub@v0
+        with:
+          node-version: "24"
+
+      - name: Set release version
+        run: node .github/actions/bump-package-version.js
+
+      - name: Install project dependencies
+        run: nub install --frozen-lockfile
+
+      - name: Install package dependencies
+        run: nub install --frozen-lockfile
+        working-directory: package
+
+      - name: Install web dependencies
+        run: nub install --frozen-lockfile
+        working-directory: web
+
+      - name: Run build script
+        run: nub run build
+
+      - name: Bundle files
+        run: |
+          test -f ./dist/web/index.html
+          mkdir -p ./temp/ox_lib
+          cp ./{LICENSE,README.md,fxmanifest.lua,init.lua,require.lua} ./temp/ox_lib
+          cp -r ./{imports,resource,locales,modules,dist} ./temp/ox_lib
+          rsync -a --exclude='.git/' ./cfxlua-require/ ./temp/cfxlua-require/
+          cd ./temp && zip -r ../ox_lib.zip ./ox_lib ./cfxlua-require
+
+      - name: Create release
+        uses: "marvinpinto/action-automatic-releases@v1.2.1"
+        with:
+          repo_token: ${{ secrets.GITHUB_TOKEN }}
+          prerelease: false
+          files: ox_lib.zip
+
+  publish-package:
+    if: github.actor_id != 278903378
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout tagged commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup Nub.js
+        uses: nubjs/setup-nub@v0
+        with:
+          node-version: "24"
+
+      - name: Set release version
+        run: node .github/actions/bump-package-version.js
+
+      - name: Install package dependencies
+        run: nub install --frozen-lockfile
+        working-directory: package
+
+      - name: Publish package to npm registry
+        run: npm publish --access public
+        working-directory: package

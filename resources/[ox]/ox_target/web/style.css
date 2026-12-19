@@ -1,0 +1,191 @@
+/* ox_target (RedM) :: 1889-Stil, gleiche Palette wie ox_inventory und ox_lib */
+
+@font-face {
+    font-family: 'Rye';
+    src: url('fonts/rye-latin-400-normal.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+    font-family: 'IM Fell English';
+    src: url('fonts/im-fell-english-latin-400-normal.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+    font-family: 'IM Fell English';
+    src: url('fonts/im-fell-english-latin-400-italic.woff2') format('woff2');
+    font-weight: 400; font-style: italic; font-display: swap;
+}
+
+:root {
+    --leather: #2e2017;
+    --leather-2: #45301f;
+    --leather-3: #1a120c;
+    --paper: #e6d6b0;
+    --paper-2: #f1e6c8;
+    --paper-3: #cdb68a;
+    --paper-4: #a88d5f;
+    --ink: #2b1d12;
+    --ink-2: #5b4531;
+    --ink-3: #7d6648;
+    --brass: #b48a4a;
+    --brass-2: #dcb874;
+    --brass-3: #7a5a2a;
+    --oxblood: #7d2c20;
+    --sage: #4f6b34;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: transparent;
+    font-family: 'IM Fell English', Georgia, 'Times New Roman', serif;
+    color: var(--ink);
+    user-select: none;
+}
+
+.hidden { display: none !important; }
+
+#root { position: fixed; inset: 0; pointer-events: none; }
+#root.focus { pointer-events: auto; cursor: default; }
+
+/* ---------------- Auge / Fadenkreuz ---------------- */
+.eye {
+    position: absolute; left: 50%; top: 50%;
+    width: 4.2vh; height: 4.2vh;
+    transform: translate(-50%, -50%) scale(0.55);
+    transition: transform 160ms ease, opacity 160ms ease, filter 160ms ease;
+    opacity: 0.75;
+    filter: drop-shadow(0 0 0.25vh rgba(0, 0, 0, 0.9));
+}
+.eye-svg { width: 100%; height: 100%; overflow: visible; }
+.eye .ring-outer { fill: none; stroke: url(#brass); stroke-width: 5; opacity: 0; transition: opacity 160ms ease; }
+.eye .ring-inner { fill: rgba(26, 18, 12, 0.55); stroke: var(--brass-3); stroke-width: 2; opacity: 0; transition: opacity 160ms ease; }
+.eye .ticks line { stroke: var(--brass-2); stroke-width: 4; stroke-linecap: round; opacity: 0; transition: opacity 160ms ease; }
+.eye .eye-shape { opacity: 0; transform-origin: 50% 50%; transform: scaleY(0.15); transition: transform 180ms ease, opacity 160ms ease; }
+.eye .eye-shape path { fill: var(--paper-2); stroke: var(--brass-3); stroke-width: 2.5; }
+.eye .iris { fill: var(--oxblood); }
+.eye .pupil { fill: var(--leather-3); }
+.eye .dot { fill: var(--paper-2); stroke: var(--leather-3); stroke-width: 2.5; transition: opacity 160ms ease; }
+
+.eye.on {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+    filter: drop-shadow(0 0 0.6vh rgba(220, 184, 116, 0.65)) drop-shadow(0 0 0.2vh rgba(0, 0, 0, 0.9));
+}
+.eye.on .ring-outer, .eye.on .ring-inner, .eye.on .ticks line, .eye.on .eye-shape { opacity: 1; }
+.eye.on .eye-shape { transform: scaleY(1); }
+.eye.on .dot { opacity: 0; }
+
+/* ---------------- Optionsliste ---------------- */
+.panel {
+    position: absolute;
+    left: calc(50% + 4.2vh);
+    top: 50%;
+    transform: translateY(-1.6vh);
+    min-width: 24vh; max-width: 38vh;
+    padding: 0.9vh 0.9vh 0.7vh;
+    background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(0, 0, 0, 0.18)),
+        repeating-linear-gradient(115deg, rgba(0, 0, 0, 0.05) 0 0.3vh, rgba(255, 255, 255, 0.015) 0.3vh 0.6vh),
+        var(--leather);
+    border: 0.25vh solid var(--leather-3);
+    border-radius: 0.6vh;
+    box-shadow:
+        inset 0 0 0 0.25vh var(--leather-2),
+        inset 0 0 0 0.45vh rgba(180, 138, 74, 0.35),
+        0 0.8vh 2.4vh rgba(0, 0, 0, 0.65);
+    opacity: 0.9;
+    transition: opacity 120ms ease;
+    animation: panel-in 140ms ease-out;
+}
+#root.focus .panel { opacity: 1; }
+
+@keyframes panel-in {
+    from { opacity: 0; transform: translate(-0.8vh, -1.6vh); }
+    to   { opacity: 0.9; transform: translate(0, -1.6vh); }
+}
+
+.panel::before {
+    /* Ziernaht */
+    content: ''; position: absolute; inset: 0.55vh;
+    border: 0.12vh dashed rgba(220, 184, 116, 0.35);
+    border-radius: 0.4vh;
+    pointer-events: none;
+}
+
+.panel-head {
+    display: flex; align-items: center; gap: 0.8vh;
+    padding: 0.2vh 0.6vh 0.8vh;
+}
+.panel-head .title {
+    font-family: 'Rye', Georgia, serif;
+    font-size: 1.45vh; letter-spacing: 0.12vh;
+    color: var(--brass-2);
+    text-shadow: 0 0.15vh 0 var(--leather-3);
+    white-space: nowrap;
+}
+.panel-head .rule {
+    flex: 1; height: 0.25vh;
+    background: linear-gradient(90deg, transparent, var(--brass) 30%, var(--brass-2) 50%, var(--brass) 70%, transparent);
+    opacity: 0.8;
+}
+
+.list { list-style: none; display: flex; flex-direction: column; gap: 0.5vh; position: relative; }
+
+.item {
+    position: relative;
+    display: flex; align-items: center; gap: 0.9vh;
+    padding: 0.65vh 1.2vh 0.65vh 0.7vh;
+    background:
+        radial-gradient(ellipse at 20% 0%, rgba(255, 250, 230, 0.55), transparent 60%),
+        linear-gradient(180deg, var(--paper-2), var(--paper) 70%, var(--paper-3));
+    border: 0.15vh solid var(--brass-3);
+    border-radius: 0.35vh;
+    box-shadow: inset 0 0 0 0.12vh rgba(255, 250, 230, 0.6), 0 0.2vh 0.4vh rgba(0, 0, 0, 0.45);
+    color: var(--ink);
+    font-size: 1.75vh; line-height: 1.15;
+    transition: transform 90ms ease, background 90ms ease;
+}
+#root.focus .item { cursor: pointer; }
+
+.item .num {
+    flex: 0 0 auto;
+    width: 2.1vh; height: 2.1vh; border-radius: 50%;
+    display: grid; place-items: center;
+    font-family: 'Rye', Georgia, serif; font-size: 1.1vh;
+    color: var(--ink);
+    background: radial-gradient(circle at 35% 30%, #fff0c8, var(--brass-2) 40%, var(--brass) 75%, var(--brass-3));
+    box-shadow: inset 0 -0.15vh 0 rgba(0, 0, 0, 0.35), 0 0 0 0.12vh var(--leather-3);
+}
+.item .icon {
+    flex: 0 0 2.2vh; text-align: center;
+    font-size: 1.6vh;
+    color: var(--oxblood);
+}
+.item .icon.fallback::before { content: '\2756'; font-family: Georgia, serif; color: var(--brass-3); }
+.item .label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .chev { flex: 0 0 auto; font-family: Georgia, serif; font-size: 1.9vh; color: var(--ink-3); }
+
+.item.back { font-style: italic; color: var(--ink-2); }
+.item.back .num { background: radial-gradient(circle at 35% 30%, #f1e6c8, var(--paper-3) 60%, var(--paper-4)); }
+
+.item.sel,
+#root.focus .item:hover {
+    background:
+        radial-gradient(ellipse at 25% 0%, rgba(255, 240, 200, 0.9), transparent 65%),
+        linear-gradient(180deg, var(--brass-2), var(--brass) 70%, var(--brass-3));
+    border-color: var(--leather-3);
+    transform: translateX(0.5vh);
+}
+.item.sel .icon, #root.focus .item:hover .icon { color: var(--leather-3); }
+.item.sel .chev, #root.focus .item:hover .chev { color: var(--leather-3); }
+.item.busy { opacity: 0.6; }
+
+.hint {
+    margin-top: 0.7vh; padding: 0 0.6vh;
+    font-style: italic; font-size: 1.3vh;
+    color: var(--paper-3);
+    text-align: right;
+    text-shadow: 0 0.12vh 0 var(--leather-3);
+}

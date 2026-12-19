@@ -6,7 +6,7 @@
     (lib/shared.lua muss vorher als shared_script geladen sein)
 
     Bietet:
-      * Export-Proxys:  RM.Bridge, RM.Jobs, RM.Inventory (lokale Abkuerzung in der eigenen Ressource)
+      * Export-Proxys:  RM.Bridge, RM.Jobs, RM.Inventory (= RM.Bridge, ox_inventory-Adapter)
       * Sichere Callbacks mit Rate-Limit, Lade-Check, Admin-Check und pcall-Schutz
       * Rate-Limits, Cooldowns, Locks, Distanz-Pruefungen (OneSync)
       * SQL-Migrationen (CREATE TABLE IF NOT EXISTS, Checksummen-Tracking)
@@ -37,7 +37,7 @@ end
 
 RM.Bridge = makeProxy('rm_core_bridge', 'BridgeAPI')
 RM.Jobs = makeProxy('rm_job_creator', 'JobsAPI')
-RM.Inventory = makeProxy('rm_inventory', 'InventoryAPI')
+RM.Inventory = RM.Bridge -- Inventar-Funktionen liegen im ox_inventory-Adapter der Bridge
 
 function RM.IsStarted(resource)
     return GetResourceState(resource) == 'started'
@@ -48,7 +48,7 @@ function RM.SafeExport(resource, fnName, fallback, ...)
     if RM.Resource ~= resource and not RM.IsStarted(resource) then return fallback end
     local results = table.pack(pcall(function(...)
         if RM.Resource == resource then
-            local apiName = ({ rm_core_bridge = 'BridgeAPI', rm_job_creator = 'JobsAPI', rm_inventory = 'InventoryAPI' })[resource]
+            local apiName = ({ rm_core_bridge = 'BridgeAPI', rm_job_creator = 'JobsAPI' })[resource]
             local api = apiName and rawget(_G, apiName)
             if api and api[fnName] then return api[fnName](...) end
         end

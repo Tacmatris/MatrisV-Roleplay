@@ -1,0 +1,56 @@
+# =========================================================================
+#  MatrisV Roleplay – server.cfg (Auszug, Teil 0/1)
+#  Nur die fuer dieses Paket relevanten Zeilen. Endpunkte, Lizenzschluessel,
+#  Datenbank-Zugang und Admins selbst eintragen (keine Geheimnisse ins Repo).
+# =========================================================================
+
+set gamename rdr3
+set onesync on                       # Pflicht fuer ox_inventory und State-Bags
+
+# --- Datenbank ------------------------------------------------------------
+# set mysql_connection_string "mysql://BENUTZER:PASSWORT@localhost/matrisv?charset=utf8mb4"
+
+# --- ox_inventory (RedM/VORP-Port) ----------------------------------------
+setr inventory:framework "vorp"
+setr inventory:target true           # ox_target fuer Laeden, Lager, Satteltaschen, Wagen
+setr inventory:slots 40
+setr inventory:weight 35000
+# Polizei-Gruppen fuer ox (Durchsuchen per Client-Menue). Die Bridge verlangt zusaetzlich
+# die Capability law.search aus dem Job-Creator (Dienst, Rang, Zone, Immunitaet).
+setr inventory:police ["sheriff", "marshal"]
+setr inventory:imagepath "nui://ox_inventory/web/images"
+set inventory:accounts ["money", "gold"]
+
+# --- Startreihenfolge -------------------------------------------------------
+ensure oxmysql
+ensure require
+ensure ox_lib
+
+ensure vorp_core
+# weitere VORP-Basis (vorp_character, vorp_menu, ...) hier – NICHT vorp_inventory,
+# ox_inventory ersetzt es (provide 'vorp_inventory')
+
+ensure ox_target                     # vor ox_inventory
+ensure ox_inventory
+
+ensure rm_core_bridge                # Framework-Bridge + ox_inventory-Adapter
+ensure rm_job_creator                # Single Source of Truth fuer Berufe
+
+# Spaetere Etappen (Schicht B -> C -> D -> E), sobald geliefert:
+# ensure rm_seasons
+# ensure rm_banking
+# ensure rm_government
+# ensure rm_civil_licenses
+# ensure rm_archives
+# ensure rm_shops
+# ensure rm_law
+# ensure rm_doctor
+# ...
+
+# --- Rechte (ACE) -----------------------------------------------------------
+# Volle RM-Administration (alle Module)
+add_ace group.admin rm.admin allow
+# Nur Job-Creator-Administration (Editor, Import/Export, Rollback)
+add_ace group.jobadmin rm.jobcreator allow
+# Beispiel: Spieler einer Gruppe zuordnen
+# add_principal identifier.license:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX group.admin

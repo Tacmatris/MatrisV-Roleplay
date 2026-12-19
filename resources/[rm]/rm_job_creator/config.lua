@@ -6,7 +6,7 @@ Config = {}
 Config.Debug = false
 Config.AdminAce = 'rm.jobcreator'          -- zusaetzlich zu rm.admin
 Config.SeedPresetsOnFirstStart = true       -- legt Presets/Departments/Zonen an, wenn rm_jobs leer ist
-Config.MirrorFrameworkJob = false           -- aktiven Job zusaetzlich in VORP/RSG spiegeln (Kompatibilitaet)
+Config.MirrorFrameworkJob = true            -- aktiven Job in VORP/RSG spiegeln: ox_inventory-Gruppen (Shops, Polizei) folgen so dem Job-Creator
 
 Config.MaxJobsPerCharacter = 3
 Config.DefaultMatrixRule = 'allow_offduty'  -- 'allow' | 'allow_offduty' | 'deny'
