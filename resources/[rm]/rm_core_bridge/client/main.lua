@@ -50,6 +50,68 @@ RegisterNetEvent('rm:moneyChanged', function(currency, balance)
     if PlayerData then PlayerData[currency] = balance end
 end)
 
+
+---------------------------------------------------------------------------
+-- Leben & Tod: Bridge-Fallback (nur wenn kein Framework-Event konfiguriert ist)
+-- Hinweis: Wer wiederbelebt/geheilt wird, entscheidet ausschliesslich der Server.
+---------------------------------------------------------------------------
+local function setHealthCore(ped, value)
+    -- _SET_ATTRIBUTE_CORE_VALUE(ped, coreIndex 0 = Gesundheit, value 0..100)
+    Citizen.InvokeNative(0xC6258F41D86676E0, ped, 0, value)
+end
+
+RegisterNetEvent('rm_core_bridge:revive', function(data)
+    local ped = PlayerPedId()
+    local c = GetEntityCoords(ped)
+    NetworkResurrectLocalPlayer(c.x, c.y, c.z, GetEntityHeading(ped), true, false)
+    Wait(250)
+    ped = PlayerPedId()
+    ClearPedTasksImmediately(ped)
+    local hp = math.min(tonumber(type(data) == 'table' and data.health) or 150, GetEntityMaxHealth(ped))
+    SetEntityHealth(ped, hp, 0)
+    setHealthCore(ped, 50)
+    AnimpostfxStopAll()
+end)
+
+RegisterNetEvent('rm_core_bridge:heal', function(data)
+    local ped = PlayerPedId()
+    if IsEntityDead(ped) then return end
+    local maxH = GetEntityMaxHealth(ped)
+    local amount = type(data) == 'table' and tonumber(data.amount) or nil
+    SetEntityHealth(ped, amount and math.min(maxH, GetEntityHealth(ped) + amount) or maxH, 0)
+    if not amount or (type(data) == 'table' and data.core) then setHealthCore(ped, 100) end
+end)
+
+---------------------------------------------------------------------------
+-- Einsatzmeldungen (Dispatch): Toast + temporaerer Blip, keine Dauerschleife
+---------------------------------------------------------------------------
+local dispatchBlips = {}
+
+RegisterNetEvent('rm_core_bridge:dispatch', function(a)
+    if type(a) ~= 'table' then return end
+    RM.Notify(('%s: %s'):format(tostring(a.title or 'Meldung'), tostring(a.message or '')), 'info', 9000)
+    local c = type(a.coords) == 'table' and a.coords
+    if not c or not tonumber(c.x) then return end
+    -- BLIP_ADD_FOR_COORDS(blipHash, x, y, z)
+    local blip = Citizen.InvokeNative(0x554D9D53F696D002, 1664425300, c.x + 0.0, c.y + 0.0, c.z + 0.0)
+    SetBlipSprite(blip, GetHashKey(tostring(a.sprite or 'blip_ambient_sheriff')), true)
+    Citizen.InvokeNative(0x9CB1A1623062F402, blip, tostring(a.title or 'Meldung')) -- _SET_BLIP_NAME
+    dispatchBlips[blip] = true
+    SetTimeout(math.min(tonumber(a.duration) or 90000, 600000), function()
+        if dispatchBlips[blip] then
+            dispatchBlips[blip] = nil
+            if DoesBlipExist(blip) then RemoveBlip(blip) end
+        end
+    end)
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= RM.Resource then return end
+    for blip in pairs(dispatchBlips) do
+        if DoesBlipExist(blip) then RemoveBlip(blip) end
+    end
+end)
+
 exports('GetPlayerData', function() return PlayerData end)
 exports('Notify', function(msg, ntype, duration) RM.Notify(msg, ntype, duration) end)
 

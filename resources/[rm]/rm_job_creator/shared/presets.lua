@@ -55,6 +55,37 @@ Presets.tpl_business = {
     settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
 }
 
+-- Ladengeschaeft fuer rm_shops (Verkauf, Auffuellen, Preise, Grosshandel)
+local function shopGrades()
+    return {
+        grade(0, 'Verkaeufer', 700, { ['shop.restock'] = {}, ['job.storage'] = {} }),
+        grade(1, 'Geschaeftsfuehrer', 1100, { ['shop.set_price'] = { max_percent = 25 }, ['shop.manage'] = { offduty = true } }),
+        grade(2, 'Inhaber', 1500, { ['shop.set_price'] = { max_percent = 50 }, ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {},
+            ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 150000 },
+            ['job.manage_contracts'] = {}, ['job.signoff_approve'] = {} }, true),
+    }
+end
+
+Presets.tpl_shop = {
+    _template = true, _label = 'Vorlage: Ladengeschaeft (rm_shops)',
+    key = 'laden', label = 'Neuer Laden', faction = 'commerce', department = 'commerce',
+    description = 'Betrieb fuer rm_shops: Verkauf, Auffuellen, Preise, Grosshandel.', whitelisted = false, maxMembers = 6,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = shopGrades(),
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.store_valentine = {
+    key = 'store_valentine', label = 'Handelshaus Valentine', faction = 'commerce', department = 'commerce',
+    description = 'Spielergefuehrter Laden in Valentine (rm_shops).', whitelisted = false, maxMembers = 6,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = shopGrades(),
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'valentine' },
+        salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
 Presets.tpl_gang = {
     _template = true, _label = 'Vorlage: Bande',
     key = 'bande', label = 'Neue Bande', faction = 'criminal', department = nil,
@@ -334,7 +365,7 @@ Presets.blacksmith = {
 
 -- Reihenfolge der automatischen Erstanlage (Templates werden NICHT automatisch angelegt)
 PresetSeedOrder = { 'sheriff', 'marshal', 'bounty_hunter', 'doctor', 'coroner', 'quarantine', 'tax_collector',
-    'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith' }
+    'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith', 'store_valentine' }
 
 -- Standard-Aktivitaetsregeln (Rivalitaets-Quoten). Andere Module pruefen per CheckActivityRule.
 PresetActivityRules = {

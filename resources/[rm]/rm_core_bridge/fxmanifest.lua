@@ -5,8 +5,8 @@ lua54 'yes'
 
 name 'rm_core_bridge'
 author 'MatrisV Roleplay'
-description 'RM Core-Bridge: Framework-Abstraktion, Sicherheits-Lib, Migrationen, Geld, Stadtkassen, Wetter/Saison, ox_inventory-Adapter'
-version '1.0.0'
+description 'RM Core-Bridge: Framework-Abstraktion, Sicherheits-Lib, Migrationen, Geld, Stadtkassen, Wetter/Saison, ox_inventory-Adapter, signierte Dokumente, Dienste (Revive/Heal/Dispatch)'
+version '1.1.0'
 
 shared_scripts {
     'config.lua',
@@ -25,6 +25,8 @@ server_scripts {
     'server/treasury.lua',
     'server/world.lua',
     'server/inventory.lua',
+    'server/documents.lua',
+    'server/services.lua',
     'server/main.lua',
 }
 
@@ -42,6 +44,8 @@ files {
     'html/notify.css',
     'html/notify.js',
     'html/rm_theme.css',
+    'html/rm_ui.js',
+    'html/fonts/*.woff2',
 }
 
 dependencies {

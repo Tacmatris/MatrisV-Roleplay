@@ -308,7 +308,7 @@ end, false)
 -- Start-Sequenz
 ---------------------------------------------------------------------------
 CreateThread(function()
-    local okMig = RM.RunMigrations({ 'sql/001_core.sql' })
+    local okMig = RM.RunMigrations({ 'sql/001_core.sql', 'sql/002_documents.sql' })
     if not okMig then
         RM.Log('ERROR', 'Migrationen fehlgeschlagen - Bridge bleibt NICHT bereit. Datenbank pruefen!')
         return
@@ -318,6 +318,7 @@ CreateThread(function()
     Bridge.AdapterName = Bridge.Adapter.name
     Bridge.Adapter.init()
     Bridge.LoadTreasury()
+    Docs.Init()
     Bridge.World.InitSeason()
     Bridge.World.InitWeather()
     Bridge.Ready = true

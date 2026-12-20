@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>rm_law</title>
+  <link rel="stylesheet" href="https://cfx-nui-rm_core_bridge/html/rm_theme.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="rm-hidden" role="dialog" aria-modal="true" aria-labelledby="law-title">
+    <div id="frame" class="frame rm-leather">
+      <header class="bar">
+        <div class="titles">
+          <h1 id="law-title" class="rm-title"></h1>
+          <div id="law-sub" class="sub"></div>
+        </div>
+        <nav id="tabs" class="rm-tabs" role="tablist"></nav>
+        <button id="btn-close" class="rm-btn ghost close" type="button" title="Schließen (ESC)" aria-label="Schließen">&#10005;</button>
+      </header>
+      <main id="content" class="content" tabindex="-1"></main>
+      <footer class="status">
+        <span id="status-line" aria-live="polite"></span>
+        <span id="hint" class="hint"></span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Haft-Anzeige ohne Fokus -->
+  <div id="jailhud" class="jailhud rm-parchment rm-hidden" aria-live="polite">
+    <div class="jh-title rm-caps">In Haft</div>
+    <div id="jh-time" class="jh-time"></div>
+    <div id="jh-reason" class="jh-reason"></div>
+  </div>
+
+  <script src="https://cfx-nui-rm_core_bridge/html/rm_ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

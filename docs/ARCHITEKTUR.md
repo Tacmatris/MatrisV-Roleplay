@@ -47,7 +47,7 @@ Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
 | Teil | Inhalt | Status |
 |---|---|---|
 | 0/1 | Job-Creator, Core-Bridge, Datenbank, Inventar-Anbindung (ox_inventory), ox_target (RedM) | **fertig** |
-| 2 | rm_shops, rm_law, rm_doctor | geplant |
+| 2 | rm_shops, rm_law, rm_doctor (+ Bridge: signierte Dokumente, Dienste, NUI-Kit) | **fertig** |
 | 3 | rm_economy_jobs, rm_banking, rm_government, rm_civil_licenses | geplant |
 | 4 | rm_stables, rm_vet_breeding, rm_wrangler, rm_companions | geplant |
 | 5 | rm_justice_crime, rm_gangs_turf, rm_smuggler_tunnels, rm_laundering, rm_aliases, rm_ballistics | geplant |
@@ -87,6 +87,32 @@ Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. 
 - **ox_inventory (RedM/VORP-Port)**: Inventar, Läden, Lager, Satteltaschen, Wagen. Geld und Gold werden als Items gespiegelt; die Wahrheit liegt in VORP. RM-Module verändern Geld deshalb **nur** über `AddMoney`/`RemoveMoney`. Der Adapter sperrt `money`/`gold` als Item.
 - **ox_target (RedM)**: eigene Umsetzung mit der ox_target-API (`addModel`, `addGlobalPed`, `addBoxZone` …) im 1889-Stil. Gruppen kommen aus dem Job-Creator, Items aus ox_inventory. Siehe [`resources/[ox]/ox_target/README.md`](../resources/%5Box%5D/ox_target/README.md).
 - **ox_lib**: unverändert übernommen (1889-Theme).
+
+## Teil 2: Fachmodule und Bridge-Erweiterungen
+
+### Bridge-Erweiterungen (rm_core_bridge 1.1)
+- **Signierte Dokumente** (`server/documents.lua`, Tabelle `rm_documents`): Ein Dokument ist ein ox-Item mit Metadaten `rm_doc` und einem HMAC-SHA-256-Siegel. Das Geheimnis kommt aus `rm_document_secret`. Das Register kennt den Status `valid`, `redeemed` oder `revoked`, damit lassen sich Kopien nicht zweimal einlösen.
+  - Exports: `IssueDocument`, `SignDocument`, `VerifyDocument`, `FindDocuments`, `ReserveDocument`/`ReleaseDocument`/`RedeemDocument`, `RevokeDocument`, `GetDocument`, `ListDocuments`.
+  - Nutzung: Rezepte, Quittungen, Haftbefehle, Steckbriefe, Atteste, Totenscheine, Obduktionsberichte. Spätere Lizenzen und Urkunden nutzen dasselbe Verfahren.
+- **Dienste** (`server/services.lua`): `IsDead`, `Revive`, `Heal` (Framework-Event oder Bridge-Fallback) und `Dispatch`. Dispatch sendet Einsatzmeldungen mit temporärem Blip an Dienst-Gruppen des Job-Creators. `GetCityAt`/`GetPlayerCity` ordnen Koordinaten einer Stadtkasse zu.
+- **NUI-Kit** `html/rm_ui.js` (`window.RMUI`): DOM-Bau nur per `textContent`, Formularfelder, Dialoge, Toasts, NUI→Server-Proxy, einheitliche Tastatur (ESC/Rücktaste, Fokus-Freigabe). Alle Teil-2-Oberflächen bauen darauf auf.
+
+### rm_shops
+- Läden aus der Konfiguration (NPC- und Betriebsläden). Preise, Bestand, Steuer und Rezeptpflicht liegen nur auf dem Server, der Client schickt einen Warenkorb.
+- Kauf mit Rollback-Kette: Rezepte reservieren → Bestand → Geld → Items → Rezepte einlösen.
+- Geldfluss: Steuer an die Stadtkasse, Netto an die Job-Kasse des Betriebs. Ankauf mit Tageslimit, Großhandel aus der Job-Kasse, Kassenbuch.
+- Personal braucht die Capabilities `shop.manage`, `shop.restock` und `shop.set_price` (Grenzen aus dem Rang). Sperre für ox-Läden am selben Ort, solange Personal im Dienst ist. Die ox-Ladensteuer geht an die Stadtkasse.
+
+### rm_law
+- Fesseln, Abführen, Durchsuchen (Stufe 1/2, Rechtsgrundlage: Beschluss, gefesselt/bewusstlos, Zustimmung oder ohne Beschluss mit Gegenzeichnung), Papiere prüfen und einziehen, Bußgelder, Fahndungen, Haftbefehle (Gegenzeichnung), Kopfgelder mit Treuhand, Haft mit Beschlagnahme, Aufgebot, Immunität aufheben, Dienstausrüstung mit Seriennummern, Bürger-Notruf `/sheriff`.
+- Rechte ausschließlich über `law.*`/`bounty.*`. Exports: `IsCuffed`, `IsEscorted`, `AddRecord`, `GetWantedLevel`, `HasActiveWarrant`, `GetOpenFinesTotal`.
+
+### rm_doctor
+- Verletzungen (Blutung, Schusswunde, Bruch, Verbrennung, Vergiftung, Krankheit; Schwere 1–3) liegen in der Datenbank. Der Client meldet nur Schadens-Hinweise, der Server prüft Plausibilität und Rate-Limit.
+- Behandlung nach serverseitigem Plan: Capability, Material und Praxis-Pflicht. Ablauf: Zustimmung → Skill-Check (Operation) → getaktete Behandlung mit Abbruch → Material verbrauchen mit Rückbuchung → atomar heilen.
+- Wiederbelebung, Schalter-Arzt (nur ohne Mediziner im Dienst, Gebühr an die Stadtkasse), Selbstversorgung über den ox-Hook `usingItem`.
+- Papiere: Rezepte (passend zu rm_shops), Atteste, Totenschein und Obduktion (je Todesfall einmal; Ursache serverseitig aus den Todes-Natives). Dazu Arztrechnungen an die Job-Kasse und Quarantäne mit Gegenzeichnung. Praxisbuch und Notruf `/arzt`.
+- Exports: `AddInjury`, `GetInjuries`, `HealInjuries`, `IsInQuarantine`, `GetLastDeath`. Serverevents: `rm_doctor:playerDied`, `rm_doctor:autopsy` (für rm_justice_crime/rm_ballistics).
 
 ## Konventionen
 

@@ -3,7 +3,10 @@
   Gemeinsames Western-Theme (Pergament, Messing, dunkles Leder) fuer alle rm_* NUIs.
   Einbinden: <link rel="stylesheet" href="https://cfx-nui-rm_core_bridge/html/rm_theme.css">
 */
-@import url('https://fonts.googleapis.com/css2?family=Rye&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap');
+/* Schriften lokal gebuendelt (SIL Open Font License, siehe html/fonts/*-OFL.txt) - kein externer Abruf */
+@font-face { font-family: 'Rye'; src: url('fonts/rye-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'IM Fell English'; src: url('fonts/im-fell-english-latin-400-normal.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'IM Fell English'; src: url('fonts/im-fell-english-latin-400-italic.woff2') format('woff2'); font-weight: 400; font-style: italic; font-display: swap; }
 
 :root {
   --rm-leather-900: #1b120c;
@@ -25,7 +28,7 @@
   --rm-shadow: 0 10px 30px rgba(0, 0, 0, .6);
   --rm-font-title: 'Rye', 'Georgia', serif;
   --rm-font-body: 'IM Fell English', 'Georgia', 'Times New Roman', serif;
-  --rm-font-caps: 'IM Fell English SC', 'Georgia', serif;
+  --rm-font-caps: 'IM Fell English', 'Georgia', serif;
   --rm-radius: 6px;
 }
 
@@ -60,10 +63,11 @@
   text-shadow: 0 2px 0 #000, 0 0 10px rgba(226,192,122,.25);
 }
 
-.rm-caps { font-family: var(--rm-font-caps); letter-spacing: .05em; }
+.rm-caps { font-family: var(--rm-font-caps); font-variant-caps: small-caps; letter-spacing: .05em; }
 
 .rm-btn {
   font-family: var(--rm-font-caps);
+  font-variant-caps: small-caps;
   font-size: 15px;
   padding: 6px 14px;
   color: var(--rm-leather-900);
@@ -80,6 +84,9 @@
 .rm-btn[disabled] { filter: grayscale(.8) brightness(.7); cursor: not-allowed; }
 .rm-btn.danger { background: linear-gradient(180deg, #c0553f, var(--rm-blood) 60%, #4d140d); color: var(--rm-parchment-100); }
 .rm-btn.ghost { background: transparent; color: var(--rm-brass-light); border-color: var(--rm-brass-dark); box-shadow: none; }
+/* Auf Pergament: dunkle Tinte statt hellem Messing (Kontrast) */
+.rm-parchment .rm-btn.ghost { color: var(--rm-ink); border-color: var(--rm-brass-dark); background: rgba(184, 146, 74, .12); }
+.rm-parchment .rm-btn.ghost:hover:not(:disabled), .rm-parchment .rm-btn.ghost:focus-visible { background: rgba(184, 146, 74, .3); }
 
 .rm-input, .rm-select, .rm-textarea {
   font-family: var(--rm-font-body);
@@ -97,6 +104,7 @@
 .rm-tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--rm-brass-dark); }
 .rm-tab {
   font-family: var(--rm-font-caps);
+  font-variant-caps: small-caps;
   padding: 6px 14px;
   background: var(--rm-leather-800);
   color: var(--rm-parchment-300);
@@ -108,7 +116,7 @@
 .rm-tab.active, .rm-tab:focus-visible { background: var(--rm-brass); color: var(--rm-leather-900); outline: none; }
 
 .rm-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.rm-table th { font-family: var(--rm-font-caps); text-align: left; border-bottom: 2px solid var(--rm-ink-soft); padding: 4px 6px; }
+.rm-table th { font-family: var(--rm-font-caps); font-variant-caps: small-caps; text-align: left; border-bottom: 2px solid var(--rm-ink-soft); padding: 4px 6px; }
 .rm-table td { border-bottom: 1px dashed rgba(43,29,18,.3); padding: 4px 6px; vertical-align: top; }
 .rm-table tr:hover td { background: rgba(184,146,74,.15); }
 
@@ -122,6 +130,7 @@
   border: 3px double var(--rm-blood);
   color: var(--rm-blood);
   font-family: var(--rm-font-caps);
+  font-variant-caps: small-caps;
   padding: 2px 10px;
   transform: rotate(-6deg);
   opacity: .85;
@@ -130,3 +139,31 @@
 .rm-scroll::-webkit-scrollbar { width: 9px; }
 .rm-scroll::-webkit-scrollbar-track { background: rgba(0,0,0,.2); }
 .rm-scroll::-webkit-scrollbar-thumb { background: var(--rm-brass-dark); border-radius: 4px; }
+
+/* ---- Gemeinsame Bausteine fuer Fach-NUIs (rm_ui.js) ---- */
+.rm-label { font-family: var(--rm-font-caps); font-variant-caps: small-caps; font-size: 13px; color: var(--rm-ink-soft); display: block; margin-bottom: 2px; }
+.rm-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.rm-grow { flex: 1 1 auto; }
+.rm-muted { color: var(--rm-ink-soft); font-style: italic; }
+.rm-money { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rm-empty { padding: 18px; text-align: center; color: var(--rm-ink-soft); font-style: italic; }
+.rm-divider { border: 0; border-top: 1px solid var(--rm-brass-dark); opacity: .6; margin: 10px 0; }
+.rm-toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+  padding: 8px 18px; border-radius: 4px; z-index: 9999;
+  font-family: var(--rm-font-body); font-size: 15px;
+  background: var(--rm-leather-800); color: var(--rm-parchment-100);
+  border: 1px solid var(--rm-brass); box-shadow: var(--rm-shadow);
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+}
+.rm-toast.show { opacity: 1; }
+.rm-toast.err { border-color: var(--rm-blood); }
+.rm-toast.ok { border-color: var(--rm-green); }
+.rm-modal-back { position: fixed; inset: 0; background: rgba(10,6,3,.55); display: flex; align-items: center; justify-content: center; z-index: 9000; }
+.rm-modal { min-width: 340px; max-width: 520px; padding: 16px 18px; }
+.rm-modal h3 { margin: 0 0 10px; font-family: var(--rm-font-title); font-weight: 400; }
+.rm-modal .rm-row { justify-content: flex-end; margin-top: 12px; }
+:focus-visible { outline: 2px solid var(--rm-brass-light); outline-offset: 1px; }
+.rm-field { display: flex; flex-direction: column; gap: 2px; }
+.rm-check { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.rm-input.num { width: 110px; }

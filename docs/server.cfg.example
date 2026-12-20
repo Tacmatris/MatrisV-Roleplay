@@ -1,5 +1,5 @@
 # =========================================================================
-#  MatrisV Roleplay – server.cfg (Auszug, Teil 0/1)
+#  MatrisV Roleplay – server.cfg (Auszug, Teil 0–2)
 #  Nur die fuer dieses Paket relevanten Zeilen. Endpunkte, Lizenzschluessel,
 #  Datenbank-Zugang und Admins selbst eintragen (keine Geheimnisse ins Repo).
 # =========================================================================
@@ -9,6 +9,11 @@ set onesync on                       # Pflicht fuer ox_inventory und State-Bags
 
 # --- Datenbank ------------------------------------------------------------
 # set mysql_connection_string "mysql://BENUTZER:PASSWORT@localhost/matrisv?charset=utf8mb4"
+
+# --- Signierte Dokumente (Rezepte, Quittungen, Haftbefehle, Atteste ...) ----
+# Geheimnis fuer die HMAC-Siegel: mindestens 32 zufaellige Zeichen, NIE ins Repo/Discord.
+# Wird es geaendert, gelten alle bisher ausgestellten Dokumente als gefaelscht.
+# set rm_document_secret "HIER-MINDESTENS-32-ZUFAELLIGE-ZEICHEN-EINTRAGEN"
 
 # --- ox_inventory (RedM/VORP-Port) ----------------------------------------
 setr inventory:framework "vorp"
@@ -36,15 +41,17 @@ ensure ox_inventory
 ensure rm_core_bridge                # Framework-Bridge + ox_inventory-Adapter
 ensure rm_job_creator                # Single Source of Truth fuer Berufe
 
+# Teil 2 (Schicht C)
+ensure rm_shops                      # Laeden, Rezeptpflicht, Steuern
+ensure rm_law                        # Sheriff & Marshal, Kopfgeld, Haft
+ensure rm_doctor                     # Doktor & Medizin
+
 # Spaetere Etappen (Schicht B -> C -> D -> E), sobald geliefert:
 # ensure rm_seasons
 # ensure rm_banking
 # ensure rm_government
 # ensure rm_civil_licenses
 # ensure rm_archives
-# ensure rm_shops
-# ensure rm_law
-# ensure rm_doctor
 # ...
 
 # --- Rechte (ACE) -----------------------------------------------------------

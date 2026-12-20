@@ -4,21 +4,24 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 
 - Architektur, Schichten, Abhängigkeits- und Start-Reihenfolge: [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md)
 - server.cfg-Vorlage: [`docs/server.cfg.example`](docs/server.cfg.example)
-- Testplan mit Exploit-Tests (Teil 0/1): [`docs/TESTPLAN_TEIL1.md`](docs/TESTPLAN_TEIL1.md)
+- Testplan mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md)
 
-## Stand: Teil 0/1
+## Stand: Teil 2
 
 | Ressource | Ordner | Inhalt |
 |---|---|---|
 | `rm_core_bridge` | `resources/[rm]/` | Framework-Bridge (VORP/RSG/Standalone), Sicherheits-Lib, Migrationen, Geld, Stadtkassen, Wetter/Saison, Audit, **ox_inventory-Adapter** |
 | `rm_job_creator` | `resources/[rm]/` | Single Source of Truth für alle Berufe: Capabilities, Ränge, Dienst, Gehalt, Gegenzeichnung, Delegation, Quoten, Admin-Editor (NUI) |
+| `rm_shops` | `resources/[rm]/` | Läden (NPC und Betrieb): serverseitige Preise, Bestand, Steuer an die Stadtkasse, Rezeptpflicht über signierte Rezepte, Ankauf, Großhandel, Kassenbuch |
+| `rm_law` | `resources/[rm]/` | Sheriff & Marshal: Fesseln, Abführen, Durchsuchen (Zustimmung/Beschluss/Gegenzeichnung), Papiere prüfen, Bußgelder, Fahndung, Haftbefehle, Kopfgelder, Haft, Aufgebot, Dienstausrüstung |
+| `rm_doctor` | `resources/[rm]/` | Doktor & Medizin: Verletzungen, Behandlung/Operation, Wiederbelebung, Schalter-Arzt, Rezepte, Atteste, Rechnungen, Totenschein, Obduktion, Quarantäne |
 | `ox_target` | `resources/[ox]/` | Ziel-/Interaktionssystem für RedM mit der ox_target-API, 1889-Oberfläche |
 | `ox_inventory` | `resources/[ox]/` | RedM/VORP-Port (bereitgestellt, unverändert übernommen) |
 | `ox_lib`, `require` | `resources/[ox]/` | Bereitgestellt, unverändert übernommen |
 
 Es gibt **kein eigenes RM-Inventar**. Alle Module sprechen ox_inventory ausschließlich über den Adapter der Bridge an (`RM.Inventory.*`). Der Adapter validiert jede Eingabe, sperrt Währungs-Items und erzwingt Lager-Zugriffe serverseitig.
 
-Die nächste Etappe ist **Teil 2: rm_shops, rm_law, rm_doctor**.
+Die nächste Etappe ist **Teil 3: rm_economy_jobs, rm_banking, rm_government, rm_civil_licenses**.
 
 ## Schnellstart
 
@@ -29,6 +32,9 @@ Die nächste Etappe ist **Teil 2: rm_shops, rm_law, rm_doctor**.
 5. Im Spiel als Admin `/jobadmin` öffnen, Berufe prüfen und anpassen.
 
 Befehle: `/beruf`, `/dienst`, `/leitung [job]`, `/gegenzeichnen`, `/jobadmin`. Zielen mit **Alt**.
+Teil 2: `/akte`, `/bussgeld`, `/fesseln`, `/abfuehren`, `/durchsuchen [1|2] [ohne]`, `/papiere`, `/sheriff [Text]` · `/patient`, `/verletzungen`, `/arztrechnung`, `/arzt [Text]`.
+
+Wichtig: In der `server.cfg` `set rm_document_secret "<mind. 32 zufällige Zeichen>"` setzen. Damit werden Rezepte, Quittungen und Bescheide gesiegelt.
 
 ## Tests
 
@@ -36,7 +42,7 @@ Befehle: `/beruf`, `/dienst`, `/leitung [job]`, `/gegenzeichnen`, `/jobadmin`. Z
 lua5.4 tests/run_all.lua
 ```
 
-Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter und ox_target-Logik ab.
+Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik von Shops, Law und Doctor ab.
 
 ## Lizenzen
 

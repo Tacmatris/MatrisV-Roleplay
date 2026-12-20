@@ -140,3 +140,29 @@ Config.Inventory = {
     AuditTransfers = true,              -- Uebergaben Spieler<->Spieler und rm_-Lager protokollieren
     OpenRate = { Limit = 6, WindowMs = 10000 },
 }
+
+-- Signierte Dokumente (Items mit HMAC-Siegel in den Metadaten)
+-- Geheimnis: Convar `set rm_document_secret "<mind. 32 Zeichen>"` in der server.cfg (empfohlen).
+-- Ohne Convar erzeugt die Bridge einmalig ein Geheimnis und speichert es in rm_kv (namespace 'bridge').
+Config.Documents = {
+    SecretConvar = 'rm_document_secret',
+    MinSecretLength = 32,
+    MaxDataFields = 16,                 -- Felder in doc.data (nur Skalare)
+    CacheSeconds = 30,                  -- Status-Cache fuer Widerruf/Einloesung
+}
+
+-- Lebens-/Heil-Dienste und Einsatzmeldungen
+Config.Services = {
+    -- Client-Event des Frameworks fuer Wiederbelebung/Heilung (false = eigener Bridge-Fallback).
+    -- VORP: vorp_core-Client-Events. RSG: Event deines Medic-Scripts eintragen (z.B. aus rsg-medic) - bitte pruefen.
+    ReviveEvent = { vorp = 'vorp:resurrectPlayer', rsg = false, standalone = false },
+    HealEvent   = { vorp = 'vorp:heal', rsg = false, standalone = false },
+    DeadStateKeys = { 'isDead', 'IsDead', 'dead' }, -- State-Bag-Schluessel, die Frameworks fuer "tot" setzen
+    ReviveHealth = 150,                 -- Lebenspunkte nach Bridge-Fallback-Wiederbelebung
+    Dispatch = {
+        DefaultDuration = 90000,        -- Blip-Dauer (ms)
+        MaxDuration = 600000,
+        DefaultSprite = 'blip_ambient_sheriff',
+        MaxRecipients = 64,
+    },
+}
