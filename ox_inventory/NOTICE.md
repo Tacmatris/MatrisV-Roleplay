@@ -42,6 +42,8 @@ Summary of changes:
   - `fxmanifest.lua` targets `game 'rdr3'` and provides `vorp_inventory`.
   - GTA-only code paths were removed or replaced with RDR3 natives: weapons and ammo types, blips, attribute cores, mounts and wagons, keys.
   - ox_lib keybinds were replaced with a polled key handler (`modules/utils/client.lua`).
+  - `TaskPlayAnim` uses the RDR3 signature (empty string as task filter).
+  - The `kit_lockpick` item calls `ox_doorlock.pickClosestDoor` (RedM port of ox_doorlock).
 - **VORP bridge** (`modules/bridge/vorp/`): character loading, jobs as groups, and money/gold mirroring with vorp_core. The vorp_inventory public API is re-implemented on top of ox_inventory (`compat.lua`).
 - **Wagons and horses:** they use trunk/glovebox inventories, which are persistent through the `invId` state bag (`Inventory.GetEntityInventoryId`, export `SetEntityInventoryId`).
 - **Weapons**

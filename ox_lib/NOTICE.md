@@ -44,6 +44,8 @@ This copy is a modified version of ox_lib, taken from the `overextended/ox` repo
   - Notification sounds use the RDR3 `PlaySoundFrontend` signature.
   - The radial menu uses RDR3 control hashes and skips `SetCursorLocation`.
   - `lib.marker` and the zone debug sphere use RDR3 `DRAW_MARKER`.
+  - `lib.raycast` uses `GET_SHAPE_TEST_RESULT` on RedM, because RDR3 has no `GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL` (the material is always 0 there).
+  - The RedM `TaskPlayAnim` call passes an empty string as task filter.
 - **Web UI**
   - New original 1889-style theme: leather, paper and brass, built from Mantine palettes and component styles (`web/src/theme/`). It is applied to notifications, progress bars, text UI, context, list and radial menus, dialogs and the skill check.
   - The default primary colour is `brass` (shade 5). Change it with `ox:primaryColor` / `ox:primaryShade`.

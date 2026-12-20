@@ -174,7 +174,7 @@ local function startProgress(data, nuiMessage)
             else
                 -- RDR3: TaskPlayAnim(ped, dict, anim, speed, speedMultiplier, duration, flags, playbackRate, p8, ikFlags, p10, taskFilter, p12)
                 TaskPlayAnim(cache.ped, anim.dict, anim.clip, anim.blendIn or 3.0, anim.blendOut or 1.0, anim.duration or -1, anim.flag or 49, anim.playbackRate or 0.0,
-                    false, 0, false, 0, false)
+                    false, 0, false, '', false)
             end
             RemoveAnimDict(anim.dict)
         elseif anim.scenario then

@@ -1,0 +1,46 @@
+html {
+  color-scheme: normal !important;
+}
+
+body {
+  margin: 0;
+  font-family: 'IM Fell English', Georgia, 'Times New Roman', serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  height: 100vh;
+  user-select: none;
+  background: none !important;
+  overflow: hidden;
+}
+
+#root {
+  height: 100%;
+}
+
+code {
+  font-family: 'IM Fell English', Georgia, serif;
+}
+
+/* width */
+::-webkit-scrollbar {
+  width: 4px;
+  border-radius: 2px;
+}
+
+/* Track */
+::-webkit-scrollbar-track {
+  background: rgba(10, 6, 3, 0.5);
+  border-radius: 2px;
+}
+
+/* Handle */
+::-webkit-scrollbar-thumb {
+  background: #7a5a2a;
+  border-radius: 2px;
+}
+
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}

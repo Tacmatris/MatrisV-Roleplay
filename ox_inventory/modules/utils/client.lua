@@ -117,7 +117,7 @@ function Utils.PlayAnim(wait, dict, name, blendIn, blendOut, duration, flag, rat
 
     lib.requestAnimDict(dict)
     -- RDR3: TaskPlayAnim(ped, dict, anim, speed, speedMultiplier, duration, flags, playbackRate, p8, ikFlags, p10, taskFilter, p12)
-    TaskPlayAnim(cache.ped, dict, name, blendIn or 8.0, blendOut or -8.0, duration or -1, flag or 0, rate or 0.0, false, 0, false, 0, false)
+    TaskPlayAnim(cache.ped, dict, name, blendIn or 8.0, blendOut or -8.0, duration or -1, flag or 0, rate or 0.0, false, 0, false, '', false)
     RemoveAnimDict(dict)
 
     if wait > 0 then Wait(wait) end

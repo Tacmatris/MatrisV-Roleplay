@@ -10,6 +10,9 @@ lib.raycast = {}
 
 local StartShapeTestLosProbe = StartShapeTestLosProbe
 local GetShapeTestResultIncludingMaterial = GetShapeTestResultIncludingMaterial
+local GetShapeTestResult = GetShapeTestResult
+-- RDR3 has no GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL; use GET_SHAPE_TEST_RESULT there (material is always 0)
+local isRedM = cache.game == 'redm'
 local glm_sincos = require 'glm'.sincos
 local glm_rad = require 'glm'.rad
 local math_abs = math.abs
@@ -50,7 +53,14 @@ function lib.raycast.fromCoords(coords, destination, flags, ignore)
 
     while true do
         Wait(0)
-        local retval, hit, endCoords, surfaceNormal, material, entityHit = GetShapeTestResultIncludingMaterial(handle)
+        local retval, hit, endCoords, surfaceNormal, material, entityHit
+
+        if isRedM then
+            retval, hit, endCoords, surfaceNormal, entityHit = GetShapeTestResult(handle)
+            material = 0
+        else
+            retval, hit, endCoords, surfaceNormal, material, entityHit = GetShapeTestResultIncludingMaterial(handle)
+        end
 
         if retval ~= 1 then
             return hit, entityHit, endCoords, surfaceNormal, material

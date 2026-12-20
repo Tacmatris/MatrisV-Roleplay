@@ -5404,6 +5404,7 @@ return {
 		stack = true,
 		description = 'Gebogener Draht, mit dem sich einfache Schlösser öffnen lassen. Bricht leicht ab.',
 		category = 'tool',
+		client = { export = 'ox_doorlock.pickClosestDoor' },
 	},
 	['kit_crowbar'] = {
 		label = 'Brechstange',

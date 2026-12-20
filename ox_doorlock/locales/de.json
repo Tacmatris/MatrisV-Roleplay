@@ -1,0 +1,21 @@
+{
+  "unlocked_door": "Tür aufgeschlossen",
+  "locked_door": "Tür verschlossen",
+  "lock_door": "[%s] Tür verschließen",
+  "unlock_door": "[%s] Tür aufschließen",
+  "door_lock": "Türschloss",
+  "passcode": "Zugangscode",
+  "lockpick_broke": "Dein Dietrich ist abgebrochen",
+  "pick_lock": "Tür aufbrechen",
+  "add_lock": "Türschloss hinzufügen",
+  "edit_lock": "Türschloss bearbeiten",
+  "remove_lock": "Türschloss entfernen",
+  "cannot_unlock": "Es ist nicht möglich die Tür aufzuschließen",
+  "cannot_lock": "Es ist nicht möglich die Tür zu verschließen",
+  "create_modify_lock": "Erstelle ein Türschloss oder bearbeite ein vorhandenes",
+  "add_door_textui": "**Neue Tür anlegen**  \nMit [LMB] Tür wählen  \nMit [RMB] abbrechen",
+  "command_closest": "Öffne die UI direkt zur nächstgelegenen Tür",
+  "door_hash_found": "RDR3-Tür-ID erkannt: %s",
+  "door_hash_missing": "Keine Tür-ID gefunden – die Tür wird nur eingefroren. Für zuverlässige Schlösser data/doorhashes.lua einrichten oder die ID im Editor eintragen.",
+  "no_door_nearby": "Hier ist keine Tür, die sich aufbrechen lässt"
+}
