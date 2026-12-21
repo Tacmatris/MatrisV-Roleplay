@@ -49,7 +49,7 @@ Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
 | 0/1 | Job-Creator, Core-Bridge, Datenbank, Inventar-Anbindung (ox_inventory), ox_target (RedM) | **fertig** |
 | 2 | rm_shops, rm_law, rm_doctor (+ Bridge: signierte Dokumente, Dienste, NUI-Kit) | **fertig** |
 | 3 | rm_economy_jobs, rm_banking, rm_government, rm_civil_licenses (+ Bridge: verwaltete Lager) | **fertig** |
-| 4 | rm_stables, rm_vet_breeding, rm_wrangler, rm_companions | geplant |
+| 4 | rm_stables, rm_vet_breeding, rm_wrangler, rm_companions (+ Bridge: Satteltaschen und Ladeflächen) | **fertig** |
 | 5 | rm_justice_crime, rm_gangs_turf, rm_smuggler_tunnels, rm_laundering, rm_aliases, rm_ballistics | geplant |
 | 6 | rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion, rm_seasons | geplant |
 | 7 | rm_railroad, rm_postal_stagecoach, rm_steamboats, rm_convoys, rm_cartography | geplant |
@@ -148,6 +148,41 @@ Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. 
 - Warenbörse: gemeinsamer Markt, Kurs folgt dem Lagerbestand und driftet zurück zum Ziel. Großeinkauf kostet 15 % Aufschlag (keine Arbitrage). NPC-Erlöse sind je Charakter und Betrieb und Tag gedeckelt. Handelsabgabe an die Stadtkasse.
 - Aufträge: Treuhand aus der Job-Kasse, Stückpreis nur im Band 50–150 % des Basispreises, eigene Mitarbeiter und gleiche Lizenz können nicht liefern, Auszahlung nur über ein bedingtes `UPDATE`.
 - Exports: `GetQuote`, `AdjustStock`, `GetOpenOrders`, `GetFieldStates`.
+
+## Teil 4: Tiere
+
+### Bridge-Erweiterungen (rm_core_bridge 1.3)
+- **Satteltaschen und Ladeflächen**: `SetEntityInventory(netId, 'saddlebag'|'wagon', id, regel)` bindet ein dauerhaftes ox-Lager (`glove…`/`trunk…`) an die Entität. Die Regel nennt Besitzer, freigegebene Charaktere, Job mit Recht und das Gesetz (`law.search`). Der ox-Hook `openInventory` prüft jeden Zugriff serverseitig; Ablehnungen und Zugriffe des Gesetzes stehen im Audit. Ohne Regel (NPC-Pferde) bleibt das ox-Verhalten unverändert.
+
+### Job-Creator-Erweiterungen
+- Neue Rechte `stable.care`, `stable.trade` (mit `max_amount`), `vet.bill` (mit `max_amount`), `companion.train`, `law.k9`. Genutzt werden außerdem die schon vorhandenen `stable.manage`, `vet.treat`, `vet.breed_certify`, `wrangler.capture` (im Preset mit Tagesquote) und `wrangler.break`.
+- Presets `stables`, `vet`, `wranglers` (auf bestehenden Servern nachträglich über `PresetLateSeed`). Der Sheriff hat einen Spürhund im Dienst-Pool (ab Rang 1, wie `law.k9`).
+- Dienst-Pools (`GetPool`) liefern Dienstpferde, Wagen und den Spürhund. Pool-Tiere gehören niemandem und verschwinden außer Dienst.
+
+### Abhängigkeiten innerhalb der Schicht
+`rm_stables` ist das Register für Pferde. `rm_vet_breeding` und `rm_wrangler` setzen es deshalb hart voraus (`dependencies`), rufen es aber trotzdem nur über `RM.SafeExport` auf. `rm_companions` ist für den Tierarzt eine weiche Abhängigkeit (ohne sie gibt es nur Pferde-Patienten). Reihenfolge in der `server.cfg`: `rm_stables` → `rm_companions` → `rm_vet_breeding` → `rm_wrangler`.
+
+### rm_stables
+- Pferde und Wagen je Charakter mit Limit, Kauf aus dem Katalog des jeweiligen Stalls (Umsatzsteuer an die Stadt), Pflege über ox-Items, Bindung, Vernachlässigung führt zu Leiden, Niederstrecken mit Wiederbeleben oder Abtransport.
+- Ausgabe mit Einmal-Token: Der Server prüft Netz-ID, Modell, Typ, Netz-Besitzer und Abstand zum Spawnpunkt; erst dann setzt ein bedingtes `UPDATE` den Status.
+- Handel: Spieler an Spieler (Käufer zahlt zuerst, neue Papiere, alte widerrufen), NPC-Ankauf (≤ 50 % des Werts, gezüchtet 30 %, nach 24 h, Tageskappe), Stall-Bestand des Jobs (Ankauf ≤ 90 % und `max_amount`, Verkauf im Preisband). Volle Satteltasche oder Ladefläche blockiert den Verkauf.
+- Brandzeichen: Besitzer und Gesetz sehen Besitzer, Papiere und „gestohlen“, Fremde nur Rasse und Geschlecht.
+- Exports: `GetHorse`, `GetHorseByNet`, `GetHorsesOf`, `CountHorses`, `CanOwnMore`, `IsHorseNear`, `GetStables`, `StableAt`, `HorseValue`, `EstimateValue`, `GetBreedInfo`, `AddAilment`, `RemoveAilment`, `ReviveHorse`, `GeldHorse`, `CreateHorse`, `IssuePapers`.
+
+### rm_vet_breeding
+- Untersuchen und Behandeln von Pferden und Hunden (Item wird verbraucht, Dauer misst der Server, Bewegung bricht ab), Behandlung im Stall, Rechnungen mit Zustimmung, NPC-Tierarzt nur ohne Tierarzt im Dienst.
+- Zucht: Deckschein nur durch einen Tierarzt, der keines der Tiere besitzt (auch nicht über eine andere Figur derselben Lizenz), beide Besitzer stimmen zu, Stuten-Seite zahlt zuerst. Vererbung mit Mutation, gedeckelt auf Rassen-Grundwert + 20, damit sich Werte nicht über Generationen hochzüchten lassen. Das Fohlen entsteht genau einmal.
+
+### rm_wrangler
+- Wildherden erscheinen nur bei Spielern in der Nähe. Der Server vergibt Modell, Werte und Punkt, ein Spieler erzeugt die Entität, der Server prüft sie. Nur so registrierte Tiere lassen sich fangen.
+- Fangen mit `wrangler.capture` (Tagesquote zählt nach Erfolg), Lasso und Halfter, Geschicklichkeitstest; Führen zur Koppel mit Zeitlimit; Zureiten in Einheiten mit Ruhezeit.
+- Verkauf: Händler (Geld in die Betriebskasse, Tageskappen je Betrieb und Verkäufer), Stall-Betrieb (fester Satz, Pferd in den Stall-Bestand) oder Übernahme durch ein Mitglied. Faktoren 0,4 < 0,6 < 0,7 des Werts, die Übernahme liegt über dem NPC-Ankauf des Stalls (keine Arbitrage). Sehr seltene Tiere über der Händler-Kappe lehnt der Händler mit `too_valuable` ab.
+
+### rm_companions
+- Hunde je Charakter mit Limit, Kauf und Ausgabe am Zwinger, Pflege, Streicheln, Ausbildung (eigene Hunde jeder, fremde nur mit `companion.train` und Zustimmung). Gehorsam schaltet die Befehle frei; Befehle sind reine Darstellung beim Besitzer.
+- Handel an Spieler und Zwinger (Rückkauf 40 % nach 24 h, Tageskappe; auch voll ausgebildet unter dem Kaufpreis).
+- Spürhund: aus dem Job-Pool mit `law.k9` im Dienst. Der Server sammelt alle 10 s die Positionen der Spieler (10 Minuten lang). Die Fährte liefert nur Wegpunkte einer fremden Spur, die mindestens 30 s alt ist, ohne Namen und ohne Live-Position.
+- Exports: `GetCompanion`, `GetCompanionByNet`, `GetCompanionsOf`, `CountCompanions`, `AddAilment`, `RemoveAilment`.
 
 ## Konventionen
 

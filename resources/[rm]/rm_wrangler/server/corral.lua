@@ -5,6 +5,7 @@
     Geldfluss erst nach dem bedingten UPDATE (broken -> sold/kept); schlaegt danach etwas fehl, wird zurueckgebucht
     und der Status zurueckgesetzt. Preise rechnet der Server aus dem Wert in rm_stables (EstimateValue).
       * Haendler: Betrag in die Betriebskasse, gedeckelt je Betrieb und Verkaeufer (24 h, aus den Verkaufszeilen).
+        Liegt ein Preis ueber der kleineren Kappe (sehr seltene Pferde), lehnt er immer ab ('too_valuable'): Stall oder Uebernahme.
       * Stall-Betrieb: fester Satz aus dessen Kasse (Reserve bleibt), Pferd landet im Stall-Bestand (rm_stables).
       * Uebernahme: Mitglied zahlt den festen Satz in die Betriebskasse, Pferd + Papiere auf seinen Namen.
 ]]
@@ -59,6 +60,7 @@ function V.CorralData(src, corralId)
         canCapture = V.Has(src, C.Capture.Cap, { job = C.Job, coords = pc }),
         npcLeftJob = L.CapLeft(npcUsed('job', C.Job), SALE.NpcDailyCapJob),
         npcLeftChar = L.CapLeft(npcUsed('seller_cid', cid), SALE.NpcDailyCapChar),
+        npcMax = math.min(SALE.NpcDailyCapJob, SALE.NpcDailyCapChar),   -- teurere Pferde (sehr selten) nimmt der Haendler nie
         stablesEnabled = SALE.StablesEnabled and RM.IsStarted('rm_stables'),
         canOwnMore = RM.SafeExport('rm_stables', 'CanOwnMore', false, cid) == true,
         cash = tonumber(RM.Bridge.GetMoney(src, 'cash')) or 0,
@@ -147,6 +149,7 @@ V.Callback('sellNpc', function(src, id)
         if not r then return false, rWhy end
         local price = L.Prices(V.Value(r.model, r.stats), SALE).npc
         if price <= 0 then return false, 'no_value' end
+        if price > math.min(SALE.NpcDailyCapJob, SALE.NpcDailyCapChar) then return false, 'too_valuable' end
         if price > L.CapLeft(npcUsed('job', C.Job), SALE.NpcDailyCapJob) or price > L.CapLeft(npcUsed('seller_cid', cid), SALE.NpcDailyCapChar) then
             return false, 'daily_cap'
         end

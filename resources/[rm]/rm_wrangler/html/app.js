@@ -12,7 +12,7 @@
     not_at_corral: 'Nur an einer Koppel.', not_member: 'Nur für die Wildpferde-Fänger.', no_capability: 'Dazu bist du nicht befugt.',
     not_on_duty: 'Dafür musst du im Dienst sein.', unknown_horse: 'Dieses Pferd steht nicht auf dieser Koppel.', not_broken: 'Erst zureiten.',
     wrong_status: 'Das Pferd ist nicht mehr verfügbar.', horse_tired: 'Das Pferd braucht noch Ruhe.', busy: 'Gerade beschäftigt.',
-    daily_cap: 'Der Händler nimmt heute nichts mehr ab.', no_value: 'Das Pferd ist nichts wert.', stables_no_funds: 'Der Stall hat gerade kein Geld dafür.',
+    daily_cap: 'Der Händler nimmt heute nichts mehr ab.', too_valuable: 'So ein Pferd kann sich der Händler nicht leisten – an den Stall verkaufen oder übernehmen.', no_value: 'Das Pferd ist nichts wert.', stables_no_funds: 'Der Stall hat gerade kein Geld dafür.',
     not_available: 'Nicht verfügbar.', create_failed: 'Das Pferd konnte nicht eingetragen werden.', stock_full: 'Der Stall-Bestand ist voll.',
     horse_limit: 'Du hast schon so viele Pferde, wie erlaubt.', insufficient_funds: 'Nicht genug Geld.', invalid_input: 'Ungültige Eingabe (Name: 2–24 Zeichen).',
     jobs_unavailable: 'Der Job-Creator ist nicht erreichbar.', not_leading: 'Du führst kein Pferd.', horse_gone: 'Das Pferd ist weg.',
@@ -90,6 +90,8 @@
     const d = S.data;
     const p = U.obj(x.prices);
     const npcRoom = Math.min(Number(d.npcLeftJob) || 0, Number(d.npcLeftChar) || 0);
+    const npcMax = Number(d.npcMax) || Infinity;
+    const npcTitle = p.npc > npcMax ? 'Zu wertvoll für den Händler' : p.npc > npcRoom ? 'Tageslimit des Händlers' : '';
     const actions = [];
     if (x.status === 'corral') {
       const resting = Number(x.rest) > 0;
@@ -99,7 +101,7 @@
       actions.push(btn(`Händler ${money(p.npc)}`, async () => {
         if (!await U.confirm('An den Pferdehändler', `${x.breedLabel} für ${money(p.npc)} verkaufen? Der Erlös geht in die Betriebskasse.`, 'Verkaufen')) return;
         run(U.call('sellNpc', x.id));
-      }, '', d.canBreak && p.npc <= npcRoom ? {} : { disabled: true, title: p.npc > npcRoom ? 'Tageslimit des Händlers' : '' }));
+      }, '', d.canBreak && !npcTitle ? {} : { disabled: true, title: npcTitle }));
       if (d.stablesEnabled) {
         actions.push(btn(`Stall ${money(p.stables)}`, async () => {
           if (!await U.confirm('An den Stall-Betrieb', `${x.breedLabel} für ${money(p.stables)} an den Stall verkaufen? Der Erlös geht in die Betriebskasse.`, 'Verkaufen')) return;

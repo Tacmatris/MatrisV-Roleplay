@@ -52,6 +52,12 @@ ensure rm_government                 # Steuern, Preisdeckel, Gewerbescheine, Ste
 ensure rm_civil_licenses             # Scheine, Pruefungen, Verleih, Imkerei, Grundverdienst
 ensure rm_economy_jobs               # Holz, Erz, Felder, Verarbeitung, Warenboerse, Auftraege
 
+# Teil 4 (Schicht C: Tiere). rm_stables zuerst, die anderen nutzen seine Exports
+ensure rm_stables                    # Pferde & Wagen, Pflege, Brandzeichen, Papiere, Handel, Dienst-Fuhrpark
+ensure rm_companions                 # Begleithunde, Ausbildung, Spuerhund (K9)
+ensure rm_vet_breeding               # Tierarzt, Behandlungen, Rechnungen, Deckschein, Fohlen
+ensure rm_wrangler                   # Wildherden, Einfangen, Koppeln, Zureiten, Verkauf
+
 # Spaetere Etappen (Schicht B -> C -> D -> E), sobald geliefert:
 # ensure rm_seasons
 # ensure rm_archives

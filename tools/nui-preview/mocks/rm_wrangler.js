@@ -7,7 +7,7 @@
   const st = {
     corral: { key: 'emerald', label: 'Koppel Emerald Ranch', max: 8 },
     onDuty: true, cash: 13250, canBreak: true, canCapture: true, canOwnMore: true, stablesEnabled: true, breakSeconds: 25,
-    npcLeftJob: 61400, npcLeftChar: 18200,
+    npcLeftJob: 61400, npcLeftChar: 18200, npcMax: 30000,
     leading: { id: 58, label: 'Mustang (Graubraun)', left: 9 * 60 + 12 },
     horses: [
       { id: 51, breedLabel: 'Mustang', gender: 'stallion', tierLabel: 'gewöhnlich', captorName: 'Jeb Whitaker', capturedAt: now - 5400,
@@ -26,7 +26,7 @@
 
   P.define({
     title: 'Wildpferde-Koppel',
-    errors: ['no_capability', 'not_on_duty', 'not_at_corral', 'daily_cap', 'horse_tired', 'corral_full'],
+    errors: ['no_capability', 'not_on_duty', 'not_at_corral', 'daily_cap', 'too_valuable', 'horse_tired', 'corral_full'],
     scenes: [
       { label: 'Koppel (Zureiter)', view: 'corral', data: () => st },
       { label: 'Koppel (Fänger, Rang 0)', view: 'corral', data: () => Object.assign({}, st, { canBreak: false, leading: null }) },
@@ -49,6 +49,7 @@
       },
       sellNpc(id) {
         const x = horse(id);
+        if (x.prices.npc > st.npcMax) return P.fail('too_valuable');
         if (x.prices.npc > Math.min(st.npcLeftJob, st.npcLeftChar)) return P.fail('daily_cap');
         st.npcLeftJob -= x.prices.npc; st.npcLeftChar -= x.prices.npc;
         st.horses = st.horses.filter((h) => h.id !== id);
