@@ -615,7 +615,10 @@
   }
 
   function bossEscalation(d) {
-    const levels = arr(d.job.escalationLevels);
+    // Stufe 0 ist immer der Normalbetrieb; ein definierter Eintrag fuer 0 liefert nur Bezeichnung und Grundausruestung
+    const all = arr(d.job.escalationLevels);
+    const base = all.find((lv) => Number(lv.level) === 0);
+    const levels = all.filter((lv) => Number(lv.level) > 0);
     const cur = Number(d.escalation) || 0;
     const set = async (lv) => {
       const r = await bossDo(call('setEscalation', d.job.key, lv), `Eskalationsstufe ${lv} gesetzt.`);
@@ -624,7 +627,9 @@
     return h('div', { class: 'col' },
       h('h3', { text: `Eskalation – aktuell Stufe ${cur}` }),
       h('table', { class: 'rm-table' }, h('tr', {}, ['Stufe', 'Bezeichnung', 'Ausrüstung', ''].map((t) => h('th', { text: t }))),
-        h('tr', {}, h('td', { text: '0' }), h('td', { text: 'Normalbetrieb' }), h('td', { text: '–' }), h('td', {}, cur === 0 ? badge('aktiv', 'ok') : btn('Setzen', () => set(0), 'ghost'))),
+        h('tr', {}, h('td', { text: '0' }), h('td', { text: base ? base.label : 'Normalbetrieb' }),
+          h('td', { class: 'small', text: base ? (arr(base.equipment).join(', ') || '–') : '–' }),
+          h('td', {}, cur === 0 ? badge('aktiv', 'ok') : btn('Setzen', () => set(0), 'ghost'))),
         levels.map((lv) => h('tr', {}, h('td', { text: String(lv.level) }), h('td', { text: lv.label }), h('td', { class: 'small', text: arr(lv.equipment).join(', ') || '–' }),
           h('td', {}, cur === lv.level ? badge('aktiv', 'err') : btn('Setzen', () => set(lv.level)))))),
       h('p', { class: 'small muted', text: 'Höhere Stufen schalten zusätzliche Ausrüstung frei und verfallen automatisch nach der eingestellten Zeit.' }));

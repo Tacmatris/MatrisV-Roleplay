@@ -5,6 +5,7 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 - Architektur, Schichten, Abhängigkeits- und Start-Reihenfolge: [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md)
 - server.cfg-Vorlage: [`docs/server.cfg.example`](docs/server.cfg.example)
 - Testplan mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md), [Teil 3](docs/TESTPLAN_TEIL3.md)
+- Interaktive Vorschau aller Spiel-Oberflächen im Browser: [`docs/ui-preview/index.html`](docs/ui-preview/index.html) (siehe unten)
 
 ## Stand: Teil 3
 
@@ -50,6 +51,21 @@ lua5.4 tests/run_all.lua
 ```
 
 Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik und Konfiguration von Shops, Law, Doctor, Banking, Government, Civil Licenses und Economy Jobs ab.
+
+## Oberflächen-Vorschau (NUI)
+
+`docs/ui-preview/` enthält für jede Spiel-Oberfläche eine eigenständige HTML-Datei, die ohne Spiel im Browser läuft (Doppelklick genügt). Sie enthält den echten HTML-, CSS- und JS-Code der Ressource. Nachgestellt werden nur das Spiel (Nachrichten an die NUI) und die Server-Antworten (`rm:call`):
+
+- Die Leiste unten links öffnet Ansichten mit Beispieldaten, löst Spielereignisse aus (Fortschritt, Angebote, Skill-Check) und erzwingt Server-Fehler.
+- Sie zeigt außerdem jeden Aufruf der Oberfläche und ob ESC den Fokus freigibt.
+- Die Daten des Job-Creators (Capability-Katalog, Vorlagen, Zonen, Abteilungen) werden aus den echten Lua-Dateien erzeugt.
+
+```bash
+node tools/nui-preview/build.js            # alle Vorschauen neu bauen
+node tools/nui-preview/check.js            # jede Ansicht, jeden Reiter und jedes Ereignis im Headless-Chromium durchklicken
+```
+
+Beispieldaten liegen in `tools/nui-preview/mocks/<ressource>.js`. Die Vorschau ersetzt keinen Test im Spiel: Natives, Prompts, Kamera und echte Datenbankantworten sind nicht enthalten.
 
 ## Lizenzen
 

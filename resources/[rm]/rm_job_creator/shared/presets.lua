@@ -515,7 +515,7 @@ PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_s
 
 -- Standard-Aktivitaetsregeln (Rivalitaets-Quoten). Andere Module pruefen per CheckActivityRule.
 PresetActivityRules = {
-    { key = 'bank_robbery',   label = 'Banktueberfall',      requiredType = 'faction', requiredValue = 'law', minOnDuty = 3, ratio = 1.5 },
+    { key = 'bank_robbery',   label = 'Bankueberfall',       requiredType = 'faction', requiredValue = 'law', minOnDuty = 3, ratio = 1.5 },
     { key = 'train_robbery',  label = 'Zugueberfall',        requiredType = 'faction', requiredValue = 'law', minOnDuty = 2, ratio = 2.0 },
     { key = 'store_robbery',  label = 'Ladenueberfall',      requiredType = 'faction', requiredValue = 'law', minOnDuty = 1, ratio = 2.0 },
     { key = 'turf_war',       label = 'Revierkampf',         requiredType = 'faction', requiredValue = 'law', minOnDuty = 2, ratio = 3.0 },

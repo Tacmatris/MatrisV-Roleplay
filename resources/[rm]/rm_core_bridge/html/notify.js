@@ -6,7 +6,7 @@
 
   function show(msg, type, duration) {
     const el = document.createElement('div');
-    el.className = 'rm-toast rm-parchment ' + (TYPES.has(type) ? type : 'info');
+    el.className = 'rm-note rm-parchment ' + (TYPES.has(type) ? type : 'info');
     el.textContent = String(msg || ''); // textContent: kein HTML-Injection-Risiko
     const bar = document.createElement('div');
     bar.className = 'bar';
