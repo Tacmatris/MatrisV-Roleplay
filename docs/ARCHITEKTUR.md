@@ -48,7 +48,7 @@ Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
 |---|---|---|
 | 0/1 | Job-Creator, Core-Bridge, Datenbank, Inventar-Anbindung (ox_inventory), ox_target (RedM) | **fertig** |
 | 2 | rm_shops, rm_law, rm_doctor (+ Bridge: signierte Dokumente, Dienste, NUI-Kit) | **fertig** |
-| 3 | rm_economy_jobs, rm_banking, rm_government, rm_civil_licenses | geplant |
+| 3 | rm_economy_jobs, rm_banking, rm_government, rm_civil_licenses (+ Bridge: verwaltete Lager) | **fertig** |
 | 4 | rm_stables, rm_vet_breeding, rm_wrangler, rm_companions | geplant |
 | 5 | rm_justice_crime, rm_gangs_turf, rm_smuggler_tunnels, rm_laundering, rm_aliases, rm_ballistics | geplant |
 | 6 | rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion, rm_seasons | geplant |
@@ -113,6 +113,41 @@ Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. 
 - Wiederbelebung, Schalter-Arzt (nur ohne Mediziner im Dienst, Gebühr an die Stadtkasse), Selbstversorgung über den ox-Hook `usingItem`.
 - Papiere: Rezepte (passend zu rm_shops), Atteste, Totenschein und Obduktion (je Todesfall einmal; Ursache serverseitig aus den Todes-Natives). Dazu Arztrechnungen an die Job-Kasse und Quarantäne mit Gegenzeichnung. Praxisbuch und Notruf `/arzt`.
 - Exports: `AddInjury`, `GetInjuries`, `HealInjuries`, `IsInQuarantine`, `GetLastDeath`. Serverevents: `rm_doctor:playerDied`, `rm_doctor:autopsy` (für rm_justice_crime/rm_ballistics).
+
+## Teil 3: Kerndienste und Wirtschaft
+
+### Bridge-Erweiterungen (rm_core_bridge 1.2)
+- **Verwaltete Lager** (`RegisterStash(id, { managed = true, coords = {…} })`): Nur die registrierende Ressource öffnet sie über `OpenStash(src, id, { managed = true })` – nach eigener Prüfung (Schliessfach-Miete, Tresor-Gegenzeichnung). Die Bridge prüft zusätzlich den Abstand. Ein Lager kann bis zu 16 Zugangspunkte haben (Frachtlager an allen Börsen).
+
+### Job-Creator-Erweiterungen
+- Presets `bank`, `lumber_mill`, `mining_company`, `farm_coop`, `town_services` sowie Vorlage `tpl_producer`. Sie werden auch auf bestehenden Servern nachträglich angelegt (`PresetLateSeed`).
+- Gehalt: Lohnsteuer über `rm_government:WithholdIncomeTax`, Auszahlung aufs Girokonto (`rm_banking:PaySalary`), sonst bar.
+- Liefervertrag-Exports `GetOpenContracts(job)` und `DeliverToContract(id, lieferant, menge, src)`: bedingtes `UPDATE`, Abschluss über die bestehende Vertragsabrechnung.
+
+### rm_banking
+- Girokonto je Charakter, Gemeinschaftskonten (Mitglieder nur mit Zustimmung), Ein-/Auszahlung mit Tageslimit, Überweisung, Kontoauszug, Schecks als gesiegelte Dokumente.
+- Kredite: Antrag → Genehmigung (Schalter oder `bank.loan_approve` mit Betragslimit/Gegenzeichnung) → Auszahlung aus der Bankreserve → wöchentliche Raten, Verzug, Bonität. Kein Selbst-Genehmigen (gleicher Charakter oder gleiche Lizenz).
+- Schliessfächer (Miete vom Konto) und Tresor je Filiale (`bank.vault_open` mit Gegenzeichnung) als verwaltete Lager. Kontosperre (`economy.freeze_account`), Sparzinsen aus der Reserve.
+- Jede Buchung ist ein bedingtes `UPDATE` unter Sperre je Konto, Umbuchungen sind ein SQL-Befehl. `CHECK (balance >= 0)` als letzte Sicherung.
+- Exports: `GetAccount`, `GetBalance`, `Deposit`, `Charge`, `ChargeOrCash`, `PaySalary`, `TransferToNumber`, `DepositToNumber`, `GetAccountInfo`, `IsFrozen`, `FreezeAccount`, `GetCreditScore`, `HasDefaultedLoan`, `GetReserve`, `AddReserve`, `TakeReserve`.
+
+### rm_government
+- Steuern je Stadt bzw. Staat in Basispunkten: Umsatzsteuer (rm_shops), Lohnsteuer (Job-Creator), Handelsabgabe (Warenbörse). Änderungen nur in der zuständigen Amtsstube, mit maximalem Schritt, Sperrzeit und Eintrag im Amtsblatt.
+- Preisdeckel (rm_shops), Gewerbescheine mit Gebühr in Treuhand und wöchentlicher Gewerbesteuer, Steuerschulden mit Mahnlauf, Eintreiber vor Ort (Zustimmung), Haushalt (Zuweisungen, Subventionen) mit Gegenzeichnung.
+- Exports: `GetTaxRate`, `GetTaxRateBp`, `CalcTax`, `BookTax`, `ApplyTax`, `WithholdIncomeTax`, `GetPriceCaps`, `HasBusinessLicense`, `GetBusinessLicenses`, `PostGazette`, `AddTaxDebt`, `GetOpenTaxDebt`.
+
+### rm_civil_licenses
+- Scheine & Ausweise mit dreistufigem Fälschungsschutz: Siegel (HMAC), Inhaber (`holder_cid`), Register (Seriennummer). Prüfungen werden serverseitig gemischt und bewertet. Voraussetzungen (Vorschein, Spielzeit, Führungszeugnis über `rm_law:GetRecordCount`) sind fail-closed.
+- Geräteverleih mit Kaution in Treuhand, Verspätungsgebühr und Verfall; Leihgut ist an die Mietnummer gebunden und lässt sich nicht weitergeben.
+- Grundverdienst ohne Festjob: Angeln, Sammeln, Tagelohn, Straßenmusik, Botengänge, Schuhputzer, Zeitungsjunge, Sanitätsdienst, Imkerei und Kräuterbeete, Wäscherei, Sammlerhändler, Stadtführungen. Alle Töpfe sind je Charakter gedeckelt, Lohn aus der Stadtkasse wird bei Annahme reserviert.
+- Exports: `HasLicenseItem`, `HasValidLicense`, `GetLicenses`, `RevokeLicense`, `IsBoundItem`, `GetActiveRentals`, `GetPlot`, `GetCleanliness`.
+
+### rm_economy_jobs
+- Kreislauf: Rohstoff (Holz, Erz, Feldfrucht) → Verarbeitung (Sägewerk, Schmelze, Mühle) → Warenbörse, Aufträge oder Lieferverträge. Betriebe sind Jobs aus dem Job-Creator; Rechte nur über `eco.*` und `job.storage`.
+- Freie Stellen (ohne Job) verlangen einen echten Schein aus rm_civil_licenses und geben weniger Ertrag. Stellen haben Vorrat und wachsen nach, Aktionen je Stunde sind gedeckelt.
+- Warenbörse: gemeinsamer Markt, Kurs folgt dem Lagerbestand und driftet zurück zum Ziel. Großeinkauf kostet 15 % Aufschlag (keine Arbitrage). NPC-Erlöse sind je Charakter und Betrieb und Tag gedeckelt. Handelsabgabe an die Stadtkasse.
+- Aufträge: Treuhand aus der Job-Kasse, Stückpreis nur im Band 50–150 % des Basispreises, eigene Mitarbeiter und gleiche Lizenz können nicht liefern, Auszahlung nur über ein bedingtes `UPDATE`.
+- Exports: `GetQuote`, `AdjustStock`, `GetOpenOrders`, `GetFieldStates`.
 
 ## Konventionen
 

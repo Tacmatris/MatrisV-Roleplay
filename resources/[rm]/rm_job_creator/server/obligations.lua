@@ -109,6 +109,38 @@ local function settleContract(c, status)
     return true
 end
 
+--- Offene Liefervertraege eines Lieferanten (fuer Lieferstellen anderer Module)
+function JC.GetOpenContracts(jobKey)
+    if not JC.Jobs[jobKey] then return {} end
+    local rows = MySQL.query.await([[SELECT id, job_key, client_job, title, item, quantity, delivered, reward, penalty, UNIX_TIMESTAMP(due_at) AS due
+        FROM rm_job_contracts WHERE job_key = ? AND status = 'open' AND due_at > NOW() ORDER BY due_at ASC LIMIT 50]], { jobKey }) or {}
+    local out = {}
+    for _, r in ipairs(rows) do
+        out[#out + 1] = { id = r.id, job = r.job_key, client = r.client_job, title = r.title, item = r.item, quantity = r.quantity,
+            delivered = r.delivered, reward = tonumber(r.reward) or 0, penalty = tonumber(r.penalty) or 0, due = tonumber(r.due) or 0 }
+    end
+    return out
+end
+
+--- Lieferung an genau einen Vertrag (damit das liefernde Modul weiss, wohin die Ware geht).
+--- Rueckgabe: true, angerechnete Menge, Auftraggeber-Job | false, Grund
+function JC.DeliverToContract(contractId, supplierJob, qty, src)
+    contractId = RM.V.Int(contractId, 1)
+    qty = RM.V.Int(qty, 1, 100000)
+    if not contractId or not qty or not JC.Jobs[supplierJob] then return false, 'invalid' end
+    local c = MySQL.single.await("SELECT * FROM rm_job_contracts WHERE id = ? AND status = 'open' AND due_at > NOW()", { contractId })
+    if not c or c.job_key ~= supplierJob then return false, 'unknown_contract' end
+    local take = math.min(c.quantity - c.delivered, qty)
+    if take <= 0 then return false, 'contract_full' end
+    local affected = MySQL.update.await("UPDATE rm_job_contracts SET delivered = delivered + ? WHERE id = ? AND status = 'open' AND delivered + ? <= quantity",
+        { take, c.id, take })
+    if (affected or 0) == 0 then return false, 'contract_changed' end
+    c.delivered = c.delivered + take
+    if c.delivered >= c.quantity then settleContract(c, 'fulfilled') end
+    if src then RM.Audit(src, 'jobs', 'contract_delivery', { id = c.id, job = supplierJob, item = c.item, qty = take }, 0) end
+    return true, take, c.client_job
+end
+
 --- Von Modulen aufgerufen, wenn ein Lieferant liefert (z.B. rm_blacksmith uebergibt Hufeisen an den Stall)
 function JC.ReportContractProgress(jobKey, item, qty, src)
     qty = RM.V.Int(qty, 1, 100000)

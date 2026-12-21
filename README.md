@@ -4,9 +4,9 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 
 - Architektur, Schichten, Abhängigkeits- und Start-Reihenfolge: [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md)
 - server.cfg-Vorlage: [`docs/server.cfg.example`](docs/server.cfg.example)
-- Testplan mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md)
+- Testplan mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md), [Teil 3](docs/TESTPLAN_TEIL3.md)
 
-## Stand: Teil 2
+## Stand: Teil 3
 
 | Ressource | Ordner | Inhalt |
 |---|---|---|
@@ -15,17 +15,21 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 | `rm_shops` | `resources/[rm]/` | Läden (NPC und Betrieb): serverseitige Preise, Bestand, Steuer an die Stadtkasse, Rezeptpflicht über signierte Rezepte, Ankauf, Großhandel, Kassenbuch |
 | `rm_law` | `resources/[rm]/` | Sheriff & Marshal: Fesseln, Abführen, Durchsuchen (Zustimmung/Beschluss/Gegenzeichnung), Papiere prüfen, Bußgelder, Fahndung, Haftbefehle, Kopfgelder, Haft, Aufgebot, Dienstausrüstung |
 | `rm_doctor` | `resources/[rm]/` | Doktor & Medizin: Verletzungen, Behandlung/Operation, Wiederbelebung, Schalter-Arzt, Rezepte, Atteste, Rechnungen, Totenschein, Obduktion, Quarantäne |
+| `rm_banking` | `resources/[rm]/` | Bank: Girokonten, Gemeinschaftskonten, Überweisungen, Schecks, Kredite aus der Bankreserve, Schliessfächer, Tresore mit Gegenzeichnung, Kontosperre, Zinsen |
+| `rm_government` | `resources/[rm]/` | Behörde: Steuern (Umsatz, Lohn, Handel) mit Änderungsregeln, Preisdeckel, Gewerbescheine, Steuerschulden, Haushalt, Amtsblatt |
+| `rm_civil_licenses` | `resources/[rm]/` | Scheine & Ausweise (fälschungssicher), Prüfungen, Geräteverleih, Imkerei, Kräuterbeete, Wäscherei, Sammler, Stadtführungen, Einstiegsjobs, Sanitätsdienst |
+| `rm_economy_jobs` | `resources/[rm]/` | Wirtschaft & Berufe: Holz, Erz, Felder, Sägewerk/Schmelze/Mühle, Warenbörse mit Kursen, Aufträge mit Treuhand, Lieferverträge, Betriebs- und Frachtlager |
 | `ox_target` | `resources/[ox]/` | Ziel-/Interaktionssystem für RedM mit der ox_target-API, 1889-Oberfläche |
-| `ox_inventory` | `resources/[ox]/` | RedM/VORP-Port (bereitgestellt, unverändert übernommen) |
+| `ox_inventory` | `resources/[ox]/` | RedM/VORP-Port (bereitgestellt; nur `data/items.lua` um die RM-Items ergänzt) |
 | `ox_lib`, `require` | `resources/[ox]/` | Bereitgestellt, unverändert übernommen |
 
 Es gibt **kein eigenes RM-Inventar**. Alle Module sprechen ox_inventory ausschließlich über den Adapter der Bridge an (`RM.Inventory.*`). Der Adapter validiert jede Eingabe, sperrt Währungs-Items und erzwingt Lager-Zugriffe serverseitig.
 
-Die nächste Etappe ist **Teil 3: rm_economy_jobs, rm_banking, rm_government, rm_civil_licenses**.
+Die nächste Etappe ist **Teil 4: rm_stables, rm_vet_breeding, rm_wrangler, rm_companions**.
 
 ## Schnellstart
 
-1. Voraussetzungen: RedM-Server mit OneSync, MySQL/MariaDB, `oxmysql`, `vorp_core` samt VORP-Basis (ohne `vorp_inventory`).
+1. Voraussetzungen: RedM-Server mit OneSync, MySQL ≥ 8.0.16 oder MariaDB ≥ 10.2 (wegen `CHECK`-Bedingungen), `oxmysql`, `vorp_core` samt VORP-Basis (ohne `vorp_inventory`).
 2. `resources/[ox]` und `resources/[rm]` in den Server-`resources`-Ordner kopieren.
 3. `server.cfg` nach [`docs/server.cfg.example`](docs/server.cfg.example) ergänzen. Die Reihenfolge ist wichtig.
 4. Starten. Tabellen und Presets legen sich beim ersten Start selbst an (`CREATE TABLE IF NOT EXISTS`, versionierte Migrationen).
@@ -33,6 +37,9 @@ Die nächste Etappe ist **Teil 3: rm_economy_jobs, rm_banking, rm_government, rm
 
 Befehle: `/beruf`, `/dienst`, `/leitung [job]`, `/gegenzeichnen`, `/jobadmin`. Zielen mit **Alt**.
 Teil 2: `/akte`, `/bussgeld`, `/fesseln`, `/abfuehren`, `/durchsuchen [1|2] [ohne]`, `/papiere`, `/sheriff [Text]` · `/patient`, `/verletzungen`, `/arztrechnung`, `/arzt [Text]`.
+Teil 3: `/bank` (in einer Filiale), `/amtsblatt`, `/scheine`, `/amt`, `/auftrag_abbrechen`, `/fuehrung_verlassen`, `/boerse`. Die meisten Handlungen laufen über Prompts bzw. ox_target an den Schaltern, Stellen und Stationen.
+
+Alle Koordinaten, Szenario-Namen und Blip-Sprites in den `config.lua` sind Richtwerte und müssen auf der eigenen Karte geprüft werden.
 
 Wichtig: In der `server.cfg` `set rm_document_secret "<mind. 32 zufällige Zeichen>"` setzen. Damit werden Rezepte, Quittungen und Bescheide gesiegelt.
 
@@ -42,7 +49,7 @@ Wichtig: In der `server.cfg` `set rm_document_secret "<mind. 32 zufällige Zeich
 lua5.4 tests/run_all.lua
 ```
 
-Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik von Shops, Law und Doctor ab.
+Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik und Konfiguration von Shops, Law, Doctor, Banking, Government, Civil Licenses und Economy Jobs ab.
 
 ## Lizenzen
 

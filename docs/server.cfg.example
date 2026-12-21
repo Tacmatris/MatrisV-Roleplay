@@ -46,11 +46,14 @@ ensure rm_shops                      # Laeden, Rezeptpflicht, Steuern
 ensure rm_law                        # Sheriff & Marshal, Kopfgeld, Haft
 ensure rm_doctor                     # Doktor & Medizin
 
+# Teil 3 (Schicht B: Kerndienste, dann Schicht C)
+ensure rm_banking                    # Konten, Kredite, Schliessfaecher, Tresore, Schecks
+ensure rm_government                 # Steuern, Preisdeckel, Gewerbescheine, Steuerschulden, Haushalt
+ensure rm_civil_licenses             # Scheine, Pruefungen, Verleih, Imkerei, Grundverdienst
+ensure rm_economy_jobs               # Holz, Erz, Felder, Verarbeitung, Warenboerse, Auftraege
+
 # Spaetere Etappen (Schicht B -> C -> D -> E), sobald geliefert:
 # ensure rm_seasons
-# ensure rm_banking
-# ensure rm_government
-# ensure rm_civil_licenses
 # ensure rm_archives
 # ...
 

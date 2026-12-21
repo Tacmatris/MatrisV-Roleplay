@@ -85,6 +85,8 @@ JC.Export('RequestSignoff', function(src, cap, payload, eventName, ctx) return J
 JC.Export('GetPool', function(src, poolType, includeOffDuty) return JC.GetPool(tonumber(src), poolType, includeOffDuty) end)
 JC.Export('CheckActivityRule', function(activity, participants) return JC.CheckActivityRule(activity, participants) end)
 JC.Export('ReportContractProgress', function(jobKey, item, qty, src) return JC.ReportContractProgress(jobKey, item, qty, src) end)
+JC.Export('GetOpenContracts', function(jobKey) return JC.GetOpenContracts(jobKey) end)
+JC.Export('DeliverToContract', function(contractId, supplierJob, qty, src) return JC.DeliverToContract(contractId, supplierJob, qty, src) end)
 JC.Export('AddJobFunds', function(jobKey, amount, reason) return JC.AddJobFunds(jobKey, amount, reason or GetInvokingResource()) end)
 JC.Export('RemoveJobFunds', function(jobKey, amount, reason) return JC.RemoveJobFunds(jobKey, amount, reason or GetInvokingResource()) end)
 JC.Export('GetJobFunds', function(jobKey) return JC.GetJobFunds(jobKey) end)
