@@ -115,7 +115,8 @@ Presets.sheriff = {
             ['law.fine'] = { max_amount = 10000 }, ['law.wanted_set'] = {}, ['law.armory'] = {}, ['ballistics.register'] = {},
             ['law.confiscate_license'] = {}, ['market.remove_stall'] = {} }),
         grade(2, 'Sergeant', 2800, { ['law.search'] = { level = 3 }, ['law.seize'] = {}, ['law.jail'] = { max_minutes = 60 },
-            ['job.signoff_approve'] = {}, ['job.set_mentor'] = {}, ['law.posse'] = { delegable = true, max_uses = { count = 3, per = 'day' } } }),
+            ['job.signoff_approve'] = {}, ['job.set_mentor'] = {}, ['law.posse'] = { delegable = true, max_uses = { count = 3, per = 'day' } },
+            ['civil.issue_weapon_license'] = { max_uses = { count = 10, per = 'day' } } }),
         grade(3, 'Sheriff', 3600, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {},
             ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 100000, signoff = true, signoff_min_grade = 2 },
             ['job.set_escalation'] = { max_level = 2 }, ['job.undercover'] = {}, ['job.audit_view'] = {}, ['job.manage_contracts'] = {},
@@ -267,7 +268,8 @@ Presets.tax_collector = {
     description = 'Steuereintreiber: Gewerbe- und Grundsteuern, Pfaendungen.', whitelisted = true, maxMembers = 6,
     probationDays = 5, noticeDays = 3, defaultGrade = 0, active = true,
     grades = {
-        grade(0, 'Steuereintreiber', 1700, { ['economy.collect_tax'] = { max_amount = 50000, max_uses = { count = 30, per = 'day' } }, ['law.inspect_documents'] = {} }),
+        grade(0, 'Steuereintreiber', 1700, { ['economy.collect_tax'] = { max_amount = 50000, max_uses = { count = 30, per = 'day' } }, ['law.inspect_documents'] = {},
+            ['gov.treasury_view'] = {} }),
         grade(1, 'Steuerinspektor', 2500, { ['economy.freeze_account'] = { signoff = true, signoff_job = 'notary', signoff_min_grade = 0 },
             ['law.seize'] = { signoff = true, signoff_job = 'sheriff', signoff_min_grade = 2 }, ['job.signoff_approve'] = {} }),
         grade(2, 'Steuerdirektor', 3300, { ['economy.set_tax'] = { max_percent = 15, signoff = true, signoff_job = 'mayor_office', signoff_min_grade = 0 },
@@ -309,8 +311,9 @@ Presets.mayor_office = {
     description = 'Gewaehlter Buergermeister und Stab (Wahl ueber rm_elections).', whitelisted = true, maxMembers = 4,
     probationDays = 0, noticeDays = 0, defaultGrade = 0, active = true,
     grades = {
-        grade(0, 'Stadtschreiber', 1500, { ['gov.issue_license'] = {}, ['job.signoff_approve'] = {} }),
+        grade(0, 'Stadtschreiber', 1500, { ['gov.issue_license'] = {}, ['gov.treasury_view'] = {}, ['job.signoff_approve'] = {} }),
         grade(1, 'Buergermeister', 3000, { ['gov.mayor'] = {}, ['gov.revoke_license'] = {}, ['market.remove_stall'] = {},
+            ['gov.tax_debt'] = { max_amount = 50000, max_uses = { count = 5, per = 'week' } },
             ['gov.treasury_withdraw'] = { max_amount = 100000, signoff = true, signoff_min_grade = 0 },
             ['economy.price_cap'] = { max_percent = 30 }, ['economy.subsidy'] = { max_amount = 50000, max_uses = { count = 3, per = 'week' } },
             ['job.hire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {} }, true),
@@ -363,9 +366,103 @@ Presets.blacksmith = {
     settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } } },
 }
 
+---------------------------------------------------------------------------
+-- Teil 3: Bank und Produktionsbetriebe (rm_banking, rm_economy_jobs)
+---------------------------------------------------------------------------
+local BANK_CITIES = { 'valentine', 'rhodes', 'saint_denis', 'blackwater' }
+
+Presets.bank = {
+    key = 'bank', label = 'Bankgesellschaft', faction = 'commerce', department = 'commerce',
+    description = 'Schalter, Kredite, Schliessfaecher und Tresore aller Filialen (rm_banking).', whitelisted = true, maxMembers = 10,
+    probationDays = 5, noticeDays = 2, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Kassierer', 1300, { ['bank.teller'] = {}, ['job.storage'] = {} }),
+        grade(1, 'Kreditberater', 2000, { ['bank.loan_approve'] = { max_amount = 500000, max_uses = { count = 10, per = 'day' } },
+            ['job.signoff_approve'] = {}, ['job.set_mentor'] = {} }),
+        grade(2, 'Filialleiter', 2800, { ['bank.loan_approve'] = { max_amount = 5000000, signoff = true, signoff_min_grade = 1 },
+            ['bank.vault_open'] = { signoff = true, signoff_min_grade = 1 }, ['bank.manage'] = {},
+            ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {}, ['job.funds_deposit'] = {},
+            ['job.funds_withdraw'] = { max_amount = 100000, signoff = true, signoff_min_grade = 1 }, ['job.audit_view'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = BANK_CITIES, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+-- Produktionsbetriebe: Rohstoff -> Verarbeitung -> Warenboerse/Auftraege. Gehalt aus der eigenen Kasse (Kreislauf).
+local function producerGrades(gatherCap, processCap, gatherLabel, processLabel, bossLabel)
+    return {
+        grade(0, gatherLabel, 600, { [gatherCap] = {}, ['job.storage'] = {} }),
+        grade(1, processLabel, 900, { [processCap] = {} }),
+        grade(2, 'Vorarbeiter', 1300, { ['eco.wholesale'] = { max_amount = 100000 }, ['eco.post_order'] = { max_amount = 100000 },
+            ['job.manage_contracts'] = {}, ['job.set_mentor'] = {}, ['job.signoff_approve'] = {} }),
+        grade(3, bossLabel, 1800, { ['eco.wholesale'] = { max_amount = 500000 }, ['eco.post_order'] = { max_amount = 500000 },
+            ['job.hire'] = {}, ['job.fire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 200000 } }, true),
+    }
+end
+
+Presets.tpl_producer = {
+    _template = true, _label = 'Vorlage: Produktionsbetrieb (rm_economy_jobs)',
+    key = 'betrieb', label = 'Neuer Betrieb', faction = 'craft', department = 'commerce',
+    description = 'Rohstoffe gewinnen, verarbeiten und ueber Warenboerse/Auftraege verkaufen.', whitelisted = false, maxMembers = 10,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = producerGrades('eco.logging', 'eco.sawmill', 'Arbeiter', 'Facharbeiter', 'Inhaber'),
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.lumber_mill = {
+    key = 'lumber_mill', label = 'Holzfaeller & Saegewerk', faction = 'craft', department = 'commerce',
+    description = 'Holzschlag in den Waeldern von West Elizabeth und Saegewerk (rm_economy_jobs).', whitelisted = false, maxMembers = 10,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = producerGrades('eco.logging', 'eco.sawmill', 'Holzfaeller', 'Saeger', 'Saegewerksbesitzer'),
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'strawberry', 'blackwater' }, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.mining_company = {
+    key = 'mining_company', label = 'Minengesellschaft Annesburg', faction = 'craft', department = 'commerce',
+    description = 'Erzabbau und Schmelze (rm_economy_jobs).', whitelisted = false, maxMembers = 10,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = producerGrades('eco.mining', 'eco.smelting', 'Bergmann', 'Schmelzer', 'Minendirektor'),
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'annesburg', 'valentine' }, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.farm_coop = {
+    key = 'farm_coop', label = 'Farmgenossenschaft Emerald', faction = 'craft', department = 'commerce',
+    description = 'Ackerbau nach Jahreszeit und Muehle (rm_economy_jobs).', whitelisted = false, maxMembers = 12,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = producerGrades('eco.farming', 'eco.milling', 'Landarbeiter', 'Mueller', 'Grossbauer'),
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'valentine', 'rhodes' }, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+---------------------------------------------------------------------------
+-- Teil 3: Stadtdienste (rm_civil_licenses) - Meldeamt, Stadtfuehrer, Sanitaetsdienst
+---------------------------------------------------------------------------
+Presets.town_services = {
+    key = 'town_services', label = 'Stadtdienste & Fremdenverkehr', faction = 'government', department = 'administration',
+    description = 'Meldeamt (Ausweise, Kontrollen), offizielle Stadtfuehrer und Sanitaetsdienst (rm_civil_licenses).', whitelisted = false, maxMembers = 14,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Stadtfuehrer', 700, { ['civil.guide'] = {}, ['civil.sanitation'] = {} }),
+        grade(1, 'Meldebeamter', 1400, { ['civil.issue_id'] = { max_uses = { count = 40, per = 'day' } }, ['civil.inspect_id'] = {},
+            ['job.signoff_approve'] = {} }),
+        grade(2, 'Amtsvorsteher', 2000, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {}, ['job.audit_view'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'valentine', 'rhodes', 'saint_denis', 'blackwater', 'strawberry', 'armadillo' },
+        salaryMix = { { source = 'treasury:state', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
 -- Reihenfolge der automatischen Erstanlage (Templates werden NICHT automatisch angelegt)
 PresetSeedOrder = { 'sheriff', 'marshal', 'bounty_hunter', 'doctor', 'coroner', 'quarantine', 'tax_collector',
-    'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith', 'store_valentine' }
+    'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith', 'store_valentine',
+    'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services' }
+
+-- Presets spaeterer Etappen: werden auf bestehenden Servern einmalig nachgetragen (Config.SeedLatePresets)
+PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services' }
 
 -- Standard-Aktivitaetsregeln (Rivalitaets-Quoten). Andere Module pruefen per CheckActivityRule.
 PresetActivityRules = {
@@ -381,4 +478,5 @@ PresetMatrix = {
     { 'sheriff', 'marshal', 'deny' },
     { 'doctor', 'coroner', 'allow_offduty' },
     { 'notary', 'mayor_office', 'deny' },
+    { 'bank', 'tax_collector', 'deny' },
 }

@@ -377,6 +377,23 @@ end)
 ---------------------------------------------------------------------------
 exports('IsCuffed', function(src) return L.Cuffed[tonumber(src)] ~= nil end)
 exports('IsEscorted', function(src) return L.Escort[tonumber(src)] ~= nil end)
+--- Anzahl Akteneintraege bestimmter Arten in den letzten `days` Tagen (z. B. fuer Waffenscheine: sauberes Fuehrungszeugnis)
+exports('GetRecordCount', function(cid, kinds, days)
+    if not L.ValidCid(cid) or type(kinds) ~= 'table' then return 0 end
+    local list = {}
+    for _, k in ipairs(kinds) do
+        if RM.V.Key(k, 24) then list[#list + 1] = k end
+        if #list >= 16 then break end
+    end
+    if #list == 0 then return 0 end
+    days = math.max(1, math.min(3650, math.floor(tonumber(days) or 30)))
+    local params = { cid }
+    for _, k in ipairs(list) do params[#params + 1] = k end
+    params[#params + 1] = days
+    local n = MySQL.scalar.await(('SELECT COUNT(*) FROM rm_law_records WHERE cid = ? AND kind IN (%s) AND created_at >= NOW() - INTERVAL ? DAY')
+        :format(('?,'):rep(#list):sub(1, -2)), params)
+    return tonumber(n) or 0
+end)
 exports('AddRecord', function(cid, kind, summary, data, job)
     if not L.ValidCid(cid) or not RM.V.Key(kind, 24) then return false end
     L.AddRecord(cid, kind, summary, type(data) == 'table' and data or {}, nil, RM.V.Key(job, 64) or GetInvokingResource() or '')

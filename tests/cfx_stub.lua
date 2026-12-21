@@ -22,6 +22,7 @@ function GetInvokingResource() return nil end
 function IsPlayerAceAllowed() return false end
 function GetPlayerPed() return 0 end
 function vector3(x, y, z) return { x = x, y = y, z = z } end
+function vector4(x, y, z, w) return { x = x, y = y, z = z, w = w } end
 exports = setmetatable({}, { __index = function() return setmetatable({}, { __index = function() return function() return nil end end }) end, __call = function() end })
 promise = { new = function() return { resolve = function() end } end }
 Citizen = { Await = function() return {} end }

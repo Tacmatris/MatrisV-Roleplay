@@ -2,7 +2,8 @@
 dofile('tests/cfx_stub.lua')
 local suites = { 'tests/test_lib.lua' }
 for _, extra in ipairs({ 'tests/test_yaml.lua', 'tests/test_jobs.lua', 'tests/test_inventory.lua', 'tests/test_target.lua',
-    'tests/test_documents.lua', 'tests/test_shops.lua', 'tests/test_law.lua', 'tests/test_doctor.lua' }) do
+    'tests/test_documents.lua', 'tests/test_shops.lua', 'tests/test_law.lua', 'tests/test_doctor.lua',
+    'tests/test_banking.lua', 'tests/test_government.lua', 'tests/test_civil.lua', 'tests/test_economy.lua' }) do
     local f = io.open(extra, 'r')
     if f then f:close() suites[#suites + 1] = extra end
 end

@@ -239,7 +239,9 @@ local function normCoords(c)
 end
 
 --- opts: label, slots, maxWeight, owner (true = je Charakter | cid-String), coords (vec3 oder Liste),
----       radius, job, cap (Capability, Standard job.storage), public (bool)
+---       radius, job, cap (Capability, Standard job.storage), public (bool),
+---       managed (bool: nur die registrierende Ressource oeffnet ueber OpenStash(src, id, { managed = true }),
+---                z.B. Tresor mit Gegenzeichnung oder gemietetes Schliessfach)
 function Inv.RegisterStash(id, opts)
     if not oxReady() then return false, 'inventory_not_running' end
     opts = type(opts) == 'table' and opts or {}
@@ -269,7 +271,7 @@ function Inv.RegisterStash(id, opts)
     end
     if opts.job ~= nil and not RM.V.Key(opts.job) then return false, 'invalid_job' end
     if opts.cap ~= nil and not RM.V.Key(opts.cap) then return false, 'invalid_cap' end
-    if not opts.public and not owner and not opts.job and not opts.cap then
+    if not opts.public and not owner and not opts.job and not opts.cap and not opts.managed then
         return false, 'no_access_rule' -- Zugriff muss ausdruecklich festgelegt sein
     end
 
@@ -281,7 +283,7 @@ function Inv.RegisterStash(id, opts)
         owner = owner or nil,
         coords = coords,
         radius = RM.V.Num(opts.radius, 0.5, 25) or CFG.DefaultStash.Radius,
-        job = opts.job, cap = opts.cap, public = opts.public == true,
+        job = opts.job, cap = opts.cap, public = opts.public == true, managed = opts.managed == true,
         resource = Bridge.InvokingResource(),
     }
     ox():RegisterStash(id, meta.label, meta.slots, meta.maxWeight, meta.owner, nil, coords)
@@ -315,6 +317,7 @@ function Inv.CanAccessStash(src, id)
     if meta.coords and not nearAny(pc, meta.coords, meta.radius + CFG.DistanceTolerance) then
         return false, 'too_far'
     end
+    if meta.managed then return false, 'managed_stash' end -- nur ueber die verwaltende Ressource
     if meta.public or meta.owner == true then return true end
     if type(meta.owner) == 'string' and meta.owner == P.cid then return true end
     if meta.job or meta.cap then
@@ -329,13 +332,32 @@ local function grant(src, kind, base)
     Inv.Pending[src] = { kind = kind, base = tostring(base), expires = GetGameTimer() + 3000 }
 end
 
-function Inv.OpenStash(src, id)
+--- opts.managed = true: nur fuer Lager mit managed = true und nur von der Ressource, die es registriert hat.
+--- Die Ressource hat die Rechte dann selbst geprueft; der Abstand wird hier trotzdem kontrolliert.
+local function managedAccess(src, id)
+    local meta = Inv.Stashes[id]
+    if not meta then return false, 'unknown_stash' end
+    if not meta.managed then return false, 'not_managed' end
+    if Bridge.InvokingResource() ~= meta.resource then return false, 'no_permission' end
+    if not Bridge.Players[src] then return false, 'not_loaded' end
+    local pc = RM.GetCoords(src)
+    if not pc then return false, 'no_position' end
+    if meta.coords and not nearAny(pc, meta.coords, meta.radius + CFG.DistanceTolerance) then return false, 'too_far' end
+    return true
+end
+
+function Inv.OpenStash(src, id, opts)
     src = tonumber(src)
     if not src or not oxReady() then return false, 'inventory_not_running' end
     if type(id) ~= 'string' then return false, 'invalid_id' end
     if not Inv.Stashes[id] and Inv.Stashes[CFG.StashPrefix .. id] then id = CFG.StashPrefix .. id end
     if not RM.RateLimit(src, 'inv_open', CFG.OpenRate.Limit, CFG.OpenRate.WindowMs) then return false, 'rate_limited' end
-    local ok, why = Inv.CanAccessStash(src, id)
+    local ok, why
+    if type(opts) == 'table' and opts.managed == true then
+        ok, why = managedAccess(src, id)
+    else
+        ok, why = Inv.CanAccessStash(src, id)
+    end
     if not ok then
         if why ~= 'too_far' then audit(src, 'stash_denied', { stash = id, reason = why }, 1) end
         return false, why

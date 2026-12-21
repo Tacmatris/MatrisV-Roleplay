@@ -97,10 +97,22 @@ Capabilities = {
     ['gov.revoke_license']   = { label = 'Lizenzen entziehen', category = 'government', risk = 'high' },
     ['gov.treasury_withdraw']= { label = 'Stadtkasse entnehmen', category = 'government', risk = 'critical', economic = true, params = { max_amount = CapabilityCommonParams.max_amount } },
     ['gov.mayor']            = { label = 'Buergermeister-Befugnisse', category = 'government', risk = 'critical' },
+    ['gov.treasury_view']    = { label = 'Stadtkasse/Haushalt einsehen', category = 'government', risk = 'low' },
+    ['gov.tax_debt']         = { label = 'Steuerschulden stunden/erlassen', category = 'government', risk = 'high', economic = true, params = { max_amount = CapabilityCommonParams.max_amount } },
     ['bank.teller']          = { label = 'Bankschalter', category = 'bank', risk = 'medium' },
     ['bank.loan_approve']    = { label = 'Kredit genehmigen', category = 'bank', risk = 'high', economic = true, params = { max_amount = CapabilityCommonParams.max_amount } },
     ['bank.vault_open']      = { label = 'Tresor oeffnen', category = 'bank', risk = 'critical' },
     ['bank.manage']          = { label = 'Bank verwalten', category = 'bank', risk = 'high' },
+
+    -- Produktion & Warenkreislauf (rm_economy_jobs) ---------------------------
+    ['eco.logging']          = { label = 'Holz schlagen', category = 'economy', risk = 'low' },
+    ['eco.mining']           = { label = 'Erz abbauen', category = 'economy', risk = 'low' },
+    ['eco.farming']          = { label = 'Felder bestellen', category = 'economy', risk = 'low' },
+    ['eco.sawmill']          = { label = 'Saegewerk bedienen', category = 'economy', risk = 'low' },
+    ['eco.smelting']         = { label = 'Schmelze bedienen', category = 'economy', risk = 'low' },
+    ['eco.milling']          = { label = 'Muehle bedienen', category = 'economy', risk = 'low' },
+    ['eco.wholesale']        = { label = 'Grosseinkauf an der Warenboerse (Job-Kasse)', category = 'economy', risk = 'medium', economic = true, params = { max_amount = CapabilityCommonParams.max_amount } },
+    ['eco.post_order']       = { label = 'Auftraege ausschreiben (Job-Kasse)', category = 'economy', risk = 'medium', economic = true, params = { max_amount = CapabilityCommonParams.max_amount } },
 
     -- Recht & Urkunden (rm_justice_crime, rm_church_legacy) ---------------------
     ['justice.judge']        = { label = 'Richten / Urteilen', category = 'justice', risk = 'critical' },
@@ -177,6 +189,7 @@ Capabilities = {
     ['civil.inspect_id']     = { label = 'Ausweise pruefen', category = 'civil', risk = 'low' },
     ['civil.sanitation']     = { label = 'Sanitaetsdienst (Kadaverbeseitigung)', category = 'civil', risk = 'low' },
     ['civil.guide']          = { label = 'Stadtfuehrungen', category = 'civil', risk = 'low' },
+    ['civil.issue_weapon_license'] = { label = 'Waffen-Trageschein ausstellen', category = 'civil', risk = 'high' },
 }
 
 Factions = {

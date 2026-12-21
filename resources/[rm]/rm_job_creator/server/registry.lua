@@ -507,6 +507,32 @@ function JC.SaveKV(k, v)
     MySQL.insert('INSERT INTO rm_job_kv (k, v) VALUES (?, ?) ON DUPLICATE KEY UPDATE v = VALUES(v)', { k, RM.JsonEncode(v) })
 end
 
+--- Presets spaeterer Etappen (PresetLateSeed) auf bestehenden Servern genau einmal nachtragen.
+--- Ein Job, den ein Admin danach loescht, wird nicht erneut angelegt (Merker in rm_job_kv 'seeded_presets').
+function JC.SeedLatePresets()
+    if not Config.SeedLatePresets or type(PresetLateSeed) ~= 'table' then return end
+    local row = MySQL.single.await("SELECT v FROM rm_job_kv WHERE k = 'seeded_presets'")
+    local seeded = row and RM.JsonDecode(row.v, nil)
+    if type(seeded) ~= 'table' then seeded = {} end
+    local done, added = {}, {}
+    for _, k in ipairs(seeded) do done[k] = true end
+    for _, key in ipairs(PresetLateSeed) do
+        if not done[key] then
+            if not JC.Jobs[key] and Presets[key] then
+                local def = JC.NormalizeJob(Presets[key])
+                if def then
+                    JC.SaveJob(def, 'system', 'Preset-Nachtrag')
+                    added[#added + 1] = key
+                end
+            end
+            done[key] = true
+            seeded[#seeded + 1] = key
+        end
+    end
+    JC.SaveKV('seeded_presets', seeded)
+    if #added > 0 then RM.Log('INFO', 'Neue Berufe aus Presets angelegt: %s', table.concat(added, ', ')) end
+end
+
 --- Erstanlage aus Presets (nur bei leerer Job-Tabelle)
 function JC.SeedIfEmpty()
     if not Config.SeedPresetsOnFirstStart then return end

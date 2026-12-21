@@ -248,12 +248,28 @@ function JC.PaySalary(src, P, job, amount)
         end
     end
     if paid > 0 then
-        local okPay = RM.Bridge.AddMoney(src, paid, 'cash', 'payroll:' .. job.key)
+        -- Lohnsteuer (rm_government) einbehalten; Auszahlung aufs Girokonto (rm_banking), sonst bar
+        local tax = math.tointeger(tonumber(RM.SafeExport('rm_government', 'WithholdIncomeTax', 0, src, job.key, paid))) or 0
+        if tax < 0 or tax >= paid then tax = 0 end
+        local net = paid - tax
+        local where = 'bar'
+        local okPay = false
+        if RM.SafeExport('rm_banking', 'PaySalary', false, src, net, 'Lohn ' .. job.label) == true then
+            okPay, where = true, 'aufs Konto'
+        else
+            okPay = RM.Bridge.AddMoney(src, net, 'cash', 'payroll:' .. job.key)
+        end
         if not okPay then
             for _, t in ipairs(taken) do refundSource(t.source, job.key, t.amount) end
             return 0
         end
-        RM.Notify(src, ('Lohn (%s): %s'):format(job.label, RM.FormatMoney(paid)), 'success', 4000)
+        if tax > 0 and not RM.SafeExport('rm_government', 'BookTax', false, 'state', 'income', tax, 'payroll:' .. job.key) then
+            -- Verwaltung nicht erreichbar: Steuer nicht vernichten, sondern auszahlen
+            RM.Bridge.AddMoney(src, tax, 'cash', 'payroll_tax_refund:' .. job.key)
+            net, tax = paid, 0
+        end
+        RM.Notify(src, ('Lohn (%s): %s %s%s'):format(job.label, RM.FormatMoney(net), where,
+            tax > 0 and (' (Lohnsteuer %s)'):format(RM.FormatMoney(tax)) or ''), 'success', 4000)
     end
     if #failed > 0 then
         local key = job.key .. ':' .. os.date('!%Y%m%d%H')

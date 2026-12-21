@@ -218,6 +218,28 @@ for _ = 1, 8 do
 end
 Check('rate-limit', limited)
 
+print('== inventory: verwaltete Lager (Schliessfach/Tresor)')
+AdvanceTimer(20000)
+local realInvoker = GetInvokingResource
+GetInvokingResource = function() return 'rm_banking' end
+ok, why = Inv.RegisterStash('bank_box_1', { managed = true, coords = vector3(0, 0, 0), radius = 2.0 })
+Check('verwaltetes lager ohne weitere regel erlaubt', ok and why == 'rm_bank_box_1' and Inv.GetStash('rm_bank_box_1').resource == 'rm_banking')
+ok, why = Inv.CanAccessStash(1, 'rm_bank_box_1')
+Check('verwaltet: allgemeiner zugriff gesperrt', not ok and why == 'managed_stash')
+ok, why = Inv.OpenStash(1, 'rm_bank_box_1')
+Check('verwaltet: normales oeffnen gesperrt', not ok and why == 'managed_stash')
+ok = Inv.OpenStash(1, 'bank_box_1', { managed = true })
+Check('verwaltet: eigene ressource oeffnet', ok == true)
+ok, why = Inv.OpenStash(3, 'rm_bank_box_1', { managed = true })
+Check('verwaltet: abstand trotzdem geprueft', not ok and why == 'too_far')
+GetInvokingResource = function() return 'rm_evil' end
+ok, why = Inv.OpenStash(2, 'rm_bank_box_1', { managed = true })
+Check('verwaltet: fremde ressource abgewiesen', not ok and why == 'no_permission')
+ok, why = Inv.OpenStash(2, 'rm_public', { managed = true })
+Check('verwaltet-flag auf normalem lager abgewiesen', not ok and why == 'not_managed')
+GetInvokingResource = realInvoker
+Check('client-oeffnung verwaltetes lager blockiert', clientOpen(1, 'stash', 'rm_bank_box_1') == false)
+
 print('== inventory: Spielerinventare')
 AdvanceTimer(20000)
 ok, why = Inv.OpenPlayerInventory(2, 1)

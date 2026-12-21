@@ -82,6 +82,9 @@ Config.DocumentItems = {
     'document_horse_papers', 'document_wagon_papers', 'document_medical_note', 'document_warrant',
     'document_receipt', 'document_contract', 'document_deed', 'document_marriage_certificate',
     'document_bounty_notice', 'document_wanted_poster', 'document_bond', 'document_cheque',
+    -- rm_civil_licenses / rm_government
+    'document_travel_pass', 'document_coach_license', 'document_mining_license', 'document_logging_license',
+    'document_trade_license', 'document_guide_license', 'document_business_license',
 }
 
 -- Wer sieht was im Dienstbuch (Capabilities aus dem Job-Creator, eine genuegt)
