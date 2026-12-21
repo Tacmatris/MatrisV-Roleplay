@@ -17,6 +17,7 @@ Inv = {
     Stashes = {},      -- [stashId] = Metadaten
     Pending = {},      -- [src] = { base = id, kind = 'stash'|'player', expires = ms }
     HookIds = {},
+    EntityGuards = {}, -- [ox-Inventar-ID] = Zugriffsregel fuer Satteltaschen/Ladeflaechen
 }
 
 local function ox() return exports[CFG.Resource] end
@@ -371,6 +372,108 @@ function Inv.OpenStash(src, id, opts)
 end
 
 ---------------------------------------------------------------------------
+-- Satteltaschen & Ladeflaechen (ox: "glovebox" = Pferd, "trunk" = Wagen)
+-- Ein Modul (rm_stables) bindet das dauerhafte Lager an die Entity und legt fest, wer es oeffnen darf.
+-- Ohne Regel (NPC-Pferde, fremde Wagen) bleibt das ox-Verhalten unveraendert.
+---------------------------------------------------------------------------
+local ENTITY_KINDS = { saddlebag = 'glove', wagon = 'trunk' }
+
+function Inv.EntityInventoryId(kind, id)
+    local prefix = ENTITY_KINDS[kind]
+    if not prefix or type(id) ~= 'string' or #id > 48 or not id:match('^[%w_]+$') then return nil end
+    return prefix .. id
+end
+
+local function normGuard(guard)
+    if type(guard) ~= 'table' then return nil end
+    local g = { allowed = {} }
+    if guard.owner ~= nil then
+        g.owner = RM.V.Str(tostring(guard.owner), 64, '^[%w_%-:]+$')
+        if not g.owner then return nil end
+    end
+    if type(guard.allowed) == 'table' then
+        local n = 0
+        for _, cid in pairs(guard.allowed) do
+            local c = RM.V.Str(tostring(cid), 64, '^[%w_%-:]+$')
+            if c and n < 16 then g.allowed[c] = true n = n + 1 end
+        end
+    end
+    if guard.job ~= nil then
+        g.job = RM.V.Key(guard.job)
+        if not g.job then return nil end
+        g.cap = guard.cap ~= nil and RM.V.Key(guard.cap) or 'job.storage'
+        if not g.cap then return nil end
+    end
+    if guard.lawCap ~= nil and guard.lawCap ~= false then
+        g.lawCap = RM.V.Key(guard.lawCap)
+        if not g.lawCap then return nil end
+    end
+    if not g.owner and not g.job and next(g.allowed) == nil then return nil end
+    return g
+end
+
+--- Dauerhaftes Lager an eine Entity binden. kind: 'saddlebag' | 'wagon'; id: z. B. 'rmh_12'
+--- guard: { owner = cid, allowed = { cid, ... }, job = key, cap = key, lawCap = key|false }
+function Inv.SetEntityInventory(netId, kind, id, guard)
+    if not oxReady() then return false, 'inventory_not_running' end
+    local invId = Inv.EntityInventoryId(kind, id)
+    if not invId then return false, 'invalid_id' end
+    netId = RM.V.Int(netId, 1, 0x7fffffff)
+    if not netId then return false, 'invalid_entity' end
+    local ent = NetworkGetEntityFromNetworkId(netId)
+    if not ent or ent == 0 or not DoesEntityExist(ent) then return false, 'invalid_entity' end
+    local g = normGuard(guard)
+    if not g then return false, 'no_access_rule' end
+    local okSet, res = pcall(function() return ox():SetEntityInventoryId(netId, id) end)
+    if not okSet or res == false then return false, 'set_failed' end
+    g.resource = Bridge.InvokingResource()
+    Inv.EntityGuards[invId] = g
+    return true, invId
+end
+
+--- Regel aendern (z. B. neuer Besitzer) ohne Entity
+function Inv.SetEntityGuard(kind, id, guard)
+    local invId = Inv.EntityInventoryId(kind, id)
+    if not invId then return false, 'invalid_id' end
+    if guard == nil or guard == false then
+        Inv.EntityGuards[invId] = nil
+        return true
+    end
+    local g = normGuard(guard)
+    if not g then return false, 'no_access_rule' end
+    g.resource = Bridge.InvokingResource()
+    Inv.EntityGuards[invId] = g
+    return true
+end
+
+--- Darf src das Lager oeffnen? -> ok, Grund (nil-Regel = frei)
+function Inv.CanAccessEntityInventory(src, invId)
+    local g = Inv.EntityGuards[tostring(invId)]
+    if not g then return true end
+    local P = Bridge.Players[src]
+    if not P then return false, 'not_loaded' end
+    if g.owner == P.cid or g.allowed[P.cid] then return true end
+    if g.job and Bridge.HasJobCapability(src, g.cap, { job = g.job, coords = RM.GetCoords(src) }) == true then return true end
+    if g.lawCap and Bridge.HasJobCapability(src, g.lawCap, { level = CFG.PlayerSearch.LawLevel, coords = RM.GetCoords(src) }) == true then
+        return true, 'law'
+    end
+    return false, 'no_permission'
+end
+
+--- Hook: Satteltasche/Ladeflaeche nur fuer Besitzer, Freigegebene, Job (Capability) oder Gesetz
+function Inv.HookEntityOpen(payload)
+    local src = payload.source
+    local ok, how = Inv.CanAccessEntityInventory(src, payload.inventoryId)
+    if ok then
+        if how == 'law' then audit(src, 'entity_inventory_law', { inv = tostring(payload.inventoryId) }, 1) end
+        return
+    end
+    audit(src, 'entity_inventory_blocked', { inv = tostring(payload.inventoryId) }, 1)
+    Bridge.Notify(src, 'Das ist nicht dein Gepaeck.', 'error')
+    return false
+end
+
+---------------------------------------------------------------------------
 -- Fremde Spielerinventare
 ---------------------------------------------------------------------------
 local function targetIncapacitated(target)
@@ -516,6 +619,7 @@ function Inv.RegisterHooks()
             inventoryFilter = { '^' .. CFG.StashPrefix:gsub('%p', '%%%0') },
         }),
         e:registerHook('openInventory', Inv.HookPlayerOpen, { typeFilter = { player = true } }),
+        e:registerHook('openInventory', Inv.HookEntityOpen, { typeFilter = { glovebox = true, trunk = true } }),
     }
     if CFG.AuditTransfers then
         Inv.HookIds[#Inv.HookIds + 1] = e:registerHook('swapItems', Inv.HookSwap, {})
@@ -543,6 +647,9 @@ AddEventHandler('onResourceStop', function(res)
     -- Lager-Metadaten gestoppter Module verwerfen (ox behaelt Inhalte in der DB)
     for id, m in pairs(Inv.Stashes) do
         if m.resource == res then Inv.Stashes[id] = nil end
+    end
+    for id, g in pairs(Inv.EntityGuards) do
+        if g.resource == res then Inv.EntityGuards[id] = nil end
     end
 end)
 
@@ -592,3 +699,7 @@ Bridge.Export('InspectPlayerInventory', Inv.InspectPlayerInventory)
 Bridge.Export('ConfiscateInventory', Inv.ConfiscateInventory)
 Bridge.Export('ReturnInventory', Inv.ReturnInventory)
 Bridge.Export('ClearInventory', Inv.ClearInventory)
+Bridge.Export('EntityInventoryId', Inv.EntityInventoryId)
+Bridge.Export('SetEntityInventory', Inv.SetEntityInventory)
+Bridge.Export('SetEntityGuard', Inv.SetEntityGuard)
+Bridge.Export('CanAccessEntityInventory', Inv.CanAccessEntityInventory)

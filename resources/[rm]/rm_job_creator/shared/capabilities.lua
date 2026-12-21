@@ -74,6 +74,7 @@ Capabilities = {
     ['law.confiscate_license']={ label = 'Schein einziehen', category = 'law', risk = 'medium' },
     ['law.bounty_post']      = { label = 'Kopfgeld ausschreiben', category = 'law', risk = 'high', params = { max_amount = CapabilityCommonParams.max_amount } },
     ['law.posse']            = { label = 'Aufgebot (Hilfssheriff) bilden', category = 'law', risk = 'high' },
+    ['law.k9']               = { label = 'Spuerhund einsetzen (Faehrte aufnehmen)', category = 'law', risk = 'medium' },
 
     -- Medizin (rm_doctor) -----------------------------------------------------
     ['medical.revive']       = { label = 'Wiederbeleben', category = 'medical', risk = 'medium' },
@@ -139,10 +140,14 @@ Capabilities = {
     ['hunt.butcher']         = { label = 'Schlachten', category = 'craft', risk = 'low' },
     ['hunt.trap_license']    = { label = 'Fallen-Lizenz pruefen', category = 'craft', risk = 'low' },
     ['stable.manage']        = { label = 'Stall verwalten', category = 'animals', risk = 'medium' },
+    ['stable.care']          = { label = 'Stallarbeit (fremde Pferde versorgen)', category = 'animals', risk = 'low' },
+    ['stable.trade']         = { label = 'Pferdeankauf (Job-Kasse)', category = 'animals', risk = 'medium', economic = true, params = { max_amount = CapabilityCommonParams.max_amount } },
     ['vet.treat']            = { label = 'Tiere behandeln', category = 'animals', risk = 'low' },
     ['vet.breed_certify']    = { label = 'Zucht zertifizieren', category = 'animals', risk = 'medium' },
+    ['vet.bill']             = { label = 'Tierarztrechnung stellen', category = 'animals', risk = 'low', params = { max_amount = CapabilityCommonParams.max_amount } },
     ['wrangler.capture']     = { label = 'Wildpferde fangen', category = 'animals', risk = 'low' },
     ['wrangler.break']       = { label = 'Pferde zureiten', category = 'animals', risk = 'low' },
+    ['companion.train']      = { label = 'Hunde ausbilden (fremde Tiere)', category = 'animals', risk = 'low' },
     ['rail.conduct']         = { label = 'Zug fuehren', category = 'transport', risk = 'medium' },
     ['rail.dispatch']        = { label = 'Fahrdienstleitung', category = 'transport', risk = 'medium' },
     ['rail.freight_manage']  = { label = 'Gueterverkehr verwalten', category = 'transport', risk = 'medium' },

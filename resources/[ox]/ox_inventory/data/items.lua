@@ -6489,4 +6489,72 @@ return {
 		description = 'Seltener Stempel aus dem abgelegenen Tumbleweed.',
 		category = 'collectible',
 	},
+	-- Teil 4: Papiere fuer Tiere (gesiegelte Dokumente)
+	['document_breeding_cert'] = {
+		label = 'Deckschein',
+		weight = 20,
+		stack = false,
+		close = false,
+		description = 'Vom Tierarzt bestaetigte Paarung mit Angabe von Stute und Hengst.',
+		category = 'document',
+	},
+	['document_dog_papers'] = {
+		label = 'Hundemarke & Papiere',
+		weight = 20,
+		stack = false,
+		close = false,
+		description = 'Steuermarke und Eigentumsnachweis fuer einen Hund.',
+		category = 'document',
+	},
+	-- Teil 4: Tierpflege und Tiermedizin
+	['companion_food'] = {
+		label = 'Hundefutter',
+		weight = 400,
+		description = 'Getrocknetes Fleisch und Haferflocken fuer Hunde.',
+		category = 'animal',
+	},
+	['companion_treat'] = {
+		label = 'Leckerli',
+		weight = 20,
+		description = 'Kleine Belohnung fuer die Hundeausbildung.',
+		category = 'animal',
+	},
+	['kit_pet_brush'] = {
+		label = 'Hundebuerste',
+		weight = 150,
+		stack = false,
+		description = 'Weiche Buerste fuer das Fell eines Hundes.',
+		category = 'animal',
+	},
+	['vet_bandage'] = {
+		label = 'Tierverband',
+		weight = 60,
+		description = 'Leinenbinden und Polster fuer Pferdebeine und Hundepfoten.',
+		category = 'medicine',
+	},
+	['vet_antiseptic'] = {
+		label = 'Wundtinktur',
+		weight = 120,
+		description = 'Desinfizierende Tinktur gegen entzuendete Wunden bei Tieren.',
+		category = 'medicine',
+	},
+	['vet_dewormer'] = {
+		label = 'Wurmkur',
+		weight = 100,
+		description = 'Bittere Paste gegen Wuermer bei Pferden und Hunden.',
+		category = 'medicine',
+	},
+	['tonic_dog_medicine'] = {
+		label = 'Hundearznei',
+		weight = 150,
+		description = 'Staerkendes Mittel fuer kranke Hunde.',
+		category = 'medicine',
+	},
+	['provision_halter'] = {
+		label = 'Halfter',
+		weight = 600,
+		stack = false,
+		description = 'Lederhalfter mit Fuehrstrick, um ein eingefangenes Wildpferd zu fuehren.',
+		category = 'tool',
+	},
 }

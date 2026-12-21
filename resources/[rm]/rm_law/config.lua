@@ -85,6 +85,8 @@ Config.DocumentItems = {
     -- rm_civil_licenses / rm_government
     'document_travel_pass', 'document_coach_license', 'document_mining_license', 'document_logging_license',
     'document_trade_license', 'document_guide_license', 'document_business_license',
+    -- Teil 4: Tiere
+    'document_breeding_cert', 'document_dog_papers',
 }
 
 -- Wer sieht was im Dienstbuch (Capabilities aus dem Job-Creator, eine genuegt)

@@ -113,7 +113,7 @@ Presets.sheriff = {
             ['law.search'] = { level = 1 }, ['law.inspect_documents'] = {}, ['law.fine'] = { max_amount = 2500 }, ['job.storage'] = {} }),
         grade(1, 'Deputy', 2200, { ['law.search'] = { level = 2 }, ['law.arrest'] = {}, ['law.jail'] = { max_minutes = 30 },
             ['law.fine'] = { max_amount = 10000 }, ['law.wanted_set'] = {}, ['law.armory'] = {}, ['ballistics.register'] = {},
-            ['law.confiscate_license'] = {}, ['market.remove_stall'] = {} }),
+            ['law.confiscate_license'] = {}, ['market.remove_stall'] = {}, ['law.k9'] = {} }),
         grade(2, 'Sergeant', 2800, { ['law.search'] = { level = 3 }, ['law.seize'] = {}, ['law.jail'] = { max_minutes = 60 },
             ['job.signoff_approve'] = {}, ['job.set_mentor'] = {}, ['law.posse'] = { delegable = true, max_uses = { count = 3, per = 'day' } },
             ['civil.issue_weapon_license'] = { max_uses = { count = 10, per = 'day' } } }),
@@ -127,6 +127,7 @@ Presets.sheriff = {
         { type = 'animal', model = 'A_C_Horse_Morgan_Bay', label = 'Dienstpferd (Morgan)', minGrade = 0, maxOut = 1 },
         { type = 'animal', model = 'A_C_Horse_KentuckySaddle_Black', label = 'Dienstpferd (Kentucky)', minGrade = 1, maxOut = 1 },
         { type = 'vehicle', model = 'wagonPrison01x', label = 'Gefangenenwagen', minGrade = 1, maxOut = 1 },
+        { type = 'animal', model = 'A_C_DogBluetickCoonhound_01', label = 'Spuerhund', minGrade = 1, maxOut = 1 },
     },
     settings = {
         inheritCaps = true,
@@ -456,13 +457,61 @@ Presets.town_services = {
         salaryMix = { { source = 'treasury:state', share = 100 } }, probationSalaryFactor = 0.8 },
 }
 
+---------------------------------------------------------------------------
+-- Teil 4: Tiere (rm_stables, rm_vet_breeding, rm_wrangler, rm_companions)
+---------------------------------------------------------------------------
+Presets.stables = {
+    key = 'stables', label = 'Mietstall, Zwinger & Pferdehandel', faction = 'commerce', department = 'commerce',
+    description = 'Stallarbeit, Pferdehandel ueber die Job-Kasse und Hundeausbildung (rm_stables, rm_companions).', whitelisted = false,
+    maxMembers = 12, probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Stallbursche', 600, { ['stable.care'] = {}, ['companion.train'] = {}, ['job.storage'] = {} }),
+        grade(1, 'Pferdehaendler', 1100, { ['stable.manage'] = {}, ['stable.trade'] = { max_amount = 150000, max_uses = { count = 10, per = 'day' } } }),
+        grade(2, 'Stallmeister', 1700, { ['stable.trade'] = { max_amount = 600000 }, ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {},
+            ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 200000 }, ['job.manage_contracts'] = {},
+            ['job.signoff_approve'] = {} }, true),
+    },
+    pools = { { type = 'vehicle', model = 'cart06', label = 'Futterkarren', minGrade = 0, maxOut = 1 } },
+    settings = { inheritCaps = true, dutyZones = { 'valentine', 'rhodes', 'saint_denis', 'blackwater', 'strawberry', 'tumbleweed' },
+        salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.vet = {
+    key = 'vet', label = 'Tierarztpraxis', faction = 'medical', department = 'health',
+    description = 'Behandlung von Pferden und Hunden, Zuchtzertifikate (rm_vet_breeding).', whitelisted = false, maxMembers = 10,
+    probationDays = 3, noticeDays = 2, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Tierarzt-Gehilfe', 900, { ['vet.treat'] = {}, ['vet.bill'] = { max_amount = 2500 }, ['job.storage'] = {} }),
+        grade(1, 'Tierarzt', 1600, { ['vet.bill'] = { max_amount = 10000 }, ['vet.breed_certify'] = { max_uses = { count = 10, per = 'day' } } }),
+        grade(2, 'Leitender Tierarzt', 2200, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {}, ['job.funds_deposit'] = {},
+            ['job.funds_withdraw'] = { max_amount = 80000 }, ['job.signoff_approve'] = {}, ['job.audit_view'] = {} }, true),
+    },
+    pools = { { type = 'vehicle', model = 'wagonDoc01x', label = 'Tierarztwagen', minGrade = 1, maxOut = 1 } },
+    settings = { inheritCaps = true, dutyZones = { 'valentine', 'strawberry', 'saint_denis', 'blackwater', 'tumbleweed' },
+        salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.wranglers = {
+    key = 'wranglers', label = 'Wildpferde-Faenger', faction = 'craft', department = 'commerce',
+    description = 'Wildpferde fangen, zureiten und verkaufen (rm_wrangler).', whitelisted = false, maxMembers = 10,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Faenger', 700, { ['wrangler.capture'] = { max_uses = { count = 12, per = 'day' } }, ['job.storage'] = {} }),
+        grade(1, 'Zureiter', 1100, { ['wrangler.capture'] = { max_uses = { count = 20, per = 'day' } }, ['wrangler.break'] = {} }),
+        grade(2, 'Vormann', 1600, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {}, ['job.funds_deposit'] = {},
+            ['job.funds_withdraw'] = { max_amount = 150000 }, ['job.manage_contracts'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = {}, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
 -- Reihenfolge der automatischen Erstanlage (Templates werden NICHT automatisch angelegt)
 PresetSeedOrder = { 'sheriff', 'marshal', 'bounty_hunter', 'doctor', 'coroner', 'quarantine', 'tax_collector',
     'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith', 'store_valentine',
-    'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services' }
+    'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers' }
 
 -- Presets spaeterer Etappen: werden auf bestehenden Servern einmalig nachgetragen (Config.SeedLatePresets)
-PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services' }
+PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers' }
 
 -- Standard-Aktivitaetsregeln (Rivalitaets-Quoten). Andere Module pruefen per CheckActivityRule.
 PresetActivityRules = {

@@ -287,3 +287,38 @@ Check('rueckgabe', Inv.ReturnInventory(2) == true)
 Check('beschlagnahme unbekannt', Inv.ConfiscateInventory(42) == false)
 Check('leeren mit keep', Inv.ClearInventory(2, { 'bread' }) == true and lastCall('Clear')[3][1] == 'bread')
 Check('leeren keep ungueltig', Inv.ClearInventory(2, { 'x y' }) == false)
+
+print('== inventory: Satteltaschen & Ladeflaechen')
+local ents = { [501] = true }
+function NetworkGetEntityFromNetworkId(n) return ents[n] and n or 0 end
+function DoesEntityExist(e) return ents[e] == true end
+function fake:SetEntityInventoryId(netId, id) call('SetEntityInventoryId', netId, id) return true end
+GetInvokingResource = function() return 'rm_stables' end
+Check('entity-id: kennung', Inv.EntityInventoryId('saddlebag', 'rmh_12') == 'glovermh_12' and Inv.EntityInventoryId('wagon', 'rmw_3') == 'trunkrmw_3')
+Check('entity-id: unbekannte art', Inv.EntityInventoryId('kutsche', 'x') == nil)
+Check('entity-id: sonderzeichen', Inv.EntityInventoryId('saddlebag', 'a;b') == nil)
+ok, why = Inv.SetEntityInventory(999, 'saddlebag', 'rmh_12', { owner = 'C1' })
+Check('entity: unbekannte netz-id', not ok and why == 'invalid_entity')
+ok, why = Inv.SetEntityInventory(501, 'saddlebag', 'rmh_12', {})
+Check('entity: ohne zugriffsregel', not ok and why == 'no_access_rule')
+ok, why = Inv.SetEntityInventory(501, 'saddlebag', 'rmh_12', { owner = 'C1', allowed = { 'C2' }, lawCap = 'law.search' })
+Check('entity: gebunden', ok == true and why == 'glovermh_12' and lastCall('SetEntityInventoryId')[3] == 'rmh_12')
+caps[3] = nil
+Check('entity: besitzer oeffnet', clientOpen(1, 'glovebox', 'glovermh_12') == true)
+Check('entity: freigegebener oeffnet', clientOpen(2, 'glovebox', 'glovermh_12') == true)
+Check('entity: fremder blockiert', clientOpen(3, 'glovebox', 'glovermh_12') == false and lastAudit('entity_inventory_blocked') ~= nil)
+caps[3] = { ['law.search'] = 2 }
+Check('entity: gesetz mit durchsuchungsrecht', clientOpen(3, 'glovebox', 'glovermh_12') == true and lastAudit('entity_inventory_law') ~= nil)
+caps[3] = { ['law.search'] = 1 }
+Check('entity: gesetz mit zu niedriger stufe', clientOpen(3, 'glovebox', 'glovermh_12') == false)
+caps[3] = nil
+Check('entity: npc-satteltasche frei', clientOpen(3, 'glovebox', 'glovenet77') == true)
+Check('entity: andere inventarart unberuehrt', clientOpen(3, 'stash', 'glovermh_12') == true)
+ok = Inv.SetEntityGuard('saddlebag', 'rmh_12', { owner = 'C3' })
+Check('entity: besitzerwechsel', ok == true and clientOpen(3, 'glovebox', 'glovermh_12') == true and clientOpen(1, 'glovebox', 'glovermh_12') == false)
+ok = Inv.SetEntityInventory(501, 'wagon', 'rmw_3', { job = 'sheriff' })
+caps[2] = { ['job.storage'] = true, job = 'sheriff' }
+Check('entity: wagen fuer job', ok == true and clientOpen(2, 'trunk', 'trunkrmw_3') == true and clientOpen(1, 'trunk', 'trunkrmw_3') == false)
+caps[2] = nil
+Check('entity: regel entfernen', Inv.SetEntityGuard('wagon', 'rmw_3', false) == true and clientOpen(1, 'trunk', 'trunkrmw_3') == true)
+GetInvokingResource = realInvoker
