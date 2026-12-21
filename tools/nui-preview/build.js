@@ -149,6 +149,7 @@ function buildIndex(built) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MatrisV · NUI-Vorschau</title>
+<meta name="claude:search" content="Galerie interaktiver Vorschauen der Spiel-Oberflächen eines RedM-Rollenspielservers im Western-Stil mit Pergament, Messing und Leder. Jede Karte öffnet ein Spielfenster wie Bank, Sheriff-Büro, Stall oder Job-Creator, das sich mit Maus und Tastatur bedienen lässt. Beispieldaten und nachgestellte Server-Antworten, mit Steuerleiste für Ansichten und Ereignisse.">
 ${cssBlock(theme)}
 <style>
   html, body { margin: 0; min-height: 100%; }
