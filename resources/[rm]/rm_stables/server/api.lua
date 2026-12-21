@@ -183,6 +183,16 @@ exports('IssuePapers', function(id, src, issuer)
     return V.IssueHorsePapers(src, h, type(issuer) == 'string' and issuer:sub(1, 64) or nil)
 end)
 
+--- Wert eines (noch nicht eingetragenen) erwachsenen, gesunden Pferds: fuer Ankaufspreise anderer Module (rm_wrangler).
+--- Rueckgabe: Cent | 0 (unbekanntes Modell)
+exports('EstimateValue', function(model, stats)
+    model = type(model) == 'string' and model:lower() or nil
+    local breed = model and L.ModelBreed(C, model)
+    if not breed then return 0 end
+    local now = os.time()
+    return L.HorseValue(C, { breed = breed, model = model, stats = stats, birth_at = now - (C.Age.CatalogAgeDays or 30) * 86400, ailments = {} }, now)
+end)
+
 --- Rasse eines Modells mit Grundwerten (Zucht: Obergrenze der Vererbung). Rueckgabe: { breed, label, stats } | nil
 exports('GetBreedInfo', function(model)
     local breed = L.ModelBreed(C, model)

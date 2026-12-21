@@ -6512,12 +6512,14 @@ return {
 		weight = 400,
 		description = 'Getrocknetes Fleisch und Haferflocken fuer Hunde.',
 		category = 'animal',
+		client = { usetime = 2500 },
 	},
 	['companion_treat'] = {
 		label = 'Leckerli',
 		weight = 20,
 		description = 'Kleine Belohnung fuer die Hundeausbildung.',
 		category = 'animal',
+		client = { usetime = 1500 },
 	},
 	['kit_pet_brush'] = {
 		label = 'Hundebuerste',
@@ -6525,6 +6527,8 @@ return {
 		stack = false,
 		description = 'Weiche Buerste fuer das Fell eines Hundes.',
 		category = 'animal',
+		consume = 0,
+		client = { usetime = 4000 },
 	},
 	['vet_bandage'] = {
 		label = 'Tierverband',
@@ -6549,6 +6553,7 @@ return {
 		weight = 150,
 		description = 'Staerkendes Mittel fuer kranke Hunde.',
 		category = 'medicine',
+		client = { usetime = 3000 },
 	},
 	['provision_halter'] = {
 		label = 'Halfter',
