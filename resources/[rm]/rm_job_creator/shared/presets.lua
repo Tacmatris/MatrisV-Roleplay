@@ -113,7 +113,7 @@ Presets.sheriff = {
     probationDays = 7, noticeDays = 3, defaultGrade = 0, active = true,
     grades = {
         grade(0, 'Hilfssheriff (Probe)', 1500, { ['law.cuff'] = { requires_mentor = true }, ['law.escort'] = {},
-            ['law.search'] = { level = 1 }, ['law.inspect_documents'] = {}, ['law.fine'] = { max_amount = 2500 }, ['job.storage'] = {} }),
+            ['law.search'] = { level = 1 }, ['law.inspect_documents'] = {}, ['law.fine'] = { max_amount = 2500 }, ['job.storage'] = {}, ['market.inspect'] = {} }),
         grade(1, 'Deputy', 2200, { ['law.search'] = { level = 2 }, ['law.arrest'] = {}, ['law.jail'] = { max_minutes = 30 },
             ['law.fine'] = { max_amount = 10000 }, ['law.wanted_set'] = {}, ['law.armory'] = {}, ['ballistics.register'] = {},
             ['law.confiscate_license'] = {}, ['market.remove_stall'] = {}, ['law.k9'] = {}, ['hunt.warden'] = {} }),
@@ -335,7 +335,7 @@ Presets.mayor_office = {
     description = 'Gewaehlter Buergermeister und Stab (Wahl ueber rm_elections).', whitelisted = true, maxMembers = 4,
     probationDays = 0, noticeDays = 0, defaultGrade = 0, active = true,
     grades = {
-        grade(0, 'Stadtschreiber', 1500, { ['gov.issue_license'] = {}, ['gov.treasury_view'] = {}, ['job.signoff_approve'] = {} }),
+        grade(0, 'Stadtschreiber', 1500, { ['gov.issue_license'] = {}, ['gov.treasury_view'] = {}, ['job.signoff_approve'] = {}, ['archive.write_official'] = {} }),
         grade(1, 'Buergermeister', 3000, { ['gov.mayor'] = {}, ['gov.revoke_license'] = {}, ['market.remove_stall'] = {},
             ['gov.tax_debt'] = { max_amount = 50000, max_uses = { count = 5, per = 'week' } },
             ['gov.treasury_withdraw'] = { max_amount = 100000, signoff = true, signoff_min_grade = 0 },
@@ -730,17 +730,63 @@ Presets.newspaper = {
         salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
 }
 
+---------------------------------------------------------------------------
+-- Teil 9: Kirchengemeinde (rm_church_legacy), Wahlausschuss (rm_elections), Staatsarchiv (rm_archives).
+-- Auktionshaus (auctioneer) und Buergermeisteramt (mayor_office) gibt es seit Teil 0/1.
+---------------------------------------------------------------------------
+Presets.parish = {
+    key = 'parish', label = 'Kirchengemeinde', faction = 'church', department = 'administration',
+    description = 'Trauungen, Beerdigungen, Friedhof, Kollekte und Testamentszeugen (rm_church_legacy).', whitelisted = true, maxMembers = 6,
+    probationDays = 3, noticeDays = 2, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Kuester', 600, { ['job.storage'] = {} }),
+        grade(1, 'Pfarrer', 1400, { ['church.funeral'] = {}, ['church.marry'] = {}, ['church.testament_witness'] = { max_uses = { count = 10, per = 'day' } } }),
+        grade(2, 'Dekan', 1900, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {}, ['job.funds_deposit'] = {},
+            ['job.funds_withdraw'] = { max_amount = 50000 } }, true),
+    },
+    pools = { { type = 'vehicle', model = 'wagon02x', label = 'Leichenwagen', minGrade = 1, maxOut = 1 } },
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 50 }, { source = 'treasury:state', share = 50 } } },
+}
+
+Presets.election_board = {
+    key = 'election_board', label = 'Wahlausschuss', faction = 'government', department = 'administration',
+    description = 'Schreibt Wahlen aus, beaufsichtigt Wahllokale und zaehlt mit Gegenzeichnung aus (rm_elections).', whitelisted = true, maxMembers = 6,
+    probationDays = 3, noticeDays = 2, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Wahlhelfer', 900, { ['election.supervise'] = {}, ['job.signoff_approve'] = {} }),
+        grade(1, 'Wahlleiter', 1600, { ['election.count'] = { signoff = true, signoff_min_grade = 0 }, ['job.hire'] = {}, ['job.fire'] = {},
+            ['job.promote'] = {}, ['job.funds_view'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, immunity = { 'fine' }, salaryMix = { { source = 'treasury:state', share = 100 } } },
+}
+
+Presets.state_archive = {
+    key = 'state_archive', label = 'Staatsarchiv', faction = 'government', department = 'administration',
+    description = 'Chronik, Register, Hinterlegungen, beglaubigte Abschriften und Lesesaal (rm_archives).', whitelisted = true, maxMembers = 5,
+    probationDays = 3, noticeDays = 2, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Archivgehilfe', 700, { ['job.storage'] = {} }),
+        grade(1, 'Archivar', 1300, { ['archive.write_official'] = {}, ['archive.certify'] = { max_uses = { count = 30, per = 'day' } } }),
+        grade(2, 'Archivdirektor', 1900, { ['archive.read_sealed'] = { signoff = true, signoff_job = 'court', signoff_min_grade = 3 },
+            ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {}, ['job.funds_deposit'] = {},
+            ['job.funds_withdraw'] = { max_amount = 50000 } }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 40 }, { source = 'treasury:state', share = 60 } } },
+}
+
 -- Reihenfolge der automatischen Erstanlage (Templates werden NICHT automatisch angelegt)
 PresetSeedOrder = { 'sheriff', 'marshal', 'bounty_hunter', 'doctor', 'coroner', 'quarantine', 'tax_collector',
     'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith', 'store_valentine',
     'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court', 'land_office', 'tannery',
     'railroad', 'postal', 'steamboat_line', 'trail_company', 'saloon_valentine', 'theater_saint_denis', 'boxing_club',
-    'traveling_fair', 'tournament_league', 'newspaper' }
+    'traveling_fair', 'tournament_league', 'newspaper', 'parish', 'election_board', 'state_archive' }
 
 -- Presets spaeterer Etappen: werden auf bestehenden Servern einmalig nachgetragen (Config.SeedLatePresets)
 PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court',
     'land_office', 'tannery', 'railroad', 'postal', 'steamboat_line', 'trail_company', 'saloon_valentine', 'theater_saint_denis',
-    'boxing_club', 'traveling_fair', 'tournament_league', 'newspaper' }
+    'boxing_club', 'traveling_fair', 'tournament_league', 'newspaper', 'parish', 'election_board', 'state_archive' }
 
 -- Standard-Aktivitaetsregeln (Rivalitaets-Quoten). Andere Module pruefen per CheckActivityRule.
 PresetActivityRules = {
@@ -764,4 +810,5 @@ PresetMatrix = {
     { 'bank', 'tax_collector', 'deny' },
     { 'court', 'sheriff', 'deny' },
     { 'court', 'marshal', 'deny' },
+    { 'election_board', 'mayor_office', 'deny' },
 }

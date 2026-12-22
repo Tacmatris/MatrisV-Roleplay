@@ -175,6 +175,7 @@ Capabilities = {
     ['tournament.referee']   = { label = 'Turnier richten', category = 'social', risk = 'medium' },
     ['archive.read_sealed']  = { label = 'Versiegelte Akten lesen', category = 'social', risk = 'high' },
     ['archive.write_official'] = { label = 'Amtliche Akten schreiben', category = 'social', risk = 'medium' },
+    ['archive.certify']      = { label = 'Beglaubigte Abschriften ausstellen', category = 'social', risk = 'medium' },
 
     -- Politik ----------------------------------------------------------------
     ['election.run']         = { label = 'Kandidieren', category = 'politics', risk = 'low' },

@@ -558,6 +558,13 @@ exports('GetAccountInfo', function(number)
     return { number = acc.number, label = acc.label, kind = acc.kind, frozen = acc.frozen }
 end)
 
+--- Inhaber eines persoenlichen Girokontos (z. B. Erben per Kontonummer in rm_church_legacy). Firmenkonten: nil
+exports('GetPersonalOwner', function(number)
+    local acc = B.Ready and B.GetAccountByNumber(number)
+    if not acc or acc.kind ~= 'personal' or type(acc.personal_owner) ~= 'string' or acc.personal_owner == '' then return nil end
+    return acc.personal_owner
+end)
+
 exports('IsFrozen', function(cid)
     local acc = B.ValidCid(cid) and B.GetPersonal(cid)
     return acc ~= nil and acc.frozen

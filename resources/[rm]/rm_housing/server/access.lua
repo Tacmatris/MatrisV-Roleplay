@@ -242,4 +242,41 @@ exports('LivesThere', function(src, id)
     return H.LivesThere(tonumber(src), id)
 end)
 
+--- Erbfolge (rm_church_legacy): Eigentum ohne Kaufpreis uebertragen. Das Lager gehoert zum Erbe und bleibt,
+--- alte Schluessel werden ungueltig. Rueckgabe: true | false, Grund (not_owned, owner_changed, owned_limit, db_error)
+exports('TransferOwner', function(id, fromCid, toCid, toName, reason)
+    if not H.Ready or type(id) ~= 'string' or not H.Rows[id] then return false, 'unknown_property' end
+    if type(fromCid) ~= 'string' or type(toCid) ~= 'string' or toCid == '' or fromCid == toCid then return false, 'invalid_args' end
+    return RM.WithLock('house:' .. id, function()
+        local row = H.Rows[id]
+        if row.status ~= 'owned' then return false, 'not_owned' end
+        if row.owner_cid ~= fromCid then return false, 'owner_changed' end
+        local owned = 0
+        for _, r in pairs(H.Rows) do if r.status == 'owned' and r.owner_cid == toCid then owned = owned + 1 end end
+        if owned >= C.MaxPerCharacter.Owned then return false, 'owned_limit' end
+        local before = { owner_cid = row.owner_cid, owner_name = row.owner_name, acquired_at = row.acquired_at, key_gen = row.key_gen,
+            keys_issued = row.keys_issued, locked = row.locked }
+        row.owner_cid, row.owner_name = toCid, RM.V.Text(toName, 64) or toCid
+        row.acquired_at = os.time()
+        row.key_gen = row.key_gen + 1
+        row.keys_issued = 0
+        row.locked = true
+        if not H.Save(id) then
+            for k, v in pairs(before) do row[k] = v end
+            return false, 'db_error'
+        end
+        H.Grants[id] = nil
+        H.Relock[id] = nil
+        H.PublishDoor(id)
+        H.RevokeDoc(row.deed_serial, 'Erbfolge', nil)
+        row.deed_serial = ''
+        local heir = H.SrcOf(toCid)
+        if heir then H.IssueDeed(heir, id) end
+        H.Save(id)
+        H.Log(id, 'inherit', fromCid, toCid, 0, tostring(reason or ''):sub(1, 120))
+        H.Audit(nil, 'inherit', { property = id, from = fromCid, to = toCid, by = GetInvokingResource() }, 1)
+        return true
+    end)
+end)
+
 exports('IsReady', function() return H.Ready end)

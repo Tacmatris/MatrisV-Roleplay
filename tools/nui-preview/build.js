@@ -90,6 +90,16 @@ const UIS = [
     desc: 'Rausch-Gebiet mit Vorrat, Claim abstecken oder aufgeben, Schürfschein und Tagesgrenze; Probieramt mit Sättigungspreisen.' },
   { id: 'rm_photography', res: 'rm_photography', page: 'resources/[rm]/rm_photography/html/index.html', part: 'Teil 8', title: 'Fotografie & Zeitung',
     desc: 'Redaktion mit Dunkelkammer, Portrait, neuer Ausgabe und Presseausweisen; Zeitungsstand, Zeitung lesen und Fotoalbum.' },
+  { id: 'rm_auctions', res: 'rm_auctions', page: 'resources/[rm]/rm_auctions/html/index.html', part: 'Teil 9', title: 'Auktionshaus & Händler',
+    desc: 'Katalog mit Treuhand-Geboten und Sniping-Schutz, Einliefern, Saal-Auktion mit Auktionator und fahrender Händler mit Ankauf.' },
+  { id: 'rm_player_markets', res: 'rm_player_markets', page: 'resources/[rm]/rm_player_markets/html/index.html', part: 'Teil 9', title: 'Marktstände',
+    desc: 'Stand aufstellen (Sperrzonen, Marktschein, Standgeld), Kunde und Betreiber mit Ware und Kasse, Sheriff-Kontrolle und Marktmeister.' },
+  { id: 'rm_elections', res: 'rm_elections', page: 'resources/[rm]/rm_elections/html/index.html', part: 'Teil 9', title: 'Wahlen',
+    desc: 'Wahllokal mit Aufstellung, Wahlkampf und geheimer Abstimmung, Kandidatur, Ergebnis, Wahlausschuss, Anschlagtafel und Übersicht.' },
+  { id: 'rm_church_legacy', res: 'rm_church_legacy', page: 'resources/[rm]/rm_church_legacy/html/index.html', part: 'Teil 9', title: 'Kirche & Nachlass',
+    desc: 'Testament mit Erben und Beglaubigung, Depot, Erbstücke, Trauung und Scheidung, Kirchenladen, Nachlass-Amt und Friedhof.' },
+  { id: 'rm_archives', res: 'rm_archives', page: 'resources/[rm]/rm_archives/html/index.html', part: 'Teil 9', title: 'Archiv & Tagebücher',
+    desc: 'Register mit Suche, Lesesaal, Hinterlegung, Echtheitsprüfung, Memoiren-Druck, beglaubigte Abschrift; Tagebuch und Buch lesen.' },
 ];
 
 const read = (p) => fs.readFileSync(p, 'utf8');

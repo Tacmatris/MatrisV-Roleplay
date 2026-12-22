@@ -90,14 +90,22 @@ ensure rm_tournaments                # Rennen und Zielschiessen mit Startgeld-Tr
 ensure rm_events_rush                # Gold-/Silber-/Kupfer-/Edelsteinrausch, Claims, Probieramt mit Saettigung
 ensure rm_photography                # Kamera, Dunkelkammer, Portraits, Presseausweise, Zeitungsausgaben
 
-# Spaetere Etappen (Schicht B -> C -> D -> E), sobald geliefert:
-# ensure rm_archives
-# ...
+# Teil 9 (rm_archives in Schicht B, rm_church_legacy in Schicht C, die uebrigen in Schicht E).
+# Alle Querverbindungen laufen weich (SafeExport): eine andere Reihenfolge schadet nicht.
+ensure rm_archives                   # Register, Tagebuecher, Memoiren, Hinterlegung, Echtheitspruefung, beglaubigte Abschriften
+ensure rm_church_legacy              # Testament, Depot, Todeserklaerung, Nachlass, Trauung/Scheidung, Friedhof
+ensure rm_auctions                   # Auktionshaeuser mit Treuhand-Geboten und Saal, fahrende Haendler
+ensure rm_player_markets             # Aufstellbare Marktstaende mit Sperrzonen, Kasse oder NPC-Verkaeufer, Live-Blips
+ensure rm_elections                  # Wahlen mit Kandidatur, Wahlkampf, geheimer Abstimmung, Auszaehlung, Amtsantritt
+
+# Spaetere Etappe: Teil 10 (Installations- und Testplan gesamt)
 
 # --- Rechte (ACE) -----------------------------------------------------------
 # Volle RM-Administration (alle Module)
 add_ace group.admin rm.admin allow
 # Nur Job-Creator-Administration (Editor, Import/Export, Rollback)
 add_ace group.jobadmin rm.jobcreator allow
+# Nur Todeserklaerung/Widerruf per Befehl (legacy_declare, legacy_revoke); rm.admin genuegt ebenfalls
+add_ace group.admin rm.legacy.admin allow
 # Beispiel: Spieler einer Gruppe zuordnen
 # add_principal identifier.license:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX group.admin

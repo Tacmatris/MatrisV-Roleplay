@@ -54,7 +54,7 @@ Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
 | 6 | rm_seasons, rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion (+ Bridge: Interaktionspunkte, Lagergröße) | **fertig** |
 | 7 | rm_railroad, rm_postal_stagecoach, rm_steamboats, rm_convoys, rm_cartography (+ Bridge: Fracht, Schnellreise, Routen) | **fertig** |
 | 8 | rm_saloon, rm_theater_boxing, rm_fair_circus, rm_tournaments, rm_events_rush, rm_photography (+ Bridge: Wett-Treuhand) | **fertig** |
-| 9 | rm_auctions, rm_player_markets, rm_elections, rm_church_legacy, rm_archives | geplant |
+| 9 | rm_auctions, rm_player_markets, rm_elections, rm_church_legacy, rm_archives (+ Bank: Kontoinhaber, Housing: Eigentumsübertragung) | **fertig** |
 | 10 | Installations- und Testplan gesamt (fxmanifest-Beispiele, server.cfg, Exploit-Tests) | geplant |
 
 Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. B. Shops mit Bankzahlung), binden sie weich über `RM.SafeExport` an.
@@ -595,6 +595,191 @@ Geld schöpfen: Ausfuhr am Hafen (Tagesgrenze je Charakter), Trecklohn (aus Stad
 - Der NPC-Wirt der städtischen Saloons nimmt nur Geld ein (Abfluss an die Stadt).
 - Alles andere läuft zwischen Spielern, Job-Kassen und Stadtkassen: Ausschank, Spiel, Eintritt, Gagen, Börsen, Startgelder, Wetten, Portraits, Zeitungen.
 - Wett- und Spielanteile tragen die Vergnügungssteuer.
+
+## Teil 9: Handel, Bürgerleben und Gedächtnis der Stadt
+
+### Erweiterungen bestehender Module
+- `rm_banking`: Export `GetPersonalOwner(kontonummer)` löst ein persönliches Girokonto zum Charakter auf (Erben per Kontonummer, ohne Anwesenheit).
+- `rm_housing`: Export `TransferOwner(id, fromCid, toCid, toName, grund)` überträgt Eigentum (Erbfolge). Dabei steigt die Schlüsselgeneration, alte Schlüssel gelten nicht mehr, und die Hausgrenze des Empfängers wird geprüft (`owned_limit`).
+- Steuern: Auktionsprovision trägt die Abgabe `auction`, Marktverkäufe die Abgabe `market`, der Kirchenladen die Umsatzsteuer.
+
+### Job-Creator-Erweiterungen
+- Neues Recht `archive.certify` (beglaubigte Abschriften).
+- Genutzt werden außerdem:
+  - `auction.hammer`
+  - `market.inspect`, `market.remove_stall`
+  - `election.supervise`, `election.count`, `election.run`
+  - `church.marry`, `church.funeral`, `church.testament_witness`
+  - `justice.testament_certify`, `justice.notary_seal`, `medical.death_certificate`
+  - `archive.write_official`, `archive.read_sealed`
+- Neue Presets (auf bestehenden Servern über `PresetLateSeed` nachgetragen):
+  - `parish` (Kirchengemeinde): Küster, Pfarrer (traut, beerdigt, bezeugt Testamente bis 10×/Tag), Dekan (Leitung, Gemeindekasse).
+  - `election_board` (Wahlausschuss): Wahlhelfer (`election.supervise`, darf Gegenzeichnungen freigeben), Wahlleiter (`election.count` nur mit Gegenzeichnung). Die Doppeljob-Matrix verbietet Wahlausschuss und Bürgermeisteramt gleichzeitig.
+  - `state_archive` (Staatsarchiv): Archivgehilfe, Archivar (`archive.write_official`, `archive.certify` bis 30×/Tag), Archivdirektor (`archive.read_sealed` nur mit Gegenzeichnung eines Richters, `court` ab Rang 3).
+- Bestehende Presets in neuen Installationen: Sheriff Rang 0 bekommt `market.inspect`, die Amtsstube des Bürgermeisters Rang 0 `archive.write_official`. **Bestehende Server tragen beide Rechte im Editor nach**, der Late-Seed legt nur neue Berufe an.
+
+### Neue Items (ox_inventory)
+- `market_stall_kit` (Export `rm_player_markets.useStallKit`).
+- Dokumente: `document_testament`, `document_death_certificate`, `document_certified_copy`, `document_office_certificate`, `document_memoir` (Export `rm_archives.useBook`).
+- `document_journal` wird beim Benutzen nicht mehr verbraucht und öffnet das Tagebuch (Export `rm_archives.useJournal`).
+- Kirche: `provision_coffin`, `provision_flower_bouquet`. `document_marriage_certificate` gab es schon.
+
+### Abhängigkeiten
+- Alle fünf Module hängen an Bridge, oxmysql und Job-Creator.
+- Weich:
+  - `rm_banking`: Treuhand-Gebote vom Konto, Erbe per Kontonummer, Kontosperre und Auszahlung im Erbfall.
+  - `rm_government`: Abgaben, Stadtkassen, Amtsblatt, Gewerbeschein (optional für Stände).
+  - `rm_civil_licenses`: Handels- & Marktschein, Ausweis für Wähler und Kandidaten.
+  - `rm_doctor`: Todesfall (`GetLastDeath`) als Bedingung der Todeserklärung.
+  - `rm_housing`: Häuser im Erbfall.
+  - `rm_law`: Haft (Wahlrecht).
+  - `rm_archives`: Wahlergebnisse und Kirchenbuch als Registereinträge, Hinterlegungen im Erbfall.
+  - `rm_economy_jobs`: Marktverkäufe von Rohwaren als Angebotsdruck.
+- Reihenfolge in der `server.cfg`: `rm_archives` in Schicht B, `rm_church_legacy` in Schicht C, die übrigen drei in Schicht E. Weil alle Querverbindungen über `RM.SafeExport` laufen, schadet eine andere Reihenfolge nicht, es fehlen dann nur bis zum Start der Gegenseite die Einträge.
+
+### rm_auctions
+- Auktionshäuser mit Theke (Einliefern, Gebote, Abholung) und Saal.
+- Einliefern:
+  - Bis zu 5 Stapel aus dem Inventar, Ausruf, optionaler Mindestpreis und Laufzeit (6–72 Std.).
+  - Geld, Waffen und Dokumente sind gesperrt. Ausnahmen sind Bücher und Karten.
+  - Die Einliefergebühr (2 %, 0,50–25,00 $) wird nicht erstattet.
+  - Die Ware geht vor dem Eintrag ins Haus und kommt bei Fehler zurück.
+- Gebote (schriftlich):
+  - Mindestens Ausruf, danach +5 % (mindestens 1 $).
+  - Das Geld wird sofort einbehalten (Konto, sonst bar, `status = 'held'`).
+  - Der Wechsel des Höchstgebots ist bedingt auf das bisherige (`high_bid_id`). Der Überbotene bekommt sein Geld sofort zurück.
+  - Sniping-Schutz: Ein Gebot in den letzten 5 Min. verlängert um 5 Min., höchstens 12-mal.
+  - Niemand bietet auf das eigene Los, Mitarbeitende des Hauses bieten im Saal nicht mit. Wer schon führt, kann sich nicht selbst überbieten.
+- Saal-Auktion:
+  - Der Auktionator (`auction.hammer`) eröffnet den Saal und ruft Lose aus der Warteschlange auf.
+  - „Zum Ersten“, „Zum Zweiten“ und Zuschlag gibt es erst nach Ruhe (5 s seit dem letzten Gebot oder Aufruf).
+  - Ohne Zuschlag geht ein Los nach 20 Min. mit Erstattung zurück. Nicht aufgerufene Saal-Lose werden nach 3 Tagen schriftlich versteigert.
+- Abschluss genau einmal per bedingtem Statuswechsel:
+  - Unter dem Mindestpreis: unverkauft, das Gebot wird erstattet.
+  - Verkauft: 10 % Provision (davon die Abgabe an die Stadt), der Rest an den Verkäufer (Konto, sonst offline).
+  - Gewinne und Rückgaben liegen 21 Tage zur Abholung, danach versteigert das Haus sie neu.
+  - `RefundAllHeld` erstattet beim Start Gebote, die ein Neustart hängen ließ.
+- Fahrende Händler:
+  - Reiseplan und Angebot sind deterministisch je Aufenthalt (Epoche + Aufenthaltsindex), also neustartfest.
+  - Verkauf reserviert die Menge bedingt (`sold + ? <= qty`) vor der Ausgabe.
+  - Ankauf mit Tagesgrenze je Charakter und Kassengrenze je Aufenthalt.
+  - Raritäten kommen genau einmal je Aufenthalt als Auktionslos (`INSERT IGNORE` auf `source_ref`).
+- `/auktionen` zeigt den Katalog überall (nur lesen, Gebote und Abholung).
+- Exports: `IsReady`, `GetOpenLots`, `GetLot`, `GetMerchants`, `ConsignItem`.
+
+### rm_player_markets
+- Aufstellen mit `market_stall_kit`:
+  - Name 3–32 Zeichen, Dauer 2–24 Std. (verlängerbar, insgesamt höchstens 72 Std.).
+  - Betrieb als Selbstbedienung (Kasse bis 5.000 $) oder mit NPC-Verkäufer (Lohn je Stunde, Einnahmen aufs Konto).
+- Zonen-Regeln, alle serverseitig unter globaler Sperre:
+  - Marktplätze (je Stadt, begrenzte Plätze, Standgeld) stehen allen offen.
+  - Außerhalb gilt: nur mit eigenem, gültigem Handels- & Marktschein, optional Gewerbeschein, Pacht an die Stadt oder den Staat.
+  - Sperrzonen: Bankeingänge, Sheriffbüros, Gefängnis Sisika, Bahnhöfe (Punkte mit Radius) und Bahngleise (Strecken mit Breite).
+  - Gegen Blip-Spam gilt: Mindestabstand 7 m zu anderen Ständen, ein offener Stand je Charakter, höchstens 40 Stände auf dem Server und 15 Min. zwischen zwei Aufbauten.
+  - Das Kit kommt beim Abbau, nach Ablauf und nach einer Räumung zurück.
+  - Die Vorschau setzt der Client, Platz, Abstand und Sperrzonen prüft der Server erneut.
+- Ware:
+  - Bis 12 Fächer. Gleiche Ware zum gleichen Preis wird zusammengelegt.
+  - Gesperrt sind das Kit selbst, Waffen, Geld, Urkunden und Leihgaben. Erlaubt sind Bücher.
+- Kauf (Anti-Dupe):
+  - Ausgegeben wird nur, wenn Menge **und** Preis noch stimmen (`count >= ? AND price = ?`).
+  - Erst Bargeld, dann Ware, bei Fehler Rückbuchung.
+  - Die Marktabgabe geht an die Stadtkasse.
+- Live-Blips über `GlobalState.rm_markets`, nur bei Änderung. Beim Schließen, Abbau, Ablauf oder einer Räumung verschwinden Blip und Prop sofort.
+- Abbau, Ablauf und Räumung schließen bedingt. Ware und Kasse gehen per Transaktion als Rückgabe zum Marktmeister (30 Tage), Bargeld danach an die Stadt.
+- Kontrolle:
+  - Mit `market.inspect` oder `market.remove_stall` (Sheriff, Bürgermeister).
+  - Räumung nur bei fehlendem Schein, in einer Sperrzone oder nach Ablauf, mit Begründung und Audit.
+- Exports: `IsReady`, `GetOpenStalls`, `GetStallsOf`, `useStallKit`.
+
+### rm_elections
+- Ämter in der Konfiguration (z. B. Bürgermeister je Stadt → `mayor_office` Rang 1, 28 Tage Amtszeit). Wahllokale und Anschlagtafeln je Amt.
+- Ablauf: Aufstellung 48 Std. → Wahlkampf 48 Std. → Abstimmung 24 Std. → Auszählung.
+  - Automatische Ausschreibung kurz vor Ende der Amtszeit oder durch den Ausschuss (`election.supervise`), bekanntgemacht im Amtsblatt.
+- Kandidatur:
+  - 50 $ Kaution, Wahlspruch und Programm.
+  - Zugelassen nach 3 Unterstützern. Jeder Bürger unterschreibt genau einmal.
+  - Bedingungen: Spielzeit, Ausweis, nicht in Haft, nicht im Ausschuss, Liste höchstens 8.
+  - Die Kaution kommt ab 10 % der Stimmen zurück.
+- Wahlkampf:
+  - Öffentliche Spenden mit Grenze je Spender und Kasse.
+  - Plakate aus der Wahlkampfkasse.
+  - Restmittel gehen an die Stadt.
+- Geheime Wahl:
+  - Getrennte Tabellen: Wählerverzeichnis (`election_id, cid` eindeutig, dazu gehashte Spielerkennung gegen Zweitcharaktere) und Stimmzettel (nur Token, Wahl, Kandidat).
+  - Kein Charakter-Bezug und kein Zeitstempel. Beides wird in **einer** Transaktion geschrieben.
+- Auszählung:
+  - `election.count` nur mit Gegenzeichnung eines zweiten Ausschussmitglieds.
+  - Quorum 3 Stimmen. Einziger Kandidat gilt als gewählt (einstellbar).
+  - Gleichstand → genau eine Stichwahl (`parent_id` eindeutig). Gleichstand in der Stichwahl → reproduzierbares Los.
+- Amtsantritt:
+  - Über den Job-Creator: `AdminSetJob` für den Sieger, `RemoveMember` für den bisherigen Inhaber.
+  - Scheitert der Amtsantritt, versucht der Ausschuss es erneut.
+  - Ernennungsurkunde (gesiegelt), Ergebnis im Archiv (`ref` gegen Doppel-Einträge) und im Amtsblatt.
+- `/wahlen`: Übersicht aller Ämter und laufenden Wahlen.
+- Exports: `IsReady`, `GetElection`, `GetOfficeHolder`.
+
+### rm_church_legacy
+- Testament am Pult (Kirche oder Notariat):
+  - Erben als anwesende Personen oder per Kontonummer (bis 6, Anteile genau 100 %), Depot-Erbe, Haus-Erbe, letzter Wille, Beisetzungswunsch.
+  - Gültig wird es erst durch einen Notar (`justice.testament_certify`) oder zwei Zeugen, davon ein Geistlicher (`church.testament_witness`). Alle Beteiligten werden gefragt, Erben dürfen weder bezeugen noch beglaubigen.
+  - Ein neues Testament ersetzt das alte, die alte Abschrift wird widerrufen. Die Abschrift ist ein gesiegeltes Dokument.
+- Testamentsdepot: Gegenstände und Bargeld mit Versionszähler (`version = ?`). Bei Tod wird es gesperrt.
+- Todeserklärung:
+  - Durch den Doktor (`medical.death_certificate`) am anwesenden Charakter.
+  - Nur nach einem erfassten Todesfall (`GetLastDeath`, 4 Std.) und mit Zustimmung des Spielers.
+  - Admins nutzen `legacy_declare` oder `legacy_revoke` (ACE `rm.legacy.admin` oder `rm.admin`, oder die Konsole). Widerruf ist nur möglich, solange der Nachlass nicht eröffnet ist.
+  - Folgen: Konto eingefroren, Depot gesperrt, Ehe verwitwet, alle Berufe beendet, Totenschein an den Doktor, Eintrag im Amtsblatt und Kirchenbuch.
+  - Beim Login wird der Spieler benachrichtigt (oder getrennt, einstellbar).
+- Nachlass:
+  - Eröffnung durch den Notar frühestens nach 48 Std., sonst automatisch nach 96 Std. Ohne Testament und Ehepartner nach 14 Tagen an die Stadt.
+  - Ablauf `declared → executing → executed` per bedingtem Wechsel.
+  - Jeder Schritt speichert seinen Fortschritt (Konto je Erbe einzeln, Depot, Häuser, Archiv). Ein Neustart setzt fort, ohne doppelt auszuzahlen.
+  - Verstorbene Erben fallen weg. Ihre Anteile werden auf die übrigen verteilt, der Rundungsrest geht an den größten Anteil.
+  - Erbstücke liegen 60 Tage zur Abholung (eindeutig je Nachlass und Erbe).
+- Ehe:
+  - Trauung (`church.marry`) mit Zustimmung beider. Ausgeschlossen sind derselbe Spieler, Verstorbene und bereits Verheiratete.
+  - Urkunde für beide.
+  - Scheidung einvernehmlich oder einseitig zur doppelten Gebühr. Die Urkunden werden widerrufen.
+- Friedhof:
+  - Beisetzung (`church.funeral`) an einer freien Grabstelle. Der Sarg wird vor dem Eintrag verbraucht und bei Fehler zurückgegeben. Ein Grab je Charakter.
+  - Grabsteine und Blumen als Props im Umkreis, über `GlobalState.rm_legacy_graves` nur bei Änderung.
+  - Blumen mit Abklingzeit je Grab.
+- Kirchenladen (Sarg, Blumen) mit Umsatzsteuer. Spenden gehen in die Gemeindekasse.
+- Exports: `IsReady`, `IsDeceased`, `GetSpouse`, `GetGrave`, `DeclareDeath`.
+
+### rm_archives
+- Register (Stadtchronik, Protokoll, Personenstand, versiegelt):
+  - Suche mit entschärftem `LIKE` (`%`, `_` und `\` maskiert).
+  - Seitenweise, SQL-Filter ohne `nil`-Löcher.
+  - Einträge durch `archive.write_official` oder andere Module (`AddRecord` mit `ref`, `INSERT IGNORE`).
+- Versiegelte Akten: `archive.read_sealed` nur mit Gegenzeichnung, danach Einsicht für 30 Min.
+- Tagebuch (`document_journal`):
+  - Beim ersten Öffnen an den Verfasser gebunden. Nur er schreibt.
+  - Seiten nur der Reihe nach, Schreib-Abklingzeit, Versiegeln endgültig.
+- Memoiren:
+  - Aus einem eigenen Tagebuch ab 3 Seiten, 1–10 Exemplare.
+  - Der Inhalt wird als Schnappschuss gespeichert, späteres Schreiben ändert das Buch nicht.
+  - Das Buch steht danach auch im Lesesaal.
+- Hinterlegung:
+  - Gesiegelte Dokumente, Tagebücher und Bücher gegen Gebühr, höchstens 12 je Charakter.
+  - Erst entnehmen, dann eintragen. Abholung wechselt den Status bedingt vor der Ausgabe.
+  - Im Erbfall gehen Hinterlegungen an den Depot-Erben (`TransferDeposits`).
+- Echtheitsprüfung über `VerifyDocument` und das Dokumentenregister. Fälschungen werden protokolliert.
+- Beglaubigte Abschrift (`archive.certify`, Tagesquote):
+  - Von offenen Registereinträgen (versiegelte nur mit Einsicht) oder von gültigen Dokumenten des Empfängers.
+  - Mit Zustimmung, der Empfänger zahlt.
+- Exports: `IsReady`, `AddRecord`, `GetRecords`, `TransferDeposits`, `DepositsOf`, `useJournal`, `useBook`.
+
+### Neues Geld in der Wirtschaft
+- Geld schöpfen: nur der Ankauf der fahrenden Händler (Tages- und Aufenthaltsgrenze).
+- Abflüsse:
+  - Einliefergebühr und Provision ans Auktionshaus und an die Stadt.
+  - Standgeld, Pacht und NPC-Lohn.
+  - Kaution und Restmittel aus dem Wahlkampf.
+  - Gebühren für Testament, Trauung, Scheidung, Hinterlegung, Druck und Abschrift.
+  - Verfallene Rückgaben und erblose Nachlässe gehen an die Stadt.
+- Alles andere läuft zwischen Spielern: Gebote, Marktkäufe, Spenden, Erbe.
 
 ## Konventionen
 
