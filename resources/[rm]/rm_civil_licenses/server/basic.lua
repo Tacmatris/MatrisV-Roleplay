@@ -56,7 +56,7 @@ V.Callback('fish', function(src, spotId, baitArg)
     if not RM.Bridge.RemoveItem(src, bait, 1, nil, nil, 'civil_fish_bait') then return false, 'bait_required' end
     local night = L.IsNight(V.Hour(), 21, 5)
     local season = V.Season()
-    if math.random() >= L.FishChance(F, spot.kind, bait, season, night) then
+    if math.random() >= L.FishChance(F, spot.kind, bait, season, night) * V.EventYield('fishing', spot.coords) then
         RM.Notify(src, 'Nichts hat angebissen - der Koeder ist weg.', 'info')
         return true, { caught = false }
     end
@@ -90,7 +90,7 @@ V.Callback('gather', function(src, nodeId)
     local now = os.time()
     if (nodeUntil[node.id] or 0) > now then return false, 'depleted', { seconds = nodeUntil[node.id] - now } end
     local season = V.Season()
-    local sf = node.seasons and node.seasons[season] or (node.seasons and 0 or 1)
+    local sf = (node.seasons and node.seasons[season] or (node.seasons and 0 or 1)) * V.EventYield('herbs', node.coords)
     if sf <= 0 then return false, 'wrong_season' end
     local cid = V.Cid(src)
     if V.CapRoom(cid, 'gather', HOUR, GA.HourlyCap) <= 0 then return false, 'hourly_cap' end

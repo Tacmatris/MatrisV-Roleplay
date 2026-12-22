@@ -44,6 +44,14 @@ function V.Cid(src) return src and RM.GetCid(src) or nil end
 function V.Name(src) return RM.SafeExport('rm_core_bridge', 'GetCharName', nil, src) or ('#' .. tostring(src)) end
 function V.License(src) return RM.SafeExport('rm_core_bridge', 'GetLicense', nil, src) or '' end
 function V.Season() return RM.SafeExport('rm_core_bridge', 'GetSeason', 'summer') or 'summer' end
+--- Ereignis-Ertragsfaktor aus rm_seasons (Duerre, Flut, Schneesturm ...). Die Jahreszeit selbst steckt schon in den
+--- eigenen Saisontabellen dieses Moduls, deshalb nur der Ereignisanteil (eventsOnly). Ohne rm_seasons: 1.0
+function V.EventYield(activity, where)
+    if not RM.IsStarted('rm_seasons') then return 1.0 end
+    local f = tonumber(RM.SafeExport('rm_seasons', 'GetYieldFactor', 1.0, activity, where, true)) or 1.0
+    if f ~= f then return 1.0 end
+    return math.max(0, math.min(3.0, f))
+end
 function V.ItemLabel(item) return (RM.SafeExport('rm_core_bridge', 'GetItemData', nil, item) or {}).label or item end
 function V.CityLabel(city)
     local cities = RM.SafeExport('rm_core_bridge', 'GetCities', {}) or {}

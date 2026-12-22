@@ -4,10 +4,10 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 
 - Architektur, Schichten, Abhängigkeits- und Start-Reihenfolge: [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md)
 - server.cfg-Vorlage: [`docs/server.cfg.example`](docs/server.cfg.example)
-- Testplan mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md), [Teil 3](docs/TESTPLAN_TEIL3.md), [Teil 4](docs/TESTPLAN_TEIL4.md), [Teil 5](docs/TESTPLAN_TEIL5.md)
+- Testplan mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md), [Teil 3](docs/TESTPLAN_TEIL3.md), [Teil 4](docs/TESTPLAN_TEIL4.md), [Teil 5](docs/TESTPLAN_TEIL5.md), [Teil 6](docs/TESTPLAN_TEIL6.md)
 - Interaktive Vorschau aller Spiel-Oberflächen im Browser: [`docs/ui-preview/index.html`](docs/ui-preview/index.html) (siehe unten)
 
-## Stand: Teil 5
+## Stand: Teil 6
 
 | Ressource | Ordner | Inhalt |
 |---|---|---|
@@ -30,13 +30,18 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 | `rm_gangs_turf` | `resources/[rm]/` | Banden-Reviere: Einfluss aus Anwesenheit, Beanspruchen, Revierkrieg, Schutzverträge Kasse zu Kasse, Erpressung von Läden |
 | `rm_laundering` | `resources/[rm]/` | Briefkastenfirmen, Geldwäsche mit Gebühr, Steuer und Reifezeit, Verdacht, Betriebsprüfung mit Beschlagnahme |
 | `rm_smuggler_tunnels` | `resources/[rm]/` | Geheimgänge (Lage nur serverseitig), Freilegen, Schlüssel, Verschleiß, Tunnelsuche und Versiegeln durch das Gesetz, Schmuggelfahrten |
+| `rm_seasons` | `resources/[rm]/` | Kalender und Jahreszeiten, Preis- und Ertragsfaktoren, Ereignisse (Dürre, Frost …), Stadtbedarf mit Lieferung an die Stadtlager, Almanach |
+| `rm_housing` | `resources/[rm]/` | Immobilien: Grundbuchamt, Kauf, Pacht, Untermiete, Miete mit Räumung, Grundsteuer und Zwangsversteigerung, Schlüssel, Türen, Hauslager mit Ausbau, Einbruch, Durchsuchung |
+| `rm_blacksmith` | `resources/[rm]/` | Schmiede: Esse mit Brennstoff, Rezepte mit Qualität, Reparatur, Hufbeschlag mit Verschleiß, Bestellungen mit Treuhand, Rechnungen, Großhändler-Ankauf |
+| `rm_hunting_tanning` | `resources/[rm]/` | Jagd: serverseitig geprüftes Häuten, Schonzeit und Quoten, Wilderei, private Fallen, Gerberei, Metzger, Pelzhändler mit Marktsättigung, Hehler, Wildhut |
+| `rm_immersion` | `resources/[rm]/` | Alltag: /me, /do, Würfel, Bekanntschaften und Namen, Emotes allein und zu zweit, Beschreibung, Hygiene und Badehaus, Lagerfeuer, Kochen, Kälte |
 | `ox_target` | `resources/[ox]/` | Ziel-/Interaktionssystem für RedM mit der ox_target-API, 1889-Oberfläche |
 | `ox_inventory` | `resources/[ox]/` | RedM/VORP-Port (bereitgestellt; nur `data/items.lua` um die RM-Items ergänzt) |
 | `ox_lib`, `require` | `resources/[ox]/` | Bereitgestellt, unverändert übernommen |
 
 Es gibt **kein eigenes RM-Inventar**. Alle Module sprechen ox_inventory ausschließlich über den Adapter der Bridge an (`RM.Inventory.*`). Der Adapter validiert jede Eingabe, sperrt Währungs-Items und erzwingt Lager-Zugriffe serverseitig.
 
-Die nächste Etappe ist **Teil 6: rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion, rm_seasons**.
+Die nächste Etappe ist **Teil 7: rm_railroad, rm_postal_stagecoach, rm_steamboats, rm_convoys, rm_cartography**.
 
 ## Schnellstart
 
@@ -51,13 +56,14 @@ Teil 2: `/akte`, `/bussgeld`, `/fesseln`, `/abfuehren`, `/durchsuchen [1|2] [ohn
 Teil 3: `/bank` (in einer Filiale), `/amtsblatt`, `/scheine`, `/amt`, `/auftrag_abbrechen`, `/fuehrung_verlassen`, `/boerse`.
 Teil 4: `/pferd`, `/pferdweg`, `/brandzeichen` · `/untersuchen` · `/halfter`, `/abliefern`, `/loslassen` · `/hund`, `/hundweg`, `/fuss`, `/sitz`, `/bleib`, `/wache`, `/k9`, `/k9weg`, `/faehrte`.
 Teil 5: `/spuren`, `/verwischen`, `/projektil`, `/feilen` · `/rufzeichen`, `/maske`, `/fahndungsbuch`, `/demaskieren`, `/kopfgeld` · `/gericht`, `/ueberfall` · `/revier`, `/schutzgeld` · `/firma` · `/tunnel`, `/tunnelsuche`.
-Die meisten Handlungen laufen über Prompts bzw. ox_target an den Schaltern, Ställen, Koppeln, Zwingern und am Tier.
+Teil 6: `/almanach`, `/saisonereignis` (Admin) · `/haus` · `/haeuten`, `/fallen`, `/wildkontrolle` · `/rp`, `/me`, `/do`, `/wuerfeln`, `/muenze`, `/vorstellen`, `/namen`, `/beschreibung`, `/ansehen`, `/lagerfeuer`, `/stopp`.
+Die meisten Handlungen laufen über Prompts bzw. ox_target an den Schaltern, Ställen, Koppeln, Zwingern, Schmieden, Gerbereien, Haustüren und am Tier.
 
-Alle Koordinaten, Szenario-Namen und Blip-Sprites in den `config.lua` sind Richtwerte und müssen auf der eigenen Karte geprüft werden.
+Alle Koordinaten, Tür-Hashes, Modelle, Szenario- und Animationsnamen und Blip-Sprites in den `config.lua` sind Richtwerte und müssen auf der eigenen Karte geprüft werden. Für die Jagd muss das native Häuten des Spiels abgeschaltet sein.
 
 Wichtig: In der `server.cfg` `set rm_document_secret "<mind. 32 zufällige Zeichen>"` setzen. Damit werden Rezepte, Quittungen, Bescheide, Scheine, Tierpapiere, Urteile und Firmenurkunden gesiegelt. Für die Ballistik zusätzlich `set rm_ballistics_secret "<eigener Wert, mind. 32 Zeichen>"` (Riefenbild-Kennungen). Beide gehören nie ins Repository.
 
-Bestehende Server: Neue Berufe (Teil 5: `court`) legt der Job-Creator selbst an. Neue Rechte für schon vorhandene Berufe (Banden, Gesetz, Steuer) trägt der Admin im Editor nach, siehe [ARCHITEKTUR.md](docs/ARCHITEKTUR.md#teil-5-recht-und-unterwelt).
+Bestehende Server: Neue Berufe (Teil 5: `court`; Teil 6: `land_office`, `tannery`) und neue Rivalitätsquoten (Teil 6: `burglary`) legt der Job-Creator selbst an. Neue Rechte für schon vorhandene Berufe trägt der Admin im Editor nach, siehe [ARCHITEKTUR.md](docs/ARCHITEKTUR.md#teil-5-recht-und-unterwelt) und für Teil 6 `hunt.warden` bei Sheriff und Marshal ([Teil 6](docs/ARCHITEKTUR.md#teil-6-jahreszeiten-immobilien-handwerk-und-alltag)).
 
 ## Tests
 
@@ -65,7 +71,7 @@ Bestehende Server: Neue Berufe (Teil 5: `court`) legt der Job-Creator selbst an.
 lua5.4 tests/run_all.lua
 ```
 
-Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik und Konfiguration von Shops, Law, Doctor, Banking, Government, Civil Licenses, Economy Jobs, Stables, Vet & Breeding, Wrangler und Companions sowie die sechs Module aus Teil 5 ab (Stand: 1207 Prüfungen).
+Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik und Konfiguration von Shops, Law, Doctor, Banking, Government, Civil Licenses, Economy Jobs, Stables, Vet & Breeding, Wrangler und Companions sowie die sechs Module aus Teil 5 und die fünf aus Teil 6 ab (Stand: 1319 Prüfungen).
 
 ## Oberflächen-Vorschau (NUI)
 

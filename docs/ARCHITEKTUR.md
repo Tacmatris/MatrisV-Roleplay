@@ -51,7 +51,7 @@ Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
 | 3 | rm_economy_jobs, rm_banking, rm_government, rm_civil_licenses (+ Bridge: verwaltete Lager) | **fertig** |
 | 4 | rm_stables, rm_vet_breeding, rm_wrangler, rm_companions (+ Bridge: Satteltaschen und Ladeflächen) | **fertig** |
 | 5 | rm_justice_crime, rm_gangs_turf, rm_smuggler_tunnels, rm_laundering, rm_aliases, rm_ballistics (+ rm_law: Gerichts-Exports) | **fertig** |
-| 6 | rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion, rm_seasons | geplant |
+| 6 | rm_seasons, rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion (+ Bridge: Interaktionspunkte, Lagergröße) | **fertig** |
 | 7 | rm_railroad, rm_postal_stagecoach, rm_steamboats, rm_convoys, rm_cartography | geplant |
 | 8 | rm_saloon, rm_theater_boxing, rm_fair_circus, rm_tournaments, rm_events_rush, rm_photography | geplant |
 | 9 | rm_auctions, rm_player_markets, rm_elections, rm_church_legacy, rm_archives | geplant |
@@ -295,6 +295,84 @@ Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. 
   - Selbst-Auslieferung über eine andere Figur derselben Lizenz ist gesperrt.
 - Demaskieren durch das Gesetz ordnet ein Rufzeichen einer Person zu. Steckbriefe sind gesiegelte Dokumente.
 - Exports: `AddNotoriety`, `IsMasked`, `PublicName`, `GetAlias`, `RevealAlias`.
+
+## Teil 6: Jahreszeiten, Immobilien, Handwerk und Alltag
+
+### Bridge-Erweiterungen (rm_core_bridge 1.4)
+- Client: `RM.Interact.Add/Remove/UseTarget` legt Interaktionspunkte wahlweise über ox_target oder als Prompt-Punkte an (`UseTarget = 'auto' | true | false` je Modul). `RM.AddBlip(coords, sprite, name)`.
+- Server: `ResizeStash` passt die Größe eines verwalteten Lagers an (Hausausbau).
+
+### Job-Creator-Erweiterungen
+- Neue Rechte: `housing.registry`, `housing.broker`, `housing.evict`, `housing.foreclose`, `hunt.warden` (Kategorie Gesetz, Immunität `search`).
+- Genutzt werden außerdem die schon vorhandenen Rechte `smith.craft_tool`, `smith.craft_weapon`, `smith.horseshoe`, `smith.repair`, `hunt.tan`, `hunt.butcher` und `job.manage_contracts` (Preisliste der Schmiede).
+- Neue Presets (auf bestehenden Servern über `PresetLateSeed` nachgetragen):
+  - `land_office` (Grundbuchamt): Makler (Vermitteln, Grundbuch), Grundbuchbeamter (Räumung mit Gegenzeichnung ab Rang 2, 3×/Tag), Amtsleiter (Zwangsversteigerung nur mit Gegenzeichnung des `mayor_office`, 2×/Tag).
+  - `tannery` (Gerberei): Abdecker (`hunt.butcher`), Gerber (`hunt.tan` 30×/Tag), Gerbermeister.
+- Sheriff und Marshal bekommen `hunt.warden`. **Bestehende Server:** Der Admin trägt das Recht im Editor (`/jobadmin`) nach.
+- Rivalitätsquote `burglary` (Gesetz im Dienst). Neu ist `PresetLateRules`: Aktivitätsregeln späterer Etappen werden auf bestehenden Servern genau einmal nachgetragen (`rm_job_kv.seeded_rules`).
+
+### Neue Items (ox_inventory)
+- `house_key` (Metadaten: Immobilie und Schloss-Generation), `document_property_deed`, `document_lease`, `kit_skinning_knife`.
+- Alle übrigen benutzten Items (Felle, Fleisch, Leder, Salz, Fallen, Lagerfeuer, Seife, Material) gab es schon; die Tests prüfen, dass jedes vorhanden ist.
+
+### Abhängigkeiten innerhalb und zwischen den Schichten
+- `rm_seasons` liegt in Schicht B und startet vor den Berufen. Alle anderen fragen es weich ab:
+  - `rm_economy_jobs`: Warenbörse (Grundpreis × `GetPriceFactor`; Kauf, Verkauf und Aufträge mit demselben Faktor, also kein Kreislauf). Erträge von Feld, Holz, Erz nur mit dem Ereignisanteil (`GetYieldFactor(…, true)`), weil die Saison schon in den eigenen Tabellen steckt.
+  - `rm_civil_licenses`: Angeln, Kräuter, Imkerei ebenso nur mit dem Ereignisanteil.
+  - `rm_hunting_tanning`: Fallenfang (Ertrag) und Fellpreise.
+- `rm_housing` (Schicht E) bietet `HasFeature(src, 'stove' | 'tub')`; `rm_immersion` kocht und badet damit zu Hause.
+- `rm_hunting_tanning` → `rm_immersion:AddDirt` (Häuten macht schmutzig), `rm_civil_licenses:HasLicenseItem('hunting')`, `rm_law` (Meldung, Akte), `rm_aliases` (Ruchlosigkeit bei Wilderei).
+- `rm_blacksmith` → `rm_stables` (Pferd erkennen, Lahmheit), `rm_immersion` → `rm_doctor` (Erkältung).
+- Reihenfolge in der `server.cfg`: `rm_seasons` in Schicht B; `rm_blacksmith`, `rm_hunting_tanning` in C; `rm_housing`, `rm_immersion` in E.
+
+### rm_seasons
+- Kalender: Jahr, Jahreszeit, Tag der Jahreszeit. Standard: folgt der Bridge (`Calendar.Drive = false`). Mit `Drive = true` und Bridge-Modus `external` führt rm_seasons die Jahreszeit selbst. Zustand in `rm_kv` (Namespace `seasons`).
+- Faktoren: Kategorien (Präfixe und Listen) × Jahreszeit für Preise und Erträge; aktive Ereignisse multiplizieren, gedeckelt auf 0,25–3,0.
+- Ereignisse: Pool je Jahreszeit mit Tageschance, Dauer und optionaler Region; höchstens 2 gleichzeitig. Ankündigung im Amtsblatt (`rm_government`) und als Hinweis. Admin: `/saisonereignis start|stop|liste`.
+- Stadtbedarf: Ausschreibungen je Stadt und Jahreszeit. Lieferung am Stadtlager, Bezahlung aus der Stadtkasse. Der Stückpreis liegt unter dem Börsen-Einkauf. Mengen per bedingtem `UPDATE`, Tagesdeckel je Charakter.
+- Almanach (`/almanach`): Datum, Wetter je Region, Ereignisse, Preis- und Ertragstrends, Stadtbedarf.
+- Exports: `GetCalendar`, `GetSeasonDay`, `GetModifier`, `GetPriceFactor`, `GetYieldFactor`, `GetCategory`, `GetActiveEvents`, `IsEventActive`, `StartEvent`, `StopEvent`.
+
+### rm_housing
+- Immobilien in der Konfiguration (Eingang, Lager, Türen, Stufe, Preis, Pacht). Zustände: frei, Eigentum, Pacht; Eigentum mit Untermieter.
+- Kauf und Pacht am Grundbuchamt (Selbstbedienung, abschaltbar) oder über Makler (Zustimmung, Provision aus dem Preis an die Amtskasse). Besitzurkunde und Pachtvertrag sind gesiegelte Dokumente; alte werden widerrufen.
+- Miete: Vorauszahlung in Wochen, höchstens 4. Rückstand nach Ablauf, nach 3 Tagen automatische Räumung. Räumungsgut 14 Tage am Amt.
+- Grundsteuer wöchentlich als Steuerschuld (`rm_government`). Zwangsversteigerung ab $500 überfälliger Schuld, mit Gegenzeichnung des Bürgermeisteramts.
+- Zugang: Bewohner über den Charakter, sonst `house_key` mit aktueller Schloss-Generation. Jeder Bewohnerwechsel tauscht Schloss **und** Lager (`key_gen`, `stash_gen`).
+- Türen: Zustand über `GlobalState.rm_house_doors`, nur bei Änderung. Der Client setzt das Türsystem nur im Umkreis.
+- Lager: verwaltetes Lager `house_<id>_<gen>`, Größe nach Stufe und Ausbau. Ausbau (Vorratskammer, Kellerlager, Herd, Badezuber) mit Geld und Material.
+- Einbruch: Dietrich, Rivalitätsquote `burglary`, ein Bewohner muss online sein, Sperren je Einbrecher und Immobilie, Alarm an das Gesetz. Gesetz: Durchsuchung mit Beschluss (`HasActiveWarrant(cid, 'search')`) oder gegengezeichnet ohne.
+- Exports: `GetPropertyAt`, `HasAccess`, `HasFeature`, `GetProperties`, `LivesThere`.
+
+### rm_blacksmith
+- Esse je Schmiede: Brennstoff hält sie eine Zeit lang heiß (`GlobalState.rm_forges`, nur bei Änderung). Kalte Esse: kein Schmieden.
+- Rezepte mit eigenem Recht je Rezept, Chargen bis 5. Qualität aus Erfahrung, Skill-Check und Glück (grob bis Meisterstück); bessere Stücke halten länger.
+- Reparatur eigener Werkzeuge und Klingen bis zur Qualitätsgrenze.
+- Hufbeschlag: Pferd in der Nähe (`rm_stables`), Zustimmung und Zahlung des Besitzers an die Kasse der Schmiede. Eisen nutzen sich ab; abgelaufene führen einmal zu Lahmheit.
+- Bestellungen mit Treuhand: Preisliste des Meisters, Geld bei Bestellung gesperrt, bei Auslieferung in die Kasse, nach Frist automatisch erstattet.
+- Rechnungen an Kunden (Zustimmung, Job-Kasse). Großhändler-Ankauf mit Tagesdeckel.
+- Exports: `GetShoeState`, `GetSmithLevel`, `GetForgeHeat`.
+
+### rm_hunting_tanning
+- Häuten: Der Client meldet nur die Netz-ID. Der Server prüft Entity, Ped, kein Spieler, tot, Modell aus der Beutetabelle, Populationstyp (Skript-Peds abgewiesen) und Abstand, sperrt die Entity und löscht den Kadaver. Qualität würfelt der Server (Erfahrung, Messer).
+- Legalität: Jagdschein, Schonzeit je Art und Jahreszeit, Tagesquote, geschützte Arten. Sonst gilt die Beute als gewildert (`poached` in den Metadaten, bleibt durch Gerben und Ausnehmen erhalten). Mit Wahrscheinlichkeit Meldung an das Gesetz und Ruchlosigkeit.
+- Fallen: privat (nur eigene werden gesendet, Props nur lokal), nicht in Ortschaften, Höchstzahl und Abstand, Köder, Fang nach Zeit und Saisonertrag.
+- Gerberei (`hunt.tan`): Felle und Salz in die Grube, Leder nach Reifezeit. Metzger (`hunt.butcher`): Kleinwild und Vögel.
+- Handel: Pelzhändler nach Qualität × Saison × Marktsättigung (Halbwertszeit), nur saubere Ware. Hehler nur gewilderte Ware mit Abschlag. Beide mit Tagesdeckel.
+- Wildhut (`hunt.warden`): Jagdbeute einer Person prüfen, Gewildertes einziehen (Akte `poaching`), fremde Fallen im Umkreis finden und einziehen.
+- Exports: `GetHunterLevel`, `GetTakenToday`, `IsPoached`.
+
+### rm_immersion
+- Chat-Rollenspiel: `/me`, `/do`, `/wuerfeln`, `/muenze`. Der Server verteilt im Umkreis und würfelt selbst. Text über dem Kopf zeichnet der Client nur, solange etwas anzuzeigen ist.
+- Bekanntschaften: `/vorstellen [Name]` speichert beim Gegenüber einen Namen (frei oder echt). Anzeige je Betrachter; Maskierte erscheinen als „Maskierte Person“ und können sich nicht vorstellen. Der Client bekommt nie fremde Charakter-IDs.
+- Emotes allein (Szenarien, Animationen) und zu zweit (mit Zustimmung). Beschreibung (`/beschreibung`) und `/ansehen` mit sichtbarem Zustand.
+- Hygiene: sinkt mit der Zeit und bei schmutziger Arbeit (`AddDirt`). Badehaus (Gebühr an die Stadtkasse nach dem Bad), Wanne zu Hause, Seife (ox_inventory-Hook mit Abklingzeit). Zustand über State-Bags, nur bei Änderung.
+- Lagerfeuer: `GlobalState.rm_campfires`, nur bei Änderung, nicht dauerhaft. Kochen am Feuer oder Herd: roh → gegart → gewürzt.
+- Kälte: Temperatur aus der Bridge, Wärme durch Feuer oder Innenraum; zu lange Kälte führt zu einer Erkältung (`rm_doctor`).
+- Exports: `GetDisplayName`, `GetHygiene`, `AddDirt`, `IsNearFire`.
+
+### Neues Geld in der Wirtschaft
+NPC-Ankäufe schöpfen Geld: Großhändler der Schmiede, Pelzhändler und Hehler. Sie sind durch Tagesdeckel je Charakter und (beim Pelzhandel) durch Marktsättigung begrenzt. Alle anderen Zahlungen in Teil 6 laufen zwischen Spielern, Job-Kassen und Stadtkassen.
 
 ## Konventionen
 

@@ -58,6 +58,16 @@ const UIS = [
     desc: 'Briefkastenfirma gründen und verwalten, Schwarzgeld im Kontor waschen, Betriebsprüfung der Steuerbehörde.' },
   { id: 'rm_smuggler_tunnels', res: 'rm_smuggler_tunnels', page: 'resources/[rm]/rm_smuggler_tunnels/html/index.html', part: 'Teil 5', title: 'Schmuggler-Tunnel',
     desc: 'Tunnelbuch, Handlungen am Eingang (Durchgang, Abstützen, Versiegeln) und Schmuggelhandel mit Kisten.' },
+  { id: 'rm_seasons', res: 'rm_seasons', page: 'resources/[rm]/rm_seasons/html/index.html', part: 'Teil 6', title: 'Almanach & Jahreszeiten',
+    desc: 'Kalender mit Wetter und Ereignissen, Preis- und Ertragsfaktoren der Saison und Lieferungen an den Stadtbedarf.' },
+  { id: 'rm_housing', res: 'rm_housing', page: 'resources/[rm]/rm_housing/html/index.html', part: 'Teil 6', title: 'Haus & Grundbuchamt',
+    desc: 'Haustür (Schlüssel, Einbruch, Durchsuchung), eigene Immobilien mit Miete und Ausbau, Grundbuchamt für Bürger und Beamte.' },
+  { id: 'rm_blacksmith', res: 'rm_blacksmith', page: 'resources/[rm]/rm_blacksmith/html/index.html', part: 'Teil 6', title: 'Schmiede',
+    desc: 'Esse mit Hitze, Rezepte mit Qualität, Reparatur, Hufbeschlag, Bestellungen in Treuhand, Ankauf und Rechnung.' },
+  { id: 'rm_hunting_tanning', res: 'rm_hunting_tanning', page: 'resources/[rm]/rm_hunting_tanning/html/index.html', part: 'Teil 6', title: 'Jagd & Gerberei',
+    desc: 'Jagdbuch mit Schonzeiten und Quoten, Fallen, Gerberei, Metzger, Pelzhändler und Hehler sowie die Wildhut.' },
+  { id: 'rm_immersion', res: 'rm_immersion', page: 'resources/[rm]/rm_immersion/html/index.html', part: 'Teil 6', title: 'Rollenspiel & Alltag',
+    desc: 'Emotes allein und zu zweit, Bekanntschaften, Beschreibung, Pflege und Kälte, Lagerfeuer und Kochen; Ansicht /ansehen.' },
 ];
 
 const read = (p) => fs.readFileSync(p, 'utf8');

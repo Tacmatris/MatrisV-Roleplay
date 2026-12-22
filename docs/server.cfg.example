@@ -1,5 +1,5 @@
 # =========================================================================
-#  MatrisV Roleplay – server.cfg (Auszug, Teil 0–2)
+#  MatrisV Roleplay – server.cfg (Auszug, Teil 0–6)
 #  Nur die fuer dieses Paket relevanten Zeilen. Endpunkte, Lizenzschluessel,
 #  Datenbank-Zugang und Admins selbst eintragen (keine Geheimnisse ins Repo).
 # =========================================================================
@@ -49,6 +49,7 @@ ensure rm_law                        # Sheriff & Marshal, Kopfgeld, Haft
 ensure rm_doctor                     # Doktor & Medizin
 
 # Teil 3 (Schicht B: Kerndienste, dann Schicht C)
+ensure rm_seasons                    # Teil 6: Kalender, Jahreszeiten-Faktoren, Ereignisse, Stadtbedarf (vor den Berufen)
 ensure rm_banking                    # Konten, Kredite, Schliessfaecher, Tresore, Schecks
 ensure rm_government                 # Steuern, Preisdeckel, Gewerbescheine, Steuerschulden, Haushalt
 ensure rm_civil_licenses             # Scheine, Pruefungen, Verleih, Imkerei, Grundverdienst
@@ -68,8 +69,13 @@ ensure rm_gangs_turf                 # Reviere, Einfluss, Revierkrieg, Schutzgel
 ensure rm_laundering                 # Briefkastenfirmen, Geldwaesche, Betriebspruefung
 ensure rm_smuggler_tunnels           # Geheimgaenge, Schluessel, Tunnelsuche, Schmuggelfahrten
 
+# Teil 6 (Schicht C: Handwerk, dann Schicht E: Gesellschaft). rm_seasons steht oben in Schicht B
+ensure rm_blacksmith                 # Esse, Rezepte mit Qualitaet, Reparatur, Hufbeschlag, Bestellungen mit Treuhand
+ensure rm_hunting_tanning            # Haeuten, Schonzeit/Quote/Wilderei, Fallen, Gerberei, Pelzhandel, Wildhut
+ensure rm_housing                    # Grundbuchamt, Kauf/Pacht/Miete, Schluessel, Hauslager, Ausbau, Einbruch
+ensure rm_immersion                  # /me /do, Bekanntschaften, Emotes, Hygiene, Lagerfeuer, Kochen, Kaelte
+
 # Spaetere Etappen (Schicht B -> C -> D -> E), sobald geliefert:
-# ensure rm_seasons
 # ensure rm_archives
 # ...
 

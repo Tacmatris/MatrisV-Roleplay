@@ -46,6 +46,14 @@ function V.ValidCid(cid) return RM.V.Str(cid, 64, '^[%w_%-:%.]+$') end
 function V.Money(c) return RM.FormatMoney(c) end
 function V.Playtime(src) return tonumber(RM.SafeExport('rm_core_bridge', 'GetPlaytimeMinutes', 0, src)) or 0 end
 function V.Season() return RM.SafeExport('rm_core_bridge', 'GetSeason', 'summer') or 'summer' end
+--- Ereignis-Ertragsfaktor aus rm_seasons (Duerre, Flut, Schneesturm ...). Die Jahreszeit selbst steckt schon in den
+--- eigenen Saisontabellen dieses Moduls, deshalb nur der Ereignisanteil (eventsOnly). Ohne rm_seasons: 1.0
+function V.EventYield(activity, where)
+    if not RM.IsStarted('rm_seasons') then return 1.0 end
+    local f = tonumber(RM.SafeExport('rm_seasons', 'GetYieldFactor', 1.0, activity, where, true)) or 1.0
+    if f ~= f then return 1.0 end
+    return math.max(0, math.min(3.0, f))
+end
 function V.Hour()
     local h = RM.SafeExport('rm_core_bridge', 'GetGameTime', 12)
     return tonumber(h) or 12

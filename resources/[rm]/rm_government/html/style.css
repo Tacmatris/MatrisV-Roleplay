@@ -33,7 +33,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; f
 .pos { color: var(--rm-green); }
 .ledger { font-family: var(--rm-font-title); font-size: 30px; margin: 2px 0 6px; }
 .kv { display: grid; grid-template-columns: 170px 1fr; gap: 3px 10px; font-size: 14px; margin: 6px 0; }
-.kv span:nth-child(odd) { color: var(--rm-ink-soft); font-family: var(--rm-font-caps); font-variant-caps: small-caps; }
+.kv > span:nth-child(odd) { color: var(--rm-ink-soft); font-family: var(--rm-font-caps); font-variant-caps: small-caps; }
 .meter { height: 8px; border: 1px solid var(--rm-brass-dark); background: rgba(43,29,18,.12); margin: 3px 0 8px; }
 .meter > div { height: 100%; background: linear-gradient(90deg, var(--rm-brass-dark), var(--rm-brass)); }
 .score { font-family: var(--rm-font-title); font-size: 26px; }

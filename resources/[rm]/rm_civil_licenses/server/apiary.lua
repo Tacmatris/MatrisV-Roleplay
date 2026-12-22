@@ -54,7 +54,7 @@ end
 
 local function hiveRate(p, season)
     local temp, weather = climate(PlotCfg[p.id].cfg.coords)
-    return L.HiveRate(A, season, temp, weather, p.health), temp, weather
+    return L.HiveRate(A, season, temp, weather, p.health) * V.EventYield('honey', PlotCfg[p.id].cfg.coords), temp, weather
 end
 
 --- Bienenstock fortschreiben (bis jetzt)

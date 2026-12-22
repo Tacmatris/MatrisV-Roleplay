@@ -116,7 +116,7 @@ Presets.sheriff = {
             ['law.search'] = { level = 1 }, ['law.inspect_documents'] = {}, ['law.fine'] = { max_amount = 2500 }, ['job.storage'] = {} }),
         grade(1, 'Deputy', 2200, { ['law.search'] = { level = 2 }, ['law.arrest'] = {}, ['law.jail'] = { max_minutes = 30 },
             ['law.fine'] = { max_amount = 10000 }, ['law.wanted_set'] = {}, ['law.armory'] = {}, ['ballistics.register'] = {},
-            ['law.confiscate_license'] = {}, ['market.remove_stall'] = {}, ['law.k9'] = {} }),
+            ['law.confiscate_license'] = {}, ['market.remove_stall'] = {}, ['law.k9'] = {}, ['hunt.warden'] = {} }),
         grade(2, 'Sergeant', 2800, { ['law.search'] = { level = 3 }, ['law.seize'] = {}, ['law.jail'] = { max_minutes = 60 },
             ['job.signoff_approve'] = {}, ['job.set_mentor'] = {}, ['law.posse'] = { delegable = true, max_uses = { count = 3, per = 'day' } },
             ['civil.issue_weapon_license'] = { max_uses = { count = 10, per = 'day' } }, ['law.tunnel_seal'] = {}, ['law.identify_alias'] = {} }),
@@ -165,7 +165,7 @@ Presets.marshal = {
         grade(0, 'Deputy Marshal', 2600, { ['law.cuff'] = {}, ['law.escort'] = {}, ['law.search'] = { level = 2 }, ['law.arrest'] = {},
             ['law.jail'] = { max_minutes = 60 }, ['law.fine'] = { max_amount = 20000 }, ['law.inspect_documents'] = {},
             ['law.armory'] = {}, ['ballistics.analyze'] = {}, ['ballistics.register'] = {}, ['job.storage'] = {}, ['law.tunnel_seal'] = {},
-            ['law.identify_alias'] = {} }),
+            ['law.identify_alias'] = {}, ['hunt.warden'] = {} }),
         grade(1, 'Marshal', 3400, { ['law.search'] = { level = 3 }, ['law.seize'] = {}, ['law.warrant_issue'] = { signoff = true, signoff_job = 'notary', signoff_min_grade = 0 },
             ['job.signoff_approve'] = {}, ['job.set_mentor'] = {}, ['law.bounty_post'] = { max_amount = 200000 } }),
         grade(2, 'US Marshal (Leitung)', 4500, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {},
@@ -528,13 +528,49 @@ Presets.wranglers = {
     settings = { inheritCaps = true, dutyZones = {}, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
 }
 
+---------------------------------------------------------------------------
+-- Teil 6: Grundbuchamt (rm_housing), Gerberei (rm_hunting_tanning)
+---------------------------------------------------------------------------
+Presets.land_office = {
+    key = 'land_office', label = 'Grundbuchamt & Immobilienmakler', faction = 'government', department = 'administration',
+    description = 'Verkauf und Verpachtung staedtischer Immobilien, Grundbuch, Raeumungen und Zwangsversteigerungen (rm_housing).',
+    whitelisted = true, maxMembers = 8, probationDays = 3, noticeDays = 2, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Makler', 900, { ['housing.broker'] = {}, ['housing.registry'] = {} }),
+        grade(1, 'Grundbuchbeamter', 1600, { ['housing.evict'] = { signoff = true, signoff_min_grade = 2, max_uses = { count = 3, per = 'day' } },
+            ['job.signoff_approve'] = {} }),
+        grade(2, 'Amtsleiter', 2200, { ['housing.foreclose'] = { signoff = true, signoff_job = 'mayor_office', signoff_min_grade = 0,
+            max_uses = { count = 2, per = 'day' } }, ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 100000 }, ['job.audit_view'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'valentine', 'rhodes', 'saint_denis', 'blackwater', 'strawberry' },
+        salaryMix = { { source = 'job_account', share = 60 }, { source = 'treasury:state', share = 40 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.tannery = {
+    key = 'tannery', label = 'Gerberei & Pelzhandel', faction = 'craft', department = 'commerce',
+    description = 'Schlachten von Wild, Gerben von Fellen zu Leder (rm_hunting_tanning).', whitelisted = false, maxMembers = 10,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Abdecker', 600, { ['hunt.butcher'] = {}, ['job.storage'] = {} }),
+        grade(1, 'Gerber', 1000, { ['hunt.tan'] = { max_uses = { count = 30, per = 'day' } } }),
+        grade(2, 'Gerbermeister', 1500, { ['hunt.tan'] = {}, ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 100000 }, ['job.manage_contracts'] = {} }, true),
+    },
+    pools = { { type = 'vehicle', model = 'cart06', label = 'Felltransport', minGrade = 0, maxOut = 1 } },
+    settings = { inheritCaps = true, dutyZones = { 'valentine', 'saint_denis', 'strawberry', 'tumbleweed' },
+        salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
 -- Reihenfolge der automatischen Erstanlage (Templates werden NICHT automatisch angelegt)
 PresetSeedOrder = { 'sheriff', 'marshal', 'bounty_hunter', 'doctor', 'coroner', 'quarantine', 'tax_collector',
     'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith', 'store_valentine',
-    'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court' }
+    'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court', 'land_office', 'tannery' }
 
 -- Presets spaeterer Etappen: werden auf bestehenden Servern einmalig nachgetragen (Config.SeedLatePresets)
-PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court' }
+PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court',
+    'land_office', 'tannery' }
 
 -- Standard-Aktivitaetsregeln (Rivalitaets-Quoten). Andere Module pruefen per CheckActivityRule.
 PresetActivityRules = {
@@ -543,7 +579,11 @@ PresetActivityRules = {
     { key = 'store_robbery',  label = 'Ladenueberfall',      requiredType = 'faction', requiredValue = 'law', minOnDuty = 1, ratio = 2.0 },
     { key = 'turf_war',       label = 'Revierkampf',         requiredType = 'faction', requiredValue = 'law', minOnDuty = 2, ratio = 3.0 },
     { key = 'smuggling_run',  label = 'Schmuggelfahrt',      requiredType = 'job',     requiredValue = 'customs', minOnDuty = 1, ratio = 4.0 },
+    { key = 'burglary',       label = 'Einbruch',            requiredType = 'faction', requiredValue = 'law', minOnDuty = 1, ratio = 3.0 },
 }
+
+-- Aktivitaetsregeln spaeterer Etappen: werden auf bestehenden Servern einmalig nachgetragen
+PresetLateRules = { 'burglary' }
 
 -- Standard-Doppeljob-Regeln
 PresetMatrix = {

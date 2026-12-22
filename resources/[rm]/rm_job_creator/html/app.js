@@ -64,7 +64,7 @@
   const CAT_LABEL = {
     job: 'Verwaltung', law: 'Gesetz', medical: 'Medizin', economy: 'Wirtschaft', government: 'Regierung', bank: 'Bank', justice: 'Justiz',
     church: 'Kirche', trade: 'Handel', craft: 'Handwerk', transport: 'Verkehr', social: 'Gesellschaft & Unterhaltung', politics: 'Politik & Wahlen',
-    crime: 'Unterwelt', bounty: 'Kopfgeld', civil: 'Zivil', animals: 'Tiere', custom: 'Eigene',
+    crime: 'Unterwelt', bounty: 'Kopfgeld', civil: 'Zivil', animals: 'Tiere', housing: 'Immobilien', custom: 'Eigene',
   };
 
   // ---------------------------------------------------------------------------

@@ -6669,4 +6669,35 @@ return {
 		description = 'Eintragung einer Firma im Handelsregister.',
 		category = 'document',
 	},
+	-- Teil 6: Immobilien, Schmiede, Jagd (rm_housing, rm_blacksmith, rm_hunting_tanning)
+	['house_key'] = {
+		label = 'Hausschluessel',
+		weight = 40,
+		stack = false,
+		description = 'Schluessel zu einem Haus.',
+		category = 'tool',
+	},
+	['document_property_deed'] = {
+		label = 'Grundbuchauszug',
+		weight = 20,
+		stack = false,
+		close = false,
+		description = 'Gesiegelter Auszug aus dem Grundbuch ueber den Besitz einer Immobilie.',
+		category = 'document',
+	},
+	['document_lease'] = {
+		label = 'Pachtvertrag',
+		weight = 20,
+		stack = false,
+		close = false,
+		description = 'Vertrag ueber die Pacht einer Immobilie.',
+		category = 'document',
+	},
+	['kit_skinning_knife'] = {
+		label = 'Haeutemesser',
+		weight = 300,
+		stack = false,
+		description = 'Geschmiedetes Messer zum Haeuten. Je besser die Klinge, desto sauberer das Fell.',
+		category = 'tool',
+	},
 }

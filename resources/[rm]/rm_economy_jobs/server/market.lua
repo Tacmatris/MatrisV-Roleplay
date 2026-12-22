@@ -61,14 +61,28 @@ end)
 ---------------------------------------------------------------------------
 -- Ansicht
 ---------------------------------------------------------------------------
+--- Ware mit Saisonfaktor auf den Grundpreis (rm_seasons, weich: ohne rm_seasons unveraendert).
+--- Verkauf, Einkauf (inkl. Spread) und Auftragsband nutzen denselben Faktor -> kein Kreislauf zwischen ihnen.
+function V.Commodity(item)
+    local c = type(item) == 'string' and M.Commodities[item]
+    if not c then return nil end
+    if not RM.IsStarted('rm_seasons') then return c end
+    local f = tonumber(RM.SafeExport('rm_seasons', 'GetPriceFactor', 1.0, item)) or 1.0
+    if f == 1.0 or f ~= f then return c end
+    local cs = {}
+    for k, v in pairs(c) do cs[k] = v end
+    cs.base = math.max(1, math.floor(c.base * math.max(0.25, math.min(3.0, f)) + 0.5))
+    return cs
+end
+
 --- Preise einer Ware (Verkauf je Stueck, Einkauf je Stueck inkl. Spread)
 function V.Quote(item)
-    local c = M.Commodities[item]
+    local c = V.Commodity(item)
     if not c then return nil end
     local s = stockOf(item)
     local sell = L.UnitPrice(M, c, s)
     local buy = c.buy ~= false and s >= 1 and math.ceil(L.UnitPrice(M, c, s - 1) * (1 + M.Spread)) or nil
-    return { item = item, label = V.ItemLabel(item), base = c.base, sell = sell, buy = buy, stock = math.floor(s), target = c.target,
+    return { item = item, label = V.ItemLabel(item), base = M.Commodities[item].base, seasonBase = c.base, sell = sell, buy = buy, stock = math.floor(s), target = c.target,
         factor = math.floor(L.PriceFactor(M, c, s) * 100 + 0.5) }
 end
 
@@ -123,7 +137,7 @@ end, { rate = 6, window = 10000 })
 V.Callback('sell', function(src, item, countArg, jobArg)
     local ex, why = V.RequireExchange(src)
     if not ex then return false, why end
-    local c = type(item) == 'string' and M.Commodities[item]
+    local c = V.Commodity(item)
     if not c then return false, 'not_tradeable' end
     local count = L.Count(countArg, 1, M.MaxPerTrade)
     if not count then return false, 'invalid_amount' end
@@ -177,7 +191,7 @@ V.Callback('wholesale', function(src, jobArg, item, countArg)
     if not ex then return false, why end
     local job = RM.V.Key(jobArg, 48)
     if not job or not C.Businesses[job] then return false, 'invalid_input' end
-    local c = type(item) == 'string' and M.Commodities[item]
+    local c = V.Commodity(item)
     if not c then return false, 'not_tradeable' end
     if c.buy == false then return false, 'not_buyable' end
     local count = L.Count(countArg, 1, M.MaxPerTrade)

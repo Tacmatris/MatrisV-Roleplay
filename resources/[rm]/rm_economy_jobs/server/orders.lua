@@ -16,7 +16,7 @@ local L = EcoLogic
 local M, O = C.Market, C.Orders
 
 local function rowOut(r)
-    local c = M.Commodities[r.item]
+    local c = V.Commodity(r.item)
     return {
         id = L.Int(r.id), job = r.job_key, jobLabel = V.JobLabel(r.job_key), item = r.item, label = V.ItemLabel(r.item),
         quantity = L.Int(r.quantity), delivered = L.Int(r.delivered), left = L.Int(r.quantity) - L.Int(r.delivered),
@@ -145,7 +145,7 @@ end, { rate = 4, window = 5000 })
 V.Callback('orderPost', function(src, item, qtyArg, unitArg, daysArg)
     local job, b, why = requireOffice(src)
     if not job then return false, why end
-    local c = type(item) == 'string' and M.Commodities[item]
+    local c = V.Commodity(item)
     if not c then return false, 'not_tradeable' end
     local qty = L.Count(qtyArg, 1, O.MaxQuantity)
     local days = L.Count(daysArg, O.MinDays, O.MaxDays)

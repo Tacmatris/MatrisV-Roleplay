@@ -531,6 +531,31 @@ function JC.SeedLatePresets()
     end
     JC.SaveKV('seeded_presets', seeded)
     if #added > 0 then RM.Log('INFO', 'Neue Berufe aus Presets angelegt: %s', table.concat(added, ', ')) end
+
+    -- Aktivitaetsregeln spaeterer Etappen (PresetLateRules) ebenso genau einmal nachtragen
+    if type(PresetLateRules) ~= 'table' then return end
+    local rowR = MySQL.single.await("SELECT v FROM rm_job_kv WHERE k = 'seeded_rules'")
+    local seededR = rowR and RM.JsonDecode(rowR.v, nil)
+    if type(seededR) ~= 'table' then seededR = {} end
+    local doneR, addedR = {}, {}
+    for _, k in ipairs(seededR) do doneR[k] = true end
+    for _, key in ipairs(PresetLateRules) do
+        if not doneR[key] then
+            if not JC.Activity[key] then
+                for _, r in ipairs(PresetActivityRules) do
+                    if r.key == key then
+                        JC.SaveActivityRule(RM.DeepCopy(r))
+                        addedR[#addedR + 1] = key
+                        break
+                    end
+                end
+            end
+            doneR[key] = true
+            seededR[#seededR + 1] = key
+        end
+    end
+    JC.SaveKV('seeded_rules', seededR)
+    if #addedR > 0 then RM.Log('INFO', 'Neue Aktivitaetsregeln angelegt: %s', table.concat(addedR, ', ')) end
 end
 
 --- Erstanlage aus Presets (nur bei leerer Job-Tabelle)

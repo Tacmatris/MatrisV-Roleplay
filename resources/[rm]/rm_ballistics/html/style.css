@@ -25,7 +25,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; f
 .rm-modal .rm-field { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
 .rm-modal .rm-input, .rm-modal .rm-select { width: 100%; box-sizing: border-box; }
 .kv { display: grid; grid-template-columns: 160px 1fr; gap: 3px 10px; font-size: 14px; margin: 6px 0; }
-.kv span:nth-child(odd) { color: var(--rm-ink-soft); font-family: var(--rm-font-caps); font-variant-caps: small-caps; }
+.kv > span:nth-child(odd) { color: var(--rm-ink-soft); font-family: var(--rm-font-caps); font-variant-caps: small-caps; }
 .note { padding: 8px 10px; border-left: 3px solid var(--rm-brass-dark); background: rgba(184,146,74,.12); font-size: 13px; margin: 6px 0; }
 .note.warn { border-color: var(--rm-blood); }
 .td-right { text-align: right; white-space: nowrap; }

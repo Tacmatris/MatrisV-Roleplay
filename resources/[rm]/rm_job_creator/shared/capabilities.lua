@@ -206,6 +206,13 @@ Capabilities = {
     ['civil.sanitation']     = { label = 'Sanitaetsdienst (Kadaverbeseitigung)', category = 'civil', risk = 'low' },
     ['civil.guide']          = { label = 'Stadtfuehrungen', category = 'civil', risk = 'low' },
     ['civil.issue_weapon_license'] = { label = 'Waffen-Trageschein ausstellen', category = 'civil', risk = 'high' },
+
+    -- Teil 6: Immobilien, Jagdaufsicht (rm_housing, rm_hunting_tanning) ---------
+    ['housing.registry']     = { label = 'Grundbuch einsehen', category = 'housing', risk = 'low' },
+    ['housing.broker']       = { label = 'Immobilien vermitteln (Makler, Provision)', category = 'housing', risk = 'medium' },
+    ['housing.evict']        = { label = 'Zwangsraeumung anordnen', category = 'housing', risk = 'high' },
+    ['housing.foreclose']    = { label = 'Zwangsversteigerung wegen Steuerschuld', category = 'housing', risk = 'critical' },
+    ['hunt.warden']          = { label = 'Wildhut (Jagdkontrolle, Wilderei ahnden)', category = 'law', risk = 'medium', immunity = 'search' },
 }
 
 Factions = {

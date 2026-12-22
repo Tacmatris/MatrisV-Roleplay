@@ -292,6 +292,24 @@ function Inv.RegisterStash(id, opts)
     return true, id
 end
 
+--- Groesse eines angemeldeten Lagers aendern (nur das Modul, das es angemeldet hat; z. B. Hausausbau).
+--- Wirkt sofort auf ein geladenes Lager und auf kuenftige Ladevorgaenge.
+function Inv.ResizeStash(id, slots, maxWeight)
+    if not oxReady() then return false, 'inventory_not_running' end
+    if type(id) ~= 'string' then return false, 'invalid_id' end
+    if not Inv.Stashes[id] and Inv.Stashes[CFG.StashPrefix .. id] then id = CFG.StashPrefix .. id end
+    local meta = Inv.Stashes[id]
+    if not meta then return false, 'unknown_stash' end
+    if Bridge.InvokingResource() ~= meta.resource then return false, 'no_permission' end
+    slots, maxWeight = RM.V.Int(slots, 1, 500), RM.V.Int(maxWeight, 1, 10000000)
+    if not slots or not maxWeight then return false, 'invalid_size' end
+    meta.slots, meta.maxWeight = slots, maxWeight
+    ox():RegisterStash(id, meta.label, slots, maxWeight, meta.owner, nil, meta.coords)
+    ox():SetSlotCount(id, slots)
+    ox():SetMaxWeight(id, maxWeight)
+    return true
+end
+
 function Inv.GetStash(id)
     local m = Inv.Stashes[id] or Inv.Stashes[CFG.StashPrefix .. tostring(id)]
     return m and RM.DeepCopy(m) or nil
@@ -692,6 +710,7 @@ Bridge.Export('SetItemMetadata', Inv.SetItemMetadata)
 Bridge.Export('GetInventoryItems', Inv.GetInventoryItems)
 Bridge.Export('RegisterStash', Inv.RegisterStash)
 Bridge.Export('GetStash', Inv.GetStash)
+Bridge.Export('ResizeStash', Inv.ResizeStash)
 Bridge.Export('CanAccessStash', Inv.CanAccessStash)
 Bridge.Export('OpenStash', Inv.OpenStash)
 Bridge.Export('OpenPlayerInventory', Inv.OpenPlayerInventory)

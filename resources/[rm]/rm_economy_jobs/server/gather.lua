@@ -55,7 +55,7 @@ V.Callback('gather', function(src, nodeId)
     return RM.WithLock('eco_node_' .. node.id, function()
         local st = nodeState(node, os.time())
         if st.charges < 1 then return false, 'depleted' end
-        local loot = L.RollLoot(node.loot, factor, math.random, math.random)
+        local loot = L.RollLoot(node.loot, factor * V.EventYield(node.kind, node.coords), math.random, math.random)
         for _, l in ipairs(loot) do
             if not RM.Bridge.CanCarryItem(src, l.item, l.count) then return false, 'cannot_carry' end
         end
@@ -172,7 +172,7 @@ V.Callback('fieldHarvest', function(src, id)
         if L.FieldState(f, os.time(), F.WitherHours) ~= 'ready' then return false, 'not_ready_yet' end
         crop = F.Crops[f.crop]
         if not crop then return false, 'invalid_input' end
-        local n = math.random(crop.yield[1], crop.yield[2])
+        local n = math.max(1, math.floor(math.random(crop.yield[1], crop.yield[2]) * V.EventYield('farming', cfg.coords) + 0.5))
         if not RM.Bridge.CanCarryItem(src, crop.output, n) then return false, 'cannot_carry' end
         local key = f.crop
         f.crop, f.sown_at, f.ready_at, f.sown_by = '', 0, 0, ''

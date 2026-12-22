@@ -253,6 +253,48 @@ RegisterNUICallback('rm:call', function(body, cb)
 end)
 
 ---------------------------------------------------------------------------
+-- Interaktion: ox_target-Zone oder RM.Points-Prompt (konfigurierbar je Modul)
+--   mode: 'auto' (ox_target, wenn gestartet) | true (immer ox_target) | false (immer Prompt-Punkt)
+--   def : id, coords, radius, label, title, icon, zone (Zonenradius ox_target), onUse()
+---------------------------------------------------------------------------
+RM.Interact = { seq = 0 }
+
+function RM.Interact.UseTarget(mode)
+    if mode == nil or mode == 'auto' then return GetResourceState('ox_target') == 'started' end
+    return mode == true
+end
+
+function RM.Interact.Add(def, mode)
+    RM.Interact.seq = RM.Interact.seq + 1
+    if RM.Interact.UseTarget(mode) then
+        local name = ('%s:%s'):format(GetCurrentResourceName(), tostring(def.id or RM.Interact.seq))
+        local ok, zid = pcall(function()
+            return exports.ox_target:addSphereZone({
+                name = name, coords = def.coords, radius = def.zone or 1.2,
+                options = { { name = name, label = def.label, icon = def.icon or 'fa-solid fa-hand',
+                    distance = (def.radius or 2.0) + 0.5, onSelect = function() def.onUse() end } },
+            })
+        end)
+        if ok and zid then return { kind = 'target', id = zid } end
+    end
+    return { kind = 'point', id = RM.Points.Add({ coords = def.coords, radius = def.radius or 2.0, key = def.key or RM.Keys.E,
+        label = def.label, title = def.title or def.label, onUse = function() def.onUse() end }) }
+end
+
+function RM.Interact.Remove(h)
+    if type(h) ~= 'table' then return end
+    if h.kind == 'target' then pcall(function() exports.ox_target:removeZone(h.id) end) else RM.Points.Remove(h.id) end
+end
+
+--- Karten-Blip an Koordinaten (Sprite als Name, z. B. 'blip_shop_store'). Rueckgabe: Blip-Handle
+function RM.AddBlip(coords, sprite, name)
+    local h = Citizen.InvokeNative(0x554D9D53F696D002, 1664425300, coords.x, coords.y, coords.z) -- BLIP_ADD_FOR_COORDS
+    SetBlipSprite(h, joaat(sprite or 'blip_shop_store'), true)
+    Citizen.InvokeNative(0x9CB1A1623062F402, h, tostring(name or '')) -- _SET_BLIP_NAME
+    return h
+end
+
+---------------------------------------------------------------------------
 -- Weitere Helfer
 ---------------------------------------------------------------------------
 
