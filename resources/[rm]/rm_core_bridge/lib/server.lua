@@ -634,3 +634,108 @@ function RM.EntitySpeed(ent)
     if not ok or not v then return 0.0 end
     return #vector3(v.x or 0.0, v.y or 0.0, v.z or 0.0)
 end
+
+---------------------------------------------------------------------------
+-- Wett-Treuhand (Tabelle rm_wagers der Bridge). Einsatz wird sofort abgebucht und liegt bis zur Abrechnung
+-- in der Datenbank. Abrechnen/Erstatten markiert die Zeilen zuerst mit einem Token (bedingtes UPDATE): ein Topf
+-- kann so nie doppelt ausgezahlt werden. Auszahlung ueber AddMoneyOffline (online wie offline).
+---------------------------------------------------------------------------
+RM.Wagers = {}
+
+local function wagerPay(cid, amount, reason)
+    if amount <= 0 then return true end
+    return RM.SafeExport('rm_core_bridge', 'AddMoneyOffline', false, cid, amount, 'cash', reason) == true
+end
+
+--- Einsatz platzieren. opts = { min, max, maxPerCid, maxBets, label }. Rueckgabe: id | false, Grund
+function RM.Wagers.Place(src, pool, pick, amount, opts)
+    opts = opts or {}
+    pool = RM.V.Str(pool, 96, '^[%w_:%-]+$')
+    pick = RM.V.Str(pick, 64, '^[%w_:%-]+$')
+    if not pool or not pick then return false, 'invalid_bet' end
+    amount = RM.V.Int(amount, math.max(1, opts.min or 1), opts.max or 100000000)
+    if not amount then return false, 'invalid_amount' end
+    local cid = RM.GetCid(src)
+    if not cid then return false, 'not_loaded' end
+    return RM.WithLock('wager:' .. pool .. ':' .. cid, function()
+        local row = MySQL.single.await("SELECT COALESCE(SUM(amount), 0) AS s, COUNT(*) AS n FROM rm_wagers WHERE pool = ? AND cid = ? AND status = 'open'", { pool, cid })
+        local sum, n = tonumber(row and row.s) or 0, tonumber(row and row.n) or 0
+        if opts.maxPerCid and sum + amount > opts.maxPerCid then return false, 'bet_limit' end
+        if opts.maxBets and n >= opts.maxBets then return false, 'bet_limit' end
+        if not RM.Bridge.RemoveMoney(src, amount, 'cash', 'wager:' .. pool) then return false, 'not_enough_money' end
+        local name = RM.SafeExport('rm_core_bridge', 'GetCharName', nil, src) or ''
+        local ok, id = pcall(MySQL.insert.await, 'INSERT INTO rm_wagers (resource, pool, cid, name, pick, pick_label, amount, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            { RM.Resource, pool, cid, tostring(name):sub(1, 96), pick, tostring(opts.label or pick):sub(1, 96), amount, os.time() })
+        if not ok or not id then
+            RM.Bridge.AddMoney(src, amount, 'cash', 'wager_refund:' .. pool)
+            return false, 'db_error'
+        end
+        return id
+    end)
+end
+
+--- Summen eines Topfs: { total, count, picks = { [pick] = { amount, count, label } } }
+function RM.Wagers.Totals(pool)
+    local out = { total = 0, count = 0, picks = {} }
+    for _, r in ipairs(MySQL.query.await("SELECT pick, MAX(pick_label) AS label, SUM(amount) AS s, COUNT(*) AS n FROM rm_wagers WHERE pool = ? AND status = 'open' GROUP BY pick", { pool }) or {}) do
+        local s, n = tonumber(r.s) or 0, tonumber(r.n) or 0
+        out.picks[r.pick] = { amount = s, count = n, label = r.label }
+        out.total = out.total + s
+        out.count = out.count + n
+    end
+    return out
+end
+
+--- Offene Einsaetze eines Charakters in einem Topf
+function RM.Wagers.Mine(pool, cid)
+    return MySQL.query.await("SELECT id, pick, pick_label, amount FROM rm_wagers WHERE pool = ? AND cid = ? AND status = 'open' ORDER BY id", { pool, tostring(cid) }) or {}
+end
+
+local function claimPool(pool)
+    local token = RM.Crypto.Token():sub(1, 32)
+    MySQL.update.await("UPDATE rm_wagers SET status = 'settling', token = ? WHERE pool = ? AND status = 'open'", { token, pool })
+    return token, MySQL.query.await("SELECT id, cid, pick, amount FROM rm_wagers WHERE token = ? AND status = 'settling'", { token }) or {}
+end
+
+--- Topf abrechnen. winners = { [pick] = true }. Rueckgabe: { cut, total, paid, refund, winners = n }
+--- Der Hausanteil (cut) wird NICHT gebucht: der Aufrufer schreibt ihn seiner Kasse gut.
+function RM.Wagers.Settle(pool, winners, cutBp, reason)
+    local token, rows = claimPool(pool)
+    local res = RM.Pari.Payouts(rows, winners or {}, cutBp)
+    local paid, nWin = 0, 0
+    for _, r in ipairs(rows) do
+        local p = res.payouts[r.id] or 0
+        local status = res.refund and 'refunded' or (p > 0 and 'won' or (winners and winners[r.pick] and 'won' or 'lost'))
+        MySQL.update.await("UPDATE rm_wagers SET status = ?, payout = ?, settled_at = ? WHERE id = ? AND token = ? AND status = 'settling'", { status, p, os.time(), r.id, token })
+        if p > 0 then
+            if wagerPay(r.cid, p, (reason or 'wager') .. ':' .. pool) then paid = paid + p
+            else RM.Log('ERROR', 'Wett-Auszahlung fehlgeschlagen: %s an %s (%d)', pool, r.cid, p) end
+            if not res.refund then nWin = nWin + 1 end
+        end
+    end
+    return { cut = res.cut, total = res.total, paid = paid, refund = res.refund, winners = nWin }
+end
+
+--- Alle offenen Einsaetze eines Topfs zurueckzahlen. Rueckgabe: erstattete Summe
+function RM.Wagers.Refund(pool, reason)
+    local token, rows = claimPool(pool)
+    local sum = 0
+    for _, r in ipairs(rows) do
+        local amt = tonumber(r.amount) or 0
+        MySQL.update.await("UPDATE rm_wagers SET status = 'refunded', payout = ?, settled_at = ? WHERE id = ? AND token = ? AND status = 'settling'", { amt, os.time(), r.id, token })
+        if wagerPay(r.cid, amt, (reason or 'wager_refund') .. ':' .. pool) then sum = sum + amt end
+    end
+    return sum
+end
+
+--- Beim Start: offene oder haengende Toepfe dieser Ressource erstatten (der Kampf/das Turnier lebt nicht mehr)
+function RM.Wagers.RefundStale(reason)
+    local pools = MySQL.query.await("SELECT DISTINCT pool FROM rm_wagers WHERE resource = ? AND status IN ('open','settling')", { RM.Resource }) or {}
+    local sum = 0
+    for _, p in ipairs(pools) do
+        MySQL.update.await("UPDATE rm_wagers SET status = 'open', token = '' WHERE pool = ? AND status = 'settling'", { p.pool })
+        sum = sum + RM.Wagers.Refund(p.pool, reason or 'wager_restart')
+    end
+    if sum > 0 then RM.Log('INFO', '%s: %d offene Wetttoepfe nach Neustart erstattet (%s)', RM.Resource, #pools, RM.FormatMoney(sum)) end
+    return sum
+end

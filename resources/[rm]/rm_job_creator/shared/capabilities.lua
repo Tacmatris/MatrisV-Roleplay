@@ -213,6 +213,11 @@ Capabilities = {
     ['housing.evict']        = { label = 'Zwangsraeumung anordnen', category = 'housing', risk = 'high' },
     ['housing.foreclose']    = { label = 'Zwangsversteigerung wegen Steuerschuld', category = 'housing', risk = 'critical' },
     ['hunt.warden']          = { label = 'Wildhut (Jagdkontrolle, Wilderei ahnden)', category = 'law', risk = 'medium', immunity = 'search' },
+
+    -- Teil 8: Boxen, Fotografie, Presse (rm_theater_boxing, rm_photography) -----
+    ['boxing.referee']       = { label = 'Ringrichter (Boxkampf leiten und werten)', category = 'social', risk = 'medium' },
+    ['press.photograph']     = { label = 'Fotograf (Studio-Portraits, Dunkelkammer)', category = 'social', risk = 'low' },
+    ['press.issue_pass']     = { label = 'Presseausweise ausstellen', category = 'social', risk = 'medium' },
 }
 
 Factions = {

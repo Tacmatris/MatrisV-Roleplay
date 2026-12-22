@@ -308,7 +308,7 @@ end, false)
 -- Start-Sequenz
 ---------------------------------------------------------------------------
 CreateThread(function()
-    local okMig = RM.RunMigrations({ 'sql/001_core.sql', 'sql/002_documents.sql' })
+    local okMig = RM.RunMigrations({ 'sql/001_core.sql', 'sql/002_documents.sql', 'sql/003_wagers.sql' })
     if not okMig then
         RM.Log('ERROR', 'Migrationen fehlgeschlagen - Bridge bleibt NICHT bereit. Datenbank pruefen!')
         return

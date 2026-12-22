@@ -349,6 +349,47 @@ function RM.Routes.Find(g, from, to)
 end
 
 ---------------------------------------------------------------------------
+-- Totalisator (Wetten auf Kaempfe, Turniere): Topf minus Hausanteil, anteilig an die richtigen Tipps
+---------------------------------------------------------------------------
+RM.Pari = {}
+
+--- bets = { { id, pick, amount }, ... }, winners = { [pick] = true }, cutBp = Hausanteil in Basispunkten (0..5000)
+--- Rueckgabe: { payouts = { [id] = Cent }, cut = Cent, total = Cent, refund = bool }
+--- Summe(payouts) + cut == total. Hat niemand richtig getippt (oder gibt es keinen Sieger), geht jeder Einsatz zurueck (cut 0).
+function RM.Pari.Payouts(bets, winners, cutBp)
+    local total, winTotal = 0, 0
+    local list = {}
+    for _, b in ipairs(bets or {}) do
+        local amt = math.tointeger(tonumber(b.amount)) or 0
+        if amt > 0 and b.id ~= nil then
+            list[#list + 1] = { id = b.id, pick = b.pick, amount = amt }
+            total = total + amt
+            if winners and winners[b.pick] then winTotal = winTotal + amt end
+        end
+    end
+    local out = { payouts = {}, cut = 0, total = total, refund = false }
+    if total == 0 then return out end
+    if winTotal == 0 then
+        out.refund = true
+        for _, b in ipairs(list) do out.payouts[b.id] = b.amount end
+        return out
+    end
+    cutBp = math.max(0, math.min(5000, math.tointeger(tonumber(cutBp)) or 0))
+    local cut = total * cutBp // 10000
+    local net = total - cut
+    local paid = 0
+    for _, b in ipairs(list) do
+        if winners[b.pick] then
+            local p = net * b.amount // winTotal
+            out.payouts[b.id] = p
+            paid = paid + p
+        end
+    end
+    out.cut = total - paid -- Rundungsreste gehen an das Haus
+    return out
+end
+
+---------------------------------------------------------------------------
 -- Kryptografie: SHA-256 + HMAC (pure Lua 5.4) fuer Dokument-Stempel,
 -- Seriennummern und Signoff-Tokens.
 ---------------------------------------------------------------------------

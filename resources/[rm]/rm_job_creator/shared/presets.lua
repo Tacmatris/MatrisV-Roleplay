@@ -628,15 +628,119 @@ Presets.trail_company = {
         salaryMix = { { source = 'job_account', share = 60 }, { source = 'treasury:state', share = 40 } }, probationSalaryFactor = 0.8 },
 }
 
+---------------------------------------------------------------------------
+-- Teil 8: Saloon (rm_saloon), Theater & Boxclub (rm_theater_boxing), Jahrmarkt (rm_fair_circus),
+-- Turnierverband (rm_tournaments), Zeitung & Fotografie (rm_photography)
+---------------------------------------------------------------------------
+local function saloonGrades()
+    return {
+        grade(0, 'Schankhilfe', 500, { ['saloon.serve'] = {}, ['job.storage'] = {} }),
+        grade(1, 'Croupier', 900, { ['saloon.dealer'] = {} }),
+        grade(2, 'Wirt', 1400, { ['saloon.manage'] = {}, ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 100000 }, ['job.manage_contracts'] = {}, ['job.signoff_approve'] = {} }, true),
+    }
+end
+
+Presets.tpl_saloon = {
+    _template = true, _label = 'Vorlage: Saloon',
+    key = 'saloon', label = 'Neuer Saloon', faction = 'entertainment', department = 'commerce',
+    description = 'Saloon mit Ausschank und Spieltischen (rm_saloon). In der rm_saloon-Konfiguration dem Saloon zuordnen.',
+    whitelisted = false, maxMembers = 8, probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = saloonGrades(), pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.saloon_valentine = {
+    key = 'saloon_valentine', label = 'Saloon zum Goldenen Hufeisen', faction = 'entertainment', department = 'commerce',
+    description = 'Ausschank, Blackjack und Poker in Valentine (rm_saloon).', whitelisted = false, maxMembers = 8,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = saloonGrades(), pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'valentine' }, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.theater_saint_denis = {
+    key = 'theater_saint_denis', label = 'Theater & Variete Saint Denis', faction = 'entertainment', department = 'commerce',
+    description = 'Vorstellungen, Kartenverkauf, Ensemble und Gagen (rm_theater_boxing).', whitelisted = false, maxMembers = 12,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Buehnenhelfer', 600, { ['job.storage'] = {} }),
+        grade(1, 'Darsteller', 900, { ['fair.perform'] = {} }),
+        grade(2, 'Intendant', 1600, { ['theater.manage'] = {}, ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 100000 }, ['job.signoff_approve'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'saint_denis' }, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.boxing_club = {
+    key = 'boxing_club', label = 'Boxclub Saint Denis', faction = 'entertainment', department = 'commerce',
+    description = 'Boxkaempfe, Ringrichter, Wettschalter und Rangliste (rm_theater_boxing).', whitelisted = false, maxMembers = 10,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Sekundant', 500, { ['job.storage'] = {} }),
+        grade(1, 'Ringrichter', 900, { ['boxing.referee'] = {} }),
+        grade(2, 'Promoter', 1500, { ['theater.manage'] = { max_uses = { count = 8, per = 'day' } }, ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {},
+            ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 80000 } }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'saint_denis' }, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.traveling_fair = {
+    key = 'traveling_fair', label = 'Wanderjahrmarkt & Zirkus', faction = 'entertainment', department = 'commerce',
+    description = 'Zieht von Stadt zu Stadt: Eintritt, Buden, Tombola und Manege (rm_fair_circus).', whitelisted = false, maxMembers = 14,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Schausteller', 600, { ['job.storage'] = {} }),
+        grade(1, 'Artist', 900, { ['fair.perform'] = {} }),
+        grade(2, 'Direktor', 1500, { ['fair.manage'] = {}, ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 100000 } }, true),
+    },
+    pools = { { type = 'vehicle', model = 'wagon05x', label = 'Schaustellerwagen', minGrade = 0, maxOut = 2 } },
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.tournament_league = {
+    key = 'tournament_league', label = 'Schuetzen- & Reiterverband', faction = 'entertainment', department = 'commerce',
+    description = 'Schiess- und Reitturniere mit Startgeld, Preisgeld, Wetten und Rangliste (rm_tournaments).', whitelisted = false, maxMembers = 8,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Helfer', 500, {}),
+        grade(1, 'Kampfrichter', 1000, { ['tournament.referee'] = { max_uses = { count = 6, per = 'day' } } }),
+        grade(2, 'Verbandspraesident', 1600, { ['tournament.referee'] = {}, ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 80000 } }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.newspaper = {
+    key = 'newspaper', label = 'New Hanover Courier', faction = 'press', department = 'communication',
+    description = 'Zeitung, Fotostudio, Dunkelkammer und Presseausweise (rm_photography).', whitelisted = false, maxMembers = 10,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Volontaer', 500, { ['job.storage'] = {} }),
+        grade(1, 'Fotograf', 900, { ['press.photograph'] = {} }),
+        grade(2, 'Reporter', 1100, { ['press.photograph_restricted'] = {} }),
+        grade(3, 'Chefredakteur', 1700, { ['press.publish'] = { max_uses = { count = 4, per = 'day' } }, ['press.issue_pass'] = {}, ['job.hire'] = {},
+            ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 80000 } }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'saint_denis', 'valentine', 'rhodes', 'blackwater' },
+        salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
 -- Reihenfolge der automatischen Erstanlage (Templates werden NICHT automatisch angelegt)
 PresetSeedOrder = { 'sheriff', 'marshal', 'bounty_hunter', 'doctor', 'coroner', 'quarantine', 'tax_collector',
     'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith', 'store_valentine',
     'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court', 'land_office', 'tannery',
-    'railroad', 'postal', 'steamboat_line', 'trail_company' }
+    'railroad', 'postal', 'steamboat_line', 'trail_company', 'saloon_valentine', 'theater_saint_denis', 'boxing_club',
+    'traveling_fair', 'tournament_league', 'newspaper' }
 
 -- Presets spaeterer Etappen: werden auf bestehenden Servern einmalig nachgetragen (Config.SeedLatePresets)
 PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court',
-    'land_office', 'tannery', 'railroad', 'postal', 'steamboat_line', 'trail_company' }
+    'land_office', 'tannery', 'railroad', 'postal', 'steamboat_line', 'trail_company', 'saloon_valentine', 'theater_saint_denis',
+    'boxing_club', 'traveling_fair', 'tournament_league', 'newspaper' }
 
 -- Standard-Aktivitaetsregeln (Rivalitaets-Quoten). Andere Module pruefen per CheckActivityRule.
 PresetActivityRules = {

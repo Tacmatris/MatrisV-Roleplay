@@ -31,6 +31,7 @@ Config.Taxes = {
     market   = { label = 'Marktabgabe (Marktstaende)', scope = 'city',  default = 300,  min = 0, max = 1500, maxStep = 200, cooldownHours = 24 },
     auction  = { label = 'Auktionsabgabe',             scope = 'city',  default = 500,  min = 0, max = 1500, maxStep = 200, cooldownHours = 24 },
     property = { label = 'Grundsteuer (je Woche, vom Wert)', scope = 'city', default = 50, min = 0, max = 300, maxStep = 50, cooldownHours = 72 },
+    amusement = { label = 'Vergnuegungssteuer (Eintritt, Spiel, Wetten)', scope = 'city', default = 500, min = 0, max = 2000, maxStep = 300, cooldownHours = 24 },
 }
 
 -- Preisdeckel fuer Grundbedarf (Referenzpreis in Cent). Ein Deckel darf hoechstens MaxBelowPercent unter der Referenz liegen;
