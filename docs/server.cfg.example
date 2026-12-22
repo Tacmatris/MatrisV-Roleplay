@@ -82,6 +82,14 @@ ensure rm_steamboats                 # Dampferkarten, Kapitaene, Hafenhandel, Zo
 ensure rm_cartography                # Erkundungsraster, Landmarken, Erstentdecker, Karten zeichnen und studieren
 ensure rm_convoys                    # Trecks mit eigenen Wagen, Ereignisse, Lohn am Ziel, Ueberfall, Hehler
 
+# Teil 8 (Schicht C: Unterhaltung & Presse; rm_core_bridge ab 1.6 fuer die Wett-Treuhand)
+ensure rm_saloon                     # Ausschank mit Bedienung/NPC-Wirt, Lager und Preise, Siebzehn und Vier, Five Card Draw
+ensure rm_theater_boxing             # Spielplan, Eintrittskarten, Gage; Boxkaempfe mit Ringrichter, Totalisator, Rangliste
+ensure rm_fair_circus                # Wanderjahrmarkt: Tagespass, Schiessbude, Hau den Lukas, Preise, Tombola, Manege
+ensure rm_tournaments                # Rennen und Zielschiessen mit Startgeld-Treuhand, Siegwetten, Ranglisten
+ensure rm_events_rush                # Gold-/Silber-/Kupfer-/Edelsteinrausch, Claims, Probieramt mit Saettigung
+ensure rm_photography                # Kamera, Dunkelkammer, Portraits, Presseausweise, Zeitungsausgaben
+
 # Spaetere Etappen (Schicht B -> C -> D -> E), sobald geliefert:
 # ensure rm_archives
 # ...

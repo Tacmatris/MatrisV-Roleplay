@@ -78,6 +78,18 @@ const UIS = [
     desc: 'Treckbüro mit Routen und Beitritt, laufender Treck mit Wegpunkten und Ereignissen, Hehler und Treckbuch.' },
   { id: 'rm_cartography', res: 'rm_cartography', page: 'resources/[rm]/rm_cartography/html/index.html', part: 'Teil 7', title: 'Kartografie',
     desc: 'Entdeckerbuch mit Skizzenkarte (Raster), Landmarken, Regionen-Meilensteine, Erstentdecker und Zeichentisch.' },
+  { id: 'rm_saloon', res: 'rm_saloon', page: 'resources/[rm]/rm_saloon/html/index.html', part: 'Teil 8', title: 'Saloon',
+    desc: 'Tresen mit Karte, Bedienung und NPC-Wirt, Bestand und Preise, Kassenbuch; Siebzehn und Vier und Five Card Draw am Spieltisch.' },
+  { id: 'rm_theater_boxing', res: 'rm_theater_boxing', page: 'resources/[rm]/rm_theater_boxing/html/index.html', part: 'Teil 8', title: 'Theater & Boxclub',
+    desc: 'Spielplan, Eintrittskarten, Einlass, Trinkgeld und Bewertung, Intendanz mit Gage; Kampfkarte, Totalisator, Rangliste, Ringrichter und Promoter.' },
+  { id: 'rm_fair_circus', res: 'rm_fair_circus', page: 'resources/[rm]/rm_fair_circus/html/index.html', part: 'Teil 8', title: 'Jahrmarkt & Zirkus',
+    desc: 'Tagespass, spielbare Schießbude und Hau den Lukas (Seed vom Server), Wahrsagerin, Preisbude, Tombola, Manege und Direktion.' },
+  { id: 'rm_tournaments', res: 'rm_tournaments', page: 'resources/[rm]/rm_tournaments/html/index.html', part: 'Teil 8', title: 'Turniere & Wettkämpfe',
+    desc: 'Aushänge mit Anmeldung, Siegwetten und Live-Stand, Ergebnisse mit Preisen, Ranglisten Rennen und Zielschießen, Verbandsbüro.' },
+  { id: 'rm_events_rush', res: 'rm_events_rush', page: 'resources/[rm]/rm_events_rush/html/index.html', part: 'Teil 8', title: 'Gold- & Edelsteinrausch',
+    desc: 'Rausch-Gebiet mit Vorrat, Claim abstecken oder aufgeben, Schürfschein und Tagesgrenze; Probieramt mit Sättigungspreisen.' },
+  { id: 'rm_photography', res: 'rm_photography', page: 'resources/[rm]/rm_photography/html/index.html', part: 'Teil 8', title: 'Fotografie & Zeitung',
+    desc: 'Redaktion mit Dunkelkammer, Portrait, neuer Ausgabe und Presseausweisen; Zeitungsstand, Zeitung lesen und Fotoalbum.' },
 ];
 
 const read = (p) => fs.readFileSync(p, 'utf8');

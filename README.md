@@ -4,14 +4,14 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 
 - Architektur, Schichten, Abhängigkeits- und Start-Reihenfolge: [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md)
 - server.cfg-Vorlage: [`docs/server.cfg.example`](docs/server.cfg.example)
-- Testplan mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md), [Teil 3](docs/TESTPLAN_TEIL3.md), [Teil 4](docs/TESTPLAN_TEIL4.md), [Teil 5](docs/TESTPLAN_TEIL5.md), [Teil 6](docs/TESTPLAN_TEIL6.md), [Teil 7](docs/TESTPLAN_TEIL7.md)
+- Testplan mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md), [Teil 3](docs/TESTPLAN_TEIL3.md), [Teil 4](docs/TESTPLAN_TEIL4.md), [Teil 5](docs/TESTPLAN_TEIL5.md), [Teil 6](docs/TESTPLAN_TEIL6.md), [Teil 7](docs/TESTPLAN_TEIL7.md), [Teil 8](docs/TESTPLAN_TEIL8.md)
 - Interaktive Vorschau aller Spiel-Oberflächen im Browser: [`docs/ui-preview/index.html`](docs/ui-preview/index.html) (siehe unten)
 
-## Stand: Teil 7
+## Stand: Teil 8
 
 | Ressource | Ordner | Inhalt |
 |---|---|---|
-| `rm_core_bridge` | `resources/[rm]/` | Framework-Bridge (VORP/RSG/Standalone), Sicherheits-Lib, Migrationen, Geld, Stadtkassen, Wetter/Saison, Audit, **ox_inventory-Adapter** |
+| `rm_core_bridge` | `resources/[rm]/` | Framework-Bridge (VORP/RSG/Standalone), Sicherheits-Lib, Migrationen, Geld, Stadtkassen, Wetter/Saison, Audit, Wett-Treuhand, **ox_inventory-Adapter** |
 | `rm_job_creator` | `resources/[rm]/` | Single Source of Truth für alle Berufe: Capabilities, Ränge, Dienst, Gehalt, Gegenzeichnung, Delegation, Quoten, Admin-Editor (NUI) |
 | `rm_shops` | `resources/[rm]/` | Läden (NPC und Betrieb): serverseitige Preise, Bestand, Steuer an die Stadtkasse, Rezeptpflicht über signierte Rezepte, Ankauf, Großhandel, Kassenbuch |
 | `rm_law` | `resources/[rm]/` | Sheriff & Marshal: Fesseln, Abführen, Durchsuchen (Zustimmung/Beschluss/Gegenzeichnung), Papiere prüfen, Bußgelder, Fahndung, Haftbefehle, Kopfgelder, Haft, Aufgebot, Dienstausrüstung |
@@ -40,13 +40,19 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 | `rm_steamboats` | `resources/[rm]/` | Flussdampfer: Dampferkarten, Kapitäne mit eigenem Boot, Fahrgeld, Hafenhandel mit Ein- und Ausfuhr, Zollsatz, Hafenbuch |
 | `rm_convoys` | `resources/[rm]/` | Trecks: Wagenzüge mit eigenen Wagen und Begleitreitern, Wegpunkte, Achsbruch, Furt, Unwetter, Hinterhalt, Lohn am Ziel, Überfall, Hehler |
 | `rm_cartography` | `resources/[rm]/` | Kartografie: Erkundungsraster je Charakter, Landmarken mit Erstentdecker, Meilensteine, Entdeckerbuch mit Skizzenkarte, Karten zeichnen und studieren |
+| `rm_saloon` | `resources/[rm]/` | Saloon: Ausschank mit Bedienung oder NPC-Wirt, Lager und Preise, Trinkgeld, Kassenbuch, Siebzehn und Vier, Five Card Draw mit Rake |
+| `rm_theater_boxing` | `resources/[rm]/` | Theater: Spielplan, gesiegelte Eintrittskarten, Einlass, Gage, Bewertung; Boxclub: Ansetzung mit Zustimmung, Ringrichter, Totalisator, Elo-Rangliste |
+| `rm_fair_circus` | `resources/[rm]/` | Wanderjahrmarkt: Tagespass, serverseitig nachgerechnete Schießbude und Hau den Lukas, Preisbude, Tombola, Manege mit Prämie, Weiterzug |
+| `rm_tournaments` | `resources/[rm]/` | Turniere: Rennen mit Kontrollpunkten und Zielschießen, Startgeld-Treuhand, Siegwetten, Preisaufteilung, Kampfrichter, Ranglisten |
+| `rm_events_rush` | `resources/[rm]/` | Rausch-Ereignisse: Gold, Silber, Kupfer, Edelsteine mit gemeinsamem Vorrat, Claims, Fundstellen, Probieramt mit Marktsättigung |
+| `rm_photography` | `resources/[rm]/` | Fotografie & Zeitung: Kamera mit serverseitigen Motiven, Dunkelkammer, Portraits, Presseausweise, Zeitungsausgaben mit Fotos, Zeitungsstände |
 | `ox_target` | `resources/[ox]/` | Ziel-/Interaktionssystem für RedM mit der ox_target-API, 1889-Oberfläche |
 | `ox_inventory` | `resources/[ox]/` | RedM/VORP-Port (bereitgestellt; nur `data/items.lua` um die RM-Items ergänzt) |
 | `ox_lib`, `require` | `resources/[ox]/` | Bereitgestellt, unverändert übernommen |
 
 Es gibt **kein eigenes RM-Inventar**. Alle Module sprechen ox_inventory ausschließlich über den Adapter der Bridge an (`RM.Inventory.*`). Der Adapter validiert jede Eingabe, sperrt Währungs-Items und erzwingt Lager-Zugriffe serverseitig.
 
-Die nächste Etappe ist **Teil 8: rm_saloon, rm_theater_boxing, rm_fair_circus, rm_tournaments, rm_events_rush, rm_photography**.
+Die nächste Etappe ist **Teil 9: rm_auctions, rm_player_markets, rm_elections, rm_church_legacy, rm_archives**.
 
 ## Schnellstart
 
@@ -63,13 +69,14 @@ Teil 4: `/pferd`, `/pferdweg`, `/brandzeichen` · `/untersuchen` · `/halfter`, 
 Teil 5: `/spuren`, `/verwischen`, `/projektil`, `/feilen` · `/rufzeichen`, `/maske`, `/fahndungsbuch`, `/demaskieren`, `/kopfgeld` · `/gericht`, `/ueberfall` · `/revier`, `/schutzgeld` · `/firma` · `/tunnel`, `/tunnelsuche`.
 Teil 6: `/almanach`, `/saisonereignis` (Admin) · `/haus` · `/haeuten`, `/fallen`, `/wildkontrolle` · `/rp`, `/me`, `/do`, `/wuerfeln`, `/muenze`, `/vorstellen`, `/namen`, `/beschreibung`, `/ansehen`, `/lagerfeuer`, `/stopp`.
 Teil 7: `/fahrplan`, `/zug` · `/briefe` · `/dampfer` · `/treck` · `/entdeckerbuch`. Im Führerstand: **R** schneller, **B** langsamer, **X** halten, **U** Fahrtrichtung.
-Die meisten Handlungen laufen über Prompts bzw. ox_target an den Schaltern, Ställen, Koppeln, Zwingern, Schmieden, Gerbereien, Haustüren, Bahnsteigen, Postämtern, Anlegern, Treckbüros, Zeichentischen und am Tier.
+Teil 8: `/turnier` · `/claim`, `/rausch` (Admin) · `/kamera [Bildunterschrift]`, `/fotos`, `/zeitung`. Saloon, Theater, Boxclub und Jahrmarkt laufen über die Punkte vor Ort.
+Die meisten Handlungen laufen über Prompts bzw. ox_target an den Schaltern, Ställen, Koppeln, Zwingern, Schmieden, Gerbereien, Haustüren, Bahnsteigen, Postämtern, Anlegern, Treckbüros, Zeichentischen, Tresen, Spieltischen, Theaterkassen, Ringen, Jahrmarktsbuden, Verbandsbrettern, Fundstellen, Probierämtern, Fotostudios, Zeitungsständen und am Tier.
 
 Alle Koordinaten, Wegpunkte, Tür-Hashes, Zug-Konfigurationen, Modelle, Szenario- und Animationsnamen und Blip-Sprites in den `config.lua` sind Richtwerte und müssen auf der eigenen Karte geprüft werden. Für die Jagd muss das native Häuten des Spiels abgeschaltet sein.
 
-Wichtig: In der `server.cfg` `set rm_document_secret "<mind. 32 zufällige Zeichen>"` setzen. Damit werden Rezepte, Quittungen, Bescheide, Scheine, Tierpapiere, Urteile, Firmenurkunden, Fahrkarten, Frachtbriefe und Landkarten gesiegelt. Für die Ballistik zusätzlich `set rm_ballistics_secret "<eigener Wert, mind. 32 Zeichen>"` (Riefenbild-Kennungen). Beide gehören nie ins Repository.
+Wichtig: In der `server.cfg` `set rm_document_secret "<mind. 32 zufällige Zeichen>"` setzen. Damit werden Rezepte, Quittungen, Bescheide, Scheine, Tierpapiere, Urteile, Firmenurkunden, Fahrkarten, Frachtbriefe, Landkarten, Eintrittskarten, Lose, Fotografien, Presseausweise und Zeitungen gesiegelt. Für die Ballistik zusätzlich `set rm_ballistics_secret "<eigener Wert, mind. 32 Zeichen>"` (Riefenbild-Kennungen). Beide gehören nie ins Repository.
 
-Bestehende Server: Neue Berufe (Teil 5: `court`; Teil 6: `land_office`, `tannery`; Teil 7: `railroad`, `postal`, `steamboat_line`, `trail_company`) und neue Rivalitätsquoten (Teil 6: `burglary`; Teil 7: `convoy_raid`) legt der Job-Creator selbst an. Neue Rechte für schon vorhandene Berufe trägt der Admin im Editor nach, siehe [ARCHITEKTUR.md](docs/ARCHITEKTUR.md#teil-5-recht-und-unterwelt) und für Teil 6 `hunt.warden` bei Sheriff und Marshal ([Teil 6](docs/ARCHITEKTUR.md#teil-6-jahreszeiten-immobilien-handwerk-und-alltag)).
+Bestehende Server: Neue Berufe (Teil 5: `court`; Teil 6: `land_office`, `tannery`; Teil 7: `railroad`, `postal`, `steamboat_line`, `trail_company`; Teil 8: `saloon_valentine`, `theater_saint_denis`, `boxing_club`, `traveling_fair`, `tournament_league`, `newspaper`) und neue Rivalitätsquoten (Teil 6: `burglary`; Teil 7: `convoy_raid`) legt der Job-Creator selbst an. Neue Rechte für schon vorhandene Berufe trägt der Admin im Editor nach, siehe [ARCHITEKTUR.md](docs/ARCHITEKTUR.md#teil-5-recht-und-unterwelt) und für Teil 6 `hunt.warden` bei Sheriff und Marshal ([Teil 6](docs/ARCHITEKTUR.md#teil-6-jahreszeiten-immobilien-handwerk-und-alltag)).
 
 ## Tests
 
@@ -77,7 +84,7 @@ Bestehende Server: Neue Berufe (Teil 5: `court`; Teil 6: `land_office`, `tannery
 lua5.4 tests/run_all.lua
 ```
 
-Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik und Konfiguration von Shops, Law, Doctor, Banking, Government, Civil Licenses, Economy Jobs, Stables, Vet & Breeding, Wrangler und Companions sowie die sechs Module aus Teil 5 und je fünf aus Teil 6 und 7 ab (Stand: 1430 Prüfungen).
+Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik und Konfiguration von Shops, Law, Doctor, Banking, Government, Civil Licenses, Economy Jobs, Stables, Vet & Breeding, Wrangler und Companions sowie die sechs Module aus Teil 5, je fünf aus Teil 6 und 7 und die sechs aus Teil 8 ab (Stand: 1553 Prüfungen).
 
 ## Oberflächen-Vorschau (NUI)
 

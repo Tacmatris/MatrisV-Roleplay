@@ -3,7 +3,7 @@
     Gemeinsame Hilfen fuer Theater (server/theater.lua) und Boxclub (server/boxing.lua): Spielstaetten, Rechte ueber den
     Job-Creator, Kasse der Spielstaette (Job-Kasse), Vergnuegungssteuer, Buehnenzustand (GlobalState nur bei Aenderung), Start.
 
-    Anti-Exploit: Jede Aktion prueft Nähe zur Spielstaette auf dem Server; Geld fliesst nur ueber Bridge-Exporte,
+    Anti-Exploit: Jede Aktion prueft Naehe zur Spielstaette auf dem Server; Geld fliesst nur ueber Bridge-Exporte,
     Einlass und Wetten sind bedingte UPDATEs bzw. RM.Wagers (Token-Abrechnung, kein doppelter Topf).
 ]]
 

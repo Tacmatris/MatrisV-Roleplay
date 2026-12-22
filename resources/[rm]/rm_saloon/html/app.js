@@ -331,12 +331,12 @@
       else renderMenu();
     } else if (S.view === 'blackjack') {
       $('sa-title').textContent = d.table.label;
-      $('sa-sub').replaceChildren(badge(d.table.saloon, null), d.table.open ? null : badge('geschlossen', 'err'));
+      $('sa-sub').replaceChildren(...[badge(d.table.saloon, null), d.table.open ? null : badge('geschlossen', 'err')].filter(Boolean));
       tabs(null);
       renderBlackjack();
     } else if (S.view === 'poker') {
       $('sa-title').textContent = d.table.label;
-      $('sa-sub').replaceChildren(badge(d.table.saloon, null), badge('Five Card Draw', null), d.table.open ? null : badge('geschlossen', 'err'));
+      $('sa-sub').replaceChildren(...[badge(d.table.saloon, null), badge('Five Card Draw', null), d.table.open ? null : badge('geschlossen', 'err')].filter(Boolean));
       tabs(null);
       renderPoker();
     }

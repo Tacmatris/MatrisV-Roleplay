@@ -53,7 +53,7 @@ Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
 | 5 | rm_justice_crime, rm_gangs_turf, rm_smuggler_tunnels, rm_laundering, rm_aliases, rm_ballistics (+ rm_law: Gerichts-Exports) | **fertig** |
 | 6 | rm_seasons, rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion (+ Bridge: Interaktionspunkte, Lagergröße) | **fertig** |
 | 7 | rm_railroad, rm_postal_stagecoach, rm_steamboats, rm_convoys, rm_cartography (+ Bridge: Fracht, Schnellreise, Routen) | **fertig** |
-| 8 | rm_saloon, rm_theater_boxing, rm_fair_circus, rm_tournaments, rm_events_rush, rm_photography | geplant |
+| 8 | rm_saloon, rm_theater_boxing, rm_fair_circus, rm_tournaments, rm_events_rush, rm_photography (+ Bridge: Wett-Treuhand) | **fertig** |
 | 9 | rm_auctions, rm_player_markets, rm_elections, rm_church_legacy, rm_archives | geplant |
 | 10 | Installations- und Testplan gesamt (fxmanifest-Beispiele, server.cfg, Exploit-Tests) | geplant |
 
@@ -446,6 +446,155 @@ NPC-Ankäufe schöpfen Geld: Großhändler der Schmiede, Pelzhändler und Hehler
 
 ### Neues Geld in der Wirtschaft
 Geld schöpfen: Ausfuhr am Hafen (Tagesgrenze je Charakter), Trecklohn (aus Stadtkassen, Tagesgrenze) und Kartografie-Prämien (aus der Staatskasse, einmalig). Fahrgeld, Porto, Fracht und Zoll laufen zwischen Spielern, Job-Kassen und Stadtkassen.
+
+## Teil 8: Unterhaltung, Wettkampf und Presse
+
+### Bridge-Erweiterungen (rm_core_bridge 1.6)
+- Shared: `RM.Pari.Payouts(bets, winners, cutBp)` teilt einen Totalisator-Topf: Gewinner anteilig nach Einsatz, Rundungsreste an das Haus, Summe aus Auszahlungen und Hausanteil exakt gleich dem Topf. Ohne richtigen Tipp gibt es alles zurück und keinen Hausanteil.
+- Server: `RM.Wagers.*` ist die Wett-Treuhand (Tabelle `rm_wagers`, Migration `003_wagers.sql`).
+  - `Place` zieht das Bargeld ein und prüft Mindest- und Höchstbetrag sowie die Grenze je Charakter.
+  - `Settle` und `Refund` markieren die Zeilen zuerst per bedingtem `UPDATE` mit einem Token. So kann ein Topf nie doppelt ausgezahlt werden.
+  - Die Auszahlung geht über `AddMoneyOffline` und klappt online wie offline.
+  - `RefundStale` erstattet beim Start, was ein Neustart hängen ließ.
+  - Dazu `Totals` und `Mine` für die Anzeige.
+- rm_government: neue Steuerart `amusement` (Vergnügungssteuer, 5 %, 0–20 %) für Eintritt, Spiel und Wetten. Ausschank, Portraits und Zeitungen tragen die Umsatzsteuer, das Probieramt die Handelsabgabe.
+
+### Job-Creator-Erweiterungen
+- Neue Rechte:
+  - `boxing.referee` (Ringrichter)
+  - `press.photograph` (Fotograf)
+  - `press.issue_pass` (Presseausweise)
+- Genutzt werden außerdem:
+  - `saloon.serve`, `saloon.manage`, `saloon.dealer`
+  - `theater.manage` (Intendanz und Promoter)
+  - `fair.perform`, `fair.manage`
+  - `tournament.referee`
+  - `press.photograph_restricted`, `press.publish`
+- Neue Presets (auf bestehenden Servern über `PresetLateSeed` nachgetragen):
+  - `saloon_valentine` („Saloon zum Goldenen Hufeisen“): Schankhilfe, Croupier, Wirt.
+  - `theater_saint_denis`: Bühnenhelfer, Darsteller, Intendant.
+  - `boxing_club`: Sekundant, Ringrichter, Promoter. Boxer brauchen keinen Beruf.
+  - `traveling_fair`: Schausteller, Artist, Direktor.
+  - `tournament_league`: Helfer, Kampfrichter, Verbandspräsident.
+  - `newspaper` („New Hanover Courier“): Volontär, Fotograf, Reporter (Sperrbereiche), Chefredakteur (`press.publish` 4×/Tag, `press.issue_pass`).
+- Die übrigen Saloons (Saint Denis, Blackwater, Rhodes) laufen ohne Beruf als städtischer Betrieb mit NPC-Wirt.
+
+### Neue Items (ox_inventory)
+- Dokumente: `document_theater_ticket`, `document_tombola_lot`, `document_press_pass`.
+- Fotografie: `kit_camera`, `provision_photo_plate`, `photo_plate_exposed`, `provision_photo_chemicals`.
+- Rausch und Jahrmarkt: `kit_claim_stakes`, `collectible_fair_ribbon`, `collectible_fair_doll`, `collectible_tin_star`.
+- Getränke, Speisen, Erze, Edelsteine, Goldstaub und -nuggets, Spitzhacke, Goldpfanne, Schürfschein, `document_photograph` und `document_newspaper` gab es schon.
+
+### Abhängigkeiten
+- Alle sechs Module hängen an Bridge (ab 1.6) und oxmysql. Außer `rm_events_rush` brauchen alle auch den Job-Creator.
+- Weich:
+  - `rm_government`: Stadtkassen und Steuern.
+  - `rm_civil_licenses`: Schürfschein.
+  - `rm_seasons`: Preisfaktor im Probieramt.
+  - `rm_immersion`: Namen auf Fotos nur für Bekannte.
+- Reihenfolge in der `server.cfg`: alle sechs in Schicht C.
+
+### rm_saloon
+- Tresen mit Karte. Ist eine Bedienung im Dienst, bestellt der Gast bei ihr:
+  - Die Bedienung bietet an, der Gast stimmt zu und zahlt.
+  - Ohne Bedienung schenkt der NPC-Wirt mit 25 % Aufschlag aus.
+  - Lager je Ware per bedingtem `UPDATE` (`qty >= ?`).
+  - Die Einnahmen gehen abzüglich Umsatzsteuer in die Saloonkasse.
+- Wirt (`saloon.manage`): Preise im Rahmen 60–250 % des Richtpreises, Großhandel aus der Kasse, eigene Ware einlagern, Spieltische öffnen und einstellen, Kassenbuch. Trinkgeld an die Bedienung.
+- Siebzehn und Vier:
+  - Server-Schlitten mit 6 Decks.
+  - Blackjack zahlt 3:2, Verdoppeln mit zwei Karten.
+  - Das Haus muss das Doppelte des Einsatzes aus der Kasse decken können.
+  - Runde per bedingtem Statuswechsel abgerechnet, automatisches Stehen nach Zeitablauf.
+- Five Card Draw:
+  - Feste Limits, Ante, Mindest-Stack (keine Nebentöpfe), höchstens 3 Erhöhungen, bis zu 3 Karten tauschen.
+  - Rake gedeckelt, bei Croupier anteilig an ihn.
+  - Die Stacks liegen in Treuhand (`rm_saloon_seats`). Aufstehen zahlt nur bei passendem Stack aus.
+- Exports: `IsReady`, `GetSaloonAt`, `GetStock`.
+
+### rm_theater_boxing
+- Theater:
+  - Intendanz plant Vorstellungen (Titel, Beginn, Dauer, Preis, Plätze) und stellt die Besetzung aus dem Haus.
+  - Gesiegelte Eintrittskarten. Verkauf ohne Überbuchung (`sold + ? <= capacity`), Einlass per `RedeemDocument`.
+  - Phasen Vorverkauf → Einlass → Vorstellung → Ende nach Uhrzeit.
+  - Gage einmalig ab Mindestpublikum (`gage_paid = 0`). Absage erstattet alle Karten aus der Kasse und sperrt sie.
+  - Trinkgeld an die Darsteller, Bewertung nur durch eingelassene Gäste.
+- Boxclub:
+  - Promoter setzt Kämpfe mit Zustimmung beider Boxer an, die Börsen kommen aus der Clubkasse.
+  - Wetten über `RM.Wagers` (Topf `boxing:bout:<id>`). Boxer und Clubmitglieder wetten nicht.
+  - Ringrichter gibt den Ring frei (Wettschluss) und wertet jede Runde im 10-Punkte-System.
+  - Der Server prüft im Takt Seile, Waffe und Gesundheit (Disqualifikation, K.o.).
+  - Entscheidung per Punkte, K.o., techn. K.o., Disqualifikation oder ohne Wertung (Erstattung).
+  - Rangliste mit Elo.
+- Exports: `IsReady`, `GetShow`, `GetBoxerRecord`, `GetCurrentBout`.
+
+### rm_fair_circus
+- Wanderjahrmarkt mit Plätzen im Wechsel (72 Std. je Ort, früher nach 12 Std. per Direktion). Buden und Requisiten werden relativ zur Platz-Ausrichtung gestellt.
+- Tagespass am Tor. Schießbude und Hau den Lukas:
+  - Der Server schickt einen Seed, die Oberfläche (`fairlogic.js`) zeigt nur an.
+  - Abgegeben werden Zeitstempel und Klickpunkte.
+  - Der Server simuliert mit derselben Logik in Lua nach (Treffer, Zeitfenster, Schussabstand, Spielzeit).
+  - Punkte höchstens 300 je Tag, eintauschbar gegen Sammelstücke ohne Händlerwert.
+- Tombola:
+  - Gesiegelte Lose, gezogen beim Weiterzug genau einmal (`drawn = 0`). Offene Ziehungen werden beim Start nachgeholt.
+  - 20 % an den Jahrmarkt, der Rest an den Gewinner.
+- Manege: Artisten treten auf, Prämie je fremdem Zuschauer aus der Jahrmarktskasse, Trinkgeld in den Hut. Wahrsagerin zur Unterhaltung.
+- Exports: `IsReady`, `GetFairSite`.
+
+### rm_tournaments
+- Verband (`tournament.referee`) schreibt Rennen (Kontrollpunkte) und Zielschießen (Stand) aus: Startgeld, Starterzahl, Preisaufteilung, Sponsor aus der Verbandskasse.
+- Startgeld in Treuhand (`rm_tourn_entries`), Wetten auf Sieg über `RM.Wagers`. Starter, Ersteller und Verbandsmitglieder wetten nicht. Abmelden nur ohne Wetten auf den Starter.
+- Rennen:
+  - Der Server misst im 500-ms-Takt: Frühstart, Kontrollpunkte nur in Reihenfolge, unmögliche Geschwindigkeit (Teleport), Zeitlimit, Verbindungsabbruch.
+  - Auf dem Client nur Marker und Blip, `Wait(0)` nur während des eigenen Rennens.
+- Zielschießen:
+  - Ausgeloste Reihenfolge, Zielplan vom Server.
+  - Der Client meldet den Einschlag. Der Server prüft Schützen, Fenster, Doppeltreffer, Schussabstand, Stand, Mindestentfernung und erlaubte Waffe und wertet nach Abstand zur Mitte.
+  - Das Ergebnis bestätigt der Kampfrichter, sonst automatisch nach 15 Min.
+- Abschluss:
+  - Topf minus Verbandsanteil wird ohne Rundungsverlust nach Plätzen verteilt.
+  - Wetten auf den Sieger, Ranglisten mit Mehrspieler-Elo, Bestzeit und Bestwert.
+  - Absage und Neustart erstatten alles.
+- Exports: `IsReady`, `GetTournament`, `GetRating`.
+
+### rm_events_rush
+- Rausch-Arten: Gold (Waschen), Silber und Kupfer (Abbau), Edelsteine (Sieben). Orte mit Gebiet und Fundstellen.
+  - Der Planer startet ab einer Mindestzahl Spieler selbst, sonst ein Admin mit `/rausch`.
+  - Meldung an alle und im Amtsblatt (`PostGazette` von rm_government).
+- Gemeinsamer Vorrat je Rausch: Abbau per bedingtem `UPDATE` (`pool_left >= ?`), erst danach die Ware. Bei Fehler kommt der Vorrat zurück. Ist er leer, endet der Rausch.
+- Claims:
+  - Schürfschein, Pflöcke und Gebühr an die Stadtkasse.
+  - Kreis um den Standort im Gebiet mit Mindestabstand, ein Claim je Rausch und Charakter (Unique Key).
+  - Im eigenen Claim mehr Fundchance. Fremde werden abgewiesen, der Besitzer bekommt Bescheid.
+- Arbeit: Werkzeug, Zeitaufwand mit Abbruch, Pause je Fundstelle, Adern laden nach, Tagesgrenze, seltener Werkzeugverschleiß.
+- `GlobalState.rm_rush` gebündelt nur bei Änderung.
+- Probieramt:
+  - Ankauf mit Sättigung (Preis sinkt mit verkaufter Menge, Halbwertszeit, Preisboden) und Saisonfaktor.
+  - Handelsabgabe an die Stadt, Tagesgrenze je Charakter.
+  - Ware vor dem Geld, Rückgabe bei Fehler.
+- Exports: `IsReady`, `GetActiveRushes`, `IsInRush`.
+
+### rm_photography
+- Kamera (`/kamera [Unterschrift]`):
+  - Platte belichten im Stillstand.
+  - Motive (Blickkegel, Entfernung, Höchstzahl), Ort und Wetter bestimmt der Server. Namen nur, wenn `rm_immersion` sie kennt.
+  - Sperrbereiche (Sisika, Fort Wallace, Bank Saint Denis) nur mit `press.photograph_restricted` und eigenem gültigem Presseausweis.
+- Dunkelkammer (`press.photograph`):
+  - Entwickeln genau einmal (`status = 'exposed'`), Ergebnis ist eine gesiegelte Fotografie.
+  - Abzüge nur vom Original im Inventar.
+- Portrait: Zustimmung, Zahlung vorab, Rückzahlung bei Fehler. Das Foto lautet auf die Kundschaft.
+- Presseausweise (`press.issue_pass`): gesiegelt, 30 Tage, Widerruf sofort wirksam.
+- Zeitung:
+  - Die Chefredaktion veröffentlicht Ausgaben (Schlagzeile, Artikel, bis zu 3 gültige Fotografien) mit Tagesquote.
+  - Zeitungsstände verkaufen gesiegelte Exemplare (aktuelle Ausgabe und Archiv).
+  - Lesen nur mit gültiger Zeitung der Ausgabe (`/zeitung`). Album mit `/fotos`.
+- Exports: `IsReady`, `HasPressPass`, `GetEdition`, `GetLatestEdition`.
+
+### Neues Geld in der Wirtschaft
+- Geld schöpfen: nur die Rausch-Funde über das Probieramt (Sättigung, Tagesgrenze, begrenzter Vorrat je Rausch).
+- Der NPC-Wirt der städtischen Saloons nimmt nur Geld ein (Abfluss an die Stadt).
+- Alles andere läuft zwischen Spielern, Job-Kassen und Stadtkassen: Ausschank, Spiel, Eintritt, Gagen, Börsen, Startgelder, Wetten, Portraits, Zeitungen.
+- Wett- und Spielanteile tragen die Vergnügungssteuer.
 
 ## Konventionen
 

@@ -351,7 +351,7 @@
       onclick: () => { S.tab = k; render(); },
     })));
     $('tb-title').textContent = d.venue.label;
-    $('tb-sub').replaceChildren(badge(S.view === 'theater' ? 'Theater & Varieté' : 'Boxclub', null), d.venue.hasJob ? null : badge('ohne Betreiber', 'err'));
+    $('tb-sub').replaceChildren(...[badge(S.view === 'theater' ? 'Theater & Varieté' : 'Boxclub', null), d.venue.hasJob ? null : badge('ohne Betreiber', 'err')].filter(Boolean));
     const fn = { program: renderProgram, tickets: renderTickets, hall: renderHall, manage: renderManage, card: renderCard, bets: renderBets, ladder: renderLadder,
       referee: renderReferee, promoter: renderPromoter }[S.tab];
     fn();

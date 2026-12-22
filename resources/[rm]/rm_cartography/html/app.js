@@ -235,7 +235,7 @@
     const d = S.data;
     frame.className = 'frame rm-leather';
     $('ca-title').textContent = d.table ? d.table.label : 'Entdeckerbuch';
-    $('ca-sub').replaceChildren(badge(`${U.arr(d.landmarks).length}/${d.landmarksTotal} Landmarken`, null), d.compass ? badge('Kompass', 'ok') : null);
+    $('ca-sub').replaceChildren(...[badge(`${U.arr(d.landmarks).length}/${d.landmarksTotal} Landmarken`, null), d.compass ? badge('Kompass', 'ok') : null].filter(Boolean));
     tabs();
     if (S.tab === 'landmarks') renderLandmarks();
     else if (S.tab === 'regions') renderRegions();

@@ -332,7 +332,7 @@
       onclick: () => { if (S.game && S.game.running) return U.toast('Erst das laufende Spiel beenden.', 'error'); stopGame(); S.tab = k; render(); },
     })));
     $('fc-title').textContent = 'Wanderjahrmarkt & Zirkus';
-    $('fc-sub').replaceChildren(badge(d.stay.label, null), d.pass ? badge('Tagespass', 'ok') : badge('ohne Pass', 'warn'), d.show ? badge('Manege: ' + d.show.name, 'ok') : null);
+    $('fc-sub').replaceChildren(...[badge(d.stay.label, null), d.pass ? badge('Tagespass', 'ok') : badge('ohne Pass', 'warn'), d.show ? badge('Manege: ' + d.show.name, 'ok') : null].filter(Boolean));
     if (S.raf) cancelAnimationFrame(S.raf);
     S.raf = 0;
     ({ gate: renderGate, gallery: renderGallery, strength: renderStrength, fortune: renderFortune, prizes: renderPrizes, tombola: renderTombola, ring: renderRing, manage: renderManage }[S.tab])();

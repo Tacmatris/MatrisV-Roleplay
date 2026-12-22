@@ -326,7 +326,8 @@ Check('Rivalitaetsquote Wagenzug-Ueberfall (Gesetz im Dienst), spaet nachgetrage
 -- Bridge 1.5 und Querschnitt
 ---------------------------------------------------------------------------
 local libSrv = readAll('resources/[rm]/rm_core_bridge/lib/server.lua')
-Check('Bridge 1.5: Fracht, Reisen, Geschwindigkeit', has(readAll('resources/[rm]/rm_core_bridge/fxmanifest.lua'), "version '1.5.0'") and has(libSrv, 'function RM.Cargo.Take(')
+local bMaj, bMin = readAll('resources/[rm]/rm_core_bridge/fxmanifest.lua'):match("version '(%d+)%.(%d+)")
+Check('Bridge ab 1.5: Fracht, Reisen, Geschwindigkeit', bMaj ~= nil and (tonumber(bMaj) > 1 or tonumber(bMin) >= 5) and has(libSrv, 'function RM.Cargo.Take(')
     and has(libSrv, 'function RM.Travel.Start(') and has(libSrv, 'function RM.EntitySpeed(ent)'))
 Check('Bridge: Fracht nimmt kein Geld und keine Behaelter', has(libSrv, 'function RM.Cargo.Allowed('))
 Check('Stall: Wagen ueber Netz-ID abfragbar', has(src('rm_stables', 'server/api.lua'), "exports('GetWagonByNet'"))
