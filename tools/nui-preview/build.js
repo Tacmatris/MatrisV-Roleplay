@@ -68,6 +68,16 @@ const UIS = [
     desc: 'Jagdbuch mit Schonzeiten und Quoten, Fallen, Gerberei, Metzger, Pelzhändler und Hehler sowie die Wildhut.' },
   { id: 'rm_immersion', res: 'rm_immersion', page: 'resources/[rm]/rm_immersion/html/index.html', part: 'Teil 6', title: 'Rollenspiel & Alltag',
     desc: 'Emotes allein und zu zweit, Bekanntschaften, Beschreibung, Pflege und Kälte, Lagerfeuer und Kochen; Ansicht /ansehen.' },
+  { id: 'rm_railroad', res: 'rm_railroad', page: 'resources/[rm]/rm_railroad/html/index.html', part: 'Teil 7', title: 'Eisenbahn',
+    desc: 'Fahrkarten mit Umstieg und Klassen, Bahnsteig, Frachtschalter, Bahndienst (Zug, Verladen, Kontrolle), Stellwerk und Fahrplan.' },
+  { id: 'rm_postal_stagecoach', res: 'rm_postal_stagecoach', page: 'resources/[rm]/rm_postal_stagecoach/html/index.html', part: 'Teil 7', title: 'Post & Postkutsche',
+    desc: 'Postfach, Briefe mit Poststempel, Telegramme, Pakete, Kutschfahrscheine, Telegraf, Zustellung, Postsack und Abschrift.' },
+  { id: 'rm_steamboats', res: 'rm_steamboats', page: 'resources/[rm]/rm_steamboats/html/index.html', part: 'Teil 7', title: 'Flussdampfer & Hafen',
+    desc: 'Dampferkarten, Anleger, Hafenkontor mit Ein- und Ausfuhr, Kapitänsdienst, Hafenamt mit Zollsatz und Hafenbuch.' },
+  { id: 'rm_convoys', res: 'rm_convoys', page: 'resources/[rm]/rm_convoys/html/index.html', part: 'Teil 7', title: 'Trecks & Wagenzüge',
+    desc: 'Treckbüro mit Routen und Beitritt, laufender Treck mit Wegpunkten und Ereignissen, Hehler und Treckbuch.' },
+  { id: 'rm_cartography', res: 'rm_cartography', page: 'resources/[rm]/rm_cartography/html/index.html', part: 'Teil 7', title: 'Kartografie',
+    desc: 'Entdeckerbuch mit Skizzenkarte (Raster), Landmarken, Regionen-Meilensteine, Erstentdecker und Zeichentisch.' },
 ];
 
 const read = (p) => fs.readFileSync(p, 'utf8');

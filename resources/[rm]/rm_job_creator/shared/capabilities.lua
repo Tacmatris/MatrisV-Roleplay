@@ -152,7 +152,7 @@ Capabilities = {
     ['wrangler.capture']     = { label = 'Wildpferde fangen', category = 'animals', risk = 'low' },
     ['wrangler.break']       = { label = 'Pferde zureiten', category = 'animals', risk = 'low' },
     ['companion.train']      = { label = 'Hunde ausbilden (fremde Tiere)', category = 'animals', risk = 'low' },
-    ['rail.conduct']         = { label = 'Zug fuehren', category = 'transport', risk = 'medium' },
+    ['rail.conduct']         = { label = 'Zug fuehren & Fahrkarten pruefen', category = 'transport', risk = 'medium' },
     ['rail.dispatch']        = { label = 'Fahrdienstleitung', category = 'transport', risk = 'medium' },
     ['rail.freight_manage']  = { label = 'Gueterverkehr verwalten', category = 'transport', risk = 'medium' },
     ['post.deliver']         = { label = 'Post zustellen', category = 'transport', risk = 'low' },

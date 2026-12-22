@@ -39,6 +39,21 @@ exports('GetHorseByNet', function(netId)
     return public(V.GetHorse(id))
 end)
 
+--- Ausgegebener Wagen zu einer Netz-ID (rm_convoys): { id, owner_cid, model, label, name } | nil
+exports('GetWagonByNet', function(netId)
+    if not V.Ready then return nil end
+    local ent = V.Entity(netId)
+    if not ent then return nil end
+    local id = math.tointeger(Entity(ent).state.rm_wagon)
+    local o = id and V.WagonsOut[id]
+    if not o or o.netId ~= math.tointeger(netId) then return nil end
+    local w = V.GetWagon(id)
+    if not w then return nil end
+    local label = w.model
+    for _, d in ipairs(C.Wagons) do if d.model == w.model then label = d.label break end end
+    return { id = w.id, owner_cid = w.owner_cid, model = w.model, label = label, name = w.name }
+end)
+
 exports('GetHorsesOf', function(cid)
     if not V.Ready or not V.ValidCid(cid) then return {} end
     local out = {}

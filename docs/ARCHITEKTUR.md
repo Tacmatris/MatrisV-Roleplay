@@ -52,7 +52,7 @@ Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
 | 4 | rm_stables, rm_vet_breeding, rm_wrangler, rm_companions (+ Bridge: Satteltaschen und Ladeflächen) | **fertig** |
 | 5 | rm_justice_crime, rm_gangs_turf, rm_smuggler_tunnels, rm_laundering, rm_aliases, rm_ballistics (+ rm_law: Gerichts-Exports) | **fertig** |
 | 6 | rm_seasons, rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion (+ Bridge: Interaktionspunkte, Lagergröße) | **fertig** |
-| 7 | rm_railroad, rm_postal_stagecoach, rm_steamboats, rm_convoys, rm_cartography | geplant |
+| 7 | rm_railroad, rm_postal_stagecoach, rm_steamboats, rm_convoys, rm_cartography (+ Bridge: Fracht, Schnellreise, Routen) | **fertig** |
 | 8 | rm_saloon, rm_theater_boxing, rm_fair_circus, rm_tournaments, rm_events_rush, rm_photography | geplant |
 | 9 | rm_auctions, rm_player_markets, rm_elections, rm_church_legacy, rm_archives | geplant |
 | 10 | Installations- und Testplan gesamt (fxmanifest-Beispiele, server.cfg, Exploit-Tests) | geplant |
@@ -373,6 +373,79 @@ Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. 
 
 ### Neues Geld in der Wirtschaft
 NPC-Ankäufe schöpfen Geld: Großhändler der Schmiede, Pelzhändler und Hehler. Sie sind durch Tagesdeckel je Charakter und (beim Pelzhandel) durch Marktsättigung begrenzt. Alle anderen Zahlungen in Teil 6 laufen zwischen Spielern, Job-Kassen und Stadtkassen.
+
+## Teil 7: Verkehr, Post und Erkundung
+
+### Bridge-Erweiterungen (rm_core_bridge 1.5)
+- Shared: `RM.Routes.Build(lines, nodeKey)` baut aus Linien ein Netz (bei mehreren Linien zwischen zwei Halten gilt die schnellere), `RM.Routes.Find(g, from, to)` sucht die kürzeste Route (Dijkstra) mit Umstiegen und Abschnitten. Genutzt von Bahn, Post und Dampfern.
+- Server: `RM.Cargo.*` nimmt ausgewählte Inventar-Posten als Fracht (kein Geld, keine Behälter, dazu eine Sperrliste je Modul, Gewichts- und Postengrenze), speichert sie als JSON und gibt sie unverändert zurück (`Take`, `CanGive`, `Give`, `Weight`, `Summary`).
+- Server: `RM.Travel.Start(src, dest, seconds, label)` ist die Schnellreise mit Blende (Bahn, Post, Dampfer). Der Spieler ist währenddessen eingefroren; `IsTraveling` sperrt andere Aktionen und die Erkundung.
+- Server: `RM.EntitySpeed(ent)` berechnet die Geschwindigkeit aus `GetEntityVelocity` (serverseitig verlässlich).
+- rm_stables: Export `GetWagonByNet(netId)` liefert Besitzer und Modell eines ausgeparkten Wagens (Trecks).
+
+### Job-Creator-Erweiterungen
+- Genutzt werden die vorhandenen Rechte `rail.conduct`, `rail.freight_manage`, `rail.dispatch`, `post.deliver`, `post.stagecoach_drive`, `telegraph.operate`, `telegraph.intercept`, `steamboat.captain`, `port.manage` und `convoy.lead`.
+- Neue Presets (auf bestehenden Servern über `PresetLateSeed` nachgetragen):
+  - `railroad` (Eisenbahngesellschaft): Schaffner (`rail.conduct`), Lokführer (+ `rail.freight_manage`), Fahrdienstleiter (`rail.dispatch` 6×/Tag), Bahnhofsvorsteher.
+  - `postal` (Post & Postkutschen): Postbote (`post.deliver`), Postkutscher (`post.stagecoach_drive`), Postmeister.
+  - `steamboat_line` (Flussdampfer-Linie): Deckhand, Kapitän (`steamboat.captain`), Reeder.
+  - `trail_company` (Treck-Gesellschaft): Kundschafter, Treckführer (`convoy.lead` 4×/Tag), Treckmeister.
+- Telegraf (`telegraph`) und Zollamt (`customs`, `port.manage`) gibt es seit Teil 1. Die Abschrift (`telegraph.intercept`) braucht die Gegenzeichnung eines Marshals ab Rang 1, höchstens 2×/Tag.
+- Rivalitätsquote `convoy_raid` (Gesetz im Dienst), über `PresetLateRules` nachgetragen. `train_robbery` gab es schon.
+- Korrektur: `CheckActivityRule` bekommt die **Zahl** der Beteiligten (Spieler im Umkreis). rm_housing (Einbruch) übergab bisher eine Tabelle, damit fiel der Verhältnis-Teil der Quote weg.
+
+### Neue Items (ox_inventory)
+- `document_waybill`, `document_coach_ticket`, `document_survey_map`, `cargo_settler_goods`, `import_coffee_sack`, `import_tea_chest`, `import_spices`, `import_silk`, `import_porcelain`.
+- Fahrkarten (`document_train_ticket`, `document_steamboat_ticket`), Briefe, Telegramme, Papier, Tinte, Feder, Kompass und Wagenrad gab es schon.
+
+### Abhängigkeiten
+- Alle fünf Module hängen an Bridge und Job-Creator. `rm_convoys` braucht zusätzlich `rm_stables` (eigene Wagen).
+- Weich: `rm_government` (Stadt- und Staatskassen), `rm_aliases` (Ruchlosigkeit). Alarm an das Gesetz über die Bridge-Dispatch.
+- Reihenfolge in der `server.cfg`: `rm_railroad`, `rm_postal_stagecoach`, `rm_steamboats`, `rm_cartography` in Schicht C; `rm_convoys` in Schicht D (nach `rm_stables`).
+
+### rm_railroad
+- Bahnhöfe mit Schalter, Bahnsteig und Frachtschalter; Linien mit Fahrminuten je Abschnitt. Fahrkarten über `RM.Routes` (mit Umstieg), drei Klassen, gesiegelt, 1 Tag gültig, übertragbar. Einsteigen löst eine Schnellreise aus.
+- Spielerzüge: Lokführer im Dienst fordert am Depot einen Zug an (Spawn-Token, Besitzer, Modell, Position), Fahrstufen per Taste, Abbau nach 10 Min. ohne Führer. `GlobalState.rm_trains` nur bei Änderung.
+- Fracht: Ware per `RM.Cargo` in Treuhand mit Frachtbrief. Ohne Spielerzug fährt sie nach Wartezeit mit dem Linienzug. Lokführer verladen und entladen nur im Stand am Bahnsteig, 15 % der Gebühr aus der Bahnkasse. Abholen per bedingtem `UPDATE`.
+- Raub: stehender Zug, Werkzeug, Rivalitätsquote `train_robbery`, höchstens 2 Sendungen; Gebühren an die Absender zurück, Alarm, Ruchlosigkeit.
+- Schaffner: Karten prüfen und lochen, Nachlösen mit Zustimmung. Stellwerk: Strecken sperren (`GlobalState.rm_rail_closures`), Ansagen.
+- Einnahmen: 10 % an die Stadtkasse des Bahnhofs, Rest an die Bahnkasse.
+- Exports: `IsReady`, `GetStations`, `GetRoute`, `IsLineClosed`, `GetTrains`, `GetConsignment`.
+
+### rm_postal_stagecoach
+- Jeder Charakter hat ein Postfach (`VAL-104`). Briefe (Papier, Porto, optional Eilbote als NPC), Telegramme (je Wort) und Pakete (`RM.Cargo`) laufen nach der Kutschroute zwischen den Ämtern.
+- Briefe tragen einen Schlüssel in den Metadaten. Den Poststempel zeigt das Lesen nur, wenn Schlüssel und Eintrag passen.
+- Jeder Statuswechsel einer Sendung ist ein bedingtes `UPDATE` vor der Ausgabe, mit Rückbuchung bei Fehlern.
+- Telegrafist morst Telegramme (Prämie aus der Telegrafenkasse), sonst sendet das Amt nach 3 Min. Abschrift fremder Telegramme nur mit Gegenzeichnung (Handler per `AddEventHandler`), 30 Min. lesbar, Audit.
+- Postbote: Tasche füllen, nur an den Empfänger übergeben. Kutscher: Postsack vom Kutschbock laden und frühestens nach der Fahrzeit abgeben. Alle Prämien liegen unter dem Porto.
+- Kutschfahrscheine wie bei der Bahn.
+- Exports: `IsReady`, `GetBoxOf`, `SendSystemLetter`, `SendSystemTelegram`.
+
+### rm_steamboats
+- Anleger mit Schalter, Steg, Liegeplatz und (in Häfen) Hafenkontor. Dampferkarten wie bei der Bahn (Deck, Kajüte).
+- Kapitäne fordern Dampfer an (Spawn-Token wie bei Zügen), lochen Karten (40 % Anteil aus der Reedereikasse) und kassieren Fahrgeld mit Zustimmung.
+- Hafenhandel: Handelsschiffe besuchen die Häfen im Wechsel. Einfuhr = Warenpreis + Zoll (Zoll an die Stadtkasse), Ausfuhr = Erlös − Abgabe. Grenze je Charakter und Schiff, Tagesgrenze für Ausfuhrerlöse. Keine Ware lässt sich zwischen zwei Schiffen mit Gewinn hin- und herhandeln.
+- Hafenamt (`port.manage`): Zollsatz 0–25 %, danach 6 Std. gesperrt; Hafenbuch.
+- Exports: `IsReady`, `GetPiers`, `GetRoute`, `GetBoats`, `GetShipAt`, `GetDutyRate`.
+
+### rm_convoys
+- Treckführer schreibt am Büro einen Treck aus. Teilnehmer treten am Sammelplatz bei: mit dem eigenen Stall-Wagen (Ladung nach Modell) oder als Begleitreiter.
+- Unterwegs prüft der Server alle 5 s die Positionen: Wegpunkte, Zusammenhalt (250 m, 90 s Gnadenfrist), Mindestfahrzeit. Treckwagen tragen die State-Bag `rm_convoy`, der Treck steht in `GlobalState.rm_convoys` (nur bei Änderung).
+- Ereignisse: Achsbruch (Rad wechseln), Unwetter (engerer Zusammenhalt), Furt (Begleitreiter nötig), Hinterhalt (NPC-Banditen beim Treckführer).
+- Lohn am Ziel aus der Kasse der Zielstadt (sonst Job-Kasse): je Kiste, 25 % für Begleiter mit genug Anwesenheit, Führerbonus, Firmenanteil, Tagesgrenze.
+- Überfall: stehender fremder Treckwagen, Rivalitätsquote `convoy_raid`, einmal je Wagen; Beute ist gekennzeichnet. Hehler kauft nur gestohlene Kisten, unter dem Kistenlohn.
+- Trecks leben im Speicher; beim Start werden alte als abgebrochen markiert.
+- Exports: `IsReady`, `GetConvoy`, `GetActiveConvoys`, `GetConvoyOf`.
+
+### rm_cartography
+- Raster aus 200-m-Feldern als Bitfeld je Charakter. Der Server liest alle 10 s die Position (kein Client-Melden); Reisen und Sprünge über 2 km zählen nicht. Mit Kompass zählen die Nachbarfelder mit.
+- Landmarken: Erreichen trägt sie ins Buch ein, einmalige Prämie aus der Staatskasse, Erstentdecker zusätzlich. Blips nur für entdeckte oder gelernte Orte.
+- Regionen (aus der Bridge): Abdeckung in Prozent, Meilensteine mit einmaliger Prämie.
+- Zeichentisch: ab 20 % Abdeckung eine gesiegelte Karte mit den bekannten Landmarken der Region. Wer sie studiert, lernt die Orte, ohne Prämie.
+- Exports: `IsReady`, `HasDiscovered`, `GetCoverage`, `GetDiscoveredCells`.
+
+### Neues Geld in der Wirtschaft
+Geld schöpfen: Ausfuhr am Hafen (Tagesgrenze je Charakter), Trecklohn (aus Stadtkassen, Tagesgrenze) und Kartografie-Prämien (aus der Staatskasse, einmalig). Fahrgeld, Porto, Fracht und Zoll laufen zwischen Spielern, Job-Kassen und Stadtkassen.
 
 ## Konventionen
 

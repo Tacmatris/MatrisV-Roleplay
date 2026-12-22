@@ -75,6 +75,13 @@ ensure rm_hunting_tanning            # Haeuten, Schonzeit/Quote/Wilderei, Fallen
 ensure rm_housing                    # Grundbuchamt, Kauf/Pacht/Miete, Schluessel, Hauslager, Ausbau, Einbruch
 ensure rm_immersion                  # /me /do, Bekanntschaften, Emotes, Hygiene, Lagerfeuer, Kochen, Kaelte
 
+# Teil 7 (Schicht C: Verkehr & Erkundung, dann rm_convoys in Schicht D; braucht rm_stables)
+ensure rm_railroad                   # Fahrkarten, Schnellreise, Spielerzuege, Fracht mit Frachtbrief, Stellwerk, Zugueberfall
+ensure rm_postal_stagecoach          # Postfaecher, Briefe, Telegramme, Pakete, Postbote, Postkutsche, Abschrift
+ensure rm_steamboats                 # Dampferkarten, Kapitaene, Hafenhandel, Zoll, Hafenbuch
+ensure rm_cartography                # Erkundungsraster, Landmarken, Erstentdecker, Karten zeichnen und studieren
+ensure rm_convoys                    # Trecks mit eigenen Wagen, Ereignisse, Lohn am Ziel, Ueberfall, Hehler
+
 # Spaetere Etappen (Schicht B -> C -> D -> E), sobald geliefert:
 # ensure rm_archives
 # ...

@@ -324,3 +324,45 @@ function RM.LoadModel(model, timeoutMs)
     end
     return hash
 end
+
+---------------------------------------------------------------------------
+-- Schnellreise (Gegenstueck zu RM.Travel auf dem Server): abblenden, einfrieren, am Ziel Kollision laden, einblenden
+---------------------------------------------------------------------------
+RM.Traveling = false
+
+local function travelRelease()
+    local ped = PlayerPedId()
+    FreezeEntityPosition(ped, false)
+    SetEntityInvincible(ped, false)
+    if IsScreenFadedOut() or IsScreenFadingOut() then DoScreenFadeIn(1200) end
+    RM.Traveling = false
+end
+
+RegisterNetEvent(GetCurrentResourceName() .. ':rm_travel', function(p)
+    if type(p) ~= 'table' then return end
+    if p.phase == 'start' then
+        RM.Traveling = true
+        if RM.NUI.IsOpen() then RM.NUI.Close() end
+        DoScreenFadeOut(900)
+        Wait(950)
+        local ped = PlayerPedId()
+        FreezeEntityPosition(ped, true)
+        SetEntityInvincible(ped, true)
+        RM.Notify(('%s - Ankunft in etwa %d Sekunden.'):format(tostring(p.label or 'Reise'), tonumber(p.seconds) or 0), 'info', 6000)
+    elseif p.phase == 'arrive' and type(p.dest) == 'table' then
+        local d = vector3(tonumber(p.dest.x) or 0.0, tonumber(p.dest.y) or 0.0, tonumber(p.dest.z) or 0.0)
+        local ped = PlayerPedId()
+        RequestCollisionAtCoord(d.x, d.y, d.z)
+        if #(GetEntityCoords(ped) - d) > 5.0 then SetEntityCoords(ped, d.x, d.y, d.z, false, false, false, false) end
+        SetEntityHeading(ped, tonumber(p.dest.h) or 0.0)
+        local waited = 0
+        while not HasCollisionLoadedAroundEntity(ped) and waited < 5000 do Wait(100) waited = waited + 100 end
+        travelRelease()
+    elseif p.phase == 'abort' then
+        travelRelease()
+    end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res == GetCurrentResourceName() and RM.Traveling then travelRelease() end
+end)

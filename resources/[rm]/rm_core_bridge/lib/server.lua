@@ -438,3 +438,199 @@ function RM.CreateBatchWriter(tableName, columns, intervalMs, maxBatch)
 
     return writer
 end
+
+---------------------------------------------------------------------------
+-- Fracht & Pakete (rm_railroad, rm_postal_stagecoach): Gegenstaende aus Inventar-Plaetzen entnehmen und spaeter
+-- wieder ausgeben, jeweils alles oder nichts. Reihenfolge beim Ausgeben ist Sache des Aufrufers:
+-- erst den Zustand der Sendung atomar umstellen (UPDATE ... WHERE status = ?), dann ausgeben, bei Fehler zuruecksetzen.
+-- So kann eine Sendung nie zweimal ausgegeben werden (im schlimmsten Fall geht sie verloren, nie doppelt).
+---------------------------------------------------------------------------
+RM.Cargo = {
+    Deny = { money = true, gold = true, money_dirty = true },   -- Geld laeuft ueber Konten, nicht ueber Pakete
+    DenyPrefix = { 'container_' },                               -- Behaelter mit eigenem Inhalt
+}
+
+function RM.Cargo.Allowed(name, extra)
+    if type(name) ~= 'string' or RM.Cargo.Deny[name] then return false end
+    for _, p in ipairs(RM.Cargo.DenyPrefix) do
+        if name:sub(1, #p) == p then return false end
+    end
+    if type(extra) == 'table' and extra[name] then return false end
+    return true
+end
+
+local function cargoEntry(e)
+    if type(e) ~= 'table' then return nil end
+    local name = RM.V.Str(e.name, 64, '^[%w_]+$')
+    local count = RM.V.Int(e.count, 1, 100000)
+    if not name or not count then return nil end
+    local meta = type(e.metadata) == 'table' and next(e.metadata) ~= nil and e.metadata or nil
+    return { name = name, count = count, metadata = meta, label = RM.V.Text(e.label, 64) or name, weight = RM.V.Int(e.weight, 0, 100000000) or 0 }
+end
+
+--- Gespeicherte Liste pruefen (aus der Datenbank). Rueckgabe: Liste | nil
+function RM.Cargo.Decode(s)
+    local raw = type(s) == 'table' and s or RM.JsonDecode(s, nil)
+    if type(raw) ~= 'table' then return nil end
+    local out = {}
+    for _, e in ipairs(raw) do
+        local c = cargoEntry(e)
+        if not c then return nil end
+        out[#out + 1] = c
+    end
+    return out
+end
+
+function RM.Cargo.Encode(list) return RM.JsonEncode(list or {}) end
+
+function RM.Cargo.Weight(list)
+    local w = 0
+    for _, e in ipairs(list or {}) do w = w + (tonumber(e.weight) or 0) end
+    return math.floor(w)
+end
+
+function RM.Cargo.Summary(list, max)
+    local parts = {}
+    for i, e in ipairs(list or {}) do
+        if i > (max or 4) then parts[#parts + 1] = ('+%d weitere'):format(#list - (max or 4)) break end
+        parts[#parts + 1] = ('%dx %s'):format(e.count, e.label or e.name)
+    end
+    return table.concat(parts, ', ')
+end
+
+--- picks = { { slot = n, count = n }, ... }. opts: maxStacks, maxWeight, deny (Set), reason
+--- Rueckgabe: true, Liste, Gewicht | false, Grund[, Item]
+function RM.Cargo.Take(src, picks, opts)
+    opts = type(opts) == 'table' and opts or {}
+    if type(picks) ~= 'table' or #picks == 0 then return false, 'nothing_selected' end
+    if #picks > (opts.maxStacks or 10) then return false, 'too_many_items' end
+    local inv = RM.SafeExport('rm_core_bridge', 'GetInventoryItems', nil, src)
+    if type(inv) ~= 'table' then return false, 'inventory_unavailable' end
+    local bySlot = {}
+    for _, it in pairs(inv) do
+        if type(it) == 'table' and math.tointeger(it.slot) then bySlot[math.tointeger(it.slot)] = it end
+    end
+    local list, seen, weight = {}, {}, 0
+    for _, p in ipairs(picks) do
+        local slot = type(p) == 'table' and RM.V.Int(p.slot, 1, 1000) or nil
+        if not slot or seen[slot] then return false, 'invalid_slot' end
+        seen[slot] = true
+        local it = bySlot[slot]
+        if not it or type(it.name) ~= 'string' or (tonumber(it.count) or 0) < 1 then return false, 'invalid_slot' end
+        local n = RM.V.Int(p.count, 1, math.tointeger(it.count) or 0)
+        if not n then return false, 'invalid_count' end
+        if not RM.Cargo.Allowed(it.name, opts.deny) then return false, 'item_not_allowed', it.name end
+        local unit = (tonumber(it.weight) or 0) / math.max(1, tonumber(it.count) or 1)
+        local w = math.floor(unit * n + 0.5)
+        weight = weight + w
+        local meta = type(it.metadata) == 'table' and next(it.metadata) ~= nil and it.metadata or nil
+        list[#list + 1] = { name = it.name, count = n, metadata = meta, slot = slot, weight = w,
+            label = RM.V.Text(meta and meta.label or it.label or it.name, 64) or it.name }
+    end
+    if opts.maxWeight and weight > opts.maxWeight then return false, 'too_heavy' end
+    local reason = tostring(opts.reason or 'cargo')
+    local taken = {}
+    for _, e in ipairs(list) do
+        local ok = RM.Bridge.RemoveItem(src, e.name, e.count, e.metadata, e.slot, reason)
+        if not ok then
+            for _, x in ipairs(taken) do RM.Bridge.AddItem(src, x.name, x.count, x.metadata, nil, reason .. '_rollback') end
+            return false, 'item_changed'
+        end
+        taken[#taken + 1] = e
+    end
+    for _, e in ipairs(list) do e.slot = nil end
+    return true, list, weight
+end
+
+--- Grobe Vorpruefung, ob ein Inventar die Liste aufnehmen kann (je Gegenstand; Give prueft endgueltig)
+function RM.Cargo.CanGive(inv, list)
+    local plain = {}
+    for _, e in ipairs(list or {}) do
+        if e.metadata then
+            if not RM.Bridge.CanCarryItem(inv, e.name, e.count, e.metadata) then return false end
+        else
+            plain[e.name] = (plain[e.name] or 0) + e.count
+        end
+    end
+    for name, n in pairs(plain) do
+        if not RM.Bridge.CanCarryItem(inv, name, n) then return false end
+    end
+    return true
+end
+
+--- Alles ausgeben oder nichts (bereits Gegebenes wird bei Fehler wieder entnommen)
+function RM.Cargo.Give(inv, list, reason)
+    reason = tostring(reason or 'cargo')
+    local given = {}
+    for _, e in ipairs(list or {}) do
+        local ok = RM.Bridge.AddItem(inv, e.name, e.count, e.metadata, nil, reason)
+        if not ok then
+            for _, x in ipairs(given) do RM.Bridge.RemoveItem(inv, x.name, x.count, x.metadata, nil, reason .. '_rollback') end
+            return false
+        end
+        given[#given + 1] = e
+    end
+    return true
+end
+
+---------------------------------------------------------------------------
+-- Schnellreise mit Abblende (Bahn, Postkutsche, Dampfer). Der Server haelt die Reise, setzt die Position am Ende
+-- und meldet dem Client 'arrive'. Der Client blendet ab, friert ein und zieht nach der Ankunft die Kollision nach.
+---------------------------------------------------------------------------
+RM.Travel = { active = {} }
+
+function RM.Travel.IsTraveling(src) return RM.Travel.active[src] ~= nil end
+
+function RM.Travel.Cancel(src)
+    local t = RM.Travel.active[src]
+    if not t then return false end
+    t.cancelled = true
+    return true
+end
+
+--- dest = { x, y, z, h }. opts.onArrive(src), opts.onAbort(src, why)
+function RM.Travel.Start(src, dest, seconds, label, opts)
+    opts = type(opts) == 'table' and opts or {}
+    if RM.Travel.active[src] then return false, 'traveling' end
+    local x, y, z = RM.V.Num(dest and dest.x), RM.V.Num(dest and dest.y), RM.V.Num(dest and dest.z)
+    if not (x and y and z) then return false, 'invalid_destination' end
+    seconds = math.max(3, math.min(600, math.floor(tonumber(seconds) or 10)))
+    local t = { cancelled = false, ends = GetGameTimer() + seconds * 1000 }
+    RM.Travel.active[src] = t
+    local d = { x = x, y = y, z = z, h = RM.V.Num(dest.h) or 0.0 }
+    TriggerClientEvent(RM.Resource .. ':rm_travel', src, { phase = 'start', seconds = seconds, label = RM.V.Text(label, 64) or 'Reise' })
+    CreateThread(function()
+        local why
+        while GetGameTimer() < t.ends do
+            Wait(500)
+            if not GetPlayerName(src) then why = 'left' break end
+            if t.cancelled then why = 'cancelled' break end
+        end
+        if why then
+            RM.Travel.active[src] = nil
+            if GetPlayerName(src) then TriggerClientEvent(RM.Resource .. ':rm_travel', src, { phase = 'abort' }) end
+            if opts.onAbort then pcall(opts.onAbort, src, why) end
+            return
+        end
+        local ped = GetPlayerPed(src)
+        if ped and ped ~= 0 then SetEntityCoords(ped, d.x, d.y, d.z, false, false, false, false) end
+        TriggerClientEvent(RM.Resource .. ':rm_travel', src, { phase = 'arrive', dest = d })
+        Wait(2500)
+        RM.Travel.active[src] = nil
+        if opts.onArrive then pcall(opts.onArrive, src) end
+    end)
+    return true, seconds
+end
+
+AddEventHandler('playerDropped', function()
+    local t = RM.Travel.active[source]
+    if t then t.cancelled = true end
+end)
+
+--- Geschwindigkeit einer Entitaet in m/s auf dem Server (ueber die Geschwindigkeitsvektor-Native; 0 wenn unbekannt)
+function RM.EntitySpeed(ent)
+    if not ent or ent == 0 or not DoesEntityExist(ent) then return 0.0 end
+    local ok, v = pcall(GetEntityVelocity, ent)
+    if not ok or not v then return 0.0 end
+    return #vector3(v.x or 0.0, v.y or 0.0, v.z or 0.0)
+end

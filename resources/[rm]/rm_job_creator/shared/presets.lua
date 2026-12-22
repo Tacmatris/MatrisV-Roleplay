@@ -563,14 +563,80 @@ Presets.tannery = {
         salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
 }
 
+---------------------------------------------------------------------------
+-- Teil 7: Eisenbahn (rm_railroad), Post & Postkutschen (rm_postal_stagecoach), Flussdampfer (rm_steamboats),
+-- Treck-Gesellschaft (rm_convoys). Telegraph und Zoll/Hafen gibt es schon (telegraph, customs).
+---------------------------------------------------------------------------
+Presets.railroad = {
+    key = 'railroad', label = 'Eisenbahngesellschaft', faction = 'transport', department = 'communication',
+    description = 'Fahrkarten, Schaffnerdienst, Zuege, Gueterverkehr und Fahrdienstleitung (rm_railroad).',
+    whitelisted = false, maxMembers = 16, probationDays = 3, noticeDays = 2, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Schaffner', 900, { ['rail.conduct'] = {} }),
+        grade(1, 'Lokfuehrer', 1300, { ['rail.freight_manage'] = {}, ['job.storage'] = {} }),
+        grade(2, 'Fahrdienstleiter', 1700, { ['rail.dispatch'] = { max_uses = { count = 6, per = 'day' } }, ['job.signoff_approve'] = {} }),
+        grade(3, 'Bahnhofsvorsteher', 2300, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 150000 }, ['job.manage_contracts'] = {}, ['job.audit_view'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'valentine', 'rhodes', 'saint_denis', 'blackwater', 'annesburg', 'van_horn', 'armadillo' },
+        salaryMix = { { source = 'job_account', share = 70 }, { source = 'treasury:state', share = 30 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.postal = {
+    key = 'postal', label = 'Post & Postkutschen', faction = 'transport', department = 'communication',
+    description = 'Briefe, Pakete, Postfaecher, Eilboten und Postkutschen zwischen den Aemtern (rm_postal_stagecoach).',
+    whitelisted = false, maxMembers = 14, probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Postbote', 800, { ['post.deliver'] = {} }),
+        grade(1, 'Postkutscher', 1200, { ['post.stagecoach_drive'] = {} }),
+        grade(2, 'Postmeister', 1800, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 100000 }, ['job.audit_view'] = {} }, true),
+    },
+    pools = { { type = 'vehicle', model = 'coach2', label = 'Postkutsche', minGrade = 1, maxOut = 2 } },
+    settings = { inheritCaps = true, dutyZones = { 'valentine', 'rhodes', 'saint_denis', 'blackwater', 'strawberry', 'annesburg', 'armadillo', 'tumbleweed' },
+        salaryMix = { { source = 'job_account', share = 70 }, { source = 'treasury:state', share = 30 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.steamboat_line = {
+    key = 'steamboat_line', label = 'Flussdampfer-Linie', faction = 'transport', department = 'communication',
+    description = 'Passagen auf Fluessen und Seen, Kapitaene, Fahrgeld (rm_steamboats).', whitelisted = false, maxMembers = 10,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Deckhand', 700, { ['job.storage'] = {} }),
+        grade(1, 'Kapitaen', 1500, { ['steamboat.captain'] = {} }),
+        grade(2, 'Reeder', 2100, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 100000 } }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, dutyZones = { 'saint_denis', 'saint_denis_port', 'van_horn', 'van_horn_port', 'annesburg', 'blackwater' },
+        salaryMix = { { source = 'job_account', share = 100 } }, probationSalaryFactor = 0.8 },
+}
+
+Presets.trail_company = {
+    key = 'trail_company', label = 'Treck-Gesellschaft', faction = 'transport', department = 'communication',
+    description = 'Fuehrt Siedler- und Wagenzuege ueber feste Routen, Kundschafter und Begleitschutz (rm_convoys).', whitelisted = false, maxMembers = 12,
+    probationDays = 2, noticeDays = 1, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Kundschafter', 700, {}),
+        grade(1, 'Treckfuehrer', 1300, { ['convoy.lead'] = { max_uses = { count = 4, per = 'day' } } }),
+        grade(2, 'Treckmeister', 1800, { ['convoy.lead'] = {}, ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {},
+            ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 80000 } }, true),
+    },
+    pools = { { type = 'vehicle', model = 'chuckwagon000x', label = 'Proviantwagen', minGrade = 1, maxOut = 1 } },
+    settings = { inheritCaps = true, dutyZones = { 'valentine', 'strawberry', 'blackwater', 'armadillo', 'tumbleweed', 'rhodes' },
+        salaryMix = { { source = 'job_account', share = 60 }, { source = 'treasury:state', share = 40 } }, probationSalaryFactor = 0.8 },
+}
+
 -- Reihenfolge der automatischen Erstanlage (Templates werden NICHT automatisch angelegt)
 PresetSeedOrder = { 'sheriff', 'marshal', 'bounty_hunter', 'doctor', 'coroner', 'quarantine', 'tax_collector',
     'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith', 'store_valentine',
-    'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court', 'land_office', 'tannery' }
+    'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court', 'land_office', 'tannery',
+    'railroad', 'postal', 'steamboat_line', 'trail_company' }
 
 -- Presets spaeterer Etappen: werden auf bestehenden Servern einmalig nachgetragen (Config.SeedLatePresets)
 PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court',
-    'land_office', 'tannery' }
+    'land_office', 'tannery', 'railroad', 'postal', 'steamboat_line', 'trail_company' }
 
 -- Standard-Aktivitaetsregeln (Rivalitaets-Quoten). Andere Module pruefen per CheckActivityRule.
 PresetActivityRules = {
@@ -580,10 +646,11 @@ PresetActivityRules = {
     { key = 'turf_war',       label = 'Revierkampf',         requiredType = 'faction', requiredValue = 'law', minOnDuty = 2, ratio = 3.0 },
     { key = 'smuggling_run',  label = 'Schmuggelfahrt',      requiredType = 'job',     requiredValue = 'customs', minOnDuty = 1, ratio = 4.0 },
     { key = 'burglary',       label = 'Einbruch',            requiredType = 'faction', requiredValue = 'law', minOnDuty = 1, ratio = 3.0 },
+    { key = 'convoy_raid',    label = 'Ueberfall auf Wagenzug', requiredType = 'faction', requiredValue = 'law', minOnDuty = 1, ratio = 3.0 },
 }
 
 -- Aktivitaetsregeln spaeterer Etappen: werden auf bestehenden Servern einmalig nachgetragen
-PresetLateRules = { 'burglary' }
+PresetLateRules = { 'burglary', 'convoy_raid' }
 
 -- Standard-Doppeljob-Regeln
 PresetMatrix = {

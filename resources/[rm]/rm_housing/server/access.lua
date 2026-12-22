@@ -58,7 +58,8 @@ H.Callback('burgle', function(src)
         RM.ResetCooldown(src, 'house_burgle')
         return false, 'target_cooldown'
     end
-    local okRule, whyRule, info = RM.SafeExport('rm_job_creator', 'CheckActivityRule', true, 'burglary', { src })
+    local crew = #(RM.GetPlayersInRadius(RM.GetCoords(src), 25.0) or {})
+    local okRule, whyRule, info = RM.SafeExport('rm_job_creator', 'CheckActivityRule', true, 'burglary', math.max(1, crew))
     if not okRule then
         RM.ResetCooldown(src, 'house_burgle')
         return false, whyRule or 'not_enough_law', info

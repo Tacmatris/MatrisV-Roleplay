@@ -283,6 +283,72 @@ function RM.GetRegionAt(coords, regions)
 end
 
 ---------------------------------------------------------------------------
+-- Streckennetze (Bahn, Postkutsche, Dampfer): Linien mit Halten und Fahrminuten, kuerzeste Route (Dijkstra)
+---------------------------------------------------------------------------
+RM.Routes = {}
+
+--- Netz aus Linien: graph[a][b] = { minutes, line }. Bei mehreren Linien zwischen zwei Halten gilt die schnellere.
+--- nodeKey: Feld mit der Halteliste je Linie (Standard 'stations')
+function RM.Routes.Build(lines, nodeKey)
+    local g = {}
+    for _, ln in ipairs(lines or {}) do
+        local st, mins = ln[nodeKey or 'stations'] or {}, ln.minutes or {}
+        for i = 1, #st - 1 do
+            local a, b, m = st[i], st[i + 1], math.floor(tonumber(mins[i]) or 0)
+            if m > 0 and a ~= b then
+                g[a] = g[a] or {}
+                g[b] = g[b] or {}
+                if not g[a][b] or g[a][b].minutes > m then
+                    g[a][b] = { minutes = m, line = ln.id }
+                    g[b][a] = { minutes = m, line = ln.id }
+                end
+            end
+        end
+    end
+    return g
+end
+
+--- Kuerzeste Route (Dijkstra). Rueckgabe: { stations = {...}, minutes = n, lines = { line, ... }, legs = { {from,to,line,minutes} } } | nil
+function RM.Routes.Find(g, from, to)
+    if type(g) ~= 'table' or not g[from] or not g[to] then return nil end
+    if from == to then return nil end
+    local dist, prev, done = { [from] = 0 }, {}, {}
+    while true do
+        local u, best = nil, math.huge
+        for k, d in pairs(dist) do
+            if not done[k] and d < best then u, best = k, d end
+        end
+        if not u then break end
+        if u == to then break end
+        done[u] = true
+        for v, e in pairs(g[u]) do
+            local nd = best + e.minutes
+            if not done[v] and (dist[v] == nil or nd < dist[v]) then
+                dist[v] = nd
+                prev[v] = u
+            end
+        end
+    end
+    if dist[to] == nil then return nil end
+    local path = { to }
+    local cur = to
+    while prev[cur] do
+        cur = prev[cur]
+        table.insert(path, 1, cur)
+    end
+    local legs, lines, seenLine = {}, {}, {}
+    for i = 1, #path - 1 do
+        local e = g[path[i]][path[i + 1]]
+        legs[#legs + 1] = { from = path[i], to = path[i + 1], line = e.line, minutes = e.minutes }
+        if not seenLine[e.line] then
+            seenLine[e.line] = true
+            lines[#lines + 1] = e.line
+        end
+    end
+    return { stations = path, minutes = dist[to], lines = lines, legs = legs }
+end
+
+---------------------------------------------------------------------------
 -- Kryptografie: SHA-256 + HMAC (pure Lua 5.4) fuer Dokument-Stempel,
 -- Seriennummern und Signoff-Tokens.
 ---------------------------------------------------------------------------
