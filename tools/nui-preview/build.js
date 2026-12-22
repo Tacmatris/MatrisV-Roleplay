@@ -46,6 +46,18 @@ const UIS = [
     desc: 'Gefangene Wildpferde zureiten, verkaufen, übernehmen oder freilassen.' },
   { id: 'rm_companions', res: 'rm_companions', page: 'resources/[rm]/rm_companions/html/index.html', part: 'Teil 4', title: 'Hundezwinger',
     desc: 'Eigene Hunde, Kauf, Verkauf und Spürhund-Ausgabe für das Gesetz.' },
+  { id: 'rm_ballistics', res: 'rm_ballistics', page: 'resources/[rm]/rm_ballistics/html/index.html', part: 'Teil 5', title: 'Waffenregister & Ballistik',
+    desc: 'Eigene Waffen, Eintragen am Schalter, Seriennummer-Abfrage und Labor mit Auswertung, Vergleich und Testschuss.' },
+  { id: 'rm_aliases', res: 'rm_aliases', page: 'resources/[rm]/rm_aliases/html/index.html', part: 'Teil 5', title: 'Rufzeichen & Kopfgeld',
+    desc: 'Eigenes Rufzeichen mit Ruchlosigkeit und Maske; Fahndungsbuch mit Steckbriefen für Kopfgeldjäger und Gesetz.' },
+  { id: 'rm_justice_crime', res: 'rm_justice_crime', page: 'resources/[rm]/rm_justice_crime/html/index.html', part: 'Teil 5', title: 'Gericht & Justiz',
+    desc: 'Eigene Verfahren, Akten, Anklage, Kaution, Urteil mit Strafrahmen und Gnadengesuche mit Gegenzeichnung.' },
+  { id: 'rm_gangs_turf', res: 'rm_gangs_turf', page: 'resources/[rm]/rm_gangs_turf/html/index.html', part: 'Teil 5', title: 'Banden-Reviere',
+    desc: 'Revierbuch mit Einfluss, Revierkriegen und Schutzverträgen; Schutz-Angebot an eine Geschäftsleitung.' },
+  { id: 'rm_laundering', res: 'rm_laundering', page: 'resources/[rm]/rm_laundering/html/index.html', part: 'Teil 5', title: 'Geldwäsche & Firmen',
+    desc: 'Briefkastenfirma gründen und verwalten, Schwarzgeld im Kontor waschen, Betriebsprüfung der Steuerbehörde.' },
+  { id: 'rm_smuggler_tunnels', res: 'rm_smuggler_tunnels', page: 'resources/[rm]/rm_smuggler_tunnels/html/index.html', part: 'Teil 5', title: 'Schmuggler-Tunnel',
+    desc: 'Tunnelbuch, Handlungen am Eingang (Durchgang, Abstützen, Versiegeln) und Schmuggelhandel mit Kisten.' },
 ];
 
 const read = (p) => fs.readFileSync(p, 'utf8');

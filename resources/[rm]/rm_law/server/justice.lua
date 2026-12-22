@@ -459,3 +459,75 @@ exports('HasActiveWarrant', function(cid, wtype) return L.HasWarrant(tostring(ci
 exports('GetOpenFinesTotal', function(cid)
     return math.tointeger(tonumber(MySQL.scalar.await("SELECT COALESCE(SUM(amount),0) FROM rm_law_fines WHERE cid = ? AND status IN ('open','overdue')", { tostring(cid) }))) or 0
 end)
+
+---------------------------------------------------------------------------
+-- Exports fuer Teil 5 (rm_justice_crime, rm_aliases, rm_laundering, rm_ballistics, rm_smuggler_tunnels)
+-- Nur serverseitig aufrufbar; Pruefung von Rechten und Grenzen liegt beim aufrufenden Modul.
+---------------------------------------------------------------------------
+local function invoker() return GetInvokingResource() or 'rm_law' end
+
+--- Bussgeld ohne anwesenden Beamten (Urteil, Betriebspruefung). Gleiche Zahlungswege wie /bussgeld.
+exports('IssueFine', function(cid, amount, reason, job, city)
+    cid = L.ValidCid(cid)
+    amount = RM.V.Int(amount, 100, 10000000)
+    reason = reasonText(reason)
+    if not cid or not amount or not reason then return false, 'invalid_args' end
+    job = RM.V.Key(job, 64) or ''
+    city = RM.V.Key(city, 32) or 'state'
+    return RM.WithLock('law:fines:' .. cid, function()
+        local open = MySQL.scalar.await("SELECT COUNT(*) FROM rm_law_fines WHERE cid = ? AND status IN ('open','overdue')", { cid }) or 0
+        if tonumber(open) >= C.Fines.MaxOpenPerPerson then return false, 'too_many_open_fines' end
+        local name = L.PersonName(cid) or ''
+        local id = MySQL.insert.await([[INSERT INTO rm_law_fines (cid, name, amount, reason, city, job, officer_cid, officer_name, due_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)]], { cid, tostring(name):sub(1, 64), amount, reason, city, job, invoker(), 'Gericht', now() + C.Fines.DueDays * 86400 })
+        if not id then return false, 'db_error' end
+        L.AddRecord(cid, 'fine', ('Bussgeld %s: %s'):format(L.Money(amount), reason), { id = id, amount = amount, by = invoker() }, nil, job)
+        local src = L.SrcOf(cid)
+        if src then
+            RM.Notify(src, ('Bussgeld ueber %s: %s. Zahlbar binnen %d Tagen im Sheriff-Buero (/%s).')
+                :format(L.Money(amount), reason, C.Fines.DueDays, C.Commands.MyFines), 'warning', 10000)
+        end
+        L.Audit(src, 'fine_issue_ext', { cid = cid, amount = amount, id = id, by = invoker() }, 1)
+        return true, id
+    end)
+end)
+
+exports('Imprison', function(cid, minutes, reason, station)
+    cid = L.ValidCid(cid)
+    if not cid then return false, 'invalid_args' end
+    return RM.WithLock('law:jail:' .. cid, L.Imprison, cid, minutes, reason, invoker(), station)
+end)
+exports('IsJailed', function(cid)
+    cid = L.ValidCid(cid)
+    return cid ~= nil and L.IsJailed(cid)
+end)
+exports('ReleaseFromJail', function(cid, why)
+    cid = L.ValidCid(cid)
+    if not cid then return false, 'invalid_args' end
+    if not L.IsJailed(cid) then return false, 'not_jailed' end
+    return RM.WithLock('law:jail:' .. cid, L.Release, cid, nil, RM.V.Key(why, 24) or 'early')
+end)
+exports('AddWanted', function(cid, level, reason, job)
+    cid = L.ValidCid(cid)
+    level = RM.V.Int(level, 1, C.Wanted.MaxLevel)
+    reason = reasonText(reason)
+    if not cid or not level or not reason then return false, 'invalid_args' end
+    local id = L.AddWanted(cid, L.PersonName(cid) or '', level, reason, RM.V.Key(job, 64) or '', invoker())
+    return id ~= nil, id
+end)
+exports('ClearWanted', function(cid, reason)
+    cid = L.ValidCid(cid)
+    if not cid then return false end
+    L.ClearWanted(cid, invoker(), reasonText(reason))
+    return true
+end)
+--- Steht src in einer Dienststelle? Rueckgabe: Schluessel der Dienststelle oder nil
+exports('InStation', function(src, radius)
+    src = tonumber(src)
+    if not src or not GetPlayerName(src) then return nil end
+    return L.InStation(src, math.max(2.0, math.min(40.0, tonumber(radius) or 12.0)))
+end)
+exports('NotifyLaw', function(title, message, coords)
+    L.NotifyLaw(RM.V.Text(title, 64) or 'Meldung', RM.V.Text(message, 240) or '', coords and RM.V.Vec3(coords) or nil)
+    return true
+end)

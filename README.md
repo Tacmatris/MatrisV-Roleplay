@@ -4,10 +4,10 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 
 - Architektur, Schichten, Abhängigkeits- und Start-Reihenfolge: [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md)
 - server.cfg-Vorlage: [`docs/server.cfg.example`](docs/server.cfg.example)
-- Testplan mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md), [Teil 3](docs/TESTPLAN_TEIL3.md), [Teil 4](docs/TESTPLAN_TEIL4.md)
+- Testplan mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md), [Teil 3](docs/TESTPLAN_TEIL3.md), [Teil 4](docs/TESTPLAN_TEIL4.md), [Teil 5](docs/TESTPLAN_TEIL5.md)
 - Interaktive Vorschau aller Spiel-Oberflächen im Browser: [`docs/ui-preview/index.html`](docs/ui-preview/index.html) (siehe unten)
 
-## Stand: Teil 4
+## Stand: Teil 5
 
 | Ressource | Ordner | Inhalt |
 |---|---|---|
@@ -24,13 +24,19 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 | `rm_vet_breeding` | `resources/[rm]/` | Tierarzt: Untersuchen, Behandeln (Pferd und Hund), Rechnungen, Praxis-Tierarzt, Hengst legen, Deckschein mit zwei Zustimmungen, Trächtigkeit, Fohlen mit Vererbung |
 | `rm_wrangler` | `resources/[rm]/` | Wildpferde-Fänger: Wildherden (Server vergibt jeden Spawn), Einfangen mit Lasso und Halfter, Koppeln, Zureiten, Verkauf an Händler/Stall, Übernahme |
 | `rm_companions` | `resources/[rm]/` | Begleithunde: Kauf, Pflege, Ausbildung mit freigeschalteten Befehlen, Handel, Bewusstlosigkeit, Spürhund (K9) mit Fährte für das Gesetz |
+| `rm_ballistics` | `resources/[rm]/` | Waffenregister, Spuren (Hülsen, Projektile) mit serverseitigem Riefenbild, Beweisbeutel, Labor (Auswertung, Vergleich, Testschuss), weggefeilte Nummern |
+| `rm_aliases` | `resources/[rm]/` | Rufzeichen und Maske, Ruchlosigkeit nach Regionen, Kopfgeld mit Treuhand aus der Staatskasse, Auslieferung, Demaskieren, Steckbriefe |
+| `rm_justice_crime` | `resources/[rm]/` | Gericht: Anklage, Ladung, Verteidigung, Kaution, Urteil im Strafrahmen, in Abwesenheit, Begnadigung mit Gegenzeichnung; Laden- und Banküberfall |
+| `rm_gangs_turf` | `resources/[rm]/` | Banden-Reviere: Einfluss aus Anwesenheit, Beanspruchen, Revierkrieg, Schutzverträge Kasse zu Kasse, Erpressung von Läden |
+| `rm_laundering` | `resources/[rm]/` | Briefkastenfirmen, Geldwäsche mit Gebühr, Steuer und Reifezeit, Verdacht, Betriebsprüfung mit Beschlagnahme |
+| `rm_smuggler_tunnels` | `resources/[rm]/` | Geheimgänge (Lage nur serverseitig), Freilegen, Schlüssel, Verschleiß, Tunnelsuche und Versiegeln durch das Gesetz, Schmuggelfahrten |
 | `ox_target` | `resources/[ox]/` | Ziel-/Interaktionssystem für RedM mit der ox_target-API, 1889-Oberfläche |
 | `ox_inventory` | `resources/[ox]/` | RedM/VORP-Port (bereitgestellt; nur `data/items.lua` um die RM-Items ergänzt) |
 | `ox_lib`, `require` | `resources/[ox]/` | Bereitgestellt, unverändert übernommen |
 
 Es gibt **kein eigenes RM-Inventar**. Alle Module sprechen ox_inventory ausschließlich über den Adapter der Bridge an (`RM.Inventory.*`). Der Adapter validiert jede Eingabe, sperrt Währungs-Items und erzwingt Lager-Zugriffe serverseitig.
 
-Die nächste Etappe ist **Teil 5: rm_justice_crime, rm_gangs_turf, rm_smuggler_tunnels, rm_laundering, rm_aliases, rm_ballistics**.
+Die nächste Etappe ist **Teil 6: rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion, rm_seasons**.
 
 ## Schnellstart
 
@@ -44,11 +50,14 @@ Befehle: `/beruf`, `/dienst`, `/leitung [job]`, `/gegenzeichnen`, `/jobadmin`. Z
 Teil 2: `/akte`, `/bussgeld`, `/fesseln`, `/abfuehren`, `/durchsuchen [1|2] [ohne]`, `/papiere`, `/sheriff [Text]` · `/patient`, `/verletzungen`, `/arztrechnung`, `/arzt [Text]`.
 Teil 3: `/bank` (in einer Filiale), `/amtsblatt`, `/scheine`, `/amt`, `/auftrag_abbrechen`, `/fuehrung_verlassen`, `/boerse`.
 Teil 4: `/pferd`, `/pferdweg`, `/brandzeichen` · `/untersuchen` · `/halfter`, `/abliefern`, `/loslassen` · `/hund`, `/hundweg`, `/fuss`, `/sitz`, `/bleib`, `/wache`, `/k9`, `/k9weg`, `/faehrte`.
+Teil 5: `/spuren`, `/verwischen`, `/projektil`, `/feilen` · `/rufzeichen`, `/maske`, `/fahndungsbuch`, `/demaskieren`, `/kopfgeld` · `/gericht`, `/ueberfall` · `/revier`, `/schutzgeld` · `/firma` · `/tunnel`, `/tunnelsuche`.
 Die meisten Handlungen laufen über Prompts bzw. ox_target an den Schaltern, Ställen, Koppeln, Zwingern und am Tier.
 
 Alle Koordinaten, Szenario-Namen und Blip-Sprites in den `config.lua` sind Richtwerte und müssen auf der eigenen Karte geprüft werden.
 
-Wichtig: In der `server.cfg` `set rm_document_secret "<mind. 32 zufällige Zeichen>"` setzen. Damit werden Rezepte, Quittungen, Bescheide, Scheine und Tierpapiere gesiegelt.
+Wichtig: In der `server.cfg` `set rm_document_secret "<mind. 32 zufällige Zeichen>"` setzen. Damit werden Rezepte, Quittungen, Bescheide, Scheine, Tierpapiere, Urteile und Firmenurkunden gesiegelt. Für die Ballistik zusätzlich `set rm_ballistics_secret "<eigener Wert, mind. 32 Zeichen>"` (Riefenbild-Kennungen). Beide gehören nie ins Repository.
+
+Bestehende Server: Neue Berufe (Teil 5: `court`) legt der Job-Creator selbst an. Neue Rechte für schon vorhandene Berufe (Banden, Gesetz, Steuer) trägt der Admin im Editor nach, siehe [ARCHITEKTUR.md](docs/ARCHITEKTUR.md#teil-5-recht-und-unterwelt).
 
 ## Tests
 
@@ -56,7 +65,7 @@ Wichtig: In der `server.cfg` `set rm_document_secret "<mind. 32 zufällige Zeich
 lua5.4 tests/run_all.lua
 ```
 
-Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik und Konfiguration von Shops, Law, Doctor, Banking, Government, Civil Licenses, Economy Jobs, Stables, Vet & Breeding, Wrangler und Companions ab (Stand: 1107 Prüfungen).
+Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik und Konfiguration von Shops, Law, Doctor, Banking, Government, Civil Licenses, Economy Jobs, Stables, Vet & Breeding, Wrangler und Companions sowie die sechs Module aus Teil 5 ab (Stand: 1207 Prüfungen).
 
 ## Oberflächen-Vorschau (NUI)
 

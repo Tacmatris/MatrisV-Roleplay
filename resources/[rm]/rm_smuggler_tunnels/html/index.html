@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>rm_smuggler_tunnels</title>
+  <link rel="stylesheet" href="https://cfx-nui-rm_core_bridge/html/rm_theme.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="rm-hidden" role="dialog" aria-modal="true" aria-labelledby="tn-title">
+    <div id="frame" class="frame rm-leather">
+      <header class="bar">
+        <div class="titles">
+          <h1 id="tn-title" class="rm-title"></h1>
+          <div id="tn-sub" class="sub"></div>
+        </div>
+        <nav id="tabs" class="rm-tabs" role="tablist"></nav>
+        <button id="btn-close" class="rm-btn ghost close" type="button" title="Schließen (ESC)" aria-label="Schließen">&#10005;</button>
+      </header>
+      <main id="content" class="content" tabindex="-1"></main>
+      <footer class="status">
+        <span id="status-line" aria-live="polite"></span>
+        <span id="hint" class="hint">ESC / Rücktaste = Schließen</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Ohne Fokus: Fortschritt -->
+  <div id="progress" class="progress rm-parchment rm-hidden" aria-live="polite">
+    <div id="pg-label" class="pg-label"></div>
+    <div class="pg-track"><div id="pg-fill" class="pg-fill"></div></div>
+    <div id="pg-hint" class="pg-hint">[X] Abbrechen</div>
+  </div>
+
+
+  <script src="https://cfx-nui-rm_core_bridge/html/rm_ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

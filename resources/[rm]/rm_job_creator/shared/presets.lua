@@ -92,10 +92,13 @@ Presets.tpl_gang = {
     description = 'Kriminelle Fraktion ohne Staatsgehalt.', whitelisted = true, maxMembers = 12,
     probationDays = 7, noticeDays = 0, defaultGrade = 0, active = true,
     grades = {
-        grade(0, 'Mitlaeufer', 0, {}),
-        grade(1, 'Revolverheld', 0, { ['gang.collect_protection'] = { max_amount = 5000 } }),
+        grade(0, 'Mitlaeufer', 0, { ['crime.rob_store'] = { max_uses = { count = 4, per = 'day' } } }),
+        grade(1, 'Revolverheld', 0, { ['gang.collect_protection'] = { max_amount = 5000 }, ['smuggle.tunnel_use'] = {},
+            ['crime.rob_bank'] = { max_uses = { count = 1, per = 'day' } } }),
         grade(2, 'Anfuehrer', 0, { ['job.hire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {}, ['gang.claim_turf'] = {},
-            ['gang.recruit'] = {}, ['job.funds_view'] = {}, ['job.funds_withdraw'] = {}, ['job.funds_deposit'] = {} }, true),
+            ['gang.recruit'] = {}, ['job.funds_view'] = {}, ['job.funds_withdraw'] = {}, ['job.funds_deposit'] = {},
+            ['gang.collect_protection'] = { max_amount = 50000 }, ['gang.turf_war'] = { max_uses = { count = 2, per = 'day' } },
+            ['smuggle.tunnel_build'] = {}, ['launder.operate'] = { max_amount = 500000, max_uses = { count = 6, per = 'day' } } }, true),
     },
     pools = {},
     settings = { inheritCaps = true, salaryMix = { { source = 'job_account', share = 100 } }, multiDuty = false },
@@ -116,7 +119,7 @@ Presets.sheriff = {
             ['law.confiscate_license'] = {}, ['market.remove_stall'] = {}, ['law.k9'] = {} }),
         grade(2, 'Sergeant', 2800, { ['law.search'] = { level = 3 }, ['law.seize'] = {}, ['law.jail'] = { max_minutes = 60 },
             ['job.signoff_approve'] = {}, ['job.set_mentor'] = {}, ['law.posse'] = { delegable = true, max_uses = { count = 3, per = 'day' } },
-            ['civil.issue_weapon_license'] = { max_uses = { count = 10, per = 'day' } } }),
+            ['civil.issue_weapon_license'] = { max_uses = { count = 10, per = 'day' } }, ['law.tunnel_seal'] = {}, ['law.identify_alias'] = {} }),
         grade(3, 'Sheriff', 3600, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {},
             ['job.funds_view'] = {}, ['job.funds_deposit'] = {}, ['job.funds_withdraw'] = { max_amount = 100000, signoff = true, signoff_min_grade = 2 },
             ['job.set_escalation'] = { max_level = 2 }, ['job.undercover'] = {}, ['job.audit_view'] = {}, ['job.manage_contracts'] = {},
@@ -161,7 +164,8 @@ Presets.marshal = {
     grades = {
         grade(0, 'Deputy Marshal', 2600, { ['law.cuff'] = {}, ['law.escort'] = {}, ['law.search'] = { level = 2 }, ['law.arrest'] = {},
             ['law.jail'] = { max_minutes = 60 }, ['law.fine'] = { max_amount = 20000 }, ['law.inspect_documents'] = {},
-            ['law.armory'] = {}, ['ballistics.analyze'] = {}, ['job.storage'] = {} }),
+            ['law.armory'] = {}, ['ballistics.analyze'] = {}, ['ballistics.register'] = {}, ['job.storage'] = {}, ['law.tunnel_seal'] = {},
+            ['law.identify_alias'] = {} }),
         grade(1, 'Marshal', 3400, { ['law.search'] = { level = 3 }, ['law.seize'] = {}, ['law.warrant_issue'] = { signoff = true, signoff_job = 'notary', signoff_min_grade = 0 },
             ['job.signoff_approve'] = {}, ['job.set_mentor'] = {}, ['law.bounty_post'] = { max_amount = 200000 } }),
         grade(2, 'US Marshal (Leitung)', 4500, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.fire_immediate'] = {}, ['job.promote'] = {},
@@ -272,7 +276,8 @@ Presets.tax_collector = {
         grade(0, 'Steuereintreiber', 1700, { ['economy.collect_tax'] = { max_amount = 50000, max_uses = { count = 30, per = 'day' } }, ['law.inspect_documents'] = {},
             ['gov.treasury_view'] = {} }),
         grade(1, 'Steuerinspektor', 2500, { ['economy.freeze_account'] = { signoff = true, signoff_job = 'notary', signoff_min_grade = 0 },
-            ['law.seize'] = { signoff = true, signoff_job = 'sheriff', signoff_min_grade = 2 }, ['job.signoff_approve'] = {} }),
+            ['law.seize'] = { signoff = true, signoff_job = 'sheriff', signoff_min_grade = 2 }, ['job.signoff_approve'] = {},
+            ['economy.audit_company'] = { max_uses = { count = 6, per = 'day' } } }),
         grade(2, 'Steuerdirektor', 3300, { ['economy.set_tax'] = { max_percent = 15, signoff = true, signoff_job = 'mayor_office', signoff_min_grade = 0 },
             ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {} }, true),
     },
@@ -286,7 +291,8 @@ Presets.customs = {
     probationDays = 5, noticeDays = 3, defaultGrade = 0, active = true,
     grades = {
         grade(0, 'Zollgehilfe', 1500, { ['economy.customs_inspect'] = {}, ['law.inspect_documents'] = {} }),
-        grade(1, 'Zollbeamter', 2200, { ['economy.customs_fee'] = { max_amount = 20000 }, ['law.seize'] = { max_uses = { count = 10, per = 'day' } }, ['port.manage'] = {} }),
+        grade(1, 'Zollbeamter', 2200, { ['economy.customs_fee'] = { max_amount = 20000 }, ['law.seize'] = { max_uses = { count = 10, per = 'day' } }, ['port.manage'] = {},
+            ['law.tunnel_seal'] = {} }),
         grade(2, 'Hafenmeister', 3000, { ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.signoff_approve'] = {}, ['job.funds_view'] = {},
             ['job.manage_contracts'] = {} }, true),
     },
@@ -305,6 +311,23 @@ Presets.notary = {
     },
     pools = {},
     settings = { inheritCaps = true, immunity = { 'search' }, salaryMix = { { source = 'job_account', share = 50 }, { source = 'treasury:state', share = 50 } } },
+}
+
+Presets.court = {
+    key = 'court', label = 'Bezirksgericht', faction = 'justice', department = 'justice',
+    description = 'Anklage, Verhandlung, Urteil, Kaution und Begnadigungsantraege (rm_justice_crime).', whitelisted = true, maxMembers = 8,
+    probationDays = 7, noticeDays = 5, defaultGrade = 0, active = true,
+    grades = {
+        grade(0, 'Gerichtsschreiber', 1600, { ['justice.clerk'] = {}, ['law.inspect_documents'] = {} }),
+        grade(1, 'Anwalt', 2000, { ['justice.defend'] = {} }),
+        grade(2, 'Staatsanwalt', 2800, { ['justice.prosecute'] = { max_uses = { count = 12, per = 'day' } }, ['job.signoff_approve'] = {} }),
+        grade(3, 'Richter', 3600, { ['justice.judge'] = { max_minutes = 60, max_amount = 50000 }, ['justice.bail'] = { max_amount = 100000 } }),
+        grade(4, 'Oberrichter', 4500, { ['justice.judge'] = { max_minutes = 240, max_amount = 500000 }, ['justice.bail'] = { max_amount = 500000 },
+            ['justice.pardon'] = { signoff = true, signoff_job = 'mayor_office', signoff_min_grade = 1 },
+            ['job.hire'] = {}, ['job.fire'] = {}, ['job.promote'] = {}, ['job.funds_view'] = {} }, true),
+    },
+    pools = {},
+    settings = { inheritCaps = true, salaryMix = { { source = 'treasury:state', share = 100 } } },
 }
 
 Presets.mayor_office = {
@@ -508,10 +531,10 @@ Presets.wranglers = {
 -- Reihenfolge der automatischen Erstanlage (Templates werden NICHT automatisch angelegt)
 PresetSeedOrder = { 'sheriff', 'marshal', 'bounty_hunter', 'doctor', 'coroner', 'quarantine', 'tax_collector',
     'customs', 'notary', 'mayor_office', 'auctioneer', 'telegraph', 'blacksmith', 'store_valentine',
-    'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers' }
+    'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court' }
 
 -- Presets spaeterer Etappen: werden auf bestehenden Servern einmalig nachgetragen (Config.SeedLatePresets)
-PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers' }
+PresetLateSeed = { 'bank', 'lumber_mill', 'mining_company', 'farm_coop', 'town_services', 'stables', 'vet', 'wranglers', 'court' }
 
 -- Standard-Aktivitaetsregeln (Rivalitaets-Quoten). Andere Module pruefen per CheckActivityRule.
 PresetActivityRules = {
@@ -528,4 +551,6 @@ PresetMatrix = {
     { 'doctor', 'coroner', 'allow_offduty' },
     { 'notary', 'mayor_office', 'deny' },
     { 'bank', 'tax_collector', 'deny' },
+    { 'court', 'sheriff', 'deny' },
+    { 'court', 'marshal', 'deny' },
 }

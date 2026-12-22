@@ -50,7 +50,7 @@ Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
 | 2 | rm_shops, rm_law, rm_doctor (+ Bridge: signierte Dokumente, Dienste, NUI-Kit) | **fertig** |
 | 3 | rm_economy_jobs, rm_banking, rm_government, rm_civil_licenses (+ Bridge: verwaltete Lager) | **fertig** |
 | 4 | rm_stables, rm_vet_breeding, rm_wrangler, rm_companions (+ Bridge: Satteltaschen und Ladeflächen) | **fertig** |
-| 5 | rm_justice_crime, rm_gangs_turf, rm_smuggler_tunnels, rm_laundering, rm_aliases, rm_ballistics | geplant |
+| 5 | rm_justice_crime, rm_gangs_turf, rm_smuggler_tunnels, rm_laundering, rm_aliases, rm_ballistics (+ rm_law: Gerichts-Exports) | **fertig** |
 | 6 | rm_housing, rm_blacksmith, rm_hunting_tanning, rm_immersion, rm_seasons | geplant |
 | 7 | rm_railroad, rm_postal_stagecoach, rm_steamboats, rm_convoys, rm_cartography | geplant |
 | 8 | rm_saloon, rm_theater_boxing, rm_fair_circus, rm_tournaments, rm_events_rush, rm_photography | geplant |
@@ -183,6 +183,118 @@ Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. 
 - Handel an Spieler und Zwinger (Rückkauf 40 % nach 24 h, Tageskappe; auch voll ausgebildet unter dem Kaufpreis).
 - Spürhund: aus dem Job-Pool mit `law.k9` im Dienst. Der Server sammelt alle 10 s die Positionen der Spieler (10 Minuten lang). Die Fährte liefert nur Wegpunkte einer fremden Spur, die mindestens 30 s alt ist, ohne Namen und ohne Live-Position.
 - Exports: `GetCompanion`, `GetCompanionByNet`, `GetCompanionsOf`, `CountCompanions`, `AddAilment`, `RemoveAilment`.
+
+## Teil 5: Recht und Unterwelt
+
+### Erweiterungen in rm_law
+- Neue Exports für Gericht und Unterwelt:
+  - `IssueFine(cid, betrag, grund, job, stadt)`, `Imprison(cid, minuten, grund, station)`, `IsJailed`, `ReleaseFromJail(cid, grund)`
+  - `AddWanted`, `ClearWanted(cid, grund)`, `InStation(src, radius)`, `NotifyLaw(titel, text, coords)`
+  - Zusätzlich genutzt: `AddRecord`, `IsCuffed`, `GetWantedLevel`, `HasActiveWarrant`, `GetOpenFinesTotal`.
+- Haft läuft weiter über das Haftsystem von rm_law. Das Gericht verhängt nur.
+
+### Job-Creator-Erweiterungen
+- Neue Rechte:
+  - Justiz: `justice.prosecute`, `justice.defend`, `justice.bail` (mit `max_amount`), `justice.clerk`
+  - Banden: `gang.turf_war`, `smuggle.tunnel_build`, `crime.rob_store`, `crime.rob_bank`
+  - Gesetz und Steuer: `law.tunnel_seal`, `law.identify_alias`, `economy.audit_company`
+- Genutzt werden außerdem die schon vorhandenen Rechte:
+  - `justice.judge` (mit `max_minutes` und `max_amount`) und `justice.pardon` (Gegenzeichnung durch `mayor_office`)
+  - `gang.claim_turf`, `gang.collect_protection`, `smuggle.tunnel_use`, `launder.operate`
+  - `ballistics.register`, `ballistics.analyze`, `bounty.hunt_licensed`
+- Neues Preset `court`:
+  - Ränge: Kanzlei, Anwalt, Staatsanwalt (mit `job.signoff_approve`), Richter (60 Min./$500), Oberrichter (240 Min./$5.000, Begnadigung)
+  - Auf bestehenden Servern wird es über `PresetLateSeed` nachgetragen.
+  - Doppeljob-Sperre gegen `sheriff` und `marshal`.
+- Bandenvorlage `tpl_gang`:
+  - Rang 0: Laden 4×/Tag
+  - Rang 1: Bank 1×/Tag
+  - Rang 2: Revierkrieg 2×/Tag, Schutzgeld bis $500, Tunnelbau, Waschen bis $5.000 je Gang und 6×/Tag
+- Gesetzes- und Steuer-Presets: Sheriff/Marshal `law.tunnel_seal` und `law.identify_alias`, Marshal `ballistics.register`, Zoll `law.tunnel_seal`, Steuerprüfer `economy.audit_company` (6×/Tag).
+- Rivalitätsquoten (`CheckActivityRule`):
+  - `store_robbery`, `bank_robbery`, `turf_war` gegen das Gesetz im Dienst
+  - `smuggling_run` gegen den Zoll
+- **Bestehende Server:** Der Spätstart (`PresetLateSeed`) legt nur neue Berufe an. Die neuen Rechte bestehender Berufe trägt der Admin im Editor (`/jobadmin`) nach:
+  - Banden: `crime.rob_store`, `crime.rob_bank`, `gang.turf_war`, `smuggle.tunnel_build`, `launder.operate`
+  - `sheriff`, `marshal`: `law.tunnel_seal`, `law.identify_alias`; zusätzlich `marshal`: `ballistics.register`; `customs`: `law.tunnel_seal`
+  - `tax_collector`: `economy.audit_company`
+- Ohne diese Rechte lehnen die Module mit `no_capability` ab.
+
+### Neue Items (ox_inventory)
+- `money_dirty`: Schwarzgeld, 1 Stück = $1, ein Item und keine Währung
+- Spuren und Werkzeuge: `evidence_casing`, `evidence_bullet`, `kit_evidence_bag`, `kit_file`, `kit_bandana`
+- Schmuggel und Überfall: `contraband_crate`, `tunnel_key`, `crime_dynamite_charge`
+- Gesiegelte Dokumente: `document_weapon_registration`, `document_court_summons`, `document_verdict`, `document_bail_receipt`, `document_pardon`, `document_company_charter`
+
+### Abhängigkeiten innerhalb der Schicht
+- `rm_aliases` ist für alle anderen eine weiche Abhängigkeit (`AddNotoriety`). Fehlt es, gibt es keine Ruchlosigkeit und kein Kopfgeld.
+- `rm_justice_crime` und `rm_aliases` setzen `rm_law` hart voraus (`dependencies`). `rm_ballistics`, `rm_gangs_turf`, `rm_laundering` und `rm_smuggler_tunnels` nutzen rm_law (Akte, Meldungen, Bußgeld) und `rm_government` (Steuer) weich.
+- Reihenfolge in der `server.cfg`: `rm_ballistics` → `rm_aliases` → `rm_justice_crime` → `rm_gangs_turf` → `rm_laundering` → `rm_smuggler_tunnels`.
+
+### rm_justice_crime
+- Verfahren:
+  - Ablauf: Anklage, Termin mit gesiegelter Ladung, Verteidigung mit Zustimmung, Kaution, Verhandlung im Saal und Urteil je Anklagepunkt innerhalb des Strafkatalogs.
+  - In Abwesenheit erst nach einer Wartefrist; dann verfällt die Kaution.
+  - Vollzug über rm_law (Bußgeld, Haft, Akte). Das Urteil gilt genau einmal (`scheduled → closed` bedingt).
+  - Rollenkonflikte (eigene Sache, auch über Zweitcharakter, Ankläger/Verteidiger/Richter getrennt) prüft der Server.
+- Begnadigung: Gesuch, Entscheidung mit Gegenzeichnung, dann Entlassung und Aufhebung der Fahndung.
+- Überfälle:
+  - Laden: Waffe und Dietrich, Skill-Check, Beute als Schwarzgeld mit Tagesdeckel je Bande und Person.
+  - Bank: Sprengladung mit Zünder, Zündschnur, Tresor offen für einige Minuten, Plündern in Runden aus der **Bankreserve** (`rm_banking:TakeReserve`).
+  - Ziele sperrt ein bedingtes `UPDATE` auf `rm_crime_targets` (keine langen Sperren).
+
+### rm_gangs_turf
+- Reviere:
+  - Einfluss alle 5 Min. aus Anwesenheit (Mitglieder im Dienst, lebend, gedeckelt) und Gesetzesdruck.
+  - Beanspruchen ab Schwelle und mit Führung.
+  - Revierkrieg mit Vorlauf, Wertung nach Anwesenheit (Gleichstand hält der Verteidiger), danach Waffenruhe.
+  - Die Karte bekommt den Zustand über `GlobalState.rm_turf`, gesetzt nur bei Änderung.
+- Schutzgeld: Vertrag mit der Geschäftsleitung (Zustimmung), Zahlung je Periode von der Betriebs- an die Bandenkasse (`RemoveJobFunds`/`AddJobFunds`, kein neues Geld). Zwei Ausfälle beenden den Vertrag.
+- Erpressung eines Ladens: 1× täglich, Schwarzgeld, Meldung an das Gesetz mit Wahrscheinlichkeit.
+- Exports: `GetZoneAt`, `GetOwner`, `AddInfluence`, `IsAtWar`.
+
+### rm_smuggler_tunnels
+- Lage der Eingänge:
+  - Sie stehen in `server_config.lua`, einem reinen Server-Skript, das nicht an Clients verteilt wird.
+  - Der Server nennt Eingänge nur Berechtigten: Halter-Bande, Schlüsselträger, Erbauer (auch herrenlose), Gesetz (entdeckte und versiegelte).
+- Tunnel-Lebenslauf:
+  - Zustand: eingestürzt → freigelegt (Material) → verborgen → entdeckt (Tunnelsuche, Chance nach Nähe und Benutzung) → versiegelt.
+  - Versiegeln und Schlosstausch erhöhen die Schlüssel-Generation.
+  - Jeder Durchgang nutzt den Tunnel ab. Abstützen versteckt einen entdeckten Tunnel nicht wieder.
+- Schmuggel:
+  - Kisten gegen Schwarzgeld beim Händler, Verkauf beim Abnehmer mit Mindestdauer und Ablauf.
+  - Wer keinen Tunnel nimmt, wird mit Wahrscheinlichkeit gemeldet.
+  - Rivalitätsquote `smuggling_run` gegen den Zoll.
+
+### rm_ballistics
+- Riefenbild:
+  - Jede Waffe hat eine Kennung `HMAC(rm_ballistics_secret, Seriennummer)`. Der Client sieht sie nie.
+  - Weggefeilte Nummern ändern die Kennung nicht: Ein Testschuss im Labor findet die Waffe trotzdem.
+- Spuren:
+  - Schüsse (ratenbegrenzt) erzeugen Hülsen-Spuren; nahe Schüsse derselben Waffe werden zusammengefasst, es gibt eine Höchstzahl.
+  - Treffer am Opfer erzeugen Projektile.
+  - Gesichert wird mit dem Beweisbeutel. Das Item trägt nur eine Beweis-ID.
+- Waffenregister: Eintragen mit Zustimmung und Gebühr, Diebstahlmeldung, Abfrage und Verlauf.
+- Exports: `GetFingerprint`, `CountTracesNear`.
+
+### rm_laundering
+- Briefkastenfirmen: im Handelsregister mit Gebühr (Stadtkasse), eindeutigem Namen und Urkunde gegründet. Übertragen mit Zustimmung, Auflösen nur ohne offene Umsätze.
+- Waschen im Kontor:
+  - Aufteilung: Gebühr (Geldsenke), Umsatzsteuer der Stadt (`rm_government`), Rest nach Reifezeit an den Inhaber.
+  - Tagesdeckel je Firma und Person. Jeder Gang erhöht den Verdacht, der mit der Zeit zerfällt.
+- Betriebsprüfung durch die Steuer:
+  - Chance nach Verdacht.
+  - Bei Treffer: Firma eingefroren, offene Umsätze an den Staat, Bußgeld und Akteneintrag.
+- Export: `GetCompany`.
+
+### rm_aliases
+- Rufzeichen und Maske: Maskiert begangene Taten zählen auf das Rufzeichen (Ruchlosigkeit mit Regionen), unmaskiert auf den echten Namen.
+- Kopfgeld:
+  - Aus der Ruchlosigkeit; die Treuhand kommt aus der Staatskasse.
+  - Auslieferung: lebend, gefesselt, in einer Dienststelle, genau einmal (`escrow` bedingt).
+  - Selbst-Auslieferung über eine andere Figur derselben Lizenz ist gesperrt.
+- Demaskieren durch das Gesetz ordnet ein Rufzeichen einer Person zu. Steckbriefe sind gesiegelte Dokumente.
+- Exports: `AddNotoriety`, `IsMasked`, `PublicName`, `GetAlias`, `RevealAlias`.
 
 ## Konventionen
 

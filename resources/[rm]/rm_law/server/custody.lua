@@ -137,6 +137,69 @@ L.Callback('jailRelease', function(src, cidArg)
     end)
 end, { rate = 4, window = 10000 })
 
+---------------------------------------------------------------------------
+-- Haft durch Urteil (rm_justice_crime) und andere Module
+---------------------------------------------------------------------------
+local function defaultStation()
+    local keys = {}
+    for k in pairs(C.Stations) do keys[#keys + 1] = k end
+    table.sort(keys)
+    return keys[1]
+end
+
+--- Haft verhaengen oder verlaengern. Online: sofort in die Zelle; offline: Eintrag, die Zelle folgt beim naechsten Login.
+--- Rueckgabe: true, { minutes, online } | false, Grund
+function L.Imprison(cid, minutes, reason, byCid, stationId)
+    if not L.ValidCid(cid) then return false, 'invalid_args' end
+    minutes = RM.V.Int(minutes, 1, C.Jail.MaxMinutes)
+    reason = RM.V.Text(reason, 200)
+    if not minutes or not reason or #reason < 3 then return false, 'invalid_args' end
+    if not stationId or not C.Stations[stationId] then stationId = defaultStation() end
+    local src = L.SrcOf(cid)
+    local j = L.Jail[cid]
+    if j then
+        -- bereits in Haft: Restzeit verlaengern (gedeckelt)
+        j.remaining = math.min(C.Jail.MaxMinutes * 60, j.remaining + minutes * 60)
+        saveJail(cid, j)
+        if j.src and GetPlayerName(j.src) then
+            RM.Notify(j.src, ('Deine Haft wurde um %d Minuten verlaengert: %s'):format(minutes, reason), 'error', 10000)
+            sendToCell(j.src, j)
+        end
+    else
+        local row = MySQL.single.await('SELECT remaining_sec FROM rm_law_jail WHERE cid = ?', { cid })
+        local remaining = math.min(C.Jail.MaxMinutes * 60, (row and math.tointeger(tonumber(row.remaining_sec)) or 0) + minutes * 60)
+        local name = (src and L.Name(src)) or L.PersonName(cid) or ''
+        local confiscated = false
+        if src and C.Jail.ConfiscateInventory then
+            confiscated = RM.SafeExport('rm_core_bridge', 'ConfiscateInventory', false, src, 'jail') == true
+        end
+        local cell = freeCell(stationId)
+        MySQL.insert.await([[INSERT INTO rm_law_jail (cid, name, station, cell, remaining_sec, reason, officer_cid, confiscated)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON DUPLICATE KEY UPDATE name = VALUES(name), station = VALUES(station), cell = VALUES(cell), remaining_sec = VALUES(remaining_sec),
+                reason = VALUES(reason), officer_cid = VALUES(officer_cid), confiscated = GREATEST(confiscated, VALUES(confiscated)), jailed_at = CURRENT_TIMESTAMP]],
+            { cid, tostring(name):sub(1, 64), stationId, cell, remaining, reason, tostring(byCid or 'court'):sub(1, 64), confiscated and 1 or 0 })
+        if src and GetPlayerName(src) then
+            j = { src = src, name = name, station = stationId, cell = cell, remaining = remaining, reason = reason, officerCid = byCid or 'court',
+                confiscated = confiscated, lastTick = now(), lastSave = now() }
+            L.Jail[cid] = j
+            if L.IsCuffed(src) then L.SetCuffed(src, false) end
+            L.StopEscort(src)
+            sendToCell(src, j)
+            RM.Notify(src, ('Du wurdest zu %d Minuten Haft verurteilt: %s'):format(minutes, reason), 'error', 10000)
+        end
+    end
+    L.AddRecord(cid, 'jail', ('%d Min. Haft (Urteil): %s'):format(minutes, reason), { minutes = minutes, station = stationId, by = byCid }, nil, '')
+    L.Audit(src, 'jail_sentence', { cid = cid, minutes = minutes, station = stationId, by = byCid }, 1)
+    return true, { minutes = minutes, online = src ~= nil }
+end
+
+function L.IsJailed(cid)
+    if L.Jail[cid] then return true end
+    local r = MySQL.scalar.await('SELECT remaining_sec FROM rm_law_jail WHERE cid = ?', { cid })
+    return (tonumber(r) or 0) > 0
+end
+
 local lastJailCheck = 0
 L.On('tick', function(t)
     if next(L.Jail) == nil then return end
