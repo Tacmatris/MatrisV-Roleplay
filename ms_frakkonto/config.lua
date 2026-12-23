@@ -97,7 +97,7 @@ Config.PropSpawnDistance = 80.0 -- ab dieser Entfernung werden platzierte Props 
 Config.CreatorCommand = "kassencreator"
 -- Diese ESX-Gruppen dürfen den Creator nutzen. Alternativ per ACE:
 -- add_ace group.admin ms_frakkonto.creator allow
-Config.CreatorGroups = { "admin", "superadmin" }
+Config.CreatorGroups = { "owner", "admin", "superadmin" }
 
 -- Vorschläge beim Platzieren (jedes andere Prop kann per Name eingegeben werden)
 Config.CreatorProps = {

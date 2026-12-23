@@ -200,22 +200,26 @@ local function create(getPoint)
     if busy then return end
     busy = true
 
-    -- pcall, damit bei einem Fehler weder Vorschau noch Hilfetext hängen bleiben
-    local ok, point = pcall(getPoint)
-    cleanup()
-    if not ok then
-        print(('^1[ms_frakkonto] %s^0'):format(point))
-        message('error', 'Das hat nicht funktioniert, siehe F8.')
-    elseif point then
+    -- pcall, damit nach einem Fehler nichts hängen bleibt und der Creator nicht gesperrt ist
+    local ok, err = pcall(function()
+        local point = getPoint()
+        cleanup()
+        if not point then return end
+
         local input = lib.inputDialog('Kasse zuweisen', vaultFields())
-        if input then
-            point.vault, point.action = input[1], input[2]
-            local saved = lib.callback.await('ms_frakkonto:createPoint', false, point)
-            message(saved and 'success' or 'error', saved and 'Punkt gespeichert.' or 'Punkt konnte nicht gespeichert werden.')
-        end
-    end
+        if not input then return end
+
+        point.vault, point.action = input[1], input[2]
+        local saved = lib.callback.await('ms_frakkonto:createPoint', false, point)
+        message(saved and 'success' or 'error', saved and 'Punkt gespeichert.' or 'Punkt konnte nicht gespeichert werden.')
+    end)
 
     busy = false
+    if not ok then
+        cleanup()
+        print(('^1[ms_frakkonto] %s^0'):format(err))
+        message('error', 'Das hat nicht funktioniert, siehe F8.')
+    end
 end
 
 ---------------------------------------------------------------------
@@ -337,7 +341,8 @@ function openMenu()
 end
 
 RegisterNetEvent('ms_frakkonto:openCreator', function()
-    if not busy then openMenu() end
+    if busy then return message('error', 'Beende zuerst die laufende Platzierung (Enter oder Backspace).') end
+    openMenu()
 end)
 
 AddEventHandler('onResourceStop', function(resource)

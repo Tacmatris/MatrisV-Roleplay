@@ -230,7 +230,15 @@ end
 
 RegisterCommand(Config.CreatorCommand, function(src)
     if src == 0 then return print('Dieser Befehl geht nur ingame.') end
-    if not isCreator(src) then return notify(src, 'Keine Berechtigung.') end
+    if not isCreator(src) then
+        local xPlayer = ESX.GetPlayerFromId(src)
+        local group = tostring(xPlayer and xPlayer.getGroup())
+        print(('^3[ms_frakkonto] Creator für Spieler %s abgelehnt: Gruppe "%s" fehlt in Config.CreatorGroups^0'):format(src, group))
+        return notify(src, ('Keine Berechtigung für den Creator. Deine Gruppe: %s'):format(group))
+    end
+    if not ready then
+        return notify(src, 'Die Datenbank ist noch nicht geladen. Bleibt das so, steht der Fehler in der Serverkonsole.')
+    end
     TriggerClientEvent('ms_frakkonto:openCreator', src)
 end, false)
 

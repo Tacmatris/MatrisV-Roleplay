@@ -14,8 +14,9 @@ noch die Punkte aus dem Creator.
 
 ## Creator
 
-Befehl: `/kassencreator` (ESX-Gruppen `admin` und `superadmin`, änderbar über
-`Config.CreatorGroups`, oder ACE `ms_frakkonto.creator`)
+Befehl: `/kassencreator` (ESX-Gruppen `owner`, `admin` und `superadmin`, änderbar über
+`Config.CreatorGroups`, oder ACE `ms_frakkonto.creator`). Bei einer Ablehnung steht deine Gruppe
+in der Meldung und in der Serverkonsole.
 
 - **Prop markieren**: vorhandenes Prop auf der Map anschauen, Enter drücken, Kasse wählen
 - **Prop platzieren**: Prop aussuchen oder Namen eingeben, ausrichten, Enter drücken
