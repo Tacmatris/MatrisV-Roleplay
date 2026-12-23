@@ -7,7 +7,7 @@ PM = {
     cursor = true,       -- Mauszeiger/Menü aktiv
     hidden = false,      -- Oberfläche mit H ausgeblendet
     capturing = false,   -- Aufnahme läuft
-    typing = false,      -- Texteingabe im Menü
+    ready = false,       -- Oberfläche hat sich gemeldet
     staff = false,
     tab = 'camera',
     s = {},              -- aktuelle Einstellungen
@@ -70,17 +70,11 @@ for key, value in pairs(Config.Camera) do
 end
 Config.Freeze.TimeScale = float(Config.Freeze.TimeScale)
 
-local function ctl(name) return Config.Controls[name] end
+-- Tasten kommen aus der NUI (html/script.js), nicht aus dem Spiel.
+local held, taps = {}, {}
 
--- Zweitbelegung derselben Taste, falls die erste gerade die Pose der Figur festhält.
-local TWIN = { [21] = 61 } -- Umschalt
-
-function PM.down(name)
-    local control = ctl(name)
-    if PM.Freeze.isFed(control) then control = TWIN[control] or control end
-    return not PM.typing and PM.truthy(IsDisabledControlPressed(0, control))
-end
-function PM.tapped(name) return not PM.typing and PM.truthy(IsDisabledControlJustPressed(0, ctl(name))) end
+function PM.down(name) return held[name] == true end
+function PM.tapped(name) return taps[name] == true end
 
 ---------------------------------------------------------------------------
 -- Kampferkennung (lokale Vorprüfung, maßgeblich ist der Server)
@@ -215,9 +209,10 @@ end
 
 function PM.setCursor(on)
     PM.cursor = on
-    SetNuiFocus(on, on)
-    SetNuiFocusKeepInput(on)
-    if not on then PM.typing = false end
+    -- Der Fokus bleibt immer beim Fotomodus. So kommt keine Taste beim Spiel oder bei
+    -- anderen Scripts an (Emotes, Inventar, Handy). Die Kamera bekommt ihre Tasten von der NUI.
+    SetNuiFocus(true, on)
+    SetNuiFocusKeepInput(false)
     PM.nui({ action = 'cursor', on = on })
 end
 
@@ -258,7 +253,6 @@ local function loop(id)
         DisableAllControlActions(0)
         DisableAllControlActions(1)
         DisableAllControlActions(2)
-        EnableControlAction(0, 249, true) -- Push-to-Talk
         HideHudAndRadarThisFrame()
         HideHudComponentThisFrame(14) -- Fadenkreuz, falls die Figur zielt
 
@@ -272,6 +266,7 @@ local function loop(id)
         PM.Lights.draw()
         PM.Capture.update()
         PM.Freeze.feedInputs()
+        taps = {}
 
         local ped = PlayerPedId()
         if PM.truthy(IsEntityDead(ped)) then
@@ -280,11 +275,19 @@ local function loop(id)
             PM.exit(Config.Text.moved)
         elseif not PM.confirmed and t - startedAt > 5000 then
             PM.exit(Config.Text.noServer)
+        elseif not PM.ready and t - startedAt > 5000 then
+            PM.exit(Config.Text.noUi) -- ohne Oberfläche gäbe es keine Taste zum Beenden
         elseif Config.Protection.MaxDuration > 0 and t - startedAt > Config.Protection.MaxDuration * 1000 then
             PM.exit(Config.Text.timeout)
         end
         Wait(0)
     end
+end
+
+--- Aktuell belegte Taste zum Öffnen, damit dieselbe Taste auch wieder schließt.
+local function toggleKey()
+    local label = GetControlInstructionalButton(0, GetHashKey(Config.Command) | 0x80000000, true)
+    return type(label) == 'string' and label:match('^t_(%w+)$') or Config.DefaultKey
 end
 
 function PM.enter()
@@ -294,7 +297,8 @@ function PM.enter()
 
     -- Sofort einfrieren, der Server bestätigt oder widerruft kurz darauf.
     session = session + 1
-    PM.active, PM.confirmed, PM.capturing, PM.typing, PM.hidden = true, false, false, false, false
+    PM.active, PM.confirmed, PM.capturing, PM.ready, PM.hidden = true, false, false, false, false
+    held, taps = {}, {}
     PM.s = {}
     for k, v in pairs(Config.Defaults) do PM.s[k] = float(v) end
     if Config.Privacy.Mode ~= 'player' then PM.s.privacy = Config.Privacy.Mode else PM.s.privacy = Config.Privacy.Default end
@@ -327,6 +331,7 @@ function PM.enter()
             serverName = Config.ServerName, privacyMode = Config.Privacy.Mode,
             quality = Config.Capture.Quality, maxWidth = Config.Capture.MaxWidth,
             spaceUp = Config.SpaceAction == 'up', countdown = Config.Clip.Countdown,
+            controls = Config.Controls, toggleKey = toggleKey(),
             live = PM.liveAllowed(), defaultTag = Config.Contest.DefaultTag,
         },
         staff = PM.staff,
@@ -364,7 +369,7 @@ function PM.exit(reason)
         if not ok then print(('[photomode] Fehler beim Aufräumen: %s'):format(err)) end
     end
 
-    PM.capturing, PM.confirmed, PM.hidden, PM.cursor, PM.typing = false, false, false, true, false
+    PM.capturing, PM.confirmed, PM.hidden, PM.cursor = false, false, false, true
     TriggerServerEvent('photomode:server:setState', false)
     if reason then PM.notify(reason) end
 
@@ -411,8 +416,12 @@ end)
 
 PM.actions.exit   = function() PM.exit() end
 PM.actions.hide   = function() PM.setHidden(true) end
-PM.actions.typing = function(a) PM.typing = a.on == true end
-PM.actions.tab    = function(a) PM.tab = a.id end
+PM.actions.tab    = function(a) PM.tab, PM.ready = a.id, true end
+PM.actions.key    = function(a)
+    if a.name ~= 'click' and not Config.Controls[a.name] then return end
+    if a.on then taps[a.name] = true end
+    held[a.name] = a.on == true or nil
+end
 
 ---------------------------------------------------------------------------
 -- Ereignisse

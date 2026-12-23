@@ -5,6 +5,7 @@ local World = {}
 PM.World = World
 
 local hour, hourFrom, hourTo, hourT
+local clock           -- Uhrzeit beim Einfrieren
 local weather, queued, original
 local tc, tcOriginal
 local expressionPed
@@ -25,8 +26,25 @@ local function setHour(value)
     hourTo, hourT = hourFrom + diff, 0.0
 end
 
+--- Gibt die Uhr zurück. Hatte ein anderes Script sie gestellt, gilt dessen Zeit weiter.
+local function releaseClock()
+    if not clock or not clock.pinned then return end
+    clock.pinned = false
+    if clock.foreign then
+        NetworkOverrideClockTime(clock.h, clock.m, clock.s)
+    else
+        NetworkClearClockTimeOverride()
+    end
+end
+
 local function updateHour(dt)
-    if not hourTo then return end
+    if not hourTo then
+        -- Die Spieluhr läuft auch bei Zeitstopp weiter und würde Sonne und Schatten verschieben.
+        if PM.s.freeze ~= 'full' then return releaseClock() end
+        clock.pinned = true
+        return NetworkOverrideClockTime(clock.h, clock.m, clock.s)
+    end
+    clock.pinned = true
     if hourT < 1.0 then
         hourT = math.min(hourT + dt / Config.World.LerpSeconds, 1.0)
         local u = hourT * hourT * (3 - 2 * hourT)
@@ -223,6 +241,10 @@ end
 
 function World.start()
     hour, hourFrom, hourTo, hourT = nil, nil, nil, nil
+    clock = {
+        h = GetClockHours(), m = GetClockMinutes(), s = GetClockSeconds(),
+        foreign = PM.truthy(NetworkIsClockTimeOverridden()), pinned = false,
+    }
     weather, queued, expressionPed, vehicles = nil, nil, nil, {}
     local from, to, percent = GetWeatherTypeTransition()
     original = { from = from, to = to, percent = percent or 0.0 }
@@ -243,7 +265,7 @@ function World.update(dt)
 end
 
 function World.reset()
-    if hourTo then NetworkClearClockTimeOverride() end
+    releaseClock()
     if weather then
         ClearOverrideWeather()
         ClearWeatherTypePersist()
@@ -276,8 +298,7 @@ PM.settings.timeOn = function(on)
     if on then
         setHour(PM.s.hour)
     elseif hourTo then
-        NetworkClearClockTimeOverride()
-        hour, hourTo = nil, nil
+        hour, hourTo = nil, nil -- zurück zur Uhrzeit beim Einfrieren
     end
 end
 PM.settings.weather = setWeather

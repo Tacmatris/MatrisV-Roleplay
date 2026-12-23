@@ -122,7 +122,14 @@ local function run()
         while next(active) do
             local near = false
             -- In der eigenen angehaltenen Szene bleibt alles, wie es war.
-            if not (PM.active and PM.Freeze.isStopped()) then
+            if PM.active and PM.Freeze.isStopped() then
+                for _, data in pairs(active) do
+                    if data.clone and data.ped and DoesEntityExist(data.ped) then
+                        SetEntityLocallyInvisible(data.ped)
+                        near = true
+                    end
+                end
+            else
                 local origin = GetEntityCoords(PlayerPedId())
                 for serverId, data in pairs(active) do
                     near = updatePlayer(serverId, data, origin, passive, pose) or near

@@ -25,6 +25,7 @@ client_scripts {
 }
 
 server_scripts {
+    'server/webhook.lua',    -- Webhook-URLs, bleibt auf dem Server
     'server/main.lua'
 }
 

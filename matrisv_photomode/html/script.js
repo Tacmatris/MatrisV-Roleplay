@@ -303,7 +303,7 @@ const PAGES = {
             toggle('watermark', 'Server-Wasserzeichen'), toggle('stamp', 'Datum und Uhrzeit')),
         section('Auslöser',
             toggle('autoTrigger', 'Automatischer Auslöser'),
-            hint('Löst einmal aus: beim nächsten Linksklick, bei laufender Zeit auch beim nächsten Schuss in der Nähe.'),
+            hint(`Löst einmal aus: beim nächsten Linksklick bei geschlossenem Menü${cfg.live ? ', bei laufender Zeit auch beim nächsten Schuss in der Nähe' : ''}.`),
             toggle('burst', 'Serie: Weitwinkel, Detail, Seite'),
             toggle('sound', 'Auslösegeräusch')),
         section('Galerie',
@@ -389,7 +389,7 @@ function updateStatus() {
     $('status').textContent = live ? 'Zeit läuft' : 'Zeit angehalten';
     $('status').classList.toggle('live', live);
     $('shutter').classList.toggle('armed', !!S.autoTrigger);
-    $('shutterText').textContent = S.autoTrigger ? 'Scharf: wartet auf Klick oder Schuss' : `Auslösen mit ${cfg.spaceUp ? 'Enter' : 'Leertaste oder Enter'}`;
+    $('shutterText').textContent = S.autoTrigger ? 'Scharf: wartet auf Klick' : `Auslösen mit ${cfg.spaceUp ? 'Enter' : 'Leertaste oder Enter'}`;
 }
 
 function drawKeys() {
@@ -608,19 +608,35 @@ async function onShot(message) {
     post('shotDone', { index: message.index });
 }
 
+// Fotos gehen nacheinander raus. Wer schnell knipst, verliert keins.
+const waiting = [];
+let sending = null;
+
 function upload(shot) {
-    if (shot.state !== 'ready' || shots.some((s) => s.state === 'sending')) return;
-    shot.state = 'sending';
-    drawTray();
-    post('upload', { group: shot.id, images: shot.images.map((d) => d.slice(d.indexOf(',') + 1)), privacy: S.privacy, meta: shot.meta });
+    if (shot.state !== 'ready') return;
+    if (waiting.length >= 10) { toast('Zu viele Fotos warten auf den Upload.', 'error'); return; }
+    shot.state = 'waiting';
+    waiting.push(shot);
+    nextUpload();
 }
+
+function nextUpload() {
+    if (!sending && waiting.length) {
+        sending = waiting.shift();
+        sending.state = 'sending';
+        post('upload', { group: sending.id, images: sending.images.map((d) => d.slice(d.indexOf(',') + 1)), privacy: S.privacy, meta: sending.meta });
+    }
+    drawTray();
+}
+
+const SHOT_STATE = { waiting: 'Wartet auf Upload …', sending: 'Wird hochgeladen …', done: 'Veröffentlicht' };
 
 function drawTray() {
     $('tray').replaceChildren(...shots.map((shot) => el('div', { className: 'shot' },
         el('div', { className: 'pics' }, ...shot.images.map((src) => el('img', { src, alt: 'Aufgenommenes Foto' }))),
         shot.state === 'ready'
             ? el('div', { className: 'btns' }, button('Veröffentlichen', () => upload(shot), true), button('Löschen', () => { shots = shots.filter((s) => s !== shot); drawTray(); }))
-            : el('p', { textContent: shot.state === 'sending' ? 'Wird hochgeladen …' : 'Veröffentlicht' }))));
+            : el('p', { textContent: SHOT_STATE[shot.state] }))));
 }
 
 /* ------------------------------------------------------------------ Meldungen und Clip-Marker */
@@ -670,6 +686,7 @@ const HANDLERS = {
         app.hidden = false;
         app.className = '';
         $('clip').hidden = true;
+        resetKeys();
         action('keyOptions', clipOptions);
         action('tab', { id: tab });
         drawPage(); drawKeys(); drawGuides(); drawOverlay(); drawTray(); updateStatus();
@@ -677,11 +694,12 @@ const HANDLERS = {
     },
     close() {
         open = false;
+        releaseKeys();
         app.hidden = true;
         clearInterval(clipTimer);
         FX.releaseGame(); // sonst kopiert FiveM weiterhin jedes Bild
     },
-    cursor(m) { app.classList.toggle('no-cursor', !m.on); if (!m.on && document.activeElement) document.activeElement.blur(); },
+    cursor(m) { cursorOn = m.on; drag = null; pointer = null; app.classList.toggle('no-cursor', !m.on); if (!m.on && document.activeElement) document.activeElement.blur(); },
     hidden(m) { app.classList.toggle('hide-ui', m.on); },
     values(m) { for (const [k, v] of Object.entries(m.values)) set(k, v, true); },
     cam(m) {
@@ -700,8 +718,10 @@ const HANDLERS = {
     capture() {},
     toast(m) { toast(m.text, m.kind); },
     upload(m) {
-        const shot = shots.find((s) => s.id === m.group);
-        if (shot) { shot.state = m.ok ? 'done' : 'ready'; drawTray(); }
+        if (!sending || sending.id !== m.group) return;
+        sending.state = m.ok ? 'done' : 'ready';
+        sending = null;
+        nextUpload();
     },
 };
 
@@ -712,34 +732,119 @@ addEventListener('message', ({ data }) => {
 
 /* ------------------------------------------------------------------ Eingabe */
 
+let cursorOn = true;
 let drag = null;
+let pointer = null;     // letzte Mausposition bei geschlossenem Menü
 let look = { dx: 0, dy: 0 };
+let lookQueued = false;
+
+function turn(dx, dy, free) {
+    look.dx += dx;
+    look.dy += dy;
+    if (lookQueued) return;
+    lookQueued = true;
+    requestAnimationFrame(() => { lookQueued = false; action('look', { ...look, free }); look = { dx: 0, dy: 0 }; });
+}
+
+/** Am Bildschirmrand kommt keine Mausbewegung mehr an, deshalb dreht die Kamera dort weiter. */
+function turnAtEdge() {
+    if (open && !cursorOn && pointer) {
+        const side = (v, max) => (v <= 1 ? -1 : v >= max - 2 ? 1 : 0);
+        const dx = side(pointer.x, innerWidth), dy = side(pointer.y, innerHeight);
+        if (dx || dy) turn(dx * 8, dy * 8, true);
+    }
+}
+setInterval(turnAtEdge, 16);
 
 $('viewport').addEventListener('pointerdown', (e) => {
     if (document.activeElement) document.activeElement.blur();
+    if (!cursorOn) {
+        if (e.button === 0) { action('key', { name: 'click', on: true }); action('key', { name: 'click', on: false }); }
+        return;
+    }
     drag = { x: e.clientX, y: e.clientY };
     $('viewport').setPointerCapture(e.pointerId);
 });
 $('viewport').addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    if (!look.dx && !look.dy) requestAnimationFrame(() => { action('look', look); look = { dx: 0, dy: 0 }; });
-    look.dx += e.clientX - drag.x;
-    look.dy += e.clientY - drag.y;
-    drag = { x: e.clientX, y: e.clientY };
+    const last = cursorOn ? drag : pointer;
+    const now = { x: e.clientX, y: e.clientY };
+    if (cursorOn) { if (drag) drag = now; } else pointer = now;
+    if (last) turn(now.x - last.x, now.y - last.y, !cursorOn);
 });
 for (const type of ['pointerup', 'pointercancel']) $('viewport').addEventListener(type, () => { drag = null; });
-$('viewport').addEventListener('wheel', (e) => action('zoom', { dir: Math.sign(e.deltaY) }), { passive: true });
+$('viewport').addEventListener('wheel', (e) => { if (e.deltaY) action('zoom', { dir: Math.sign(e.deltaY) }); }, { passive: true });
 addEventListener('contextmenu', (e) => e.preventDefault());
 
 $('shutter').addEventListener('click', () => action('shoot'));
 
+/* Tastatur: Die NUI hat den vollen Fokus, das Spiel und andere Scripts bekommen keine Taste.
+   Nur die Tasten aus Config.Controls gehen als Kamerabefehl an Lua. */
+
+const KEY_CODES = { 9: 'Tab', 13: 'Enter', 16: 'ShiftLeft', 17: 'ControlLeft', 27: 'Escape', 32: 'Space', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' };
+const pressed = new Set();
+let keyNames = {};      // KeyboardEvent.code -> Name aus Config.Controls
+let toggleCode = '';
+let toggleSeen = 0;
+
+function codeOf(e) {
+    if (e.code) return e.code;
+    const k = e.keyCode;
+    if (k >= 65 && k <= 90) return `Key${String.fromCharCode(k)}`;
+    if (k >= 112 && k <= 123) return `F${k - 111}`;
+    return KEY_CODES[k] || '';
+}
+
+function labelToCode(label) {
+    if (/^[A-Z]$/i.test(label)) return `Key${label.toUpperCase()}`;
+    if (/^\d$/.test(label)) return `Digit${label}`;
+    return label;
+}
+
+function resetKeys() {
+    pressed.clear();
+    keyNames = {};
+    for (const [name, code] of Object.entries(cfg.controls || {})) keyNames[code] = name;
+    toggleCode = labelToCode(cfg.toggleKey || 'F9');
+    toggleSeen = performance.now(); // die Taste zum Öffnen ist jetzt meist noch gedrückt
+}
+
+function releaseKeys() {
+    for (const code of pressed) if (keyNames[code]) action('key', { name: keyNames[code], on: false });
+    pressed.clear();
+}
+
 const isText = (node) => node && node.matches && node.matches('input[type=text]');
-addEventListener('focusin', (e) => { if (isText(e.target)) action('typing', { on: true }); });
-addEventListener('focusout', (e) => { if (isText(e.target)) action('typing', { on: false }); });
-// Tasten gehören dem Spiel. Sonst würde z. B. die Leertaste zusätzlich den zuletzt geklickten Knopf drücken.
+addEventListener('focusin', (e) => { if (isText(e.target)) releaseKeys(); });
+addEventListener('blur', (e) => { if (e.target === window) releaseKeys(); });
+
 addEventListener('keydown', (e) => {
-    if (!isText(e.target)) return e.preventDefault();
-    if (e.key === 'Enter' || e.key === 'Escape') e.target.blur();
+    if (isText(e.target)) {
+        if (e.key === 'Enter' || e.key === 'Escape') e.target.blur();
+        return;
+    }
+    e.preventDefault(); // sonst würde z. B. die Leertaste zusätzlich den zuletzt geklickten Knopf drücken
+    const code = codeOf(e);
+    if (!open || pressed.has(code)) return;
+    if (code === toggleCode) {
+        if (e.altKey) return; // Alt+F9 startet und stoppt ShadowPlay
+        const repeat = performance.now() - toggleSeen < 1100;
+        toggleSeen = performance.now();
+        if (repeat) return;
+    }
+    pressed.add(code);
+    // Beenden wirkt beim Loslassen, sonst bekäme das Spiel den Rest des Tastendrucks.
+    if (keyNames[code] && keyNames[code] !== 'exit') action('key', { name: keyNames[code], on: true });
 });
-addEventListener('keyup', (e) => { if (!isText(e.target)) e.preventDefault(); });
+
+addEventListener('keyup', (e) => {
+    if (isText(e.target)) return;
+    e.preventDefault();
+    const code = codeOf(e);
+    if (code === toggleCode) toggleSeen = -Infinity;
+    if (!pressed.delete(code) || !open) return;
+    if (code === toggleCode) { action('exit'); return; }
+    if (!keyNames[code]) return;
+    if (keyNames[code] === 'exit') action('key', { name: 'exit', on: true });
+    action('key', { name: keyNames[code], on: false });
+});
 addEventListener('resize', () => { if (open) { drawGuides(); drawOverlay(); } });

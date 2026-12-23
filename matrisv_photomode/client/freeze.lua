@@ -4,7 +4,7 @@
 local Freeze = { selection = {} }
 PM.Freeze = Freeze
 
-local held = {}        -- [entity] = { vel, rot, foreign, ped }
+local held = {}        -- [entity] = { vel, rot, pos, turn, foreign, ped, networked }
 local inputs = {}      -- [control] = Wert beim Einfrieren
 local mode = 'live'
 local nextScan = 0
@@ -36,15 +36,13 @@ local function captureInputs()
     end
 end
 
---- Speist die gemerkten Eingaben weiter ein. Muss nach dem Auslesen der Kamerasteuerung laufen.
+--- Speist die gemerkten Eingaben weiter ein. Echte Tasten haben darauf keinen Einfluss.
 function Freeze.feedInputs()
     for control, value in pairs(inputs) do
         EnableControlAction(0, control, true)
         SetControlNormal(0, control, value)
     end
 end
-
-function Freeze.isFed(control) return inputs[control] ~= nil end
 
 local function hold(entity)
     if held[entity] or not DoesEntityExist(entity) or PM.truthy(IsEntityAttached(entity)) then return end
@@ -55,9 +53,26 @@ local function hold(entity)
         rot = GetEntityRotationVelocity(entity),
         foreign = isFrozen(entity), -- war schon vorher eingefroren, darf so bleiben
         ped = isPed,
+        pos = GetEntityCoords(entity),
+        turn = GetEntityRotation(entity, 2),
+        networked = PM.truthy(NetworkGetEntityIsNetworked(entity)),
     }
     if isPed then setAnimRate(entity, 0.0) end
     FreezeEntityPosition(entity, true)
+end
+
+--- Andere Spieler bewegen ihre Figuren und Fahrzeuge weiter, der Server schickt laufend neue
+--- Positionen. Lokal werden sie deshalb an die Stelle beim Einfrieren zurückgesetzt.
+local function pin(entity, data)
+    if not data.networked or PM.truthy(NetworkHasControlOfEntity(entity)) then return end
+    local p, r = data.pos, data.turn
+    if #(GetEntityCoords(entity) - p) < 0.01 and #(GetEntityRotation(entity, 2) - r) < 0.2 then return end
+    SetEntityCoordsNoOffset(entity, p.x, p.y, p.z, true, true, false)
+    if data.ped then
+        SetEntityHeading(entity, r.z)
+    else
+        SetEntityRotation(entity, r.x, r.y, r.z, 2, true)
+    end
 end
 
 local function release(entity)
@@ -94,19 +109,27 @@ end
 local function holdNearby(skipSelected)
     eachNearby(Config.Freeze.HoldRadius, function(entity, pool)
         if skipSelected and Freeze.selection[entity] then return end
-        -- Ruhende Objekte sind uninteressant und würden nur Zeit kosten.
-        if pool == 'CObject' and GetEntitySpeed(entity) < 0.5 then return end
+        -- Objekte in Ruhe bewegen sich nicht. Sobald eines anfängt, hält es der nächste Durchlauf fest.
+        if pool == 'CObject' and not held[entity] and GetEntitySpeed(entity) < 0.02
+            and #GetEntityRotationVelocity(entity) < 0.02 then return end
+        if held[entity] and held[entity].ped then setAnimRate(entity, 0.0) end -- inzwischen gestartete Emotes
         hold(entity)
     end)
 end
 
-function Freeze.resetTime() SetTimeScale(1.0) end
+--- Wind bewegt Bäume, Fahnen und Kleidung. -1 überlässt ihn wieder dem Wetter.
+local function setStopped(on)
+    SetTimeScale(on and Config.Freeze.TimeScale or 1.0)
+    SetWind(on and 0.0 or -1.0)
+end
+
+function Freeze.resetTime() setStopped(false) end
 
 function Freeze.releaseAll()
     for entity in pairs(held) do release(entity) end
     held = {}
     Freeze.selection, inputs = {}, {}
-    mode, stepping = 'live', false
+    mode, stepping, nextScan = 'live', false, 0
 end
 
 local function releaseExceptOwn()
@@ -124,9 +147,9 @@ function Freeze.apply(newMode)
 
     if newMode == 'full' then
         if Config.Freeze.HoldEntities then holdNearby(false) end
-        SetTimeScale(Config.Freeze.TimeScale)
+        setStopped(true)
     else
-        SetTimeScale(1.0)
+        setStopped(false)
         if newMode == 'only' then
             for entity in pairs(Freeze.selection) do hold(entity) end
         elseif newMode == 'except' then
@@ -162,14 +185,21 @@ end
 function Freeze.update()
     -- Lauf- und Gehbewegung anhalten. Die Engine setzt den Wert jeden Frame zurück.
     for entity, data in pairs(held) do
-        if data.ped and DoesEntityExist(entity) then SetPedMoveRateOverride(entity, 0.0) end
+        if not DoesEntityExist(entity) then
+            held[entity] = nil
+        else
+            if data.ped then SetPedMoveRateOverride(entity, 0.0) end
+            pin(entity, data)
+        end
     end
     if stepping then return end
     if mode == 'full' then
         SetTimeScale(Config.Freeze.TimeScale) -- andere Scripts könnten den Wert überschreiben
-    elseif mode == 'except' and PM.now() > nextScan then
-        nextScan = PM.now() + 500
-        holdNearby(true)
+    end
+    -- Auch festhalten, was erst jetzt ins Bild kommt oder sich zu bewegen beginnt.
+    if (mode == 'except' or mode == 'full' and Config.Freeze.HoldEntities) and PM.now() > nextScan then
+        nextScan = PM.now() + 250
+        holdNearby(mode == 'except')
     end
 
     if not PM.capturing and not PM.hidden then

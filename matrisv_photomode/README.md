@@ -10,8 +10,6 @@ Fotomodus für ESX Legacy: Zeitstopp, Freecam, 3-Punkt-Licht, Kamerafahrten, Liv
 
 ```cfg
 set onesync on
-set photomode_webhook_gallery "https://discord.com/api/webhooks/..."
-set photomode_webhook_audit   "https://discord.com/api/webhooks/..."
 
 ensure es_extended
 ensure screenshot-basic
@@ -21,7 +19,12 @@ ensure matrisv_photomode
 add_ace group.admin photomode.staff allow
 ```
 
-Webhooks immer mit `set` setzen, nie mit `setr` und nie in der `config.lua`: Beides würde sie an alle Clients ausliefern.
+4. Webhook eintragen: In Discord unter „Kanal bearbeiten > Integrationen > Webhooks“ einen Webhook anlegen, die URL kopieren und in `server/webhook.lua` bei `gallery` einsetzen.
+5. Resource neu starten und in der Serverkonsole `photowebhook` eingeben. Im Kanal muss eine Testnachricht erscheinen, sonst nennt die Konsole den Grund.
+
+Jedes Foto geht danach automatisch in den Kanal. Spieler können das unter Ausgabe > Galerie für die laufende Sitzung abschalten. Mehrere Fotos kurz hintereinander warten in einer Schlange.
+
+Webhooks nie in die `config.lua` schreiben: Sie würde an alle Clients ausgeliefert. Alternativ gehen in der `server.cfg` die Werte `set photomode_webhook_gallery "..."` und `set photomode_webhook_audit "..."` (nie `setr`).
 
 Voraussetzungen: ESX Legacy, OneSync, Server-Build 5848 oder neuer. Läuft `screenshot-basic` nicht, nimmt die NUI das Spielbild selbst auf.
 
@@ -40,6 +43,8 @@ Voraussetzungen: ESX Legacy, OneSync, Server-Build 5848 oder neuer. Läuft `scre
 | G | Entity für den Freeze-Filter markieren (Staff) |
 | Tab, H, Esc | Mauszeiger, Oberfläche ausblenden, beenden |
 
+Solange der Fotomodus offen ist, kommen keine anderen Tasten an: weder Laufen, Waffen und Fahrzeug noch Tasten anderer Scripts (Emotes, Inventar, Handy). Das gilt auch für Chat und Push-to-Talk. Die Tasten oben stehen in `Config.Controls`.
+
 Leertaste kann nicht gleichzeitig auslösen und die Kamera anheben. `Config.SpaceAction = 'up'` tauscht die Belegung, ausgelöst wird dann mit Enter. Doppelklick auf einen Regler setzt ihn zurück.
 
 ## Befehle
@@ -48,6 +53,7 @@ Leertaste kann nicht gleichzeitig auslösen und die Kamera anheben. `Config.Spac
 | --- | --- | --- |
 | `/photocontest on <Hashtag>`, `off`, `top` | Staff | Wettbewerb starten, beenden, Rangliste |
 | `/photovote PM-042` | alle | Stimme abgeben, eine pro Foto |
+| `/photowebhook` | Staff, Konsole | Testnachricht an die Webhooks senden |
 | `/photomodekick <ID>` | Staff | Fotomodus eines Spielers beenden |
 
 ## Schutz in andere Scripts einbauen
@@ -86,7 +92,8 @@ Wetter-Scripts wie vSync, `qb-weathersync` oder `cd_easytime` überschreiben Zei
 
 ## Verhalten, das man kennen sollte
 
-- **Zeitstopp:** `SetTimeScale(0)` lässt die Engine minimal weiterlaufen. `HoldEntities` hält Fahrzeuge und Peds deshalb zusätzlich fest. Partikel wie Rauch können sich trotzdem langsam verändern.
+- **Zeitstopp:** Angehalten werden Figuren, Fahrzeuge und bewegte Objekte im Umkreis von `HoldRadius`, dazu Wind und Uhrzeit. Was erst später ins Bild kommt, wird ebenfalls festgehalten. Andere Spieler laufen auf dem Server weiter, der Fotograf sieht sie an der Stelle beim Einfrieren. `SetTimeScale(0)` lässt die Engine minimal weiterlaufen, deshalb können sich Rauch, Feuer und Wasser noch sehr langsam verändern.
+- **Ausnahmen:** Nur diese Aktionen lassen die Welt kurz oder ganz weiterlaufen: „Einen Moment weiter“, ein neuer Gesichtsausdruck (0,25 s), der Freeze-Filter des Teams und `Config.Freeze.AllowLive`, das ab Werk aus ist.
 - **Eigene Figur:** Beim Öffnen werden Laufrichtung, Sprinten, Zielen und Lenkung festgehalten und laufende Animationen gestoppt. Die Figur bleibt so in der Haltung, die sie in diesem Moment hatte.
 - **Auswirkung auf andere:** NPCs und Fahrzeuge, die der Client des Fotografen gerade steuert, stehen auch für andere Spieler still. Das eigene Fahrzeug ist für sie ohne Kollision.
 - **Unschärfe:** Beim Start ist jede Unschärfe aus. Tiefenunschärfe steht unter Kamera; Smart-Blur, Randunschärfe und Tilt-Shift stehen unter Linse.
@@ -109,6 +116,7 @@ Wetter-Scripts wie vSync, `qb-weathersync` oder `cd_easytime` überschreiben Zei
 | `client/capture.lua` | Auslöser, Serie, Upload |
 | `client/remote.lua` | Pose und 3D-Text für andere Spieler |
 | `client/contest.lua` | Wettbewerb |
+| `server/webhook.lua` | Webhook-URLs |
 | `server/main.lua` | Prüfung, Schutz, Discord, Audit, Abstimmung |
 | `html/fx.js` | WebGL-Effekte für Vorschau und Export |
 | `html/script.js` | Oberfläche |

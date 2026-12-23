@@ -2,12 +2,7 @@ Config = {}
 
 --[[
     WICHTIG: Discord-Webhooks gehören NICHT in diese Datei. config.lua wird an jeden
-    Client ausgeliefert, ein Webhook hier wäre öffentlich. Stattdessen in die server.cfg:
-
-        set photomode_webhook_gallery "https://discord.com/api/webhooks/..."
-        set photomode_webhook_audit   "https://discord.com/api/webhooks/..."
-
-    (mit `set`, nicht mit `setr` - `setr` würde den Wert ebenfalls an Clients senden)
+    Client ausgeliefert, ein Webhook hier wäre öffentlich. Dafür gibt es server/webhook.lua.
 ]]
 
 Config.Command    = 'photomode'
@@ -24,9 +19,9 @@ Config.StaffGroups = { admin = true, superadmin = true, mod = true }
 Config.Freeze = {
     TimeScale    = 0.0,    -- 0.0 = Minimum. Die Engine läuft auch dann minimal weiter, daher HoldEntities.
     HoldEntities = true,   -- Peds/Fahrzeuge zusätzlich auf ihrer Position festhalten
-    HoldRadius   = 60.0,   -- Meter um den Spieler
+    HoldRadius   = 150.0,  -- Meter um den Spieler
     StepMs       = 80,     -- Länge eines Einzelschritts ("Zeit +")
-    AllowLive    = true,   -- true | false | 'staff': Zeit im Fotomodus weiterlaufen lassen
+    AllowLive    = false,  -- true | false | 'staff': Zeit im Fotomodus weiterlaufen lassen
 }
 
 ---------------------------------------------------------------------------
@@ -85,23 +80,23 @@ Config.Camera = {
 -- oder 'up' (Kamera hoch, Auslösen nur mit Enter).
 Config.SpaceAction = 'shutter'
 
--- Control-IDs: https://docs.fivem.net/docs/game-references/controls/
+-- Tasten im Fotomodus. Es gilt die Position auf der Tastatur (KeyboardEvent.code):
+-- https://developer.mozilla.org/docs/Web/API/UI_Events/Keyboard_event_code_values
+-- Alle anderen Tasten sind gesperrt, solange der Fotomodus offen ist.
 Config.Controls = {
-    forward  = 32,  back  = 33, left = 34, right = 35, -- W S A D
-    up       = 38,  down  = 44,                        -- E / Q
-    downAlt  = 36,  space = 22,                        -- Strg / Leertaste
-    fast     = 21,                                     -- Umschalt
-    shutter  = 191,                                    -- Enter
-    click    = 24,                                     -- Linksklick
-    rollL    = 174, rollR = 175,                       -- Pfeil links/rechts
-    zoomIn   = 241, zoomOut = 242,                     -- Mausrad
-    cursor   = 37,                                     -- Tab
-    hide     = 74,                                     -- H
-    focus    = 23,                                     -- F
-    select   = 47,                                     -- G (Freeze-Filter)
-    keyframe = 311,                                    -- K
-    clip     = 182,                                    -- L
-    exit     = 200,                                    -- Esc
+    forward  = 'KeyW', back = 'KeyS', left = 'KeyA', right = 'KeyD',
+    up       = 'KeyE', down = 'KeyQ',
+    downAlt  = 'ControlLeft', space = 'Space',
+    fast     = 'ShiftLeft',
+    shutter  = 'Enter',
+    rollL    = 'ArrowLeft', rollR = 'ArrowRight',
+    cursor   = 'Tab',
+    hide     = 'KeyH',
+    focus    = 'KeyF',
+    select   = 'KeyG',   -- Freeze-Filter
+    keyframe = 'KeyK',
+    clip     = 'KeyL',
+    exit     = 'Escape',
 }
 
 ---------------------------------------------------------------------------
@@ -166,7 +161,7 @@ Config.Capture = {
 }
 
 Config.Upload = {
-    Cooldown       = 45,                -- Sekunden zwischen zwei Uploads pro Spieler
+    Cooldown       = 5,                 -- Sekunden zwischen zwei Uploads pro Spieler, weitere Fotos warten
     MaxImageBytes  = 6 * 1024 * 1024,   -- pro Bild
     MaxImages      = 3,
     BytesPerSecond = 1500000,           -- Bandbreite pro Upload (Latent Event)
@@ -217,7 +212,7 @@ Config.Defaults = {
     -- Vorschau
     guide = 'none', safeZone = false, peaking = false, zebra = false, livePreview = true,
     -- Rahmen
-    frame = 'none', watermark = true, stamp = false, sound = true, autoUpload = false, privacy = 'name',
+    frame = 'none', watermark = true, stamp = false, sound = true, autoUpload = true, privacy = 'name',
 }
 
 ---------------------------------------------------------------------------
@@ -255,6 +250,7 @@ Config.Text = {
     vehicle     = 'Im Fahrzeug ist der Fotomodus nicht verfügbar.',
     hit         = 'Du wurdest getroffen. Fotomodus beendet.',
     noServer    = 'Der Server hat nicht geantwortet. Fotomodus beendet.',
+    noUi        = 'Die Oberfläche hat nicht geantwortet. Fotomodus beendet.',
     tooFast     = 'Bitte einen Moment warten.',
     timeout     = 'Maximale Dauer erreicht. Fotomodus beendet.',
     moved       = 'Deine Figur wurde bewegt. Fotomodus beendet.',

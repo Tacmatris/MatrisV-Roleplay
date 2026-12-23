@@ -1,8 +1,14 @@
 --[[ Server: Zustand, Schutz, Uploads, Audit-Log und Wettbewerb.
      Alles, was vom Client kommt, gilt als unzuverlässig und wird hier geprüft. ]]
 
-local GALLERY = GetConvar('photomode_webhook_gallery', '')
-local AUDIT   = GetConvar('photomode_webhook_audit', '')
+--- Webhook aus server/webhook.lua, sonst aus der server.cfg (photomode_webhook_gallery, _audit).
+local function webhook(kind)
+    local url = Webhooks and Webhooks[kind] or ''
+    if url == '' then url = GetConvar('photomode_webhook_' .. kind, '') end
+    url = url:gsub('%s', '')
+    return url:match('^https://') and url or nil
+end
+
 local ACE     = 'photomode.staff'
 
 local active = {}       -- [src] = Startzeit
@@ -10,6 +16,7 @@ local combat = {}       -- [src] = Zeitpunkt des letzten Kampfes
 local lastEnter = {}    -- [src] = Zeitpunkt des letzten Startversuchs
 local uploads = {}      -- [license] = Zeitpunkt, ab dem wieder hochgeladen werden darf
 local grants = {}       -- [src] = { token, expires, info }
+local recent = {}       -- [src] = { time, coords } nach dem Beenden, für noch wartende Fotos
 
 local function now() return GetGameTimer() end
 
@@ -33,6 +40,8 @@ local function notify(src, text, kind)
 end
 
 local function setState(src, on)
+    local ped = GetPlayerPed(src)
+    recent[src] = not on and ped ~= 0 and { time = now(), coords = GetEntityCoords(ped) } or nil
     active[src] = on and now() or nil
     if GetPlayerName(src) then Player(src).state:set('inPhotoMode', on, true) end
 end
@@ -83,7 +92,7 @@ end)
 
 AddEventHandler('playerDropped', function()
     local src = source
-    active[src], combat[src], lastEnter[src], grants[src] = nil, nil, nil, nil
+    active[src], combat[src], lastEnter[src], grants[src], recent[src] = nil, nil, nil, nil, nil
 end)
 
 AddEventHandler('onResourceStop', function(name)
@@ -316,10 +325,51 @@ local function post(url, payload, files, cb)
     end
     body[#body + 1] = ('--%s--\r\n'):format(boundary)
 
-    PerformHttpRequest(url .. (url:find('?', 1, true) and '&' or '?') .. 'wait=true', function(status, response)
-        cb(status, response)
-    end, 'POST', table.concat(body), { ['Content-Type'] = 'multipart/form-data; boundary=' .. boundary })
+    body = table.concat(body)
+
+    local function send(try)
+        PerformHttpRequest(url .. (url:find('?', 1, true) and '&' or '?') .. 'wait=true', function(status, response, _, err)
+            status = tonumber(status) or 0
+            -- Discord bremst oder ist kurz nicht erreichbar: später erneut versuchen.
+            if (status == 429 or status >= 500) and try < 3 then
+                local after = tonumber((tostring(response or err or ''):match('"retry_after":%s*([%d%.]+)'))) or 3
+                return SetTimeout(math.floor(math.min(after, 20) * 1000) + 500, function() send(try + 1) end)
+            end
+            cb(status, response)
+        end, 'POST', body, { ['Content-Type'] = 'multipart/form-data; boundary=' .. boundary })
+    end
+    send(1)
 end
+
+local function delivered(status) return status >= 200 and status < 300 end
+
+local function reason(status)
+    if status == 401 or status == 403 or status == 404 then
+        return ('URL ist falsch oder der Webhook wurde gelöscht (HTTP %d)'):format(status)
+    elseif status == 413 then
+        return 'Bild ist für Discord zu groß, Config.Capture.MaxWidth oder Quality senken (HTTP 413)'
+    elseif status == 429 then
+        return 'Discord nimmt gerade keine weiteren Nachrichten an (HTTP 429)'
+    elseif status == 0 then
+        return 'Discord ist vom Server aus nicht erreichbar'
+    end
+    return ('Discord antwortet mit HTTP %d'):format(status)
+end
+
+RegisterCommand('photowebhook', function(src)
+    if not isStaff(src) then return notify(src, Config.Text.noPerm, 'error') end
+    for _, kind in ipairs({ 'gallery', 'audit' }) do
+        local url = webhook(kind)
+        if not url then
+            notify(src, ('Webhook %s: nicht eingetragen (server/webhook.lua)'):format(kind), 'error')
+        else
+            post(url, { username = Config.ServerName, content = 'Test: Der Fotomodus ist verbunden.' }, nil, function(status)
+                local ok = delivered(status)
+                notify(src, ('Webhook %s: %s'):format(kind, ok and 'funktioniert' or reason(status)), ok and 'success' or 'error')
+            end)
+        end
+    end
+end, false)
 
 --- Wird vor dem Versand zusammengestellt, damit ein Disconnect den Eintrag nicht verhindert.
 local function auditFields(src, xPlayer, coords, info)
@@ -340,8 +390,9 @@ local function auditFields(src, xPlayer, coords, info)
 end
 
 local function sendAudit(id, fields, imageUrl)
-    if AUDIT == '' then return end
-    post(AUDIT, {
+    local url = webhook('audit')
+    if not url then return end
+    post(url, {
         username = 'Fotomodus Audit',
         flags = 4096, -- stille Nachricht ohne Benachrichtigung
         embeds = { {
@@ -349,7 +400,7 @@ local function sendAudit(id, fields, imageUrl)
             image = imageUrl and { url = imageUrl } or nil, fields = fields,
         } },
     }, nil, function(status)
-        if status < 200 or status >= 300 then print(('[photomode] Audit-Webhook antwortet mit %s'):format(status)) end
+        if not delivered(status) then print(('[photomode] Audit-Webhook: %s'):format(reason(status))) end
     end)
 end
 
@@ -359,19 +410,21 @@ end
 
 RegisterNetEvent('photomode:server:requestUpload', function(info)
     local src = source
-    local function deny(text) TriggerClientEvent('photomode:client:uploadGrant', src, nil, text) end
+    local function deny(text, wait) TriggerClientEvent('photomode:client:uploadGrant', src, nil, text, wait) end
 
-    if GALLERY == '' then return deny(Config.Text.uploadOff) end
+    if not webhook('gallery') then return deny(Config.Text.uploadOff) end
     if type(info) ~= 'table' then return deny(Config.Text.uploadBad) end
     local count = math.tointeger(tonumber(info.count) or 0)
     if not count or count < 1 or count > Config.Upload.MaxImages then return deny(Config.Text.uploadBad) end
-    -- Nur wer gerade im Fotomodus ist, darf einen Upload anmelden.
+    -- Nur wer im Fotomodus ist oder ihn gerade verlassen hat, darf einen Upload anmelden.
     local ped = GetPlayerPed(src)
-    if not active[src] or ped == 0 then return deny(Config.Text.uploadBad) end
+    local left = not active[src] and recent[src] or nil
+    if left and now() - left.time > 600000 then left = nil end
+    if ped == 0 or not (active[src] or left) then return deny(Config.Text.uploadBad) end
 
     local owner = license(src)
-    local left = (uploads[owner] or 0) - now()
-    if left > 0 then return deny(Config.Text.uploadWait:format(math.ceil(left / 1000))) end
+    local wait = (uploads[owner] or 0) - now()
+    if wait > 0 then return deny(Config.Text.uploadWait:format(math.ceil(wait / 1000)), wait) end
     uploads[owner] = now() + Config.Upload.Cooldown * 1000
 
     local privacy = Config.Privacy.Mode
@@ -380,7 +433,7 @@ RegisterNetEvent('photomode:server:requestUpload', function(info)
     local token = ('%d:%d:%d'):format(src, now(), math.random(1, 2147483647))
     grants[src] = {
         token = token, expires = now() + 120000, count = count, privacy = privacy, owner = owner,
-        coords = GetEntityCoords(ped), -- Position aus Serversicht, nicht vom Client
+        coords = left and left.coords or GetEntityCoords(ped), -- Position aus Serversicht, nicht vom Client
         zone = clean(info.zone, 60), street = clean(info.street, 60),
         gameTime = type(info.gameTime) == 'string' and info.gameTime:match('^%d%d:%d%d$') or nil,
     }
@@ -441,11 +494,13 @@ RegisterNetEvent('photomode:server:upload', function(token, images)
     embeds[1].footer = { text = Config.ServerName }
     if #fields > 0 then embeds[1].fields = fields end
 
-    post(GALLERY, {
+    local url = webhook('gallery')
+    if not url then return finish(false, Config.Text.uploadOff) end
+    post(url, {
         username = Config.ServerName, content = current and ('#' .. current.tag) or nil, embeds = embeds,
     }, files, function(status, response)
-        if status < 200 or status >= 300 then
-            print(('[photomode] Galerie-Webhook antwortet mit %s'):format(status))
+        if not delivered(status) then
+            print(('[photomode] Galerie-Webhook: %s'):format(reason(status)))
             return finish(false, Config.Text.uploadFail)
         end
         if current then
@@ -462,8 +517,8 @@ end)
 ---------------------------------------------------------------------------
 
 CreateThread(function()
-    if GALLERY == '' then print('[photomode] Hinweis: photomode_webhook_gallery ist nicht gesetzt, Uploads sind deaktiviert.') end
-    if AUDIT == '' then print('[photomode] Hinweis: photomode_webhook_audit ist nicht gesetzt, es wird kein Staff-Log geschrieben.') end
+    if not webhook('gallery') then print('^1[photomode] Kein Webhook eingetragen: Fotos werden nicht an Discord gesendet. URL in server/webhook.lua eintragen.^0') end
+    if not webhook('audit') then print('[photomode] Hinweis: Kein Audit-Webhook eingetragen, es wird kein Team-Log geschrieben.') end
     if GetResourceState(Config.Capture.ScreenshotResource) == 'missing' then
         print(('[photomode] Hinweis: %s fehlt. Fotos werden direkt über die NUI aufgenommen.'):format(Config.Capture.ScreenshotResource))
     end

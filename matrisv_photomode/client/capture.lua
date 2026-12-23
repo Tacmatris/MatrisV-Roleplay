@@ -112,13 +112,16 @@ end
 
 RegisterNUICallback('upload', function(data, cb)
     cb('ok')
-    if pending or type(data.images) ~= 'table' or #data.images == 0 then return end
+    if pending or type(data.images) ~= 'table' or #data.images == 0 then
+        return uploadResult(false, Config.Text.uploadFail, data.group)
+    end
     pending = { images = data.images, group = data.group }
-    TriggerServerEvent('photomode:server:requestUpload', {
+    pending.request = {
         count = #data.images, privacy = data.privacy,
         zone = data.meta and data.meta.zone, street = data.meta and data.meta.street,
         gameTime = data.meta and data.meta.gameTime,
-    })
+    }
+    TriggerServerEvent('photomode:server:requestUpload', pending.request)
     local mine = pending
     SetTimeout(120000, function()
         if pending == mine then
@@ -128,8 +131,15 @@ RegisterNUICallback('upload', function(data, cb)
     end)
 end)
 
-RegisterNetEvent('photomode:client:uploadGrant', function(token, reason)
+RegisterNetEvent('photomode:client:uploadGrant', function(token, reason, wait)
     if not pending then return end
+    if not token and wait then
+        -- Zu früh nach dem letzten Foto: automatisch noch einmal anmelden.
+        local mine = pending
+        return SetTimeout(wait + 250, function()
+            if pending == mine then TriggerServerEvent('photomode:server:requestUpload', mine.request) end
+        end)
+    end
     if not token then
         local group = pending.group
         pending = nil

@@ -12,6 +12,7 @@ local dollyK          -- konstantes Produkt aus Abstand und Bildwinkel
 local orbit           -- { angle, radius, height }
 local smart           -- schnellstes Objekt beim Einfrieren
 local lookX, lookY = 0.0, 0.0
+local gameMouse = false -- das Spiel liefert Mausbewegungen, die der NUI werden dann nicht gebraucht
 local clock = 0.0
 local lastSent, lastKey = 0, ''
 local eye = {}        -- zuletzt tatsächlich gesetzte Kamera (auch bei Burst und Kamerafahrt)
@@ -294,8 +295,9 @@ local function updateFree(dt)
     local mx, my = lookX, lookY
     lookX, lookY = 0.0, 0.0
     if not PM.cursor then
-        mx = GetDisabledControlNormal(0, 1) * C.MouseSpeed
-        my = GetDisabledControlNormal(0, 2) * C.MouseSpeed
+        local gx, gy = GetDisabledControlNormal(0, 1), GetDisabledControlNormal(0, 2)
+        if (gx ~= 0.0 or gy ~= 0.0) and PM.truthy(IsUsingKeyboard(0)) then gameMouse = true end
+        if gameMouse then mx, my = gx * C.MouseSpeed, gy * C.MouseSpeed end
     end
     local zoomFactor = PM.clamp(fov / 50, 0.15, 1.3)
     yaw = (yaw - mx * zoomFactor) % 360.0
@@ -336,10 +338,6 @@ function Cam.update(dt)
     if not PM.capturing then
         if PM.s.orbit then updateOrbit(dt) else updateFree(dt) end
 
-        if not PM.cursor then
-            if PM.tapped('zoomIn') then Cam.setFov(fov - math.max(fov * 0.06, 0.5)) end
-            if PM.tapped('zoomOut') then Cam.setFov(fov + math.max(fov * 0.06, 0.5)) end
-        end
         local r = (PM.down('rollR') and 1 or 0) - (PM.down('rollL') and 1 or 0)
         if r ~= 0 then roll = PM.clamp(roll + r * 25.0 * dt, -180.0, 180.0) end
     end
@@ -460,10 +458,14 @@ PM.settings.orbit = function(on)
 end
 
 PM.actions.look = function(a)
+    if a.free and (gameMouse or PM.cursor) then return end
     lookX = lookX + PM.clamp(tonumber(a.dx) or 0.0, -200.0, 200.0) * 0.12
     lookY = lookY + PM.clamp(tonumber(a.dy) or 0.0, -200.0, 200.0) * 0.12
 end
-PM.actions.zoom = function(a) Cam.setFov(fov + (a.dir > 0 and 1 or -1) * math.max(fov * 0.06, 0.5)) end
+PM.actions.zoom = function(a)
+    if PM.capturing or PM.Keys.busy then return end
+    Cam.setFov(fov + (a.dir > 0 and 1 or -1) * math.max(fov * 0.06, 0.5))
+end
 PM.actions.pickTarget = function() Cam.pickTarget(true) end
 PM.actions.targetSelf = function()
     target = nil
