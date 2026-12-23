@@ -4,7 +4,8 @@
 local Freeze = { selection = {} }
 PM.Freeze = Freeze
 
-local held = {}        -- [entity] = { vel, rot, foreign }
+local held = {}        -- [entity] = { vel, rot, foreign, ped }
+local inputs = {}      -- [control] = Wert beim Einfrieren
 local mode = 'live'
 local nextScan = 0
 local stepping = false
@@ -14,21 +15,60 @@ local function isFrozen(entity)
     return ok and PM.truthy(frozen)
 end
 
+--- Hält Emotes und andere abgespielte Animationen an, ohne ihren Namen zu kennen.
+local function setAnimRate(ped, rate)
+    for priority = 0, 2 do
+        SetAnimRate(ped, rate, priority, false)
+        SetAnimRate(ped, rate, priority, true)
+    end
+end
+
+--- Merkt sich, was der Spieler gerade tut. Der Fotomodus sperrt alle Eingaben; ohne diese
+--- Werte würde die Figur die Waffe senken, stehen bleiben oder geradeaus lenken.
+local function captureInputs()
+    inputs = {}
+    local inVehicle = PM.truthy(IsPedInAnyVehicle(PlayerPedId(), false))
+    local controls = inVehicle and { 59, 60, 68 } -- Lenken, Neigen, Zielen im Fahrzeug
+        or { 30, 31, 21, 25 }                     -- Laufrichtung (2 Achsen), Sprinten, Zielen
+    for _, control in ipairs(controls) do
+        local value = GetControlNormal(0, control)
+        if math.abs(value) > 0.05 then inputs[control] = value + 0.0 end
+    end
+end
+
+--- Speist die gemerkten Eingaben weiter ein. Muss nach dem Auslesen der Kamerasteuerung laufen.
+function Freeze.feedInputs()
+    for control, value in pairs(inputs) do
+        EnableControlAction(0, control, true)
+        SetControlNormal(0, control, value)
+    end
+end
+
+function Freeze.isFed(control) return inputs[control] ~= nil end
+
 local function hold(entity)
     if held[entity] or not DoesEntityExist(entity) or PM.truthy(IsEntityAttached(entity)) then return end
-    if IsEntityAPed(entity) and PM.truthy(IsPedInAnyVehicle(entity, true)) then return end
+    local isPed = PM.truthy(IsEntityAPed(entity))
+    if isPed and PM.truthy(IsPedInAnyVehicle(entity, true)) then return end
     held[entity] = {
         vel = GetEntityVelocity(entity),
         rot = GetEntityRotationVelocity(entity),
         foreign = isFrozen(entity), -- war schon vorher eingefroren, darf so bleiben
+        ped = isPed,
     }
+    if isPed then setAnimRate(entity, 0.0) end
     FreezeEntityPosition(entity, true)
 end
 
 local function release(entity)
     local data = held[entity]
     held[entity] = nil
-    if not data or data.foreign or not DoesEntityExist(entity) then return end
+    if not data or not DoesEntityExist(entity) then return end
+    if data.ped then
+        setAnimRate(entity, 1.0)
+        SetPedMoveRateOverride(entity, 1.0)
+    end
+    if data.foreign then return end
     FreezeEntityPosition(entity, false)
     if not NetworkGetEntityIsNetworked(entity) or NetworkHasControlOfEntity(entity) then
         SetEntityVelocity(entity, data.vel.x, data.vel.y, data.vel.z)
@@ -65,7 +105,7 @@ function Freeze.resetTime() SetTimeScale(1.0) end
 function Freeze.releaseAll()
     for entity in pairs(held) do release(entity) end
     held = {}
-    Freeze.selection = {}
+    Freeze.selection, inputs = {}, {}
     mode, stepping = 'live', false
 end
 
@@ -101,6 +141,7 @@ function Freeze.isStopped() return mode == 'full' and not stepping end
 --- Startet den Zeitstopp und liefert das schnellste Objekt für den Smart-Blur.
 function Freeze.start()
     held, Freeze.selection = {}, {}
+    captureInputs()
     local fastest, topSpeed = nil, 0.0
     eachNearby(Config.SmartBlur.Radius, function(entity)
         local speed = GetEntitySpeed(entity) * 3.6
@@ -119,6 +160,10 @@ function Freeze.start()
 end
 
 function Freeze.update()
+    -- Lauf- und Gehbewegung anhalten. Die Engine setzt den Wert jeden Frame zurück.
+    for entity, data in pairs(held) do
+        if data.ped and DoesEntityExist(entity) then SetPedMoveRateOverride(entity, 0.0) end
+    end
     if stepping then return end
     if mode == 'full' then
         SetTimeScale(Config.Freeze.TimeScale) -- andere Scripts könnten den Wert überschreiben

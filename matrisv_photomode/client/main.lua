@@ -71,7 +71,15 @@ end
 Config.Freeze.TimeScale = float(Config.Freeze.TimeScale)
 
 local function ctl(name) return Config.Controls[name] end
-function PM.down(name) return not PM.typing and PM.truthy(IsDisabledControlPressed(0, ctl(name))) end
+
+-- Zweitbelegung derselben Taste, falls die erste gerade die Pose der Figur festhält.
+local TWIN = { [21] = 61 } -- Umschalt
+
+function PM.down(name)
+    local control = ctl(name)
+    if PM.Freeze.isFed(control) then control = TWIN[control] or control end
+    return not PM.typing and PM.truthy(IsDisabledControlPressed(0, control))
+end
 function PM.tapped(name) return not PM.typing and PM.truthy(IsDisabledControlJustPressed(0, ctl(name))) end
 
 ---------------------------------------------------------------------------
@@ -137,10 +145,9 @@ local function protect()
     if saved.vehicle then
         SetEntityInvincible(saved.vehicle, true)
         setProofs(saved.vehicle, true)
-    else
-        SetEntityCollision(ped, false, true)
-        saved.noCollision = true
     end
+    -- Die Kollision schalten die anderen Clients ab (remote.lua). Lokal bliebe die Figur
+    -- sonst nicht in ihrer Haltung, weil ihr der Bodenkontakt fehlt.
 end
 
 local function unprotect()
@@ -152,7 +159,6 @@ local function unprotect()
                 SetEntityInvincible(ped, keep)
                 setProofs(ped, false)
                 SetPedCanBeDraggedOut(ped, true)
-                if saved.noCollision then SetEntityCollision(ped, true, true) end
             end
         end
         if saved.vehicle and DoesEntityExist(saved.vehicle) then
@@ -254,6 +260,7 @@ local function loop(id)
         DisableAllControlActions(2)
         EnableControlAction(0, 249, true) -- Push-to-Talk
         HideHudAndRadarThisFrame()
+        HideHudComponentThisFrame(14) -- Fadenkreuz, falls die Figur zielt
 
         handleInput()
         if not PM.active then break end
@@ -264,6 +271,7 @@ local function loop(id)
         PM.World.update(dt)
         PM.Lights.draw()
         PM.Capture.update()
+        PM.Freeze.feedInputs()
 
         local ped = PlayerPedId()
         if PM.truthy(IsEntityDead(ped)) then
