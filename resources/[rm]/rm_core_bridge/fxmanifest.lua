@@ -5,8 +5,8 @@ lua54 'yes'
 
 name 'rm_core_bridge'
 author 'MatrisV Roleplay'
-description 'RM Core-Bridge: Framework-Abstraktion, Sicherheits-Lib, Migrationen, Geld, Stadtkassen, Wetter/Saison, ox_inventory-Adapter, signierte Dokumente, Dienste (Revive/Heal/Dispatch)'
-version '1.6.0'
+description 'RM Core-Bridge: Framework-Abstraktion, Sicherheits-Lib, Migrationen, Geld, Stadtkassen, Wetter/Saison, ox_inventory-Adapter, signierte Dokumente, Dienste (Revive/Heal/Dispatch), Installations-Selbsttest'
+version '1.7.0'
 
 shared_scripts {
     'config.lua',
@@ -28,6 +28,8 @@ server_scripts {
     'server/documents.lua',
     'server/services.lua',
     'server/main.lua',
+    'server/selfcheck_data.lua',
+    'server/selfcheck.lua',
 }
 
 client_scripts {

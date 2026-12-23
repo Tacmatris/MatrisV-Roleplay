@@ -450,7 +450,10 @@ end)
 
 CreateThread(function()
     RM.WaitForBridge()
-    RM.RunMigrations({ 'sql/001_rush.sql' })
+    if not RM.RunMigrations({ 'sql/001_rush.sql' }) then
+        RM.Log('ERROR', 'rm_events_rush: Migration fehlgeschlagen - Modul bleibt gesperrt (Datenbank pruefen, /rmcheck datenbank).')
+        return
+    end
     local now = R.Now()
     for _, r in ipairs(MySQL.query.await("SELECT * FROM rm_rush_events WHERE status = 'active'") or {}) do
         local ev = { id = tonumber(r.id), kind = r.kind, site = r.site, total = tonumber(r.pool_total), left = tonumber(r.pool_left), startsAt = tonumber(r.starts_at),

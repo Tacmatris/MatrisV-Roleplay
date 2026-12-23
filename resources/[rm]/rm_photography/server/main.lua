@@ -490,7 +490,10 @@ exports('HasPressPass', function(src) return (P.HasPass(tonumber(src))) end)
 
 CreateThread(function()
     RM.WaitForBridge()
-    RM.RunMigrations({ 'sql/001_photography.sql' })
+    if not RM.RunMigrations({ 'sql/001_photography.sql' }) then
+        RM.Log('ERROR', 'rm_photography: Migration fehlgeschlagen - Modul bleibt gesperrt (Datenbank pruefen, /rmcheck datenbank).')
+        return
+    end
     P.Ready = true
     if not P.HasJob() then RM.Log('WARN', 'rm_photography: Job %s fehlt im Job-Creator - Studio, Dunkelkammer und Zeitung sind gesperrt.', C.Job) end
 end)

@@ -474,7 +474,10 @@ end)
 
 CreateThread(function()
     RM.WaitForBridge()
-    RM.RunMigrations({ 'sql/001_fair.sql' })
+    if not RM.RunMigrations({ 'sql/001_fair.sql' }) then
+        RM.Log('ERROR', 'rm_fair_circus: Migration fehlgeschlagen - Modul bleibt gesperrt (Datenbank pruefen, /rmcheck datenbank).')
+        return
+    end
     F.Load()
     F.Ready = true
     if not F.HasJob() then RM.Log('WARN', 'rm_fair_circus: Job %s fehlt im Job-Creator - Einnahmen gehen an die Stadtkasse, Manege und Direktion gesperrt.', C.Job) end

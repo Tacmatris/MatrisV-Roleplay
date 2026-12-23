@@ -20,6 +20,17 @@ end)
 RegisterNetEvent('rm_core_bridge:notify')
 
 ---------------------------------------------------------------------------
+-- Selbsttest-Ausgabe fuer Admins (/rmcheck) in der F8-Konsole
+---------------------------------------------------------------------------
+RegisterNetEvent('rm_core_bridge:selfcheck', function(data)
+    if type(data) ~= 'table' or type(data.lines) ~= 'table' then return end
+    for i, line in ipairs(data.lines) do
+        if i > 600 then break end
+        print(tostring(line):sub(1, 400))
+    end
+end)
+
+---------------------------------------------------------------------------
 -- Ready + Spawn (standalone)
 ---------------------------------------------------------------------------
 CreateThread(function()

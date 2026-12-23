@@ -476,6 +476,26 @@ function RM.Crypto.Token()
     return RM.Crypto.Sha256(seed):sub(1, 32)
 end
 
+--- Prueft ein Siegel-Geheimnis (Convar) auf Mindestlaenge, Platzhaltertext und zu wenig Abwechslung.
+--- Rueckgabe: true oder false, Grund ('too_short' | 'placeholder' | 'low_entropy')
+function RM.Crypto.CheckSecret(s, minLen)
+    if type(s) ~= 'string' or #s < (minLen or 32) then return false, 'too_short' end
+    -- Spitze Klammern stehen nur in Vorlagen ("<Ausgabe von openssl ...>"), nie in einem Zufallswert
+    if s:find('[<>]') then return false, 'placeholder' end
+    local up = s:upper()
+    for _, p in ipairs({ 'HIER-MINDESTENS', 'ZUFAELLIGE-ZEICHEN', 'CHANGEME', 'CHANGE_ME', 'GEHEIM', 'SECRET', 'PASSWORD', 'PASSWORT',
+        'OPENSSL', 'AUSGABE', 'BEISPIEL', 'EXAMPLE' }) do
+        if up:find(p, 1, true) then return false, 'placeholder' end
+    end
+    local seen, distinct = {}, 0
+    for i = 1, #s do
+        local c = s:sub(i, i)
+        if not seen[c] then seen[c] = true distinct = distinct + 1 end
+    end
+    if distinct < 10 then return false, 'low_entropy' end
+    return true
+end
+
 --- Zeitkonstanter String-Vergleich fuer Tokens/Signaturen
 function RM.Crypto.Equals(a, b)
     if type(a) ~= 'string' or type(b) ~= 'string' or #a ~= #b then return false end

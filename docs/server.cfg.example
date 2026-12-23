@@ -1,18 +1,23 @@
 # =========================================================================
-#  MatrisV Roleplay – server.cfg (Auszug, Teil 0–6)
+#  MatrisV Roleplay – server.cfg (Auszug, vollstaendiges Paket Teil 0–10)
 #  Nur die fuer dieses Paket relevanten Zeilen. Endpunkte, Lizenzschluessel,
 #  Datenbank-Zugang und Admins selbst eintragen (keine Geheimnisse ins Repo).
+#  Anleitung: docs/INSTALLATION.md   Pruefung nach dem Start: rmcheck (Konsole)
 # =========================================================================
 
 set gamename rdr3
 set onesync on                       # Pflicht fuer ox_inventory und State-Bags
+# set sv_endpointprivacy true        # Empfehlung: IP-Adressen der Spieler nicht an andere Spieler geben
 
 # --- Datenbank ------------------------------------------------------------
+# Eigener Benutzer mit Rechten nur auf diese Datenbank, nicht root (rmcheck warnt sonst).
 # set mysql_connection_string "mysql://BENUTZER:PASSWORT@localhost/matrisv?charset=utf8mb4"
 
 # --- Signierte Dokumente (Rezepte, Quittungen, Haftbefehle, Atteste ...) ----
 # Geheimnis fuer die HMAC-Siegel: mindestens 32 zufaellige Zeichen, NIE ins Repo/Discord.
+# Erzeugen z. B. mit:  openssl rand -hex 32
 # Wird es geaendert, gelten alle bisher ausgestellten Dokumente als gefaelscht.
+# Der Platzhalter unten wird absichtlich abgelehnt: eigenen Wert eintragen.
 # set rm_document_secret "HIER-MINDESTENS-32-ZUFAELLIGE-ZEICHEN-EINTRAGEN"
 # Teil 5: Geheimnis fuer die Riefenbild-Kennungen der Ballistik (eigener Wert, nicht derselbe wie oben)
 # set rm_ballistics_secret "HIER-MINDESTENS-32-ZUFAELLIGE-ZEICHEN-EINTRAGEN"
@@ -29,6 +34,10 @@ setr inventory:imagepath "nui://ox_inventory/web/images"
 set inventory:accounts ["money", "gold"]
 
 # --- Startreihenfolge -------------------------------------------------------
+# Regel: Jede Ressource startet nach allem, was sie hart voraussetzt (dependencies im fxmanifest).
+# Querverbindungen innerhalb einer Schicht laufen weich (RM.SafeExport); dort ist die Reihenfolge frei.
+
+# Fremdressourcen
 ensure oxmysql
 ensure require
 ensure ox_lib
@@ -40,72 +49,63 @@ ensure vorp_core
 ensure ox_target                     # vor ox_inventory
 ensure ox_inventory
 
-ensure rm_core_bridge                # Framework-Bridge + ox_inventory-Adapter
-ensure rm_job_creator                # Single Source of Truth fuer Berufe
+# Schicht A: Basis
+ensure rm_core_bridge                # Framework-Bridge, ox_inventory-Adapter, Migrationen, Siegel, Selbsttest (rmcheck)
+ensure rm_job_creator                # Single Source of Truth fuer Berufe, Rechte, Dienst, Gehalt, Gegenzeichnung
 
-# Teil 2 (Schicht C)
-ensure rm_shops                      # Laeden, Rezeptpflicht, Steuern
-ensure rm_law                        # Sheriff & Marshal, Kopfgeld, Haft
-ensure rm_doctor                     # Doktor & Medizin
-
-# Teil 3 (Schicht B: Kerndienste, dann Schicht C)
-ensure rm_seasons                    # Teil 6: Kalender, Jahreszeiten-Faktoren, Ereignisse, Stadtbedarf (vor den Berufen)
+# Schicht B: Kerndienste
+ensure rm_seasons                    # Kalender, Jahreszeiten-Faktoren, Ereignisse, Stadtbedarf (vor den Berufen)
 ensure rm_banking                    # Konten, Kredite, Schliessfaecher, Tresore, Schecks
 ensure rm_government                 # Steuern, Preisdeckel, Gewerbescheine, Steuerschulden, Haushalt
 ensure rm_civil_licenses             # Scheine, Pruefungen, Verleih, Imkerei, Grundverdienst
-ensure rm_economy_jobs               # Holz, Erz, Felder, Verarbeitung, Warenboerse, Auftraege
+ensure rm_archives                   # Register, Tagebuecher, Memoiren, Hinterlegung, Echtheitspruefung, beglaubigte Abschriften
 
-# Teil 4 (Schicht C: Tiere). rm_stables zuerst, die anderen nutzen seine Exports
+# Schicht C: Berufe & Betriebe (rm_law und rm_stables zuerst, andere setzen sie hart voraus)
+ensure rm_law                        # Sheriff & Marshal, Kopfgeld, Haft
+ensure rm_shops                      # Laeden, Rezeptpflicht, Steuern
+ensure rm_doctor                     # Doktor & Medizin
+ensure rm_economy_jobs               # Holz, Erz, Felder, Verarbeitung, Warenboerse, Auftraege
 ensure rm_stables                    # Pferde & Wagen, Pflege, Brandzeichen, Papiere, Handel, Dienst-Fuhrpark
 ensure rm_companions                 # Begleithunde, Ausbildung, Spuerhund (K9)
 ensure rm_vet_breeding               # Tierarzt, Behandlungen, Rechnungen, Deckschein, Fohlen
 ensure rm_wrangler                   # Wildherden, Einfangen, Koppeln, Zureiten, Verkauf
-
-# Teil 5 (Schicht D: Recht & Unterwelt). rm_aliases frueh, die anderen melden Taten dorthin
-ensure rm_ballistics                 # Waffenregister, Spuren, Riefenbild, Labor
-ensure rm_aliases                    # Rufzeichen, Maske, Ruchlosigkeit, Kopfgeld, Steckbriefe
-ensure rm_justice_crime              # Gericht (Anklage, Kaution, Urteil, Begnadigung), Laden- und Bankueberfall
-ensure rm_gangs_turf                 # Reviere, Einfluss, Revierkrieg, Schutzgeld, Erpressung
-ensure rm_laundering                 # Briefkastenfirmen, Geldwaesche, Betriebspruefung
-ensure rm_smuggler_tunnels           # Geheimgaenge, Schluessel, Tunnelsuche, Schmuggelfahrten
-
-# Teil 6 (Schicht C: Handwerk, dann Schicht E: Gesellschaft). rm_seasons steht oben in Schicht B
 ensure rm_blacksmith                 # Esse, Rezepte mit Qualitaet, Reparatur, Hufbeschlag, Bestellungen mit Treuhand
 ensure rm_hunting_tanning            # Haeuten, Schonzeit/Quote/Wilderei, Fallen, Gerberei, Pelzhandel, Wildhut
-ensure rm_housing                    # Grundbuchamt, Kauf/Pacht/Miete, Schluessel, Hauslager, Ausbau, Einbruch
-ensure rm_immersion                  # /me /do, Bekanntschaften, Emotes, Hygiene, Lagerfeuer, Kochen, Kaelte
-
-# Teil 7 (Schicht C: Verkehr & Erkundung, dann rm_convoys in Schicht D; braucht rm_stables)
 ensure rm_railroad                   # Fahrkarten, Schnellreise, Spielerzuege, Fracht mit Frachtbrief, Stellwerk, Zugueberfall
 ensure rm_postal_stagecoach          # Postfaecher, Briefe, Telegramme, Pakete, Postbote, Postkutsche, Abschrift
 ensure rm_steamboats                 # Dampferkarten, Kapitaene, Hafenhandel, Zoll, Hafenbuch
 ensure rm_cartography                # Erkundungsraster, Landmarken, Erstentdecker, Karten zeichnen und studieren
-ensure rm_convoys                    # Trecks mit eigenen Wagen, Ereignisse, Lohn am Ziel, Ueberfall, Hehler
-
-# Teil 8 (Schicht C: Unterhaltung & Presse; rm_core_bridge ab 1.6 fuer die Wett-Treuhand)
 ensure rm_saloon                     # Ausschank mit Bedienung/NPC-Wirt, Lager und Preise, Siebzehn und Vier, Five Card Draw
 ensure rm_theater_boxing             # Spielplan, Eintrittskarten, Gage; Boxkaempfe mit Ringrichter, Totalisator, Rangliste
 ensure rm_fair_circus                # Wanderjahrmarkt: Tagespass, Schiessbude, Hau den Lukas, Preise, Tombola, Manege
 ensure rm_tournaments                # Rennen und Zielschiessen mit Startgeld-Treuhand, Siegwetten, Ranglisten
 ensure rm_events_rush                # Gold-/Silber-/Kupfer-/Edelsteinrausch, Claims, Probieramt mit Saettigung
 ensure rm_photography                # Kamera, Dunkelkammer, Portraits, Presseausweise, Zeitungsausgaben
-
-# Teil 9 (rm_archives in Schicht B, rm_church_legacy in Schicht C, die uebrigen in Schicht E).
-# Alle Querverbindungen laufen weich (SafeExport): eine andere Reihenfolge schadet nicht.
-ensure rm_archives                   # Register, Tagebuecher, Memoiren, Hinterlegung, Echtheitspruefung, beglaubigte Abschriften
 ensure rm_church_legacy              # Testament, Depot, Todeserklaerung, Nachlass, Trauung/Scheidung, Friedhof
+
+# Schicht D: Recht & Unterwelt (rm_aliases frueh, die anderen melden Taten dorthin)
+ensure rm_ballistics                 # Waffenregister, Spuren, Riefenbild, Labor
+ensure rm_aliases                    # Rufzeichen, Maske, Ruchlosigkeit, Kopfgeld, Steckbriefe
+ensure rm_justice_crime              # Gericht (Anklage, Kaution, Urteil, Begnadigung), Laden- und Bankueberfall
+ensure rm_gangs_turf                 # Reviere, Einfluss, Revierkrieg, Schutzgeld, Erpressung
+ensure rm_laundering                 # Briefkastenfirmen, Geldwaesche, Betriebspruefung
+ensure rm_smuggler_tunnels           # Geheimgaenge, Schluessel, Tunnelsuche, Schmuggelfahrten
+ensure rm_convoys                    # Trecks mit eigenen Wagen, Ereignisse, Lohn am Ziel, Ueberfall, Hehler
+
+# Schicht E: Gesellschaft
+ensure rm_housing                    # Grundbuchamt, Kauf/Pacht/Miete, Schluessel, Hauslager, Ausbau, Einbruch
+ensure rm_immersion                  # /me /do, Bekanntschaften, Emotes, Hygiene, Lagerfeuer, Kochen, Kaelte
 ensure rm_auctions                   # Auktionshaeuser mit Treuhand-Geboten und Saal, fahrende Haendler
 ensure rm_player_markets             # Aufstellbare Marktstaende mit Sperrzonen, Kasse oder NPC-Verkaeufer, Live-Blips
 ensure rm_elections                  # Wahlen mit Kandidatur, Wahlkampf, geheimer Abstimmung, Auszaehlung, Amtsantritt
 
-# Spaetere Etappe: Teil 10 (Installations- und Testplan gesamt)
-
 # --- Rechte (ACE) -----------------------------------------------------------
-# Volle RM-Administration (alle Module)
+# Volle RM-Administration (alle Module, Selbsttest im Spiel: /rmcheck)
 add_ace group.admin rm.admin allow
 # Nur Job-Creator-Administration (Editor, Import/Export, Rollback)
 add_ace group.jobadmin rm.jobcreator allow
 # Nur Todeserklaerung/Widerruf per Befehl (legacy_declare, legacy_revoke); rm.admin genuegt ebenfalls
 add_ace group.admin rm.legacy.admin allow
+# Niemals builtin.everyone eines dieser Rechte geben (rmcheck meldet das als Fehler).
 # Beispiel: Spieler einer Gruppe zuordnen
 # add_principal identifier.license:XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX group.admin

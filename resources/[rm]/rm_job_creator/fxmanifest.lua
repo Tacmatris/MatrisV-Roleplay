@@ -4,6 +4,7 @@ rdr3_warning 'I acknowledge that this is a prerelease build of RedM, and I am aw
 lua54 'yes'
 
 name 'rm_job_creator'
+author 'MatrisV Roleplay'
 description 'Single Source of Truth fuer Jobs, Raenge, Capabilities, Dienst, Gehalt, Gegenzeichnung und Pflichten'
 version '1.0.0'
 

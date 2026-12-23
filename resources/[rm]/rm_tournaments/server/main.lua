@@ -559,7 +559,10 @@ end)
 
 CreateThread(function()
     RM.WaitForBridge()
-    RM.RunMigrations({ 'sql/001_tournaments.sql' })
+    if not RM.RunMigrations({ 'sql/001_tournaments.sql' }) then
+        RM.Log('ERROR', 'rm_tournaments: Migration fehlgeschlagen - Modul bleibt gesperrt (Datenbank pruefen, /rmcheck datenbank).')
+        return
+    end
     T.Recover()
     T.Ready = true
     if not T.HasJob() then RM.Log('WARN', 'rm_tournaments: Job %s fehlt im Job-Creator - keine Kampfrichter, keine Turniere.', C.Job) end

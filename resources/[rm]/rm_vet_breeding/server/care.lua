@@ -114,7 +114,7 @@ V.PracticeParts.patients = function(src, cid, practice)
     for _, r in ipairs(list) do
         local h = RM.SafeExport('rm_stables', 'GetHorse', nil, r.id)
         if h and not h.out and #h.ailments > 0 then
-            out[#out + 1] = { id = h.id, name = h.name, breedLabel = h.breedLabel, status = h.status, ownerName = ownerName(h.owner_cid) or '–',
+            out[#out + 1] = { id = h.id, name = h.name, breedLabel = h.breedLabel, status = h.status, ownerName = ownerName(h.owner_cid) or '-',
                 ailments = treatInfo(src, 'horse', h.ailments) }
         end
     end

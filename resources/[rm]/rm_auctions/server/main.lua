@@ -594,7 +594,10 @@ end)
 
 CreateThread(function()
     RM.WaitForBridge()
-    RM.RunMigrations({ 'sql/001_auctions.sql' })
+    if not RM.RunMigrations({ 'sql/001_auctions.sql' }) then
+        RM.Log('ERROR', 'rm_auctions: Migration fehlgeschlagen - Modul bleibt gesperrt (Datenbank pruefen, /rmcheck datenbank).')
+        return
+    end
     if A.RecoverLive then A.RecoverLive() end
     A.Ready = true
     if not A.HasJob() then RM.Log('WARN', 'rm_auctions: Job %s fehlt im Job-Creator - Saal-Auktionen und Zurueckziehen sind gesperrt.', C.Job) end

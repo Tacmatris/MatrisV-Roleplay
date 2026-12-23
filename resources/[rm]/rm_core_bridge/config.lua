@@ -144,6 +144,16 @@ Config.Inventory = {
 -- Signierte Dokumente (Items mit HMAC-Siegel in den Metadaten)
 -- Geheimnis: Convar `set rm_document_secret "<mind. 32 Zeichen>"` in der server.cfg (empfohlen).
 -- Ohne Convar erzeugt die Bridge einmalig ein Geheimnis und speichert es in rm_kv (namespace 'bridge').
+-- Installations-Selbsttest (/rmcheck, Konsole: rmcheck). Liest nur, aendert nichts.
+Config.SelfCheck = {
+    RunOnStart = true,                  -- einmal nach dem Start; meldet nur Warnungen und Fehler in der Konsole
+    StartDelaySec = 90,                 -- Wartezeit, damit alle Module Migrationen und Seeds abschliessen
+    SlowQueryMs = 250,                  -- Antwortzeit der Datenbank, ab der gewarnt wird
+    ClockSkewSec = 120,                 -- erlaubte Abweichung Server-Uhr zu Datenbank-Uhr
+    CooldownSec = 15,                   -- Mindestabstand zwischen zwei Laeufen je Admin im Spiel
+    MaxLines = 500,                     -- Zeilen, die an die F8-Konsole eines Admins gehen
+}
+
 Config.Documents = {
     SecretConvar = 'rm_document_secret',
     MinSecretLength = 32,

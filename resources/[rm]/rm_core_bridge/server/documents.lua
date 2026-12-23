@@ -128,14 +128,19 @@ end
 ---------------------------------------------------------------------------
 function Docs.Init()
     local s = GetConvar(CFG.SecretConvar, '')
-    if #s >= CFG.MinSecretLength then
+    local good, why = RM.Crypto.CheckSecret(s, CFG.MinSecretLength)
+    if good then
         Docs.secret = s
+        Docs.secretSource = 'convar'
         RM.Log('INFO', 'Dokument-Siegel: Geheimnis aus Convar %s', CFG.SecretConvar)
         return true
     end
     if #s > 0 then
-        RM.Log('WARN', 'Convar %s ist kuerzer als %d Zeichen und wird ignoriert.', CFG.SecretConvar, CFG.MinSecretLength)
+        -- Platzhalter aus der Vorlage oder zu schwach: nie verwenden, sonst waeren Siegel faelschbar
+        RM.Log('ERROR', 'Convar %s wird ignoriert (%s). Mindestens %d zufaellige Zeichen eintragen, nicht den Platzhalter.', CFG.SecretConvar, why, CFG.MinSecretLength)
+        Docs.secretRejected = why
     end
+    Docs.secretSource = 'database'
     local row = MySQL.single.await('SELECT v FROM rm_kv WHERE namespace = ? AND k = ?', { 'bridge', 'document_secret' })
     if not (row and type(row.v) == 'string' and #row.v >= CFG.MinSecretLength) then
         local gen = RM.Crypto.Token() .. RM.Crypto.Token()

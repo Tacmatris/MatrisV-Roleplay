@@ -729,7 +729,10 @@ end)
 
 CreateThread(function()
     RM.WaitForBridge()
-    RM.RunMigrations({ 'sql/001_markets.sql' })
+    if not RM.RunMigrations({ 'sql/001_markets.sql' }) then
+        RM.Log('ERROR', 'rm_player_markets: Migration fehlgeschlagen - Modul bleibt gesperrt (Datenbank pruefen, /rmcheck datenbank).')
+        return
+    end
     M.Load()
     M.Ready = true
     while true do

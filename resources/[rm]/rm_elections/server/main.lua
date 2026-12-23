@@ -781,7 +781,10 @@ end)
 
 CreateThread(function()
     RM.WaitForBridge()
-    RM.RunMigrations({ 'sql/001_elections.sql' })
+    if not RM.RunMigrations({ 'sql/001_elections.sql' }) then
+        RM.Log('ERROR', 'rm_elections: Migration fehlgeschlagen - Modul bleibt gesperrt (Datenbank pruefen, /rmcheck datenbank).')
+        return
+    end
     E.Ready = true
     if RM.IsStarted('rm_job_creator') and not RM.SafeExport('rm_job_creator', 'GetJobDefinition', nil, C.Board.Job) then
         RM.Log('WARN', 'rm_elections: Job %s fehlt - Auszaehlung erfolgt nur automatisch.', C.Board.Job)

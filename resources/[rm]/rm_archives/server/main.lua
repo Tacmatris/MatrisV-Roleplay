@@ -352,7 +352,10 @@ end)
 
 CreateThread(function()
     RM.WaitForBridge()
-    RM.RunMigrations({ 'sql/001_archives.sql' })
+    if not RM.RunMigrations({ 'sql/001_archives.sql' }) then
+        RM.Log('ERROR', 'rm_archives: Migration fehlgeschlagen - Modul bleibt gesperrt (Datenbank pruefen, /rmcheck datenbank).')
+        return
+    end
     A.Ready = true
     while true do
         if A.Maintain then

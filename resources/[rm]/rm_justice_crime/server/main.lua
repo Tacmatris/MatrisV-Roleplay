@@ -4,7 +4,7 @@
     Gegenzeichnung (Begnadigung), Callback-Wrapper, Lebenszyklus.
 
     Grundsaetze:
-      * Jede Amtshandlung prueft die Capability im Job-Creator (justice.prosecute/defend/clerk/judge/bail/pardon) – keine Job-Strings.
+      * Jede Amtshandlung prueft die Capability im Job-Creator (justice.prosecute/defend/clerk/judge/bail/pardon) - keine Job-Strings.
       * Niemand richtet in eigener Sache: gleiche cid oder gleiche Lizenz (Zweitcharakter) wird abgewiesen.
       * Urteile laufen ueber rm_law (Bussgeld, Haft); Statuswechsel zuerst (bedingtes UPDATE), Folgen danach.
       * Ueberfaelle: Feuerwaffe in der Hand, Rivalitaetsquote (CheckActivityRule), Sperren je Ziel, Tagesdeckel, Beute = Schwarzgeld.

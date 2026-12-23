@@ -89,7 +89,7 @@ function L.CleanName(s, max)
     if type(s) ~= 'string' then return nil end
     s = s:gsub('%s+', ' '):gsub('^ ', ''):gsub(' $', '')
     if #s < 3 or #s > (max or 40) then return nil end
-    if s:find("[^%w %-%.&'äöüÄÖÜß]") then return nil end
+    if s:find("[^%w %-%.&'\195\164\182\188\132\150\156\159]") then return nil end -- UTF-8-Bytes von ae/oe/ue/Ae/Oe/Ue/ss
     return s
 end
 

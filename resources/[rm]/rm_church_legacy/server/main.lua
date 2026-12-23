@@ -494,7 +494,10 @@ end)
 
 CreateThread(function()
     RM.WaitForBridge()
-    RM.RunMigrations({ 'sql/001_legacy.sql' })
+    if not RM.RunMigrations({ 'sql/001_legacy.sql' }) then
+        RM.Log('ERROR', 'rm_church_legacy: Migration fehlgeschlagen - Modul bleibt gesperrt (Datenbank pruefen, /rmcheck datenbank).')
+        return
+    end
     G.Ready = true
     if G.AfterStart then G.AfterStart() end
     while true do

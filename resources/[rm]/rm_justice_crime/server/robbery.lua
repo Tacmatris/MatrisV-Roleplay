@@ -2,7 +2,7 @@
     rm_justice_crime :: server/robbery.lua
     Laden- und Bankueberfaelle. Alles serverseitig:
       * Recht crime.rob_store / crime.rob_bank (Job-Creator, Tagesquote), Feuerwaffe in der Hand (ox_inventory, Laden).
-      * Rivalitaetsquote: CheckActivityRule('store_robbery'|'bank_robbery', Beteiligte) – Beteiligte = Mitglieder desselben Berufs im Umkreis.
+      * Rivalitaetsquote: CheckActivityRule('store_robbery'|'bank_robbery', Beteiligte) - Beteiligte = Mitglieder desselben Berufs im Umkreis.
       * Sperre je Ziel per bedingtem UPDATE (kein Doppelstart, auch nicht parallel), Bank zusaetzlich serverweit.
       * Ladenbeute = neues Schwarzgeld, gedeckelt je Bande und Charakter und Tag; Bankbeute kommt aus der Bankreserve (kein Geld aus dem Nichts).
       * Alarm an das Gesetz sofort beim Start; Ruchlosigkeit ueber rm_aliases (maskiert) bzw. Fahndung (unmaskiert).

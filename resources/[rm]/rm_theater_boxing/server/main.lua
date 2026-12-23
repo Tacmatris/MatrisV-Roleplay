@@ -194,7 +194,10 @@ exports('GetCurrentBout', function(venueId) return Boxing and Boxing.Current(ven
 CreateThread(function()
     for _, v in ipairs(C.Venues) do S.Venues[v.id] = v end
     RM.WaitForBridge()
-    RM.RunMigrations({ 'sql/001_theater_boxing.sql' })
+    if not RM.RunMigrations({ 'sql/001_theater_boxing.sql' }) then
+        RM.Log('ERROR', 'rm_theater_boxing: Migration fehlgeschlagen - Modul bleibt gesperrt (Datenbank pruefen, /rmcheck datenbank).')
+        return
+    end
     if Theater then Theater.Load() end
     if Boxing then Boxing.Recover() end -- erstattet auch verwaiste Wetttoepfe
     S.Ready = true

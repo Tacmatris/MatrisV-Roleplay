@@ -84,7 +84,7 @@ function B.Items(src)
 end
 function B.IsFirearm(name) return BL.IsFirearm(name, C.Firearms.Prefixes) end
 
---- Waffe in der Hand (ox_inventory, serverseitig) – nur Feuerwaffen
+--- Waffe in der Hand (ox_inventory, serverseitig) - nur Feuerwaffen
 function B.CurrentWeapon(src)
     local w = RM.SafeExport('ox_inventory', 'GetCurrentWeapon', nil, src)
     if type(w) ~= 'table' or not B.IsFirearm(w.name) then return nil end
@@ -141,7 +141,12 @@ end
 
 local function initSecret()
     local s = GetConvar(C.SecretConvar, '')
-    if #s >= 32 then B.Secret = s return true end
+    local good, why = RM.Crypto.CheckSecret(s, 32)
+    if good then B.Secret = s B.SecretSource = 'convar' return true end
+    if #s > 0 then
+        RM.Log('ERROR', 'rm_ballistics: Convar %s wird ignoriert (%s). Eigenen zufaelligen Wert eintragen, nicht den Platzhalter.', C.SecretConvar, why)
+    end
+    B.SecretSource = 'database'
     local row = MySQL.scalar.await("SELECT v FROM rm_ballistics_kv WHERE k = 'secret'")
     if type(row) == 'string' and #row >= 32 then B.Secret = row return true end
     s = RM.Crypto.Token() .. RM.Crypto.Token()

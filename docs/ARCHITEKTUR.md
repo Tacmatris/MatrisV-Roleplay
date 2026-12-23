@@ -6,18 +6,18 @@ Kompakter Überblick über das Skriptpaket. Er gilt für alle 41 Module und wird
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ E  Gesellschaft & Events   housing, immersion, auctions, player_markets,   │
-│                            elections, events_rush, fair_circus,            │
-│                            theater_boxing, tournaments                     │
+│ E  Gesellschaft            housing, immersion, auctions, player_markets,   │
+│                            elections                                       │
 ├──────────────────────────────────────────────────────────────────────────┤
 │ D  Recht & Unterwelt       justice_crime, ballistics, aliases, gangs_turf, │
 │                            smuggler_tunnels, laundering, convoys           │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ C  Berufe & Betriebe       shops, law, doctor, economy_jobs, blacksmith,   │
-│                            hunting_tanning, stables, vet_breeding,         │
-│                            wrangler, companions, railroad,                 │
-│                            postal_stagecoach, steamboats, cartography,     │
-│                            photography, saloon, church_legacy              │
+│ C  Berufe & Betriebe       shops, law, doctor, economy_jobs, stables,      │
+│                            companions, vet_breeding, wrangler, blacksmith, │
+│                            hunting_tanning, railroad, postal_stagecoach,   │
+│                            steamboats, cartography, saloon,                │
+│                            theater_boxing, fair_circus, tournaments,       │
+│                            events_rush, photography, church_legacy         │
 ├──────────────────────────────────────────────────────────────────────────┤
 │ B  Kerndienste             seasons, banking, government, civil_licenses,   │
 │                            archives                                        │
@@ -37,10 +37,10 @@ Regel: Ein Modul darf nur Schichten **unter** sich hart voraussetzen. Querverbin
 
 1. `oxmysql` → `require` → `ox_lib` → `vorp_core` (+ übrige VORP-Basis außer `vorp_inventory`)
 2. `ox_target` → `ox_inventory` (ox_inventory warnt, wenn ox_target fehlt)
-3. `rm_core_bridge` → `rm_job_creator`
-4. Schicht B → C → D → E (Reihenfolge innerhalb einer Schicht beliebig)
+3. Schicht A: `rm_core_bridge` → `rm_job_creator`
+4. Schicht B → C → D → E. Innerhalb einer Schicht ist die Reihenfolge frei, solange harte Abhängigkeiten vorher starten (`rm_stables` vor rm_vet_breeding, rm_wrangler und rm_convoys, `rm_law` vor rm_aliases und rm_justice_crime).
 
-Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
+Vollständige Liste: [`server.cfg.example`](./server.cfg.example) und [INSTALLATION.md](INSTALLATION.md#startreihenfolge). Beide prüft ein Test gegeneinander und gegen die Manifeste. Auf dem Server zeigt `rmcheck ressourcen` jede verletzte Abhängigkeit.
 
 ## Lieferetappen
 
@@ -55,7 +55,7 @@ Vollständige Vorlage: [`server.cfg.example`](./server.cfg.example).
 | 7 | rm_railroad, rm_postal_stagecoach, rm_steamboats, rm_convoys, rm_cartography (+ Bridge: Fracht, Schnellreise, Routen) | **fertig** |
 | 8 | rm_saloon, rm_theater_boxing, rm_fair_circus, rm_tournaments, rm_events_rush, rm_photography (+ Bridge: Wett-Treuhand) | **fertig** |
 | 9 | rm_auctions, rm_player_markets, rm_elections, rm_church_legacy, rm_archives (+ Bank: Kontoinhaber, Housing: Eigentumsübertragung) | **fertig** |
-| 10 | Installations- und Testplan gesamt (fxmanifest-Beispiele, server.cfg, Exploit-Tests) | geplant |
+| 10 | Installation und Gesamttest: [INSTALLATION.md](INSTALLATION.md), [TESTPLAN_GESAMT.md](TESTPLAN_GESAMT.md), server.cfg nach Schichten (+ Bridge: Selbsttest `rmcheck`, strengere Siegel-Geheimnisse) | **fertig** |
 
 Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. B. Shops mit Bankzahlung), binden sie weich über `RM.SafeExport` an.
 
@@ -780,6 +780,25 @@ Geld schöpfen: Ausfuhr am Hafen (Tagesgrenze je Charakter), Trecklohn (aus Stad
   - Gebühren für Testament, Trauung, Scheidung, Hinterlegung, Druck und Abschrift.
   - Verfallene Rückgaben und erblose Nachlässe gehen an die Stadt.
 - Alles andere läuft zwischen Spielern: Gebote, Marktkäufe, Spenden, Erbe.
+
+## Teil 10: Installation, Selbsttest und Gesamtabnahme
+
+### Bridge-Erweiterungen (rm_core_bridge 1.7)
+- **Selbsttest** `rmcheck` (`server/selfcheck.lua`), in der Konsole und im Spiel mit `rm.admin`. Er liest nur und schreibt außer einem Audit-Eintrag nichts.
+  - Bereiche: `plattform`, `ressourcen`, `datenbank`, `geheimnisse`, `items`, `rechte`, `abgaben`, `ace`.
+  - Läuft einmal 90 s nach dem Start (`Config.SelfCheck`) und zeigt dann nur Warnungen und Fehler.
+  - Export `RunSelfCheck(sections)` für eigene Werkzeuge.
+- **Paketdaten** (`server/selfcheck_data.lua`): Reihenfolge, harte und weiche Abhängigkeiten, Migrationen, Abgabearten und Items je Modul. `tools/gen_selfcheck_data.lua` erzeugt sie aus dem Code, ein Test schlägt bei veralteten Daten fehl.
+- **Siegel-Geheimnisse**: `RM.Crypto.CheckSecret` lehnt den Platzhalter der Vorlage, kopierte Beispiele mit spitzen Klammern, Wörter wie `secret`/`geheim`/`openssl`, zu kurze und eintönige Werte ab. Ein Test prüft, dass kein Siegel-Beispiel aus README und Doku gültig wäre. Bisher hätte ein Server mit unverändertem Platzhalter Siegel benutzt, die jeder mit der Vorlage nachrechnen kann. Abgelehnte Convars fallen auf den zufälligen Datenbankwert zurück und melden einen Fehler. Das gilt für Dokumente und Ballistik.
+
+### Härtung bestehender Module
+- Zehn Module (Teile 8 und 9: archives, fair_circus, elections, photography, events_rush, theater_boxing, auctions, tournaments, church_legacy, player_markets) prüfen jetzt das Ergebnis ihrer Migration. Scheitert sie, bleibt das Modul gesperrt (`not_ready`), statt ohne Tabellen bereit zu melden.
+- Alle Lua-Dateien sind reines ASCII. Vorher enthielten fünf Dateien Gedankenstriche oder Umlaute, eine davon im Namensfilter von rm_government (jetzt als Bytes geschrieben).
+
+### Dokumente
+- [INSTALLATION.md](INSTALLATION.md): Voraussetzungen, Datenbank, Geheimnisse, Startreihenfolge, drei fxmanifest-Beispiele mit Beispiel-Erweiterung, Erster Start, Admin, bestehende Server, Update, Sicherung, Fehlerbehebung.
+- [TESTPLAN_GESAMT.md](TESTPLAN_GESAMT.md): Selbsttest-Prüfungen, Rauchtest, Abläufe über mehrere Module, Exploit-Plan zu allen elf geforderten Themen mit Schutzstelle im Code, Last, Abnahme vor dem Live-Start.
+- `server.cfg.example`: Reihenfolge nach Schichten, ACE-Vorlage, Hinweise zu Datenbank-Benutzer und Geheimnissen.
 
 ## Konventionen
 
