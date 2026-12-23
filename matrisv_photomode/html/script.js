@@ -33,7 +33,7 @@ const GAME_KEYS = new Set(['fov', 'roll', 'dof', 'dofStrength', 'dofDist', 'focu
 
 // Gehört nicht in ein Preset, weil es an der konkreten Szene hängt.
 const NOT_IN_PRESET = new Set(['focusLock', 'aeLock', 'dolly', 'orbit', 'autoTrigger', 'freeze', 'hideSelf',
-    'hideVehicle', 'expression', 'headlights', 'neon', 'privacy', 'autoUpload', 'livePreview', 'motion', 'dofDist']);
+    'hideVehicle', 'expression', 'headlights', 'neon', 'privacy', 'autoUpload', 'livePreview', 'motion', 'smartBlur', 'dofDist']);
 
 let S = {};
 let cfg = {};
@@ -242,7 +242,7 @@ const PAGES = {
             range('tiltWidth', 'Schärfebereich', 0.02, 0.8, 0.01, percent), range('tiltAngle', 'Winkel', -90, 90, 1, number(0, '°'))),
         section('Bewegungsunschärfe',
             smart ? hint(`Beim Einfrieren gemessen: ${Math.round(smart.speed)} km/h`) : hint('Beim Einfrieren war nichts schnell genug für Smart-Blur.'),
-            toggleInput('Smart-Blur', () => S.smartBlur, (v) => { set('smartBlur', v); localStorage.setItem('pm.smartBlur', v ? '1' : '0'); set('motion', v && smart ? smart.amount : 0); }),
+            toggleInput('Smart-Blur', () => S.smartBlur, (v) => { set('smartBlur', v); set('motion', v && smart ? smart.amount : 0); }),
             range('motion', 'Stärke', 0, 1, 0.01, percent),
             chips('motionMode', [{ id: 'background', label: 'Hintergrund' }, { id: 'subject', label: 'Motiv' }])),
     ]],
@@ -664,7 +664,6 @@ const HANDLERS = {
         smart = m.smart || null;
         keyframes = []; regions = {}; target = null; selection = 0; gain = 1; meterReference = null; viewStart = 0;
         if (gameView === false) gameView = null;
-        S.smartBlur = localStorage.getItem('pm.smartBlur') !== '0' && S.smartBlur;
         if (S.smartBlur && smart) S.motion = smart.amount;
         if (!fxReady) fxReady = FX.init($('fx'));
         open = true;

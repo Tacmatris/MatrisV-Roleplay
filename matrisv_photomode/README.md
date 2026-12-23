@@ -88,6 +88,7 @@ Wetter-Scripts wie vSync, `qb-weathersync` oder `cd_easytime` überschreiben Zei
 
 - **Zeitstopp:** `SetTimeScale(0)` lässt die Engine minimal weiterlaufen. `HoldEntities` hält Fahrzeuge und Peds deshalb zusätzlich fest. Partikel wie Rauch können sich trotzdem langsam verändern.
 - **Auswirkung auf andere:** NPCs und Fahrzeuge, die der Client des Fotografen gerade steuert, stehen auch für andere Spieler still. Das eigene Fahrzeug ist für sie ohne Kollision.
+- **Unschärfe:** Beim Start ist jede Unschärfe aus. Tiefenunschärfe steht unter Kamera; Smart-Blur, Randunschärfe und Tilt-Shift stehen unter Linse.
 - **Freeze-Filter:** "Nur Auswahl" und "Alles außer Auswahl" halten Positionen fest. Animationen, Partikel und Projektile laufen weiter, weil die Engine sie nur mit der gesamten Spielzeit anhält.
 - **T-Pose:** Andere Clients blenden die echte Figur aus und zeigen eine lokale Kopie in der Pose. Der Fotograf behält dadurch seine eigene Haltung für das Bild. Im Fahrzeug gibt es keine Kopie.
 - **Belichtung auf Ziel:** Gemessen und geregelt wird im Shader. Was die Engine bereits komplett weiß oder schwarz ausgibt, lässt sich nicht zurückholen.

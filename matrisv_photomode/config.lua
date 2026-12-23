@@ -108,7 +108,7 @@ Config.Controls = {
 -- Smart-Blur
 ---------------------------------------------------------------------------
 Config.SmartBlur = {
-    MinSpeed = 60.0,   -- km/h, ab hier wird Motion-Blur automatisch vorgeschlagen
+    MinSpeed = 60.0,   -- km/h, ab hier wirkt der Smart-Blur, wenn er im Menü eingeschaltet wird
     MaxSpeed = 220.0,  -- km/h für volle Stärke
     Radius   = 60.0,
 }
@@ -212,7 +212,8 @@ Config.Defaults = {
     -- Linse (NUI-Shader)
     vignette = 0, bokeh = 0, grain = 0, halation = 0, chroma = 0, flare = 0, flareColor = '#7fb4ff',
     tilt = 0, tiltPos = 0.5, tiltWidth = 0.25, tiltAngle = 0,
-    smartBlur = true, motion = 0, motionMode = 'background',
+    smartBlur = false, motion = 0, -- Unschärfe ist beim Start immer aus und wird im Menü eingestellt
+    motionMode = 'background',
     -- Vorschau
     guide = 'none', safeZone = false, peaking = false, zebra = false, livePreview = true,
     -- Rahmen

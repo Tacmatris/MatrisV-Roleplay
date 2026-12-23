@@ -400,6 +400,7 @@ function Cam.start(smartInfo)
     PM.s.dofDist = #(PM.anchor() - pos)
 
     handle = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', pos.x, pos.y, pos.z, pitch, roll, yaw, fov, true, 2)
+    SetCamMotionBlurStrength(handle, 0.0) -- kein Motion-Blur der Engine
     SetCamActive(handle, true)
     RenderScriptCams(true, false, 0, true, false)
 end
