@@ -92,6 +92,16 @@ AddEventHandler('gameEventTriggered', function(name, args)
     end
 end)
 
+--- Ein Schuss ohne Treffer zählt nur als Kampf, wenn andere Spieler in der Nähe sind.
+local function markShot()
+    local radius = Config.Combat.ShotRadius or 100.0
+    local me, origin = PlayerPedId(), GetEntityCoords(PlayerPedId())
+    for _, player in ipairs(GetActivePlayers()) do
+        local ped = GetPlayerPed(player)
+        if ped ~= me and DoesEntityExist(ped) and #(GetEntityCoords(ped) - origin) <= radius then return markCombat() end
+    end
+end
+
 -- Schüsse ohne Treffer: Munitionsabnahme alle 200 ms statt IsPedShooting pro Frame.
 CreateThread(function()
     local unarmed = GetHashKey('WEAPON_UNARMED')
@@ -106,7 +116,7 @@ CreateThread(function()
                 local total = GetAmmoInPedWeapon(ped, current)
                 local _, inClip = GetAmmoInClip(ped, current)
                 inClip = inClip or 0
-                if current == weapon and (total < ammo or inClip < clip) then markCombat() end
+                if current == weapon and (total < ammo or inClip < clip) then markShot() end
                 weapon, ammo, clip = current, total, inClip
             else
                 weapon = nil
@@ -265,7 +275,7 @@ local function loop(id)
         PM.World.update(dt)
         PM.Lights.draw()
         PM.Capture.update()
-        PM.Freeze.feedInputs()
+        PM.Freeze.holdPose()
         taps = {}
 
         local ped = PlayerPedId()
@@ -384,7 +394,35 @@ function PM.exit(reason)
     end)
 end
 
-function PM.toggle() if PM.active then PM.exit() else PM.enter() end end
+local arming = false
+
+--- Wer beim Öffnen gerade schießt, wird genau beim nächsten Schuss eingefroren,
+--- damit Mündungsfeuer und Rückstoß im Bild sind.
+local function enterOnShot()
+    if arming then return end
+    arming = true
+    CreateThread(function()
+        local ped, deadline = PlayerPedId(), PM.now() + 250
+        while PM.now() < deadline do
+            if PM.truthy(IsPedShooting(ped)) then
+                markShot()
+                Wait(0) -- das Mündungsfeuer erscheint einen Frame nach dem Schuss
+                break
+            end
+            Wait(0)
+        end
+        arming = false
+        PM.enter()
+    end)
+end
+
+function PM.toggle()
+    if PM.active then return PM.exit() end
+    local ped = PlayerPedId()
+    local firing = GetSelectedPedWeapon(ped) ~= GetHashKey('WEAPON_UNARMED')
+        and (PM.truthy(IsControlPressed(0, 24)) or PM.truthy(IsPedShooting(ped)))
+    if firing then enterOnShot() else PM.enter() end
+end
 
 ---------------------------------------------------------------------------
 -- NUI-Callbacks

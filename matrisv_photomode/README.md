@@ -94,7 +94,8 @@ Wetter-Scripts wie vSync, `qb-weathersync` oder `cd_easytime` überschreiben Zei
 
 - **Zeitstopp:** Angehalten werden Figuren, Fahrzeuge und bewegte Objekte im Umkreis von `HoldRadius`, dazu Wind und Uhrzeit. Was erst später ins Bild kommt, wird ebenfalls festgehalten. Andere Spieler laufen auf dem Server weiter, der Fotograf sieht sie an der Stelle beim Einfrieren. `SetTimeScale(0)` lässt die Engine minimal weiterlaufen, deshalb können sich Rauch, Feuer und Wasser noch sehr langsam verändern.
 - **Ausnahmen:** Nur diese Aktionen lassen die Welt kurz oder ganz weiterlaufen: „Einen Moment weiter“, ein neuer Gesichtsausdruck (0,25 s), der Freeze-Filter des Teams und `Config.Freeze.AllowLive`, das ab Werk aus ist.
-- **Eigene Figur:** Beim Öffnen werden Laufrichtung, Sprinten, Zielen und Lenkung festgehalten und laufende Animationen gestoppt. Die Figur bleibt so in der Haltung, die sie in diesem Moment hatte.
+- **Eigene Figur:** Beim Öffnen werden Haltung, Blick, Zielrichtung und Lenkung festgehalten. Die Figur zielt und schaut auf einen festen Punkt und dreht sich nicht mit der Kamera.
+- **Mitten im Schuss:** Schusstaste gedrückt halten und F9 drücken. Der Modus friert dann beim nächsten Schuss ein. Schüsse ohne Treffer sperren den Fotomodus nur, wenn ein anderer Spieler im Umkreis von `Config.Combat.ShotRadius` ist. Treffer und Explosionen sperren ihn immer.
 - **Auswirkung auf andere:** NPCs und Fahrzeuge, die der Client des Fotografen gerade steuert, stehen auch für andere Spieler still. Das eigene Fahrzeug ist für sie ohne Kollision.
 - **Unschärfe:** Beim Start ist jede Unschärfe aus. Tiefenunschärfe steht unter Kamera; Smart-Blur, Randunschärfe und Tilt-Shift stehen unter Linse.
 - **Freeze-Filter:** "Nur Auswahl" und "Alles außer Auswahl" halten Positionen fest. Animationen, Partikel und Projektile laufen weiter, weil die Engine sie nur mit der gesamten Spielzeit anhält.

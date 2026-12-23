@@ -39,6 +39,7 @@ Config.Protection = {
 
 Config.Combat = {
     Cooldown        = 15,      -- Sekunden nach Schuss, Schaden oder Explosion
+    ShotRadius      = 100.0,   -- Schüsse ohne Treffer zählen nur, wenn ein anderer Spieler so nah ist (0 = nie)
     ExplosionRadius = 30.0,    -- Spieler in diesem Umkreis einer Explosion gelten als "im Kampf"
     StaffBypass     = true,
 }

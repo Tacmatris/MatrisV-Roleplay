@@ -5,7 +5,8 @@ local Freeze = { selection = {} }
 PM.Freeze = Freeze
 
 local held = {}        -- [entity] = { vel, rot, pos, turn, foreign, ped, networked }
-local inputs = {}      -- [control] = Wert beim Einfrieren
+local inputs = {}      -- [control] = Lenkung beim Einfrieren
+local pose             -- festgehaltene Haltung der eigenen Figur
 local mode = 'live'
 local nextScan = 0
 local stepping = false
@@ -23,25 +24,91 @@ local function setAnimRate(ped, rate)
     end
 end
 
---- Merkt sich, was der Spieler gerade tut. Der Fotomodus sperrt alle Eingaben; ohne diese
---- Werte würde die Figur die Waffe senken, stehen bleiben oder geradeaus lenken.
-local function captureInputs()
+--- Punkt, auf den der Spieler gerade schaut oder zielt.
+local function aimPoint(ped)
+    local from, rot = GetGameplayCamCoord(), GetGameplayCamRot(2)
+    local p, y = math.rad(rot.x), math.rad(rot.z)
+    local dir = vector3(-math.sin(y) * math.cos(p), math.cos(y) * math.cos(p), math.sin(p))
+    local start = from + dir * (#(GetEntityCoords(ped) - from) + 1.0) -- nichts zwischen Kamera und Figur treffen
+    local far = start + dir * 100.0
+    local hit, coords = PM.Cam.probe(start, far, 1 + 2 + 4 + 8 + 16, ped)
+    if hit and #(coords - start) > 2.0 then return coords end
+    return far
+end
+
+--- Hält die Haltung der eigenen Figur fest. Zielen, Laufen und Blick hängen in GTA an der
+--- Kamera, deshalb übernehmen feste Punkte in der Welt diese Aufgabe. Ohne sie würde die
+--- Figur nach dem Sperren der Tasten die Waffe senken oder stehen bleiben.
+local function lockPose()
+    local ped, player = PlayerPedId(), PlayerId()
+    pose = {
+        ped = ped, heading = GetEntityHeading(ped),
+        camHeading = GetGameplayCamRelativeHeading() + 0.0, camPitch = GetGameplayCamRelativePitch() + 0.0,
+    }
     inputs = {}
-    local inVehicle = PM.truthy(IsPedInAnyVehicle(PlayerPedId(), false))
-    local controls = inVehicle and { 59, 60, 68 } -- Lenken, Neigen, Zielen im Fahrzeug
-        or { 30, 31, 21, 25 }                     -- Laufrichtung (2 Achsen), Sprinten, Zielen
-    for _, control in ipairs(controls) do
-        local value = GetControlNormal(0, control)
-        if math.abs(value) > 0.05 then inputs[control] = value + 0.0 end
+    local point = aimPoint(ped)
+    TaskLookAtCoord(ped, point.x, point.y, point.z, -1, 2048, 3)
+
+    if PM.truthy(IsPedInAnyVehicle(ped, false)) then
+        pose.vehicle = true
+        for _, control in ipairs({ 59, 60 }) do -- Lenken, Neigen
+            local value = GetControlNormal(0, control)
+            if math.abs(value) > 0.05 then inputs[control] = value + 0.0 end
+        end
+        if PM.truthy(IsPedDoingDriveby(ped)) then
+            pose.task = true
+            TaskVehicleAimAtCoord(ped, point.x, point.y, point.z)
+        end
+        return
+    end
+
+    -- In der Luft, im Wasser oder in Deckung würde eine neue Aufgabe die Haltung zerstören.
+    for _, busy in ipairs({ IsPedRagdoll, IsPedJumping, IsPedFalling, IsPedClimbing, IsPedVaulting, IsPedSwimming }) do
+        if PM.truthy(busy(ped)) then return end
+    end
+    if PM.truthy(IsPedInCover(ped, false)) then return end
+
+    local armed = GetSelectedPedWeapon(ped) ~= GetHashKey('WEAPON_UNARMED')
+    if armed and (PM.truthy(IsPlayerFreeAiming(player)) or PM.truthy(IsPedShooting(ped))) then
+        pose.task = true
+        -- Ohne sofortige Überblendung: Rückstoß und Waffenhaltung bleiben im angehaltenen Bild stehen.
+        TaskAimGunAtCoord(ped, point.x, point.y, point.z, -1, false, false)
+        return
+    end
+
+    local speed = PM.truthy(IsPedSprinting(ped)) and 3.0 or PM.truthy(IsPedRunning(ped)) and 2.0
+        or PM.truthy(IsPedWalking(ped)) and 1.0 or nil
+    if speed then
+        pose.task = true
+        local h = math.rad(pose.heading)
+        local to = GetEntityCoords(ped) + vector3(-math.sin(h), math.cos(h), 0.0) * 200.0
+        TaskGoStraightToCoord(ped, to.x, to.y, to.z, speed, -1, pose.heading, 0.0)
     end
 end
 
---- Speist die gemerkten Eingaben weiter ein. Echte Tasten haben darauf keinen Einfluss.
-function Freeze.feedInputs()
+--- Läuft jeden Frame, nachdem alle Tasten gesperrt wurden.
+function Freeze.holdPose()
+    if not pose then return end
     for control, value in pairs(inputs) do
         EnableControlAction(0, control, true)
         SetControlNormal(0, control, value)
     end
+    DisablePlayerFiring(PlayerId(), true)
+    -- Auch die Spielkamera steht still, sonst dreht die Figur Kopf und Körper mit.
+    SetGameplayCamRelativeHeading(pose.camHeading)
+    SetGameplayCamRelativePitch(pose.camPitch, 1.0)
+    if not pose.vehicle and DoesEntityExist(pose.ped) then
+        local off = (GetEntityHeading(pose.ped) - pose.heading + 180.0) % 360.0 - 180.0
+        if math.abs(off) > 0.05 then SetEntityHeading(pose.ped, pose.heading) end
+    end
+end
+
+local function unlockPose()
+    local old = pose
+    pose, inputs = nil, {}
+    if not old or not DoesEntityExist(old.ped) then return end
+    TaskClearLookAt(old.ped)
+    if old.task then ClearPedTasks(old.ped) end
 end
 
 local function hold(entity)
@@ -126,9 +193,10 @@ end
 function Freeze.resetTime() setStopped(false) end
 
 function Freeze.releaseAll()
+    unlockPose()
     for entity in pairs(held) do release(entity) end
     held = {}
-    Freeze.selection, inputs = {}, {}
+    Freeze.selection = {}
     mode, stepping, nextScan = 'live', false, 0
 end
 
@@ -164,7 +232,7 @@ function Freeze.isStopped() return mode == 'full' and not stepping end
 --- Startet den Zeitstopp und liefert das schnellste Objekt für den Smart-Blur.
 function Freeze.start()
     held, Freeze.selection = {}, {}
-    captureInputs()
+    lockPose()
     local fastest, topSpeed = nil, 0.0
     eachNearby(Config.SmartBlur.Radius, function(entity)
         local speed = GetEntitySpeed(entity) * 3.6
