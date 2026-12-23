@@ -1,9 +1,8 @@
-local ESX = LoadESX()
+ESX = LoadESX() -- global, access.lua braucht es auch
 
 local balances = {}     -- [vaultKey] = Kontostand
 local points = {}       -- [id] = Punkt
 local lastAction = {}   -- [playerId] = Zeitpunkt der letzten Transaktion
-local ready = false
 
 local POINT_TYPES = { zone = true, mark = true, prop = true }
 
@@ -114,7 +113,8 @@ MySQL.ready(function()
 
     for _, vault in pairs(Vaults) do loadBalance(vault) end
     loadPoints()
-    ready = true
+    ServerReady = true
+    print('[ms_frakkonto] Kassen und Punkte geladen')
 end)
 
 ---------------------------------------------------------------------
@@ -162,7 +162,7 @@ RegisterNetEvent('ms_frakkonto:transaction', function(pointId, action, value)
     local src = source
     local xPlayer = ESX.GetPlayerFromId(src)
     local point = points[pointId]
-    if not ready or not xPlayer or not point or not ActionAllowed(point.action, action) then return end
+    if not ServerReady or not xPlayer or not point or not ActionAllowed(point.action, action) then return end
 
     local now = GetGameTimer()
     if lastAction[src] and now - lastAction[src] < 1000 then
@@ -203,7 +203,7 @@ lib.callback.register('ms_frakkonto:getBalance', function(src, pointId)
 end)
 
 lib.callback.register('ms_frakkonto:getPoints', function()
-    while not ready do Wait(100) end
+    while not ServerReady do Wait(100) end
     local list = {}
     for _, point in pairs(points) do list[#list + 1] = point end
     return list
@@ -213,37 +213,12 @@ end)
 -- Creator
 ---------------------------------------------------------------------
 
-local function isCreator(src)
-    if IsPlayerAceAllowed(src, 'ms_frakkonto.creator') then return true end
-
-    local xPlayer = ESX.GetPlayerFromId(src)
-    local group = xPlayer and xPlayer.getGroup()
-    for _, allowed in ipairs(Config.CreatorGroups) do
-        if group == allowed then return true end
-    end
-    return false
-end
-
 local function finite(n)
     return type(n) == 'number' and n == n and math.abs(n) < 100000
 end
 
-RegisterCommand(Config.CreatorCommand, function(src)
-    if src == 0 then return print('Dieser Befehl geht nur ingame.') end
-    if not isCreator(src) then
-        local xPlayer = ESX.GetPlayerFromId(src)
-        local group = tostring(xPlayer and xPlayer.getGroup())
-        print(('^3[ms_frakkonto] Creator für Spieler %s abgelehnt: Gruppe "%s" fehlt in Config.CreatorGroups^0'):format(src, group))
-        return notify(src, ('Keine Berechtigung für den Creator. Deine Gruppe: %s'):format(group))
-    end
-    if not ready then
-        return notify(src, 'Die Datenbank ist noch nicht geladen. Bleibt das so, steht der Fehler in der Serverkonsole.')
-    end
-    TriggerClientEvent('ms_frakkonto:openCreator', src)
-end, false)
-
 lib.callback.register('ms_frakkonto:createPoint', function(src, data)
-    if not ready or not isCreator(src) or type(data) ~= 'table' then return false end
+    if not ServerReady or not IsCreator(src) or type(data) ~= 'table' then return false end
     if not Vaults[data.vault] or not ActionLabels[data.action] or not POINT_TYPES[data.type] then return false end
     if not finite(data.x) or not finite(data.y) or not finite(data.z) or not finite(data.heading) then return false end
 
@@ -273,7 +248,7 @@ end)
 
 lib.callback.register('ms_frakkonto:editPoint', function(src, id, vault, action)
     local point = points[id]
-    if not isCreator(src) or not point or not Vaults[vault] or not ActionLabels[action] then return false end
+    if not IsCreator(src) or not point or not Vaults[vault] or not ActionLabels[action] then return false end
 
     point.vault, point.action = vault, action
     MySQL.Sync.execute('UPDATE ' .. Config.PointsTable .. ' SET vault = @vault, action = @action WHERE id = @id', {
@@ -286,7 +261,7 @@ lib.callback.register('ms_frakkonto:editPoint', function(src, id, vault, action)
 end)
 
 lib.callback.register('ms_frakkonto:deletePoint', function(src, id)
-    if not isCreator(src) or not points[id] then return false end
+    if not IsCreator(src) or not points[id] then return false end
 
     points[id] = nil
     MySQL.Sync.execute('DELETE FROM ' .. Config.PointsTable .. ' WHERE id = @id', { ['@id'] = id })

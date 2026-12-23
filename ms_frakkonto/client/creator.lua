@@ -342,7 +342,12 @@ end
 
 RegisterNetEvent('ms_frakkonto:openCreator', function()
     if busy then return message('error', 'Beende zuerst die laufende Platzierung (Enter oder Backspace).') end
-    openMenu()
+
+    local ok, err = pcall(openMenu)
+    if not ok then
+        print(('^1[ms_frakkonto] %s^0'):format(err))
+        TriggerEvent('chat:addMessage', { color = { 231, 76, 60 }, args = { 'Kassen-Creator', 'Fehler beim Öffnen: ' .. tostring(err) } })
+    end
 end)
 
 AddEventHandler('onResourceStop', function(resource)

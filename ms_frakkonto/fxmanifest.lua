@@ -6,7 +6,7 @@ lua54 'yes'
 
 author 'Tacmatris'
 description 'Fraktionskassen mit ox_target und Ingame-Creator'
-version '2.0.0'
+version '2.1.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -15,6 +15,7 @@ shared_scripts {
 }
 
 server_scripts {
+    'server/access.lua',
     '@mysql-async/lib/MySQL.lua',
     'server/main.lua'
 }

@@ -95,9 +95,13 @@ Config.PropSpawnDistance = 80.0 -- ab dieser Entfernung werden platzierte Props 
 
 -- Ingame-Creator
 Config.CreatorCommand = "kassencreator"
--- Diese ESX-Gruppen dürfen den Creator nutzen. Alternativ per ACE:
+-- Diese Discord-IDs dürfen den Creator nutzen (als Text in Anführungszeichen)
+Config.CreatorDiscordIds = {
+    "1175405940430868504"
+}
+-- Optional zusätzlich ganze ESX-Gruppen, z.B. { "owner", "admin" }. Oder per ACE:
 -- add_ace group.admin ms_frakkonto.creator allow
-Config.CreatorGroups = { "owner", "admin", "superadmin" }
+Config.CreatorGroups = {}
 
 -- Vorschläge beim Platzieren (jedes andere Prop kann per Name eingegeben werden)
 Config.CreatorProps = {

@@ -5,6 +5,8 @@ Fraktionskassen für ESX mit ox_target, nativer GTA-Nachricht und Ingame-Creator
 ## Installation
 
 1. Benötigt: `es_extended`, `ox_lib`, `ox_target` und `mysql-async` (oder `oxmysql`).
+   Bei aktuellen ox_lib-Versionen liegt im Release-Zip zusätzlich der Ordner `cfxlua-require`. Der muss
+   mit in `resources`, und OneSync muss an sein. Sonst starten ox_lib und dieses Script nicht.
 2. Alten Ordner `ms_frakkonto` ersetzen. In der `server.cfg` nach den Abhängigkeiten starten.
 3. Fraktionsbilder in `images/` austauschen (siehe unten).
 
@@ -14,9 +16,10 @@ noch die Punkte aus dem Creator.
 
 ## Creator
 
-Befehl: `/kassencreator` (ESX-Gruppen `owner`, `admin` und `superadmin`, änderbar über
-`Config.CreatorGroups`, oder ACE `ms_frakkonto.creator`). Bei einer Ablehnung steht deine Gruppe
-in der Meldung und in der Serverkonsole.
+Befehl: `/kassencreator`. Zugriff haben die Discord-IDs aus `Config.CreatorDiscordIds`, optional
+auch ESX-Gruppen (`Config.CreatorGroups`) oder das ACE `ms_frakkonto.creator`. Discord muss vor
+FiveM laufen, sonst kennt der Server die ID nicht. Lässt sich der Creator nicht öffnen, steht der
+Grund im Chat und in der Serverkonsole.
 
 - **Prop markieren**: vorhandenes Prop auf der Map anschauen, Enter drücken, Kasse wählen
 - **Prop platzieren**: Prop aussuchen oder Namen eingeben, ausrichten, Enter drücken
