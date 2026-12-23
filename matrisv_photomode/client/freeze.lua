@@ -5,7 +5,7 @@ local Freeze = { selection = {} }
 PM.Freeze = Freeze
 
 local held = {}        -- [entity] = { vel, rot, pos, turn, foreign, ped, networked }
-local inputs = {}      -- [control] = Lenkung beim Einfrieren
+local inputs = {}      -- [control] = Lenkung und Zielen beim Einfrieren
 local pose             -- festgehaltene Haltung der eigenen Figur
 local mode = 'live'
 local nextScan = 0
@@ -24,7 +24,7 @@ local function setAnimRate(ped, rate)
     end
 end
 
---- Punkt, auf den der Spieler gerade schaut oder zielt.
+--- Punkt, auf den der Spieler gerade schaut.
 local function aimPoint(ped)
     local from, rot = GetGameplayCamCoord(), GetGameplayCamRot(2)
     local p, y = math.rad(rot.x), math.rad(rot.z)
@@ -36,18 +36,25 @@ local function aimPoint(ped)
     return far
 end
 
---- Hält die Haltung der eigenen Figur fest. Zielen, Laufen und Blick hängen in GTA an der
---- Kamera, deshalb übernehmen feste Punkte in der Welt diese Aufgabe. Ohne sie würde die
---- Figur nach dem Sperren der Tasten die Waffe senken oder stehen bleiben.
+--- Hält den Kopf in seiner Blickrichtung, sonst folgt er der Kamera.
+local function lookAhead(ped)
+    local point = aimPoint(ped)
+    TaskLookAtCoord(ped, point.x, point.y, point.z, -1, 2048, 3)
+end
+
+--- Hält die Haltung der eigenen Figur fest. Ohne das würde sie nach dem Sperren der Tasten
+--- die Waffe senken oder stehen bleiben. Beim Zielen bekommt sie bewusst keine neue Aufgabe:
+--- Schon der Wechsel wäre als langsame Bewegung sichtbar. Stattdessen bleibt die Zieltaste
+--- aus Sicht des Spiels gedrückt, und die Fotokamera hat keinen Einfluss auf das Zielen
+--- (SetCamAffectsAiming in cam.lua).
 local function lockPose()
     local ped, player = PlayerPedId(), PlayerId()
     pose = {
         ped = ped, heading = GetEntityHeading(ped),
         camHeading = GetGameplayCamRelativeHeading() + 0.0, camPitch = GetGameplayCamRelativePitch() + 0.0,
+        camRot = GetGameplayCamRot(2),
     }
     inputs = {}
-    local point = aimPoint(ped)
-    TaskLookAtCoord(ped, point.x, point.y, point.z, -1, 2048, 3)
 
     if PM.truthy(IsPedInAnyVehicle(ped, false)) then
         pose.vehicle = true
@@ -56,25 +63,26 @@ local function lockPose()
             if math.abs(value) > 0.05 then inputs[control] = value + 0.0 end
         end
         if PM.truthy(IsPedDoingDriveby(ped)) then
-            pose.task = true
-            TaskVehicleAimAtCoord(ped, point.x, point.y, point.z)
+            inputs[68] = 1.0 -- Zielen im Fahrzeug
+        else
+            lookAhead(ped)
         end
         return
     end
+
+    local armed = GetSelectedPedWeapon(ped) ~= GetHashKey('WEAPON_UNARMED')
+    if armed and (PM.truthy(IsPlayerFreeAiming(player)) or PM.truthy(IsPedShooting(ped))) then
+        inputs[25], pose.aiming = 1.0, true
+        SetPlayerForcedAim(player, true)
+        return
+    end
+    lookAhead(ped)
 
     -- In der Luft, im Wasser oder in Deckung würde eine neue Aufgabe die Haltung zerstören.
     for _, busy in ipairs({ IsPedRagdoll, IsPedJumping, IsPedFalling, IsPedClimbing, IsPedVaulting, IsPedSwimming }) do
         if PM.truthy(busy(ped)) then return end
     end
     if PM.truthy(IsPedInCover(ped, false)) then return end
-
-    local armed = GetSelectedPedWeapon(ped) ~= GetHashKey('WEAPON_UNARMED')
-    if armed and (PM.truthy(IsPlayerFreeAiming(player)) or PM.truthy(IsPedShooting(ped))) then
-        pose.task = true
-        -- Ohne sofortige Überblendung: Rückstoß und Waffenhaltung bleiben im angehaltenen Bild stehen.
-        TaskAimGunAtCoord(ped, point.x, point.y, point.z, -1, false, false)
-        return
-    end
 
     local speed = PM.truthy(IsPedSprinting(ped)) and 3.0 or PM.truthy(IsPedRunning(ped)) and 2.0
         or PM.truthy(IsPedWalking(ped)) and 1.0 or nil
@@ -95,8 +103,12 @@ function Freeze.holdPose()
     end
     DisablePlayerFiring(PlayerId(), true)
     -- Auch die Spielkamera steht still, sonst dreht die Figur Kopf und Körper mit.
-    SetGameplayCamRelativeHeading(pose.camHeading)
-    SetGameplayCamRelativePitch(pose.camPitch, 1.0)
+    -- Nur bei Abweichung eingreifen, damit das Zielen selbst ungestört bleibt.
+    local now, was = GetGameplayCamRot(2), pose.camRot
+    if math.abs(now.x - was.x) > 0.05 or math.abs((now.z - was.z + 180.0) % 360.0 - 180.0) > 0.05 then
+        SetGameplayCamRelativeHeading(pose.camHeading)
+        SetGameplayCamRelativePitch(pose.camPitch, 1.0)
+    end
     if not pose.vehicle and DoesEntityExist(pose.ped) then
         local off = (GetEntityHeading(pose.ped) - pose.heading + 180.0) % 360.0 - 180.0
         if math.abs(off) > 0.05 then SetEntityHeading(pose.ped, pose.heading) end
@@ -106,6 +118,7 @@ end
 local function unlockPose()
     local old = pose
     pose, inputs = nil, {}
+    if old and old.aiming then SetPlayerForcedAim(PlayerId(), false) end
     if not old or not DoesEntityExist(old.ped) then return end
     TaskClearLookAt(old.ped)
     if old.task then ClearPedTasks(old.ped) end
