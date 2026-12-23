@@ -341,6 +341,7 @@ function PM.enter()
             serverName = Config.ServerName, privacyMode = Config.Privacy.Mode,
             quality = Config.Capture.Quality, maxWidth = Config.Capture.MaxWidth,
             spaceUp = Config.SpaceAction == 'up', countdown = Config.Clip.Countdown,
+            uploadWidth = Config.Upload.MaxWidth or 1920, uploadBytes = Config.Upload.TargetBytes or 700 * 1024,
             controls = Config.Controls, toggleKey = toggleKey(),
             live = PM.liveAllowed(), defaultTag = Config.Contest.DefaultTag,
         },

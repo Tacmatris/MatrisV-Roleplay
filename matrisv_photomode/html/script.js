@@ -620,16 +620,42 @@ function upload(shot) {
     nextUpload();
 }
 
-function nextUpload() {
-    if (!sending && waiting.length) {
-        sending = waiting.shift();
-        sending.state = 'sending';
-        post('upload', { group: sending.id, images: sending.images.map((d) => d.slice(d.indexOf(',') + 1)), privacy: S.privacy, meta: sending.meta });
+/** Kleinere Fassung für Discord. FiveM überträgt nur rund 100 KB pro Sekunde zum Server. */
+async function compact(url) {
+    const image = await loadImage(url);
+    const scale = Math.min(1, cfg.uploadWidth / image.naturalWidth);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(image.naturalWidth * scale);
+    canvas.height = Math.round(image.naturalHeight * scale);
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    let data = '';
+    for (const quality of [0.9, 0.82, 0.74, 0.65, 0.55, 0.45]) {
+        data = canvas.toDataURL('image/jpeg', quality);
+        data = data.slice(data.indexOf(',') + 1);
+        if (data.length * 0.75 <= cfg.uploadBytes) break;
     }
-    drawTray();
+    return data;
 }
 
-const SHOT_STATE = { waiting: 'Wartet auf Upload …', sending: 'Wird hochgeladen …', done: 'Veröffentlicht' };
+async function nextUpload() {
+    if (sending || !waiting.length) { drawTray(); return; }
+    const shot = sending = waiting.shift();
+    shot.state = 'sending';
+    drawTray();
+    try {
+        const images = [];
+        for (const url of shot.images) images.push(await compact(url));
+        post('upload', { group: shot.id, images, privacy: S.privacy, meta: shot.meta });
+    } catch (error) {
+        console.error('[photomode]', error);
+        toast('Das Foto konnte nicht für den Upload vorbereitet werden.', 'error');
+        shot.state = 'ready';
+        sending = null;
+        nextUpload();
+    }
+}
+
+const SHOT_STATE = { waiting: 'Wartet auf Upload …', sending: 'Wird hochgeladen, dauert einige Sekunden …', done: 'Veröffentlicht' };
 
 function drawTray() {
     $('tray').replaceChildren(...shots.map((shot) => el('div', { className: 'shot' },

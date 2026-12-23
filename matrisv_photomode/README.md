@@ -19,12 +19,17 @@ ensure matrisv_photomode
 add_ace group.admin photomode.staff allow
 ```
 
-4. Webhook eintragen: In Discord unter „Kanal bearbeiten > Integrationen > Webhooks“ einen Webhook anlegen, die URL kopieren und in `server/webhook.lua` bei `gallery` einsetzen.
-5. Resource neu starten und in der Serverkonsole `photowebhook` eingeben. Im Kanal muss eine Testnachricht erscheinen, sonst nennt die Konsole den Grund.
+4. Webhook eintragen: In Discord unter „Kanal bearbeiten > Integrationen > Webhooks“ einen Webhook anlegen und die URL kopieren. Dann in der Serverkonsole eingeben (mit Anführungszeichen):
 
-Jedes Foto geht danach automatisch in den Kanal. Spieler können das unter Ausgabe > Galerie für die laufende Sitzung abschalten. Mehrere Fotos kurz hintereinander warten in einer Schlange.
+```
+photowebhook gallery "https://discord.com/api/webhooks/..."
+```
 
-Webhooks nie in die `config.lua` schreiben: Sie würde an alle Clients ausgeliefert. Alternativ gehen in der `server.cfg` die Werte `set photomode_webhook_gallery "..."` und `set photomode_webhook_audit "..."` (nie `setr`).
+Im Kanal erscheint sofort eine Testnachricht mit Bild, sonst nennt die Konsole den Grund. Die URL bleibt auf dem Server gespeichert, auch wenn der Ordner ausgetauscht wird. Mit `photowebhook audit "..."` lässt sich ein eigener Kanal für das Team-Log eintragen, `photowebhook` allein testet beide.
+
+Jedes Foto geht danach automatisch in den Kanal. Spieler können das unter Ausgabe > Galerie für die laufende Sitzung abschalten. Mehrere Fotos kurz hintereinander warten in einer Schlange. Ein Upload dauert etwa 10 bis 20 Sekunden, weil FiveM nur rund 100 KB pro Sekunde vom Spieler zum Server erlaubt. `Config.Upload` regelt Breite und Zielgröße des Bildes.
+
+Alternativ geht der Eintrag in `server/webhook.lua` oder in der `server.cfg` (`set photomode_webhook_gallery "..."`, nie `setr`). Webhooks nie in die `config.lua` schreiben: Sie würde an alle Clients ausgeliefert.
 
 Voraussetzungen: ESX Legacy, OneSync, Server-Build 5848 oder neuer. Läuft `screenshot-basic` nicht, nimmt die NUI das Spielbild selbst auf.
 
@@ -54,6 +59,7 @@ Leertaste kann nicht gleichzeitig auslösen und die Kamera anheben. `Config.Spac
 | `/photocontest on <Hashtag>`, `off`, `top` | Staff | Wettbewerb starten, beenden, Rangliste |
 | `/photovote PM-042` | alle | Stimme abgeben, eine pro Foto |
 | `/photowebhook` | Staff, Konsole | Testnachricht an die Webhooks senden |
+| `photowebhook gallery "<URL>"` | Konsole | Webhook speichern und testen |
 | `/photomodekick <ID>` | Staff | Fotomodus eines Spielers beenden |
 
 ## Schutz in andere Scripts einbauen

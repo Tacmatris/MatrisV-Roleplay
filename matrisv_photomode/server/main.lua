@@ -1,12 +1,17 @@
 --[[ Server: Zustand, Schutz, Uploads, Audit-Log und Wettbewerb.
      Alles, was vom Client kommt, gilt als unzuverlässig und wird hier geprüft. ]]
 
---- Webhook aus server/webhook.lua, sonst aus der server.cfg (photomode_webhook_gallery, _audit).
+--- Webhook aus server/webhook.lua, sonst server.cfg (photomode_webhook_gallery, _audit),
+--- sonst der mit dem Konsolenbefehl photowebhook gespeicherte.
 local function webhook(kind)
-    local url = Webhooks and Webhooks[kind] or ''
-    if url == '' then url = GetConvar('photomode_webhook_' .. kind, '') end
-    url = url:gsub('%s', '')
-    return url:match('^https://') and url or nil
+    for _, url in ipairs({
+        Webhooks and Webhooks[kind] or '',
+        GetConvar('photomode_webhook_' .. kind, ''),
+        GetResourceKvpString('webhook:' .. kind) or '',
+    }) do
+        url = url:gsub('[%s"\']', '')
+        if url:match('^https://') then return url end
+    end
 end
 
 local ACE     = 'photomode.staff'
@@ -335,7 +340,7 @@ local function post(url, payload, files, cb)
                 local after = tonumber((tostring(response or err or ''):match('"retry_after":%s*([%d%.]+)'))) or 3
                 return SetTimeout(math.floor(math.min(after, 20) * 1000) + 500, function() send(try + 1) end)
             end
-            cb(status, response)
+            cb(status, response, err)
         end, 'POST', body, { ['Content-Type'] = 'multipart/form-data; boundary=' .. boundary })
     end
     send(1)
@@ -343,7 +348,8 @@ end
 
 local function delivered(status) return status >= 200 and status < 300 end
 
-local function reason(status)
+--- Verständlicher Grund, bei anderen Fehlern mit der Antwort von Discord.
+local function reason(status, err)
     if status == 401 or status == 403 or status == 404 then
         return ('URL ist falsch oder der Webhook wurde gelöscht (HTTP %d)'):format(status)
     elseif status == 413 then
@@ -351,24 +357,46 @@ local function reason(status)
     elseif status == 429 then
         return 'Discord nimmt gerade keine weiteren Nachrichten an (HTTP 429)'
     elseif status == 0 then
-        return 'Discord ist vom Server aus nicht erreichbar'
+        return 'Discord hat nicht innerhalb von 5 Sekunden geantwortet (Internetverbindung oder Firewall des Servers prüfen)'
     end
-    return ('Discord antwortet mit HTTP %d'):format(status)
+    return ('Discord antwortet mit HTTP %d %s'):format(status, tostring(err or ''):sub(1, 300))
 end
 
-RegisterCommand('photowebhook', function(src)
-    if not isStaff(src) then return notify(src, Config.Text.noPerm, 'error') end
-    for _, kind in ipairs({ 'gallery', 'audit' }) do
-        local url = webhook(kind)
-        if not url then
-            notify(src, ('Webhook %s: nicht eingetragen (server/webhook.lua)'):format(kind), 'error')
-        else
-            post(url, { username = Config.ServerName, content = 'Test: Der Fotomodus ist verbunden.' }, nil, function(status)
-                local ok = delivered(status)
-                notify(src, ('Webhook %s: %s'):format(kind, ok and 'funktioniert' or reason(status)), ok and 'success' or 'error')
-            end)
-        end
+-- Kleines Testbild, damit der Test auch den Bildversand prüft.
+local TEST_IMAGE = 'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAkCAIAAAC2bqvFAAAAOklEQVR42u3PQQkAAAgEsOtnYXOZwAw+hcEKLNP1WgQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEbhaGjJ4AUZp9FwAAAABJRU5ErkJggg=='
+
+local function testWebhook(src, kind)
+    local url = webhook(kind)
+    if not url then
+        return notify(src, ('Webhook %s: nicht eingetragen'):format(kind), 'error')
     end
+    CreateThread(function() -- decodeBase64 wartet zwischendurch
+        local files = kind == 'gallery' and { { name = 'test.png', mime = 'image/png', data = decodeBase64(TEST_IMAGE) } } or nil
+        post(url, { username = Config.ServerName, content = 'Test: Der Fotomodus ist verbunden.' }, files, function(status, _, err)
+            local ok = delivered(status)
+            notify(src, ('Webhook %s: %s'):format(kind, ok and 'funktioniert' or reason(status, err)), ok and 'success' or 'error')
+        end)
+    end)
+end
+
+-- photowebhook                      Test
+-- photowebhook gallery|audit "URL"  speichern und testen, nur in der Serverkonsole
+RegisterCommand('photowebhook', function(src, args)
+    if not isStaff(src) then return notify(src, Config.Text.noPerm, 'error') end
+    local kind, url = args[1], args[2]
+    if not kind then
+        testWebhook(src, 'gallery')
+        return testWebhook(src, 'audit')
+    end
+    if src ~= 0 then return notify(src, 'Die URL lässt sich nur in der Serverkonsole eintragen.', 'error') end
+    if (kind ~= 'gallery' and kind ~= 'audit') or not url or not url:match('^https://[%w%.]+/api/.*webhooks/%d+/[%w_%-]+') then
+        return notify(src, 'So geht es: photowebhook gallery "https://discord.com/api/webhooks/..." (mit Anführungszeichen)', 'error')
+    end
+    SetResourceKvp('webhook:' .. kind, url)
+    if webhook(kind) ~= url then
+        notify(src, 'Gespeichert, aber der Eintrag in server/webhook.lua oder server.cfg hat Vorrang.', 'error')
+    end
+    testWebhook(src, kind)
 end, false)
 
 --- Wird vor dem Versand zusammengestellt, damit ein Disconnect den Eintrag nicht verhindert.
@@ -399,8 +427,8 @@ local function sendAudit(id, fields, imageUrl)
             title = '#' .. id, color = 0x5B6470, timestamp = os.date('!%Y-%m-%dT%H:%M:%SZ'),
             image = imageUrl and { url = imageUrl } or nil, fields = fields,
         } },
-    }, nil, function(status)
-        if not delivered(status) then print(('[photomode] Audit-Webhook: %s'):format(reason(status))) end
+    }, nil, function(status, _, err)
+        if not delivered(status) then print(('[photomode] Audit-Webhook: %s'):format(reason(status, err))) end
     end)
 end
 
@@ -432,7 +460,7 @@ RegisterNetEvent('photomode:server:requestUpload', function(info)
 
     local token = ('%d:%d:%d'):format(src, now(), math.random(1, 2147483647))
     grants[src] = {
-        token = token, expires = now() + 120000, count = count, privacy = privacy, owner = owner,
+        token = token, expires = now() + 300000, count = count, privacy = privacy, owner = owner,
         coords = left and left.coords or GetEntityCoords(ped), -- Position aus Serversicht, nicht vom Client
         zone = clean(info.zone, 60), street = clean(info.street, 60),
         gameTime = type(info.gameTime) == 'string' and info.gameTime:match('^%d%d:%d%d$') or nil,
@@ -454,7 +482,12 @@ RegisterNetEvent('photomode:server:upload', function(token, images)
     if not grant or grant.token ~= token or now() > grant.expires or not xPlayer then return finish(false, Config.Text.uploadFail) end
     if type(images) ~= 'table' or #images ~= grant.count then return finish(false, Config.Text.uploadBad) end
     local name = xPlayer.getName()
-    local audit = auditFields(src, xPlayer, grant.coords, grant)
+    -- Ein Fehler im Team-Log darf das Foto nicht aufhalten.
+    local auditOk, audit = pcall(auditFields, src, xPlayer, grant.coords, grant)
+    if not auditOk then
+        print(('[photomode] Team-Log unvollständig: %s'):format(audit))
+        audit = { { name = 'Spieler', value = ('ID %d'):format(src), inline = true } }
+    end
 
     local files = {}
     for i = 1, grant.count do
@@ -498,10 +531,11 @@ RegisterNetEvent('photomode:server:upload', function(token, images)
     if not url then return finish(false, Config.Text.uploadOff) end
     post(url, {
         username = Config.ServerName, content = current and ('#' .. current.tag) or nil, embeds = embeds,
-    }, files, function(status, response)
+    }, files, function(status, response, err)
         if not delivered(status) then
-            print(('[photomode] Galerie-Webhook: %s'):format(reason(status)))
-            return finish(false, Config.Text.uploadFail)
+            local why = reason(status, err)
+            print(('^1[photomode] Galerie-Webhook: %s^0'):format(why))
+            return finish(false, isStaff(src) and ('%s (%s)'):format(Config.Text.uploadFail, why) or Config.Text.uploadFail)
         end
         if current then
             SetResourceKvp(entryKey(id), json.encode({ id = id, name = name, license = grant.owner, contest = current.id, votes = 0 }))
@@ -517,7 +551,7 @@ end)
 ---------------------------------------------------------------------------
 
 CreateThread(function()
-    if not webhook('gallery') then print('^1[photomode] Kein Webhook eingetragen: Fotos werden nicht an Discord gesendet. URL in server/webhook.lua eintragen.^0') end
+    if not webhook('gallery') then print('^1[photomode] Kein Webhook eingetragen, Fotos kommen nicht in Discord an. Hier eingeben: photowebhook gallery "https://discord.com/api/webhooks/..."^0') end
     if not webhook('audit') then print('[photomode] Hinweis: Kein Audit-Webhook eingetragen, es wird kein Team-Log geschrieben.') end
     if GetResourceState(Config.Capture.ScreenshotResource) == 'missing' then
         print(('[photomode] Hinweis: %s fehlt. Fotos werden direkt über die NUI aufgenommen.'):format(Config.Capture.ScreenshotResource))

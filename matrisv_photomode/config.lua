@@ -165,7 +165,9 @@ Config.Upload = {
     Cooldown       = 5,                 -- Sekunden zwischen zwei Uploads pro Spieler, weitere Fotos warten
     MaxImageBytes  = 6 * 1024 * 1024,   -- pro Bild
     MaxImages      = 3,
-    BytesPerSecond = 1500000,           -- Bandbreite pro Upload (Latent Event)
+    MaxWidth       = 1920,              -- Breite des Bildes für Discord
+    TargetBytes    = 700 * 1024,        -- Zielgröße pro Bild, die Qualität passt sich an
+    BytesPerSecond = 100000,            -- mehr erlaubt FiveM nicht, sonst wirft der Server den Spieler raus
 }
 
 Config.Privacy = {

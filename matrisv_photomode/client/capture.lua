@@ -123,7 +123,7 @@ RegisterNUICallback('upload', function(data, cb)
     }
     TriggerServerEvent('photomode:server:requestUpload', pending.request)
     local mine = pending
-    SetTimeout(120000, function()
+    SetTimeout(300000, function()
         if pending == mine then
             pending = nil
             uploadResult(false, Config.Text.uploadFail, mine.group)
@@ -145,7 +145,8 @@ RegisterNetEvent('photomode:client:uploadGrant', function(token, reason, wait)
         pending = nil
         return uploadResult(false, reason, group)
     end
-    TriggerLatentServerEvent('photomode:server:upload', Config.Upload.BytesPerSecond, token, pending.images)
+    -- FiveM trennt Spieler, die mehr als etwa 150 Pakete (je 1 bis 2 KB) pro Sekunde senden.
+    TriggerLatentServerEvent('photomode:server:upload', math.min(Config.Upload.BytesPerSecond, 100000), token, pending.images)
 end)
 
 RegisterNetEvent('photomode:client:uploadResult', function(ok, text)
