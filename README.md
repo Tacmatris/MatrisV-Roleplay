@@ -5,6 +5,7 @@ Modulares, serverautoritatives Skriptpaket für einen RedM-RP-Server: Lua 5.4, o
 - Architektur, Schichten, Abhängigkeits- und Start-Reihenfolge: [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md)
 - **Installation** Schritt für Schritt, fxmanifest-Beispiele, Fehlerbehebung: [`docs/INSTALLATION.md`](docs/INSTALLATION.md)
 - server.cfg-Vorlage: [`docs/server.cfg.example`](docs/server.cfg.example)
+- **VORP**: was von VORP bleibt, was raus muss, Umstieg eines bestehenden VORP-Servers: [`docs/VORP.md`](docs/VORP.md)
 - **Gesamt-Testplan** mit Selbsttest, Rauchtest, Abläufen über mehrere Module und dem Exploit-Plan zu allen elf Themen: [`docs/TESTPLAN_GESAMT.md`](docs/TESTPLAN_GESAMT.md)
 - Testpläne je Teil mit Exploit-Tests: [Teil 0/1](docs/TESTPLAN_TEIL1.md), [Teil 2](docs/TESTPLAN_TEIL2.md), [Teil 3](docs/TESTPLAN_TEIL3.md), [Teil 4](docs/TESTPLAN_TEIL4.md), [Teil 5](docs/TESTPLAN_TEIL5.md), [Teil 6](docs/TESTPLAN_TEIL6.md), [Teil 7](docs/TESTPLAN_TEIL7.md), [Teil 8](docs/TESTPLAN_TEIL8.md), [Teil 9](docs/TESTPLAN_TEIL9.md)
 - Interaktive Vorschau aller Spiel-Oberflächen im Browser: [`docs/ui-preview/index.html`](docs/ui-preview/index.html) (siehe unten)
@@ -65,7 +66,7 @@ Alle Etappen (Teil 0 bis 10) sind geliefert. Teil 10 bringt die [Installationsan
 
 Ausführlich: [`docs/INSTALLATION.md`](docs/INSTALLATION.md).
 
-1. Voraussetzungen: RedM-Server (Build 6116 oder neuer) mit OneSync, MySQL ≥ 8.0.16 oder MariaDB ≥ 10.2 (wegen `CHECK`-Bedingungen), `oxmysql`, `vorp_core` samt VORP-Basis (ohne `vorp_inventory`).
+1. Voraussetzungen: RedM-Server (Build 6116 oder neuer) mit OneSync, MySQL ≥ 8.0.16 oder MariaDB ≥ 10.2 (wegen `CHECK`-Bedingungen), `oxmysql`, `vorp_core` 3.4 samt VORP-Basis (ohne `vorp_inventory`). Welche VORP-Skripte bleiben und welche raus müssen, steht in [`docs/VORP.md`](docs/VORP.md).
 2. Datenbank mit `utf8mb4` und eigenem Benutzer (nicht `root`) anlegen.
 3. `resources/[ox]` und `resources/[rm]` in den Server-`resources`-Ordner kopieren.
 4. `server.cfg` nach [`docs/server.cfg.example`](docs/server.cfg.example) ergänzen. Die Reihenfolge ist wichtig. Zwei Siegel-Geheimnisse mit `openssl rand -hex 32` erzeugen und setzen (siehe unten).
@@ -83,6 +84,7 @@ Teil 7: `/fahrplan`, `/zug` · `/briefe` · `/dampfer` · `/treck` · `/entdecke
 Teil 8: `/turnier` · `/claim`, `/rausch` (Admin) · `/kamera [Bildunterschrift]`, `/fotos`, `/zeitung`. Saloon, Theater, Boxclub und Jahrmarkt laufen über die Punkte vor Ort.
 Teil 9: `/auktionen` · `/wahlen` · `/todesfeststellung [id]` (Doktor) · `legacy_declare`, `legacy_revoke` (Admin bzw. Konsole). Marktstände über das Item `market_stall_kit`, Tagebücher und Memoiren über das Item.
 Teil 10: `rmcheck [voll] [bereich …]` in der Konsole bzw. `/rmcheck` mit `rm.admin` (Ausgabe in F8). Bereiche: `plattform`, `ressourcen`, `datenbank`, `geheimnisse`, `items`, `rechte`, `abgaben`, `ace`.
+VORP-Umstieg (nur Konsole): `rmvorpjobs [import]` übernimmt alte VORP-Jobs in den Job-Creator, `rmvorpbank [import]` zahlt Guthaben aus `vorp_banking` als Bargeld aus, `convertinventory vorp` übernimmt die Inventare. Ohne `import` zeigen beide RM-Befehle nur die Vorschau.
 Die meisten Handlungen laufen über Prompts bzw. ox_target an den Schaltern, Ställen, Koppeln, Zwingern, Schmieden, Gerbereien, Haustüren, Bahnsteigen, Postämtern, Anlegern, Treckbüros, Zeichentischen, Tresen, Spieltischen, Theaterkassen, Ringen, Jahrmarktsbuden, Verbandsbrettern, Fundstellen, Probierämtern, Fotostudios, Zeitungsständen, Auktionstheken, Marktständen, Wahllokalen, Kirchenpulten, Gräbern, Archiven und am Tier.
 
 Alle Koordinaten, Wegpunkte, Tür-Hashes, Zug-Konfigurationen, Modelle, Szenario- und Animationsnamen und Blip-Sprites in den `config.lua` sind Richtwerte und müssen auf der eigenen Karte geprüft werden. Für die Jagd muss das native Häuten des Spiels abgeschaltet sein.
@@ -97,7 +99,7 @@ Bestehende Server: Neue Berufe (Teil 5: `court`; Teil 6: `land_office`, `tannery
 lua5.4 tests/run_all.lua
 ```
 
-Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik und Konfiguration von Shops, Law, Doctor, Banking, Government, Civil Licenses, Economy Jobs, Stables, Vet & Breeding, Wrangler und Companions sowie die sechs Module aus Teil 5, je fünf aus Teil 6 und 7, die sechs aus Teil 8 und die fünf aus Teil 9 ab. Teil 10 prüft das Paket als Ganzes: Selbsttest auf einem simulierten Server, Manifeste, Startreihenfolge, Migrationen, Siegel-Geheimnisse, Doku-Links und die Schutzstellen des Gesamt-Testplans (Stand: 1703 Prüfungen).
+Die Tests laufen mit Standard-Lua und einem CFX-Stub, ohne Spiel. Sie decken Lib, YAML, Job-Creator, Inventar-Adapter, ox_target-Logik, signierte Dokumente sowie die Logik und Konfiguration von Shops, Law, Doctor, Banking, Government, Civil Licenses, Economy Jobs, Stables, Vet & Breeding, Wrangler und Companions sowie die sechs Module aus Teil 5, je fünf aus Teil 6 und 7, die sechs aus Teil 8 und die fünf aus Teil 9 ab. Teil 10 prüft das Paket als Ganzes: Selbsttest auf einem simulierten Server, Manifeste, Startreihenfolge, Migrationen, Siegel-Geheimnisse, Doku-Links und die Schutzstellen des Gesamt-Testplans. `tests/test_vorp.lua` stellt `vorp_core` 3.4 nach (Gutschriften an abwesende Charaktere, Job-Wächter, Bankübernahme). Stand: 1771 Prüfungen.
 
 Nach Änderungen an Modulen die Daten des Selbsttests neu erzeugen, sonst schlägt ein Test fehl:
 

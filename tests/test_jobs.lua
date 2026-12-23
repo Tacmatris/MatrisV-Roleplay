@@ -228,3 +228,66 @@ Check('Beitritt erlaubt (craft+criminal)', okDeny, whyDeny)
 JC.Matrix = {}
 local okLaw, whyLaw = JC.CanJoin({ 'sb' }, 'sa')
 Check('Beitritt verboten (criminal+law)', okLaw == false and whyLaw ~= nil, whyLaw)
+
+---------------------------------------------------------------------------
+-- Uebernahme alter VORP-Jobs (rmvorpjobs)
+---------------------------------------------------------------------------
+print('== jobs: VORP-Jobs uebernehmen')
+for _, def in pairs(presetDefs) do JC.SetJobInMemory(def) end
+local cmds = {}
+local savedRC, savedCT, savedRS, savedPrint, savedSet, savedQuery = RegisterCommand, CreateThread, GetResourceState, print, JC.AdminSetJob, MySQL.query.await
+RegisterCommand = function(name, fn) cmds[name] = fn end
+dofile(JCR .. 'server/vorp_import.lua')
+RegisterCommand = savedRC
+
+local vrows = {
+    { cid = 1, job = 'ValSheriff', jobgrade = 2 }, { cid = 2, job = 'ValSheriff', jobgrade = 9 },
+    { cid = 3, job = 'doctor', jobgrade = 1 }, { cid = 4, job = 'headdoctor', jobgrade = 0 },
+    { cid = 5, job = 'shaman', jobgrade = 0 }, { cid = 6, job = 'trapper_guild', jobgrade = 0 },
+    { cid = 7, job = 'doctor', jobgrade = 0 }, { cid = 8, job = 'unemployed', jobgrade = 0 }, { cid = 9, job = '', jobgrade = 0 },
+}
+local plan = JC.PlanVorpJobImport(vrows, { ['7'] = true }, Config.VorpJobMap)
+local byCid = {}
+for _, t in ipairs(plan.todo) do byCid[t.cid] = t end
+Check('VORP-Import: vier Charaktere, Ziel und Rang je Regel', #plan.todo == 4
+    and byCid['1'] and byCid['1'].key == 'sheriff' and byCid['1'].grade == 2
+    and byCid['2'] and byCid['2'].grade == JC.MaxGrade('sheriff')
+    and byCid['3'] and byCid['3'].key == 'doctor' and byCid['3'].grade == 1
+    and byCid['4'] and byCid['4'].key == 'doctor' and byCid['4'].grade == 3, RM.JsonEncode(plan.todo))
+Check('VORP-Import: Mitglieder, ausgelassene und unbekannte Jobs werden nicht uebernommen', plan.members == 1 and plan.excluded == 1
+    and plan.unmapped == 1 and plan.byJob.trapper_guild.why == 'no_match' and not byCid['5'] and not byCid['6'] and not byCid['7'])
+Check('VORP-Import: unemployed und leere Jobs zaehlen nicht', not plan.byJob.unemployed and not plan.byJob[''] and #plan.order == 5)
+local badPlan = JC.PlanVorpJobImport({ { cid = 11, job = 'chief', jobgrade = 0 } }, {}, { chief = { job = 'doctor', grade = 9 } })
+Check('VORP-Import: fester Rang, den es nicht gibt, wird nicht vergeben', #badPlan.todo == 0 and badPlan.badGrade == 1)
+Check('VORP-Import: negativer VORP-Rang ergibt den niedrigsten Rang', JC.VorpImportGrade('doctor', -1) == 0)
+local dupPlan = JC.PlanVorpJobImport({ { cid = 12, job = 'doctor', jobgrade = 1 }, { cid = 12, job = 'ValSheriff', jobgrade = 1 } }, {}, Config.VorpJobMap)
+Check('VORP-Import: doppelte Zeile je Charakter ergibt nur einen Import', #dupPlan.todo == 1)
+
+local calls, out = {}, {}
+JC.AdminSetJob = function(cid, key, grade, by) calls[#calls + 1] = ('%s:%s:%d:%s'):format(cid, key, grade, by) return true end
+CreateThread = function(fn) fn() end
+print = function(s) out[#out + 1] = tostring(s) end
+MySQL.query.await = function(sql)
+    if sql:find('FROM characters') then return vrows end
+    if sql:find('FROM rm_job_members') then return { { cid = '7' } } end
+    return {}
+end
+JC.Ready = true
+GetResourceState = function(n) return n == 'vorp_core' and 'started' or 'missing' end
+cmds.rmvorpjobs(4, { 'import' })
+local playerCalls = #calls
+cmds.rmvorpjobs(0, {})
+local previewCalls = #calls
+local previewText = table.concat(out, '\n')
+cmds.rmvorpjobs(0, { 'import' })
+local importCalls = #calls
+GetResourceState = function() return 'missing' end
+out = {}
+cmds.rmvorpjobs(0, { 'import' })
+local noVorpText = table.concat(out, '\n')
+print, CreateThread, GetResourceState, JC.AdminSetJob, MySQL.query.await = savedPrint, savedCT, savedRS, savedSet, savedQuery
+Check('VORP-Import: Befehl nur in der Serverkonsole', playerCalls == 0)
+Check('VORP-Import: ohne "import" nur Vorschau', previewCalls == 0 and previewText:find('Zu uebernehmen: 4', 1, true) ~= nil
+    and previewText:find('rmvorpjobs import', 1, true) ~= nil, previewText)
+Check('VORP-Import: "import" vergibt genau die Vorschau', importCalls == 4 and calls[1] == '1:sheriff:2:vorp_import', table.concat(calls, ' '))
+Check('VORP-Import: ohne vorp_core abgelehnt', importCalls == #calls and noVorpText:find('nur mit VORP', 1, true) ~= nil)

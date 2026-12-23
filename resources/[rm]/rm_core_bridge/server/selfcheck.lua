@@ -42,6 +42,33 @@ SC.Conflicts = {
     { name = 'rsg-inventory', what = 'ox_inventory ersetzt das RSG-Inventar; beide gleichzeitig ergeben doppelte Inventare und Dupes' },
 }
 
+-- VORP-Ressourcen, die neben dem Paket doppelt arbeiten (Stand: offizielles VORP-txAdmin-Rezept, vorp_core 3.4).
+-- rm: Modul, das die Aufgabe uebernimmt; gemeldet wird nur, wenn es laeuft. Ohne rm gilt der Eintrag immer.
+-- level warn: doppelte Auszahlung, Rechte oder Register; info: Ueberschneidung, kann bewusst bleiben.
+SC.VorpOverlaps = {
+    { name = 'vorp_paycheck', level = 'warn', rm = 'rm_job_creator', what = 'zahlt ein zweites Gehalt. Der Job-Creator spiegelt seine Berufe nach VORP; die Vorlage von vorp_paycheck bezahlt z. B. "doctor" im Dienst von vorp_medic' },
+    { name = 'vorp_medic', level = 'warn', rm = 'rm_doctor', what = 'gibt dem gespiegelten Beruf "doctor" ein zweites Arztmenue (Wiederbeleben, Heilen) an Rechnungen und Verletzungsakte vorbei' },
+    { name = 'vorp_police', level = 'warn', rm = 'rm_law', what = 'zweites Gefaengnis, Fesseln und Alarm; Rechte haengen am VORP-Job statt an den Job-Creator-Rechten' },
+    { name = 'vorp_bossmanager', level = 'warn', rm = 'rm_job_creator', what = 'stellt ueber VORP-Jobs ein und entlaesst; die Bridge setzt solche Wechsel zurueck (Config.Vorp.RevertForeignJobChanges)' },
+    { name = 'vorp_banking', level = 'warn', rm = 'rm_banking', what = 'zweite Bank mit eigenen Konten, ohne Ledger und ohne Gebuehren an die Stadtkasse' },
+    { name = 'vorp_stores', level = 'warn', rm = 'rm_shops', what = 'zweite Laeden ohne Steueranteil, Bestand und Betriebslaeden' },
+    { name = 'vorp_stables', level = 'warn', rm = 'rm_stables', what = 'zweites Pferderegister; Tierarzt, Zureiter und Konvois kennen nur rm_stables' },
+    { name = 'vorp_wildhorse', level = 'warn', rm = 'rm_wrangler', what = 'zweiter Verkauf von Wildpferden ohne Tagesquote und Betriebskasse' },
+    { name = 'vorp_hunting', level = 'warn', rm = 'rm_hunting_tanning', what = 'zweiter Metzger ohne Jagdschein, Schonzeit und Marktsaettigung' },
+    { name = 'vorp_housing', level = 'warn', rm = 'rm_housing', what = 'zweite Hausverwaltung und Tuerrechte' },
+    { name = 'vorp_mailbox', level = 'warn', rm = 'rm_postal_stagecoach', what = 'zweite Post (Telegramme) neben Postfaechern und Telegrafenamt' },
+    { name = 'vorp_postman', level = 'warn', rm = 'rm_postal_stagecoach', what = 'zweiter Postboten-Beruf' },
+    { name = 'vorp_billing', level = 'warn', rm = 'rm_law', what = 'Rechnungen am Akten- und Kassensystem vorbei (Arztrechnungen in rm_doctor, Bussgelder in rm_law)' },
+    { name = 'vorp_saloons', level = 'warn', rm = 'rm_saloon', what = 'zweiter Saloon-Betrieb' },
+    { name = 'vorp_fishing', level = 'info', rm = 'rm_civil_licenses', what = 'Angeln ueberall mit eigenen Koedern, ohne den Angelschein und die Fangkappe von rm_civil_licenses' },
+    { name = 'vorp_herbs', level = 'info', rm = 'rm_civil_licenses', what = 'zusaetzliches Kraeutersammeln neben den Sammelstellen (andere Items)' },
+    { name = 'vorp_mining', level = 'info', rm = 'rm_economy_jobs', what = 'freier Bergbau neben den Abbaustellen der Minengesellschaft' },
+    { name = 'vorp_lumberjack', level = 'info', rm = 'rm_economy_jobs', what = 'freies Holzfaellen neben den Abbaustellen des Saegewerks' },
+    { name = 'vorp_crafting', level = 'info', rm = 'rm_blacksmith', what = 'zweites Handwerkssystem; Job-Sperren dort nutzen die Job-Creator-Schluessel' },
+    { name = 'vorp_weaponsv2', level = 'info', what = 'Waffenkauf dort laeuft ohne Waffenschein und Steueranteil (der ox-Buechsenmacher hat beides); fuer Waffenanpassung kann es bleiben' },
+    { name = 'vorp_utils', level = 'info', what = 'laut eigener Anleitung veraltet ("DO NOT USE"); kein Skript des VORP-Rezepts braucht es' },
+}
+
 SC.Core = { rm_core_bridge = true, rm_job_creator = true }
 
 -- Rechte, die bestehende Server im Editor (/jobadmin) nachtragen. Der Spaetstart legt nur neue Berufe an.
@@ -252,6 +279,14 @@ function Run.plattform(r)
         end
     end
 
+    if Bridge.AdapterName == 'vorp' then
+        add(r, S, 'ok', 'vorp_core %s (Adapter geprueft gegen 3.4)', version('vorp_core'))
+        local key = GetConvar('steam_webApiKey', '')
+        if key == '' or key == 'none' then
+            add(r, S, 'info', 'steam_webApiKey ist nicht gesetzt. VORP laesst nur Spieler mit Steam-Kennung herein und braucht den Schluessel laut eigenem Aenderungsprotokoll (3.4) fuer Steam-Namen: set steam_webApiKey "..." (steamcommunity.com/dev/apikey).')
+        end
+    end
+
     if started('weathersync') and (Config.Weather.ApplyToClients or Config.Time.SyncClients) then
         add(r, S, 'warn', 'weathersync laeuft und die Bridge setzt Wetter oder Zeit ebenfalls (Config.Weather.ApplyToClients / Config.Time.SyncClients). Nur eines von beiden nutzen.')
     end
@@ -274,6 +309,12 @@ function Run.ressourcen(r)
             local path = GetResourcePath(c.name)
             local aliased = c.provider and started(c.provider) and (not path or path == '' or path == GetResourcePath(c.provider))
             if not aliased then add(r, S, 'err', '%s laeuft: %s.', c.name, c.what) end
+        end
+    end
+    for _, o in ipairs(SC.VorpOverlaps) do
+        if started(o.name) and (not o.rm or started(o.rm)) then
+            if o.rm then add(r, S, o.level, '%s laeuft neben %s: %s.', o.name, o.rm, o.what)
+            else add(r, S, o.level, '%s laeuft: %s.', o.name, o.what) end
         end
     end
 

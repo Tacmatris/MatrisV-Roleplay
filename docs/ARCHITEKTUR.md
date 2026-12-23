@@ -63,6 +63,12 @@ Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. 
 
 ### rm_core_bridge
 - **Framework-Adapter** `standalone`, `vorp`, `rsg` (`Config.Framework = 'auto'`). Mit dem ox_inventory-Port ist **VORP Pflicht**, weil der Port `vorp_core` voraussetzt.
+- **VORP-Adapter** (geprüft gegen `vorp_core` 3.4, Bridge 1.8.0):
+  - Gutschriften an abwesende Charaktere landen in `rm_money_pending` und werden bei der Charakterwahl gebucht. VORP hält alle Charaktere eines Spielers im Speicher und würde einen direkten Eintrag in `characters` beim Speichern überschreiben.
+  - Vor der Charakterwahl gilt niemand als geladen.
+  - Der Job-Wächter nimmt fremde Jobwechsel zurück (`Config.Vorp.RevertForeignJobChanges`).
+  - Umstiegsbefehl `rmvorpbank` für Guthaben aus `vorp_banking`.
+  - Liste der VORP-Skripte: [VORP.md](VORP.md).
 - **Bridge-API** (Exports und `RM.Bridge.*`): `GetPlayer`, `GetCid`, `AddMoney`, `RemoveMoney`, `TransferMoney`, `GetJob`, `SetJob`, `Notify`, `GetWeatherTemp`, `GetSeason`, `AddCityTreasury`, `HasJobCapability`, `Audit` …
 - **Inventar-Adapter** (`server/inventory.lua`, `RM.Inventory.*` = `RM.Bridge.*`):
   - Items: `AddItem`, `RemoveItem`, `GetItemCount`, `HasItem`, `CanCarryItem`, `SearchItems`, `ItemExists`, `GetItemData`, `SetItemMetadata`, `GetInventoryItems`
@@ -82,6 +88,7 @@ Module einer späteren Etappe, die eine Schicht-B-Funktion früher brauchen (z. 
 - Abfrage für alle Module ausschließlich über `HasJobCapability(src, cap, ctx)`. **Nie** über Jobnamen im Code.
 - Dienst, Gehalt aus mehreren Quellen, Pflichten/Quoten, Doppeljob-Matrix, Versionierung, YAML-Import/Export, Konfliktprüfung, Western-NUI (Beruf, Leitung, Gegenzeichnung, Admin-Editor).
 - Spiegelt den aktiven Job nach VORP (`Config.MirrorFrameworkJob = true`). Damit folgen die ox_inventory-Gruppen (Shops, Polizei) dem Job-Creator.
+- Übernimmt alte VORP-Jobs einmalig mit `rmvorpjobs` (Zuordnung in `Config.VorpJobMap`, Job-Creator 1.1.0).
 
 ### Fremdressourcen
 - **ox_inventory (RedM/VORP-Port)**: Inventar, Läden, Lager, Satteltaschen, Wagen. Geld und Gold werden als Items gespiegelt; die Wahrheit liegt in VORP. RM-Module verändern Geld deshalb **nur** über `AddMoney`/`RemoveMoney`. Der Adapter sperrt `money`/`gold` als Item.

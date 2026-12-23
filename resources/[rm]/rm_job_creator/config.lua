@@ -8,6 +8,19 @@ Config.AdminAce = 'rm.jobcreator'          -- zusaetzlich zu rm.admin
 Config.SeedPresetsOnFirstStart = true       -- legt Presets/Departments/Zonen an, wenn rm_jobs leer ist
 Config.SeedLatePresets = true               -- Presets spaeterer Etappen (PresetLateSeed) einmalig nachtragen
 Config.MirrorFrameworkJob = true            -- aktiven Job in VORP/RSG spiegeln: ox_inventory-Gruppen (Shops, Polizei) folgen so dem Job-Creator
+                                            -- Achtung VORP: Wer hier keinen Beruf hat, steht danach auch in VORP auf "unemployed".
+                                            -- Alte VORP-Jobs vorher uebernehmen: Konsole "rmvorpjobs" (Vorschau), dann "rmvorpjobs import".
+
+-- Zuordnung alter VORP-Jobnamen zu Berufen des Job-Creators (fuer rmvorpjobs).
+-- Wert: Berufsschluessel ('sheriff'), { job = 'sheriff', grade = 0 } fuer einen festen Rang, false = auslassen.
+-- Nicht eingetragene VORP-Jobs gehen an einen gleichnamigen Beruf, sonst nennt die Vorschau sie "ohne Ziel".
+-- Vorbelegt mit den Jobnamen aus den Vorlagen der offiziellen VORP-Skripte (vorp_paycheck, vorp_billing, vorp_police).
+Config.VorpJobMap = {
+    ValSheriff = 'sheriff', RhoSheriff = 'sheriff', BWSheriff = 'sheriff', SDSheriff = 'sheriff',
+    StrSheriff = 'sheriff', ArmSheriff = 'sheriff', BwPolice = 'sheriff', SdPolice = 'sheriff', Police = 'sheriff',
+    Doctor = 'doctor', headdoctor = { job = 'doctor', grade = 3 },  -- Chefarzt
+    shaman = false, Shaman = false,
+}
 
 Config.MaxJobsPerCharacter = 3
 Config.DefaultMatrixRule = 'allow_offduty'  -- 'allow' | 'allow_offduty' | 'deny'

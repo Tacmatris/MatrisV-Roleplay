@@ -77,6 +77,9 @@ function Bridge.OnCharacterLoaded(src, data)
     local pub = publicPlayer(src)
     TriggerEvent('rm:playerLoaded', src, pub)
     TriggerClientEvent('rm:playerLoaded', src, pub)
+    if Bridge.Adapter and Bridge.Adapter.queueOffline then
+        CreateThread(function() Bridge.FlushPendingMoney(src, cid) end)
+    end
 end
 
 function Bridge.OnCharacterUnloaded(src)
@@ -308,7 +311,7 @@ end, false)
 -- Start-Sequenz
 ---------------------------------------------------------------------------
 CreateThread(function()
-    local okMig = RM.RunMigrations({ 'sql/001_core.sql', 'sql/002_documents.sql', 'sql/003_wagers.sql' })
+    local okMig = RM.RunMigrations({ 'sql/001_core.sql', 'sql/002_documents.sql', 'sql/003_wagers.sql', 'sql/004_money_pending.sql' })
     if not okMig then
         RM.Log('ERROR', 'Migrationen fehlgeschlagen - Bridge bleibt NICHT bereit. Datenbank pruefen!')
         return

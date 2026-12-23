@@ -17,7 +17,8 @@ Kurzfassung:
 | OneSync | an (`set onesync on`) | Pflicht für ox_inventory, State-Bags und alle Abstandsprüfungen am Server. |
 | Datenbank | MariaDB ab 10.2 oder MySQL ab 8.0.16 | Die Tabellen nutzen `CHECK`-Bedingungen. Ältere Versionen ignorieren sie oder brechen ab. |
 | oxmysql | aktuelle Version mit Transaktionen | Geld, Items, Gebote, Stimmen und Erbfolgen laufen in Transaktionen. |
-| Framework | `vorp_core` samt VORP-Basis, **ohne** `vorp_inventory` | Der mitgelieferte ox_inventory-Port setzt VORP voraus. Die Bridge kennt auch RSG und Standalone, aber nicht mit diesem Inventar. |
+| Framework | `vorp_core` 3.4 mit `vorp_character`, `vorp_menu`, `vorp_lib`, `vorp_inputs`, `vorp_progressbar`, **ohne** `vorp_inventory` | Der mitgelieferte ox_inventory-Port setzt VORP voraus. Die Bridge kennt auch RSG und Standalone, aber nicht mit diesem Inventar. Welche VORP-Skripte bleiben können und welche raus müssen: [VORP.md](VORP.md). |
+| Steam | jeder Spieler mit laufendem Steam | `vorp_core` weist Spieler ohne Steam-Kennung ab. `steam_webApiKey` setzen, VORP braucht ihn für die Steam-Namen. |
 | Mitgeliefert | ox_lib 3.42.2, ox_inventory 2.48.3-redm.1, ox_target 1.0.0-redm, require 1.0.2 | Liegen in `resources/[ox]`. Ein eigenes ox_inventory braucht die RM-Items aus `data/items.lua`. |
 | Werkzeuge (optional) | Lua 5.4, Node.js mit Playwright | Nur für die automatischen Tests und die NUI-Vorschau, nicht für den Server. |
 
@@ -29,11 +30,11 @@ server-data/
 └── resources/
     ├── [ox]/        ox_inventory, ox_lib, ox_target, require
     ├── [rm]/        rm_core_bridge, rm_job_creator und 38 Module
-    ├── [vorp]/      vorp_core und die übrige VORP-Basis (ohne vorp_inventory)
+    ├── [vorp]/      vorp_core, die VORP-Basis und die Ergänzungen aus VORP.md (ohne vorp_inventory)
     └── oxmysql/
 ```
 
-Die eckigen Klammern sind FXServer-Kategorien: Der Server findet die Ressourcen darin, der Ordnername selbst wird nicht gestartet. Ein vorhandenes `vorp_inventory` aus dem Ordner entfernen oder zumindest nicht starten. ox_inventory stellt den Namen per `provide 'vorp_inventory'` selbst bereit.
+Die eckigen Klammern sind FXServer-Kategorien: Der Server findet die Ressourcen darin, der Ordnername selbst wird nicht gestartet. Ein vorhandenes `vorp_inventory` aus dem Ordner entfernen oder zumindest nicht starten. ox_inventory stellt den Namen per `provide 'vorp_inventory'` selbst bereit. Dasselbe gilt für die übrigen VORP-Skripte aus den Raus-Listen in [VORP.md](VORP.md), etwa `vorp_paycheck` (zweites Gehalt) oder `vorp_banking` (zweite Bank).
 
 ## Datenbank anlegen
 
@@ -81,9 +82,14 @@ Die Reihenfolge folgt den Schichten aus der [Architektur](ARCHITEKTUR.md#schicht
 ensure oxmysql
 ensure require
 ensure ox_lib
+ensure vorp_menu
+ensure vorp_lib
 ensure vorp_core
+ensure vorp_inputs
+ensure vorp_progressbar
 ensure ox_target
 ensure ox_inventory
+ensure vorp_character
 
 # Schicht A: Basis
 ensure rm_core_bridge
@@ -341,8 +347,8 @@ Im Spiel steht derselbe Befehl als `/rmcheck` zur Verfügung (ACE `rm.admin`, Au
 
 | Bereich | prüft |
 |---|---|
-| `plattform` | `gamename rdr3`, OneSync, Lua 5.4, Bridge bereit, VORP erkannt, `inventory:framework`, `inventory:target`, Doppelsteuerung von Wetter/Zeit mit weathersync |
-| `ressourcen` | oxmysql, ox_lib, ox_inventory, ox_target; `vorp_inventory` oder `rsg-inventory` daneben; jedes RM-Modul gestartet, bereit, harte Abhängigkeiten da; entfallende weiche Verknüpfungen; fremde `rm_`-Ressourcen |
+| `plattform` | `gamename rdr3`, OneSync, Lua 5.4, Bridge bereit, VORP erkannt und Version, `steam_webApiKey`, `inventory:framework`, `inventory:target`, Doppelsteuerung von Wetter/Zeit mit weathersync |
+| `ressourcen` | oxmysql, ox_lib, ox_inventory, ox_target; `vorp_inventory` oder `rsg-inventory` daneben; VORP-Skripte, die doppelt arbeiten (zweites Gehalt, zweite Bank …, siehe [VORP.md](VORP.md)); jedes RM-Modul gestartet, bereit, harte Abhängigkeiten da; entfallende weiche Verknüpfungen; fremde `rm_`-Ressourcen |
 | `datenbank` | Verbindung, Version (CHECK-fähig), Antwortzeit, Zeichensatz, Uhrzeit-Abweichung, Transaktionen, `root`/leeres Passwort, jede Migration angewendet und unverändert |
 | `geheimnisse` | beide Convars gesetzt, nicht der Platzhalter, nicht gleich; Siegel geladen (Werte werden nie ausgegeben) |
 | `items` | jedes Item, das ein gestartetes Modul nennt, existiert in ox_inventory; benutzbare Items haben ihre Verknüpfung (`server.export`) |
@@ -372,6 +378,8 @@ Admin-Befehle: `rmcheck`, `/jobadmin`, `/saison [jahreszeit]` (nur wenn `Config.
 Danach im Spiel `/jobadmin` öffnen: Berufe prüfen, Gehälter und Zonen anpassen, die ersten Mitglieder einsetzen (Sheriff, Doktor, Bürgermeisteramt). Rechte vergibt immer der Job-Creator. Kein Modul prüft Jobnamen direkt.
 
 ## Bestehende Server
+
+**Umstieg von einem VORP-Server** mit vorhandenen Charakteren: Erst die Schritte in [VORP.md](VORP.md#umstieg-eines-bestehenden-vorp-servers) durchgehen. Der Job-Creator spiegelt seinen Beruf nach VORP. Ohne Übernahme (`rmvorpjobs`) stünde jeder Charakter nach dem ersten Login auf `unemployed`. Bankguthaben aus `vorp_banking` zahlt `rmvorpbank` als Bargeld aus. Inventare übernimmt `convertinventory vorp`.
 
 Wer das Paket in Etappen eingespielt hat oder eine ältere Datenbank weiterführt:
 
@@ -451,6 +459,10 @@ mysqldump --single-transaction --routines --triggers -u matris -p matrisv > matr
 | `Dieser Charakter ist bereits online.` | zweite Sitzung mit demselben Charakter | gewollt (Schutz gegen Dupes), alte Sitzung beenden |
 | Maus bleibt nach einer Oberfläche sichtbar | Ressource während offener NUI neu gestartet | ESC drücken; beim Stopp gibt die Bridge den Fokus selbst frei |
 | Wetter oder Zeit springen | weathersync und Bridge steuern beide | `Config.Weather.ApplyToClients` und `Config.Time.SyncClients` auf `false` lassen |
+| Zahlung an einen abwesenden Charakter fehlt zunächst (VORP) | gewollt: VORP hält alle Charaktere eines Spielers im Speicher, die Bridge merkt die Gutschrift in `rm_money_pending` vor | Sie wird bei der nächsten Charakterwahl gebucht, der Spieler bekommt einen Hinweis mit der Summe. |
+| Job springt nach `vorp_admin` oder einem anderen Skript zurück | Job-Wächter der Bridge (`security/framework_job_overridden` im Audit) | Berufe über `/jobadmin` vergeben; abschalten mit `Config.Vorp.RevertForeignJobChanges = false` |
+| Spieler wird beim Verbinden abgewiesen (VORP) | keine Steam-Kennung | Steam beim Spieler starten, `steam_webApiKey` setzen |
+| Ärzte bekommen doppelt Gehalt | `vorp_paycheck` läuft neben dem Job-Creator | `vorp_paycheck` nicht starten (`rmcheck ressourcen` warnt) |
 
 ## Abnahme
 

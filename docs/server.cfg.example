@@ -13,6 +13,12 @@ set onesync on                       # Pflicht fuer ox_inventory und State-Bags
 # Eigener Benutzer mit Rechten nur auf diese Datenbank, nicht root (rmcheck warnt sonst).
 # set mysql_connection_string "mysql://BENUTZER:PASSWORT@localhost/matrisv?charset=utf8mb4"
 
+# --- VORP -----------------------------------------------------------------
+# vorp_core weist Spieler ohne Steam-Kennung ab (Steam muss beim Spieler laufen).
+# Den Schluessel braucht vorp_core 3.4 laut Aenderungsprotokoll fuer die Steam-Namen.
+# Was von VORP bleibt und was raus muss: docs/VORP.md
+# set steam_webApiKey "EIGENER-SCHLUESSEL"     # https://steamcommunity.com/dev/apikey
+
 # --- Signierte Dokumente (Rezepte, Quittungen, Haftbefehle, Atteste ...) ----
 # Geheimnis fuer die HMAC-Siegel: mindestens 32 zufaellige Zeichen, NIE ins Repo/Discord.
 # Erzeugen z. B. mit:  openssl rand -hex 32
@@ -42,12 +48,35 @@ ensure oxmysql
 ensure require
 ensure ox_lib
 
-ensure vorp_core
-# weitere VORP-Basis (vorp_character, vorp_menu, ...) hier – NICHT vorp_inventory,
+# VORP-Basis in der Reihenfolge des offiziellen Rezepts – NICHT vorp_inventory,
 # ox_inventory ersetzt es (provide 'vorp_inventory')
+ensure vorp_menu
+ensure vorp_lib
+ensure vorp_core
+ensure vorp_inputs
+ensure vorp_progressbar
 
 ensure ox_target                     # vor ox_inventory
 ensure ox_inventory
+ensure vorp_character                # wie im Rezept nach dem Inventar
+
+# VORP-Ergaenzungen ohne Ueberschneidung: eintragen, was installiert ist (docs/VORP.md)
+# ensure vorp_admin
+# ensure vorp_metabolism
+# ensure vorp_doorlocks
+# ensure vorp_barbershop
+# ensure vorp_walkanim
+# ensure vorp_animations
+# ensure vorp_zonenotify
+# ensure vorp_outlaws
+# ensure vorp_lootnpcs
+# ensure vorp_crawfish
+# NICHT starten (doppeltes Gehalt, doppelte Rechte oder vom Paket ersetzt; rmcheck meldet sie):
+#   vorp_inventory vorp_paycheck vorp_medic vorp_police vorp_utils vorp_banking vorp_stores
+#   vorp_stables vorp_wildhorse vorp_hunting vorp_housing vorp_mailbox vorp_postman vorp_billing
+#   vorp_bossmanager vorp_saloons
+# Eure Wahl (Ueberschneidung, siehe docs/VORP.md):
+#   vorp_fishing vorp_herbs vorp_mining vorp_lumberjack vorp_crafting vorp_weaponsv2
 
 # Schicht A: Basis
 ensure rm_core_bridge                # Framework-Bridge, ox_inventory-Adapter, Migrationen, Siegel, Selbsttest (rmcheck)

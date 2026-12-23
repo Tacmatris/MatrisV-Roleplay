@@ -70,8 +70,8 @@ dofile(RMDIR .. '/rm_core_bridge/server/selfcheck.lua')
 local SC = SelfCheck
 Check('Selbsttest: Befehl rmcheck und Export RunSelfCheck registriert', commands.rmcheck == true and registered.RunSelfCheck == true)
 local man = readAll(RMDIR .. '/rm_core_bridge/fxmanifest.lua') or ''
-Check('Selbsttest: im Manifest nach main.lua, Daten vor Logik, Bridge 1.7.0',
-    has(man, "'server/main.lua',\n    'server/selfcheck_data.lua',\n    'server/selfcheck.lua',") and has(man, "version '1.7.0'"))
+Check('Selbsttest: im Manifest nach main.lua, Daten vor Logik, Bridge 1.8.0',
+    has(man, "'server/main.lua',\n    'server/selfcheck_data.lua',\n    'server/selfcheck.lua',") and has(man, "version '1.8.0'"))
 Check('Selbsttest: Konfiguration mit Start-Lauf, Wartezeit, Grenzwerten', Config.SelfCheck.RunOnStart == true and Config.SelfCheck.StartDelaySec >= 30
     and Config.SelfCheck.SlowQueryMs > 0 and Config.SelfCheck.CooldownSec >= 5 and Config.SelfCheck.MaxLines >= 100)
 
@@ -234,6 +234,31 @@ Check('Selbsttest: kaputter Server meldet Bereitschaft, Migrationen, Uhr und alt
     findLine(bad, 'err', 'rm_elections 1.0.0 laeuft, meldet sich aber nicht bereit') and findLine(bad, 'err', 'rm_archives: Migration sql/001_archives.sql ist nicht angewendet')
     and findLine(bad, 'warn', 'rm_auctions: sql/001_auctions.sql wurde nach dem Anwenden veraendert') and findLine(bad, 'warn', 'weichen um 600 s ab')
     and findLine(bad, 'err', 'ist zu alt'))
+-- VORP: doppelte Systeme und Steam-Schluessel
+local function mentions(r, needle) for _, l in ipairs(r.lines) do if has(l.text, needle) then return l.level end end end
+Check('VORP: gesunder Server nennt vorp_core-Version und fehlenden steam_webApiKey als Hinweis',
+    findLine(good, 'ok', 'vorp_core 1.0.0 (Adapter geprueft gegen 3.4)') and findLine(good, 'info', 'steam_webApiKey ist nicht gesetzt'))
+Check('VORP: gesetzter steam_webApiKey wird nicht gemeldet', not mentions(sim({ convars = { steam_webApiKey = 'A1B2C3D4E5F6' } }), 'steam_webApiKey'))
+Check('VORP: steam_webApiKey "none" zaehlt als nicht gesetzt', findLine(sim({ convars = { steam_webApiKey = 'none' } }), 'info', 'steam_webApiKey ist nicht gesetzt'))
+local dup = sim({ extra = { 'vorp_paycheck', 'vorp_medic', 'vorp_stables', 'vorp_banking', 'vorp_fishing', 'vorp_utils', 'vorp_menu', 'vorp_metabolism' } })
+Check('VORP: zweites Gehalt (vorp_paycheck) ist eine Warnung', findLine(dup, 'warn', 'vorp_paycheck laeuft neben rm_job_creator: zahlt ein zweites Gehalt'))
+Check('VORP: vorp_medic, vorp_stables und vorp_banking werden mit Ersatz gemeldet', findLine(dup, 'warn', 'vorp_medic laeuft neben rm_doctor')
+    and findLine(dup, 'warn', 'vorp_stables laeuft neben rm_stables') and findLine(dup, 'warn', 'vorp_banking laeuft neben rm_banking'))
+Check('VORP: Ueberschneidungen ohne Schaden sind nur Hinweise', mentions(dup, 'vorp_fishing laeuft neben rm_civil_licenses') == 'info'
+    and mentions(dup, 'vorp_utils laeuft') == 'info')
+Check('VORP: Grundlagen (vorp_menu, vorp_metabolism) werden nicht bemaengelt', not mentions(dup, 'vorp_menu') and not mentions(dup, 'vorp_metabolism'))
+local noRm = sim({ extra = { 'vorp_stables' }, stopped = { 'rm_stables', 'rm_vet_breeding', 'rm_wrangler', 'rm_convoys' } })
+Check('VORP: ohne das RM-Gegenstueck bleibt das VORP-Skript unbemaengelt', not mentions(noRm, 'vorp_stables'))
+local ovBad = {}
+local pkg = {}
+for _, e in ipairs(SelfCheckData.Resources) do pkg[e.name] = true end
+for _, o in ipairs(SC.VorpOverlaps) do
+    if not o.name:match('^vorp_') or (o.level ~= 'warn' and o.level ~= 'info') or (o.rm and not pkg[o.rm]) or not o.what or #o.what < 20 then
+        ovBad[#ovBad + 1] = o.name
+    end
+end
+Check('VORP: Ueberschneidungsliste vollstaendig beschrieben, Ersatz ist ein Paketmodul', #SC.VorpOverlaps >= 20 and #ovBad == 0, table.concat(ovBad, ','))
+
 local stopped = sim({ stopped = { 'rm_stables' }, installed = { rm_stables = true } })
 Check('Selbsttest: gestoppte Abhaengigkeit nennt die betroffenen Module', findLine(stopped, 'err', 'rm_stables ist installiert, aber nicht gestartet')
     and findLine(stopped, 'err', 'rm_convoys laeuft ohne rm_stables'))
@@ -405,7 +430,7 @@ local readmeMissing = {}
 for _, r in ipairs(resources) do if not has(readme, '`' .. r .. '`') then readmeMissing[#readmeMissing + 1] = r end end
 Check('Doku: README nennt alle 40 Ressourcen', #readmeMissing == 0, table.concat(readmeMissing, ','))
 local linkBad = {}
-for _, doc in ipairs({ 'README.md', 'docs/ARCHITEKTUR.md', 'docs/INSTALLATION.md', 'docs/TESTPLAN_GESAMT.md' }) do
+for _, doc in ipairs({ 'README.md', 'docs/ARCHITEKTUR.md', 'docs/INSTALLATION.md', 'docs/TESTPLAN_GESAMT.md', 'docs/VORP.md' }) do
     local text = readAll(doc) or ''
     local base = doc:match('^(.*)/') or '.'
     for target in text:gmatch('%]%(([^)#%s]+)[^)]*%)') do

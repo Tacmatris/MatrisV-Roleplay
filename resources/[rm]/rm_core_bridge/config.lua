@@ -9,6 +9,14 @@ Config.Debug = false
 -- 'auto' erkennt vorp_core bzw. rsg-core, sonst 'standalone'
 Config.Framework = 'auto'           -- 'auto' | 'standalone' | 'vorp' | 'rsg'
 
+-- Nur VORP: Jobwechsel an rm_job_creator vorbei (vorp_admin, vorp_bossmanager, eigene Skripte mit setJob)
+-- werden zurueckgesetzt und als security/framework_job_overridden protokolliert. Der Job-Creator bleibt so
+-- die einzige Quelle; ox_inventory-Gruppen und VORP-Skripte sehen immer denselben Job. Greift nur, wenn
+-- rm_job_creator den Job spiegelt (Config.MirrorFrameworkJob = true dort).
+Config.Vorp = {
+    RevertForeignJobChanges = true,
+}
+
 Config.AdminAce = 'rm.admin'
 
 Config.Money = {

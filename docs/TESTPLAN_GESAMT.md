@@ -15,7 +15,7 @@ Dieser Plan nimmt das ganze Paket ab, nachdem es nach der [Installationsanleitun
 lua5.4 tests/run_all.lua
 ```
 
-Erwartung: `Ergebnis: 1703 bestanden, 0 fehlgeschlagen` (Stand Teil 10). Teil 10 (`tests/test_teil10.lua`) prüft zusätzlich das Paket als Ganzes:
+Erwartung: `Ergebnis: 1771 bestanden, 0 fehlgeschlagen` (Stand VORP-Ausgabe). Teil 10 (`tests/test_teil10.lua`) prüft zusätzlich das Paket als Ganzes:
 
 - Siegel-Geheimnisse: Der Platzhalter aus der Vorlage, jedes Siegel-Beispiel aus README und Doku und schwache Werte werden abgelehnt.
 - Selbsttest: Auf einem simulierten, gesunden Server meldet er 0 Fehler und 0 Warnungen. Auf einem simulierten, kaputten Server findet er jeden eingebauten Fehler.
@@ -24,6 +24,8 @@ Erwartung: `Ergebnis: 1703 bestanden, 0 fehlgeschlagen` (Stand Teil 10). Teil 10
 - Startreihenfolge: `server.cfg` und INSTALLATION.md nennen dieselbe Reihenfolge, jede Abhängigkeit startet vorher.
 - Migrationen: nur `CREATE TABLE IF NOT EXISTS`, jede Datei wird ausgeführt, jedes Modul prüft ihr Ergebnis.
 - Code und Doku: Lua-Dateien nur in ASCII, keine TODOs, alle Doku-Links funktionieren, jede Schutzstelle aus Kapitel 5 steht im Code.
+
+`tests/test_vorp.lua` stellt `vorp_core` 3.4 nach: Alle Charaktere eines Spielers liegen im Speicher, gespeichert wird der gewählte aus dem Speicher, vor der Wahl liefert VORP eine leere Tabelle. Geprüft werden Gutschriften an abwesende Charaktere (Vormerken, Buchen bei der Wahl, kein Doppelbuchen, Rückfall bei Fehlern), der Job-Wächter sowie `rmvorpbank` und `rmvorpjobs` (in `tests/test_jobs.lua`). Siehe [VORP.md](VORP.md).
 
 Weitere Prüfungen ohne Spiel:
 
@@ -61,8 +63,11 @@ Erwartung: `RM-Selbsttest: … OK, … Hinweise, 0 Warnungen, 0 Fehler`. Hinweis
 | SC-10 | Eine angewendete `sql/001_*.sql` ändern (Kommentar anhängen) | `[WARNUNG]` „wurde nach dem Anwenden verändert“ |
 | SC-11 | Datenbank-Benutzer `root` | `[WARNUNG]` bei datenbank |
 | SC-12 | `/rmcheck` im Spiel ohne `rm.admin` | „Keine Berechtigung.“, keine Ausgabe. Mit `rm.admin`: Ausgabe in F8, ein zweiter Aufruf binnen 15 s wird abgelehnt. |
+| SC-13 | `ensure vorp_paycheck` zusätzlich | `[WARNUNG]` „vorp_paycheck läuft neben rm_job_creator: …“. Ebenso für jedes Skript aus den Raus-Listen in [VORP.md](VORP.md). |
+| SC-14 | `ensure vorp_fishing` zusätzlich | nur `[HINWEIS]` „vorp_fishing läuft neben rm_civil_licenses: …“ |
+| SC-15 | `steam_webApiKey` leer lassen oder auf `none` | `[HINWEIS]` bei plattform „steam_webApiKey ist nicht gesetzt …“ |
 
-Der Selbsttest liest nur. Er schreibt außer einem Audit-Eintrag (`selfcheck`) nichts in die Datenbank, auch nicht bei SC-1 bis SC-12.
+Der Selbsttest liest nur. Er schreibt außer einem Audit-Eintrag (`selfcheck`) nichts in die Datenbank, auch nicht bei SC-1 bis SC-15.
 
 ## 3. Rauchtest nach der Installation
 
@@ -80,6 +85,8 @@ Rollen: **A** Admin, **B** und **C** Bürger, **S** Sheriff (Rang 2), **D** Dokt
 | I-8 | B zahlt auf der Bank $10 ein | Girokonto plus $10, Bargeld minus $10, Eintrag in `rm_money_ledger` |
 | I-9 | A: `rmcheck` | wie Kapitel 2, 0 Fehler |
 | I-10 | 10 Minuten Leerlauf mit zwei Spielern, `resmon` | Keine RM-Ressource dauerhaft über 0,05 ms im Leerlauf |
+| I-11 | B hat zwei Charaktere, spielt Charakter 1. Eine Auktion von Charakter 2 endet. B wechselt über den Auswahlbildschirm zu Charakter 2. | Die Zahlung steht in `rm_money_pending`, nicht in `characters`. Bei der Wahl von Charakter 2 wird sie gebucht, B bekommt den Hinweis „Gutschriften während deiner Abwesenheit: …“, die Zeile ist weg. Nach einem Neustart ist der Betrag noch da. |
+| I-12 | A setzt B mit `vorp_admin` auf einen Job | Der Job springt im nächsten Tick auf den Beruf aus dem Job-Creator zurück. Im Audit steht `security/framework_job_overridden`. |
 
 ## 4. Abläufe über mehrere Module
 
@@ -127,6 +134,7 @@ Vor jedem Test Bargeld, Kontostand und Inventar der beteiligten Figuren notieren
 | GD-4 | RM-Lager (Waffenkammer, Bankfach, Hauslager) direkt über `ox_inventory:openInventory('stash', …)` öffnen | Abgelehnt. RM-Lager öffnen nur über die Bridge mit Abstand und Recht. | `resources/[rm]/rm_core_bridge/server/inventory.lua`: `BlockClientStashOpen` |
 | GD-5 | Wette zweimal gleichzeitig setzen bzw. Gewinn doppelt auszahlen lassen | Sperre je Pool und Charakter, Auszahlung nur aus `open` | `resources/[rm]/rm_core_bridge/lib/server.lua`: `function RM.WithLock` |
 | GD-6 | Behandlung, Craft oder Verarbeitung abbrechen, nachdem das Material geprüft wurde, und erneut starten | Material wird erst nach der Arbeit im Lock erneut geprüft und genommen. Abbruch verbraucht nichts und bucht nichts. | `resources/[rm]/rm_laundering/server/main.lua`: `Arbeit zuerst (ohne Lock, ohne Verbrauch)` |
+| GD-7 | Gutschrift an einen abwesenden Charakter zweimal buchen lassen: gleichzeitig zwei Charakterwahlen, oder Bridge-Neustart mitten in der Buchung (VORP) | Jede vorgemerkte Zeile wird vor der Buchung gelöscht. Nur wer sie löscht, bucht. Scheitert die Buchung, kommt die Zeile zurück. | `resources/[rm]/rm_core_bridge/server/money.lua`: `DELETE FROM rm_money_pending WHERE id = ?` |
 
 Ausführlich je Modul: Teil 2 D1–D8, Teil 3 D1–D8, Teil 4 D-1–D-6, Teil 5 D-1–D-5, Teil 9 D-1–D-13 und die Dupe-Abschnitte der Teile 6 bis 8.
 
@@ -140,6 +148,7 @@ Ausführlich je Modul: Teil 2 D1–D8, Teil 3 D1–D8, Teil 4 D-1–D-6, Teil 5 
 | GM-4 | Wette über dem Limit oder ohne genug Bargeld | `bet_limit` bzw. `not_enough_money`, nichts gebucht | `resources/[rm]/rm_core_bridge/lib/server.lua`: `function RM.Wagers.Place` |
 | GM-5 | Client setzt `LocalPlayer.state:set('rm_job', …, true)` oder einen anderen `rm_`-Schlüssel | Server setzt den Wert zurück, Audit `statebag_tamper` (Schwere 3). Rechte prüft der Server nie aus State-Bags. | `resources/[rm]/rm_core_bridge/server/main.lua`: `statebag_tamper` |
 | GM-6 | Fremde Rechnung, fremdes Bußgeld oder fremdes Konto als Quelle angeben | `bill_not_found` (an den Charakter gebunden) bzw. `not_member` / `no_withdraw_right`. Geprüft wird immer der Charakter des Aufrufers. | Teil 2 M-3/M-5, Teil 3 M-2 |
+| GM-7 | `rmvorpbank import` zweimal oder in zwei Konsolen gleichzeitig | Jede Zeile in `bank_users` wird bedingt auf 0 gesetzt, bevor sie ausgezahlt wird. Der zweite Lauf zahlt nichts. | `resources/[rm]/rm_core_bridge/server/vorp_migrate.lua`: `WHERE id = ? AND (money > 0 OR gold > 0)` |
 
 Ausführlich: Teil 2 M-1–M-6, Teil 3 M-1–M-9, Teil 4 M-1–M-6, Teil 9 M-1–M-8 und die Money-Abschnitte der Teile 5 bis 8.
 
@@ -153,6 +162,7 @@ Ausführlich: Teil 2 M-1–M-6, Teil 3 M-1–M-9, Teil 4 M-1–M-6, Teil 9 M-1�
 | GJ-4 | Admin-Callback (`adminSaveJob`, Kasse, Saison) als normaler Spieler | `no_permission`, Audit `admin_callback_denied` | `resources/[rm]/rm_core_bridge/lib/server.lua`: `admin_callback_denied` |
 | GJ-5 | Berufshandlung aus 50 m Entfernung oder mit gefälschten Koordinaten | `too_far`. Der Server misst selbst über OneSync. | `resources/[rm]/rm_core_bridge/lib/server.lua`: `function RM.IsNear(src, coords, maxDist)` |
 | GJ-6 | Dienstpferd oder Spürhund nach Dienstende weiter nutzen | Pool-Tiere gehören dem Beruf. Außer Dienst werden sie eingezogen. | `resources/[rm]/rm_stables/server/spawn.lua`: `Entity(ent).state:set('rm_pool', p.job, true)` |
+| GJ-7 | VORP-Job mit `vorp_admin`, `vorp_bossmanager` oder einem eigenen `setJob` ändern, um ox_inventory-Gruppen (Waffenkammer-Läden) oder Türen von `vorp_doorlocks` zu öffnen | Die Bridge setzt den Beruf aus dem Job-Creator im nächsten Tick zurück, Audit mit Schwere 2 | `resources/[rm]/rm_core_bridge/server/adapters/vorp.lua`: `framework_job_overridden` |
 
 Ausführlich: Teil 1 J1–J8 und I1–I7, Teil 2 J-1–J-10, Teil 3 J-1–J-8, Teil 9 J-1–J-7.
 
@@ -280,6 +290,7 @@ Ausführlich: Teil 3 X-1–X-5 und M-9, Teil 4 X-1–X-2, Teil 6 X-10, Teil 7 X-
 - [ ] Koordinaten, Türen, Sperrzonen und Prompts auf der eigenen Karte geprüft (alle Werte sind Richtwerte)
 - [ ] Natives Häuten des Spiels für die Jagd abgeschaltet
 - [ ] Item-Bilder in `ox_inventory/web/images/` abgelegt
+- [ ] VORP: keine Skripte aus den Raus-Listen in [VORP.md](VORP.md) gestartet, `steam_webApiKey` gesetzt. Bei einem Umstieg: `rmvorpjobs import`, `rmvorpbank import` und `convertinventory vorp` vor dem ersten Login gelaufen.
 - [ ] Rauchtest (Kapitel 3) und die Exploit-Tests (Kapitel 5) auf dem Testserver bestanden
 - [ ] Die mit dem Testserver ausgestellten Dokumente vor dem Live-Start verworfen, wenn das Geheimnis neu gesetzt wurde
 

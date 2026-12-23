@@ -9,7 +9,7 @@ SelfCheckData.Resources = {
         name = 'rm_core_bridge', ready = true,
         needs = { 'oxmysql' },
         soft = {},
-        migrations = { 'sql/001_core.sql', 'sql/002_documents.sql', 'sql/003_wagers.sql' },
+        migrations = { 'sql/001_core.sql', 'sql/002_documents.sql', 'sql/003_wagers.sql', 'sql/004_money_pending.sql' },
         taxes = {},
         items = {},
         uses = {},
