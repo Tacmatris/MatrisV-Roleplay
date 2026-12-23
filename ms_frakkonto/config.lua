@@ -99,9 +99,10 @@ Config.CreatorCommand = "kassencreator"
 Config.CreatorDiscordIds = {
     "1175405940430868504"
 }
--- Optional zusätzlich ganze ESX-Gruppen, z.B. { "owner", "admin" }. Oder per ACE:
--- add_ace group.admin ms_frakkonto.creator allow
-Config.CreatorGroups = {}
+-- Diese ESX-Gruppen dürfen den Creator nutzen
+Config.CreatorGroups = { "admin" }
+-- Auch die group.admin aus der server.cfg (add_ace group.admin command allow) zulassen
+Config.CreatorAllowAce = true
 
 -- Vorschläge beim Platzieren (jedes andere Prop kann per Name eingegeben werden)
 Config.CreatorProps = {

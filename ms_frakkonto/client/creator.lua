@@ -9,6 +9,7 @@ local TYPE_ICONS = { zone = 'location-dot', mark = 'crosshairs', prop = 'cube' }
 
 local busy = false
 local ghost, outlined
+local helpVisible = false
 
 local openMenu, openPoints
 
@@ -46,13 +47,15 @@ local function cleanup()
     setOutline(nil)
     if ghost and DoesEntityExist(ghost) then DeleteEntity(ghost) end
     ghost = nil
-    lib.hideTextUI()
+    if helpVisible then lib.hideTextUI() end
+    helpVisible = false
 end
 
 -- Ruft onFrame jeden Frame auf, bis bestätigt (Rückgabe true) oder abgebrochen wird.
 -- onFrame gibt zurück, ob gerade bestätigt werden darf.
 local function aim(help, onFrame)
     lib.showTextUI(help, { position = 'left-center' })
+    helpVisible = true
     Wait(300) -- Enter aus dem Dialog davor nicht mitzählen
 
     while true do
@@ -108,8 +111,7 @@ local function aimAtZone()
 end
 
 local function placeProp(modelName)
-    local model = joaat(modelName)
-    lib.requestModel(model, 10000)
+    local model = LoadModel(modelName)
 
     local start = GetEntityCoords(PlayerPedId())
     ghost = CreateObjectNoOffset(model, start.x, start.y, start.z, false, false, false)
@@ -210,7 +212,7 @@ local function create(getPoint)
         if not input then return end
 
         point.vault, point.action = input[1], input[2]
-        local saved = lib.callback.await('ms_frakkonto:createPoint', false, point)
+        local saved = AwaitServer('createPoint', point)
         message(saved and 'success' or 'error', saved and 'Punkt gespeichert.' or 'Punkt konnte nicht gespeichert werden.')
     end)
 
@@ -250,7 +252,7 @@ local function openPoint(id)
                 onSelect = function()
                     local input = lib.inputDialog('Punkt ändern', vaultFields(point.vault, point.action))
                     if not input then return end
-                    local ok = lib.callback.await('ms_frakkonto:editPoint', false, id, input[1], input[2])
+                    local ok = AwaitServer('editPoint', id, input[1], input[2])
                     message(ok and 'success' or 'error', ok and 'Punkt geändert.' or 'Punkt konnte nicht geändert werden.')
                 end
             },
@@ -266,7 +268,7 @@ local function openPoint(id)
                         cancel = true
                     })
                     if answer ~= 'confirm' then return end
-                    local ok = lib.callback.await('ms_frakkonto:deletePoint', false, id)
+                    local ok = AwaitServer('deletePoint', id)
                     message(ok and 'success' or 'error', ok and 'Punkt gelöscht.' or 'Punkt konnte nicht gelöscht werden.')
                 end
             }

@@ -6,8 +6,10 @@ Fraktionskassen für ESX mit ox_target, nativer GTA-Nachricht und Ingame-Creator
 
 1. Benötigt: `es_extended`, `ox_lib`, `ox_target` und `mysql-async` (oder `oxmysql`).
    Bei aktuellen ox_lib-Versionen liegt im Release-Zip zusätzlich der Ordner `cfxlua-require`. Der muss
-   mit in `resources`, und OneSync muss an sein. Sonst starten ox_lib und dieses Script nicht.
-2. Alten Ordner `ms_frakkonto` ersetzen. In der `server.cfg` nach den Abhängigkeiten starten.
+   mit in `resources`, und OneSync muss an sein. Sonst startet ox_lib nicht.
+2. Alten Ordner `ms_frakkonto` löschen und den neuen einfügen. Danach den Server neu starten oder
+   in der Serverkonsole erst `refresh`, dann `ensure ms_frakkonto` eingeben. Ohne `refresh` benutzt
+   FiveM noch die alte `fxmanifest.lua`.
 3. Fraktionsbilder in `images/` austauschen (siehe unten).
 
 Tabellen werden automatisch angelegt, vorhandene Kontostände bleiben erhalten. Beim ersten
@@ -16,10 +18,13 @@ noch die Punkte aus dem Creator.
 
 ## Creator
 
-Befehl: `/kassencreator`. Zugriff haben die Discord-IDs aus `Config.CreatorDiscordIds`, optional
-auch ESX-Gruppen (`Config.CreatorGroups`) oder das ACE `ms_frakkonto.creator`. Discord muss vor
-FiveM laufen, sonst kennt der Server die ID nicht. Lässt sich der Creator nicht öffnen, steht der
-Grund im Chat und in der Serverkonsole.
+Befehl: `/kassencreator` im Chat oder `kassencreator` in der F8-Konsole. Zugriff haben:
+
+- die ESX-Gruppen aus `Config.CreatorGroups` (Standard: `admin`)
+- die `group.admin` aus der `server.cfg`, also alle mit dem ACE `command` (`Config.CreatorAllowAce`)
+- die Discord-IDs aus `Config.CreatorDiscordIds` (Discord muss vor FiveM laufen)
+
+Lässt sich der Creator nicht öffnen, steht der Grund auf dem Bildschirm und in der Serverkonsole.
 
 - **Prop markieren**: vorhandenes Prop auf der Map anschauen, Enter drücken, Kasse wählen
 - **Prop platzieren**: Prop aussuchen oder Namen eingeben, ausrichten, Enter drücken

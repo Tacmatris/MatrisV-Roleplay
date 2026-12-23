@@ -51,3 +51,11 @@ RegisterNetEvent('ms_frakkonto:announce', function(vaultKey, action, name, amoun
     EndTextCommandThefeedPostMessagetext(txd, txn, false, 9, vault.name, message.subtitle)
     EndTextCommandThefeedPostTicker(false, true)
 end)
+
+-- Hinweis, warum sich der Creator nicht öffnet
+RegisterNetEvent('ms_frakkonto:hint', function(text)
+    print(('^3[ms_frakkonto] %s^0'):format(text))
+    AddTextEntry('ms_frakkonto_hint', '~r~Kassen-Creator~s~~n~' .. text)
+    BeginTextCommandThefeedPost('ms_frakkonto_hint')
+    EndTextCommandThefeedPostTicker(false, true)
+end)

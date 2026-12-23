@@ -1,16 +1,29 @@
--- Neues ESX (Export) und altes ESX (Event) unterstützen
-function LoadESX()
-    local ok, obj = pcall(function()
-        return exports['es_extended']:getSharedObject()
-    end)
-    if ok and obj then return obj end
-
-    local result
-    while not result do
-        TriggerEvent('esx:getSharedObject', function(o) result = o end)
-        if not result then Wait(50) end
+function WaitForResource(name)
+    local waited = 0
+    while GetResourceState(name) ~= 'started' do
+        if waited == 10000 then
+            print(('^3[ms_frakkonto] Warte auf "%s" (Status: %s)^0'):format(name, GetResourceState(name)))
+        end
+        Wait(250)
+        waited = waited + 250
     end
-    return result
+end
+
+-- Neues ESX (Export) und altes ESX (Event) unterstützen. Nur in einem Thread aufrufen.
+function LoadESX()
+    WaitForResource('es_extended')
+
+    while true do
+        local ok, obj = pcall(function()
+            return exports['es_extended']:getSharedObject()
+        end)
+        if ok and obj then return obj end
+
+        local result
+        TriggerEvent('esx:getSharedObject', function(o) result = o end)
+        if result then return result end
+        Wait(250)
+    end
 end
 
 -- Alle Kassen unter einem einheitlichen Schlüssel: "mts" oder "global:1"

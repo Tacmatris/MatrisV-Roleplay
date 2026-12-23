@@ -1,4 +1,4 @@
-ESX = LoadESX() -- global, access.lua braucht es auch
+ESX = nil -- global, access.lua braucht es auch
 
 local balances = {}     -- [vaultKey] = Kontostand
 local points = {}       -- [id] = Punkt
@@ -101,7 +101,7 @@ local function loadPoints()
     end
 end
 
-MySQL.ready(function()
+local function loadDatabase()
     MySQL.Sync.execute('CREATE TABLE IF NOT EXISTS ' .. Config.DBTable .. [[ (
         faction VARCHAR(50) PRIMARY KEY,
         amount BIGINT NOT NULL DEFAULT 0
@@ -113,8 +113,23 @@ MySQL.ready(function()
 
     for _, vault in pairs(Vaults) do loadBalance(vault) end
     loadPoints()
-    ServerReady = true
-    print('[ms_frakkonto] Kassen und Punkte geladen')
+end
+
+local function fail(err)
+    ServerError = tostring(err)
+    print(('^1[ms_frakkonto] Fehler beim Laden: %s^0'):format(ServerError))
+end
+
+CreateThread(function()
+    ESX = LoadESX()
+    if not MySQL then return fail('MySQL.lua fehlt, mysql-async oder oxmysql ist nicht installiert') end
+
+    MySQL.ready(function()
+        local ok, err = pcall(loadDatabase)
+        if not ok then return fail(err) end
+        ServerReady = true
+        print('^2[ms_frakkonto] Kassen und Punkte geladen^0')
+    end)
 end)
 
 ---------------------------------------------------------------------
@@ -160,9 +175,11 @@ end
 
 RegisterNetEvent('ms_frakkonto:transaction', function(pointId, action, value)
     local src = source
+    if not ServerReady then return end
+
     local xPlayer = ESX.GetPlayerFromId(src)
     local point = points[pointId]
-    if not ServerReady or not xPlayer or not point or not ActionAllowed(point.action, action) then return end
+    if not xPlayer or not point or not ActionAllowed(point.action, action) then return end
 
     local now = GetGameTimer()
     if lastAction[src] and now - lastAction[src] < 1000 then
@@ -191,19 +208,33 @@ RegisterNetEvent('ms_frakkonto:transaction', function(pointId, action, value)
     announce(src, xPlayer, vault, action, amount)
 end)
 
+-- Anfragen vom Client mit Antwort, Gegenstück zu AwaitServer in client/main.lua
+local function registerRequest(name, handler)
+    RegisterNetEvent('ms_frakkonto:request:' .. name, function(requestId, ...)
+        local src = source
+        local ok, result = pcall(handler, src, ...)
+        if not ok then
+            print(('^1[ms_frakkonto] %s: %s^0'):format(name, result))
+            result = nil
+        end
+        TriggerClientEvent('ms_frakkonto:response', src, requestId, result)
+    end)
+end
+
 AddEventHandler('playerDropped', function()
     lastAction[source] = nil
 end)
 
-lib.callback.register('ms_frakkonto:getBalance', function(src, pointId)
+registerRequest('getBalance', function(src, pointId)
+    if not ServerReady then return nil end
     local xPlayer = ESX.GetPlayerFromId(src)
     local point = points[pointId]
     if not xPlayer or not point or not canWithdraw(xPlayer, Vaults[point.vault]) then return nil end
     return balances[point.vault]
 end)
 
-lib.callback.register('ms_frakkonto:getPoints', function()
-    while not ServerReady do Wait(100) end
+registerRequest('getPoints', function()
+    if not ServerReady then return nil end -- der Client fragt erneut
     local list = {}
     for _, point in pairs(points) do list[#list + 1] = point end
     return list
@@ -217,7 +248,7 @@ local function finite(n)
     return type(n) == 'number' and n == n and math.abs(n) < 100000
 end
 
-lib.callback.register('ms_frakkonto:createPoint', function(src, data)
+registerRequest('createPoint', function(src, data)
     if not ServerReady or not IsCreator(src) or type(data) ~= 'table' then return false end
     if not Vaults[data.vault] or not ActionLabels[data.action] or not POINT_TYPES[data.type] then return false end
     if not finite(data.x) or not finite(data.y) or not finite(data.z) or not finite(data.heading) then return false end
@@ -246,7 +277,7 @@ lib.callback.register('ms_frakkonto:createPoint', function(src, data)
     return true
 end)
 
-lib.callback.register('ms_frakkonto:editPoint', function(src, id, vault, action)
+registerRequest('editPoint', function(src, id, vault, action)
     local point = points[id]
     if not IsCreator(src) or not point or not Vaults[vault] or not ActionLabels[action] then return false end
 
@@ -260,7 +291,7 @@ lib.callback.register('ms_frakkonto:editPoint', function(src, id, vault, action)
     return true
 end)
 
-lib.callback.register('ms_frakkonto:deletePoint', function(src, id)
+registerRequest('deletePoint', function(src, id)
     if not IsCreator(src) or not points[id] then return false end
 
     points[id] = nil

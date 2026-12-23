@@ -6,10 +6,9 @@ lua54 'yes'
 
 author 'Tacmatris'
 description 'Fraktionskassen mit ox_target und Ingame-Creator'
-version '2.1.0'
+version '2.2.0'
 
 shared_scripts {
-    '@ox_lib/init.lua',
     'config.lua',
     'shared.lua'
 }
@@ -30,8 +29,5 @@ files {
     'images/*.png'
 }
 
-dependencies {
-    'es_extended',
-    'ox_lib',
-    'ox_target'
-}
+-- Absichtlich keine dependencies: Das Script startet immer und wartet selbst auf
+-- es_extended, ox_lib und ox_target. Fehlt etwas, steht es im Chat und in der Konsole.
