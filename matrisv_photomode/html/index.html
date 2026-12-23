@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>Fotomodus</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app" hidden>
+        <canvas id="fx" hidden></canvas>
+        <canvas id="frame"></canvas>
+        <svg id="guides" preserveAspectRatio="none"></svg>
+        <div id="viewport"></div>
+        <div id="flash"></div>
+
+        <div id="ui">
+            <div id="finder">
+                <span id="status"></span>
+                <span id="readout"></span>
+            </div>
+            <div id="reticle"></div>
+
+            <aside id="panel">
+                <nav id="tabs" role="tablist"></nav>
+                <div id="page" role="tabpanel"></div>
+                <footer>
+                    <button id="shutter" type="button" aria-label="Foto aufnehmen"><i></i></button>
+                    <div id="shutterText"></div>
+                </footer>
+            </aside>
+
+            <div id="tray"></div>
+            <div id="keys"></div>
+        </div>
+
+        <div id="clip" hidden></div>
+        <div id="toasts" role="status"></div>
+    </div>
+    <script src="fx.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
