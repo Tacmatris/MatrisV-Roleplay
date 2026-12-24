@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="de">
+<meta charset="utf-8">
+<title>Infokarte</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  #photo { height: 100%; background: center / cover no-repeat; }
+</style>
+<div id="photo"></div>
+<script>
+  // Seite für das Bild der Infokarte. Sie läuft unsichtbar als Textur im Spiel.
+  window.addEventListener('message', ({ data }) => {
+    if (typeof data.src === 'string') {
+      document.getElementById('photo').style.backgroundImage = data.src ? `url("${encodeURI(decodeURI(data.src))}")` : '';
+    }
+  });
+</script>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <title>Blip-Creator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" hidden>
+
+  <section class="list">
+    <header>
+      <h1>Blip-Creator</h1>
+      <span id="count"></span>
+    </header>
+    <input id="search" type="search" placeholder="Blip suchen" aria-label="Blip suchen">
+    <ul id="blips"></ul>
+    <footer>
+      <button id="new" class="primary">Neuer Blip</button>
+      <div class="row">
+        <button id="export">Exportieren</button>
+        <button id="import">Importieren</button>
+      </div>
+      <button id="restore" class="link">Gelöschte Config-Blips zurückholen</button>
+    </footer>
+  </section>
+
+  <section class="map" id="map">
+    <div id="world"><div id="tiles"></div><div id="zones"></div></div>
+    <div id="markers"></div>
+    <aside id="card" hidden>
+      <div id="card-photo"></div>
+      <h2 id="card-title"></h2>
+      <p id="card-text"></p>
+    </aside>
+    <div id="hint" hidden>Klicke auf die Karte, um den Blip zu setzen</div>
+    <div id="cursor"></div>
+    <button id="close" aria-label="Schließen">Schließen <kbd>ESC</kbd></button>
+  </section>
+
+  <form class="editor" id="form" hidden autocomplete="off">
+    <div class="fields">
+      <label>Name
+        <input id="f-label" maxlength="80" required>
+      </label>
+      <label>Beschreibung <small id="f-left"></small>
+        <textarea id="f-description" rows="5" maxlength="600" placeholder="Erscheint oben links auf der Karte, wenn man auf den Blip zeigt"></textarea>
+      </label>
+      <label>Bild der Infokarte (optional)
+        <input id="f-image" maxlength="500" placeholder="https://… oder images/datei.png">
+      </label>
+
+      <fieldset>
+        <legend>Position</legend>
+        <div class="row coords">
+          <label>X<input id="f-x" type="number" step="any" required></label>
+          <label>Y<input id="f-y" type="number" step="any" required></label>
+          <label>Z<input id="f-z" type="number" step="any" required></label>
+        </div>
+        <div class="grid2">
+          <button type="button" id="p-map">Auf Karte setzen</button>
+          <button type="button" id="p-player">Meine Position</button>
+          <button type="button" id="p-waypoint">Wegpunkt</button>
+          <button type="button" id="p-aim">Im Spiel anvisieren</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Symbol</legend>
+        <label class="check"><input id="f-icon" type="checkbox"> Symbol anzeigen</label>
+        <div id="icon-fields">
+          <button type="button" id="icon-open"><img id="icon-img" alt=""><span id="icon-name"></span></button>
+          <div id="colors" role="listbox" aria-label="Farbe"></div>
+          <label>Größe <small id="scale-value"></small>
+            <input id="f-scale" type="range" min="0.3" max="2" step="0.05">
+          </label>
+          <label>Anzeigen auf
+            <select id="f-display">
+              <option value="4">Standard</option>
+              <option value="2">Karte und Minimap</option>
+              <option value="3">Nur große Karte</option>
+              <option value="5">Nur Minimap</option>
+            </select>
+          </label>
+          <label class="check"><input id="f-short" type="checkbox"> Auf der Minimap nur in der Nähe</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Zone</legend>
+        <select id="f-zone" aria-label="Form der Zone">
+          <option value="">Keine</option>
+          <option value="circle">Kreis</option>
+          <option value="rect">Rechteck</option>
+        </select>
+        <div id="zone-fields">
+          <label data-shape="circle">Radius in Metern<input id="z-radius" type="number" min="1" max="10000"></label>
+          <div class="row" data-shape="rect">
+            <label>Breite<input id="z-width" type="number" min="1" max="10000"></label>
+            <label>Höhe<input id="z-height" type="number" min="1" max="10000"></label>
+          </div>
+          <label data-shape="rect">Drehung <small id="rotation-value"></small><input id="z-rotation" type="range" min="0" max="360"></label>
+          <div id="zone-colors" role="listbox" aria-label="Farbe der Zone"></div>
+          <label>Deckkraft <small id="alpha-value"></small><input id="z-alpha" type="range" min="10" max="255"></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Sichtbar für</legend>
+        <select id="f-visibility" aria-label="Sichtbar für">
+          <option value="all">Alle</option>
+          <option value="jobs">Bestimmte Jobs</option>
+          <option value="owner">Nur den Ersteller</option>
+        </select>
+        <div id="jobs"></div>
+      </fieldset>
+    </div>
+
+    <footer>
+      <button class="primary" id="save">Speichern</button>
+      <div class="row">
+        <button type="button" id="cancel">Abbrechen</button>
+        <button type="button" id="reset">Auf Config zurücksetzen</button>
+        <button type="button" id="delete" class="danger">Löschen</button>
+      </div>
+    </footer>
+  </form>
+
+  <dialog id="icons">
+    <header>
+      <input id="icon-search" type="search" placeholder="Symbol suchen, Name oder Nummer" aria-label="Symbol suchen">
+      <button type="button" data-close>Schließen</button>
+    </header>
+    <div id="icon-grid"></div>
+  </dialog>
+
+  <dialog id="transfer">
+    <h2 id="transfer-title"></h2>
+    <p id="transfer-help"></p>
+    <textarea id="transfer-text" spellcheck="false"></textarea>
+    <div class="row">
+      <button type="button" data-close>Schließen</button>
+      <button type="button" class="primary" id="transfer-ok"></button>
+    </div>
+  </dialog>
+
+  <div id="toast" role="status" hidden></div>
+</main>
+<script src="icons.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
