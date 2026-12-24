@@ -7,14 +7,38 @@ local ROW_TEXT <const> = 5
 -- Name nicht noch einmal verwenden.
 local TXD <const>, TXN <const> = ('ms_blip_card_%d'):format(GetGameTimer()), 'photo'
 
+-- Bild ----------------------------------------------------------------------------------
+-- Ein einziger unsichtbarer Browser zeigt das Bild des gerade ausgewählten Blips.
+
 local dui
 local picture = ''
 
-local function pushText(key, value)
-    AddTextEntry(key, value)
-    BeginTextCommandScaleformString(key)
-    EndTextCommandScaleformString()
+local function sendPicture()
+    if dui and IsDuiAvailable(dui) then SendDuiMessage(dui, json.encode({ src = picture })) end
 end
+
+local function openBrowser()
+    dui = CreateDui(('nui://%s/html/card.html'):format(GetCurrentResourceName()), 512, 256)
+    CreateRuntimeTextureFromDuiHandle(CreateRuntimeTxd(TXD), TXN, GetDuiHandle(dui))
+    -- Die Seite nimmt erst nach einem Moment Nachrichten an, daher noch einmal senden.
+    CreateThread(function()
+        while dui and not IsDuiAvailable(dui) do Wait(50) end
+        for _ = 1, 3 do
+            Wait(500)
+            sendPicture()
+        end
+    end)
+end
+
+local function setPicture(address)
+    if address == '' then return false end
+    picture = address
+    if not dui then openBrowser() end
+    sendPicture()
+    return true
+end
+
+-- Karte ---------------------------------------------------------------------------------
 
 local function call(method, push)
     if BeginScaleformMovieMethodOnFrontend(method) then
@@ -24,29 +48,19 @@ local function call(method, push)
     end
 end
 
--- Ein einziger Browser zeigt das Bild des jeweils ausgewählten Blips.
-local function setPicture(source)
-    if source == '' then return false end
+local function pushText(key, value)
+    AddTextEntry(key, value)
+    BeginTextCommandScaleformString(key)
+    EndTextCommandScaleformString()
+end
 
-    if not dui then
-        local page = ('nui://%s/html/card.html'):format(GetCurrentResourceName())
-        dui = CreateDui(page, 512, 256)
-        CreateRuntimeTextureFromDuiHandle(CreateRuntimeTxd(TXD), TXN, GetDuiHandle(dui))
-        -- Die Seite braucht beim ersten Mal einen Moment, bis sie Nachrichten annimmt.
-        CreateThread(function()
-            while dui and not IsDuiAvailable(dui) do Wait(50) end
-            Wait(500)
-            if dui then SendDuiMessage(dui, json.encode({ src = picture })) end
-        end)
-    end
-
-    picture = source
-    if IsDuiAvailable(dui) then SendDuiMessage(dui, json.encode({ src = source })) end
-    return true
+local function pushInts(...)
+    for _, value in ipairs({ ... }) do ScaleformMovieMethodAddParamInt(value) end
 end
 
 local function showCard(data)
     local hasPicture = setPicture(data.image or '')
+    local description = data.description or ''
 
     TakeControlOfFrontend()
     call('SET_DATA_SLOT_EMPTY')
@@ -54,24 +68,18 @@ local function showCard(data)
     call('SET_COLUMN_TITLE', function()
         pushText('MSBLIP_EMPTY', '')
         pushText('MSBLIP_TITLE', data.label)
-        ScaleformMovieMethodAddParamInt(0)                 -- kein "Von Rockstar bestätigt"
+        pushInts(0)                                        -- kein "Von Rockstar bestätigt"
         ScaleformMovieMethodAddParamTextureNameString(hasPicture and TXD or '')
         ScaleformMovieMethodAddParamTextureNameString(hasPicture and TXN or '')
-        ScaleformMovieMethodAddParamInt(0)
-        ScaleformMovieMethodAddParamInt(0)
+        pushInts(0, 0)
         ScaleformMovieMethodAddParamBool(false)            -- keine RP
         ScaleformMovieMethodAddParamBool(false)            -- kein Geld
     end)
 
-    if data.description ~= '' then
+    if description ~= '' then
         call('SET_DATA_SLOT', function()
-            ScaleformMovieMethodAddParamInt(0)             -- Zeile
-            ScaleformMovieMethodAddParamInt(65)
-            ScaleformMovieMethodAddParamInt(3)
-            ScaleformMovieMethodAddParamInt(ROW_TEXT)
-            ScaleformMovieMethodAddParamInt(0)
-            ScaleformMovieMethodAddParamInt(0)
-            pushText('MSBLIP_TEXT', (data.description:gsub('\n', '~n~')))
+            pushInts(0, 65, 3, ROW_TEXT, 0, 0)
+            pushText('MSBLIP_TEXT', (description:gsub('\n', '~n~')))
             pushText('MSBLIP_EMPTY', '')
         end)
     end
@@ -87,34 +95,28 @@ local function hideCard()
     ReleaseControlOfFrontend()
 end
 
+-- Auswahl ---------------------------------------------------------------------------------
+
 CreateThread(function()
-    local selected, visible
+    local selected, shown      -- Blip unter dem Mauszeiger, Daten der sichtbaren Karte
 
     while true do
         if not IsPauseMenuActive() then
-            selected, visible = nil, false
+            selected, shown = nil, nil
             Wait(200)
         else
             if IsFrontendReadyForControl() then
                 if IsHoveringOverMissionCreatorBlip() then
                     local blip = GetNewSelectedMissionCreatorBlip()
-                    if blip ~= selected and DoesBlipExist(blip) then
-                        selected = blip
-                        local data = Blips.byHandle[blip]
-                        if data then
-                            showCard(data)
-                            visible = true
-                        elseif visible then
-                            hideCard()
-                            visible = false
-                        end
-                    end
-                elseif selected then
+                    if DoesBlipExist(blip) then selected = blip end
+                else
                     selected = nil
-                    if visible then
-                        hideCard()
-                        visible = false
-                    end
+                end
+
+                local data = selected and Blips.byHandle[selected] or nil
+                if data ~= shown then
+                    if data then showCard(data) else hideCard() end
+                    shown = data
                 end
             end
             Wait(0)
@@ -123,8 +125,7 @@ CreateThread(function()
 end)
 
 AddEventHandler('onResourceStop', function(resource)
-    if resource == GetCurrentResourceName() and dui then
-        DestroyDui(dui)
-        dui = nil
-    end
+    if resource ~= GetCurrentResourceName() or not dui then return end
+    DestroyDui(dui)
+    dui = nil
 end)

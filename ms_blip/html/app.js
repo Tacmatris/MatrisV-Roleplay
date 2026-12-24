@@ -340,11 +340,13 @@ function foreignName(blip) {
 }
 
 function pickForeign(blip) {
+  if (!mayDiscard()) return false;
   if (draft) closeForm();
   picked = blip.key;
   $('search').value = '';
   redraw();
   $('blips').querySelector('.selected')?.scrollIntoView({ block: 'center' });
+  return true;
 }
 
 async function deleteForeign(blip) {
@@ -382,7 +384,7 @@ function drawList() {
       icon,
       el('span', { className: 'name', textContent: blip.label, title: blip.label }),
       el('span', { className: 'tag', textContent: { override: 'geändert', custom: 'eigener' }[blip.source] || '' }));
-    button.onclick = () => { edit(blip); centerOn(blip.coords, Math.max(view.zoom, 2)); };
+    button.onclick = () => { if (edit(blip)) centerOn(blip.coords, Math.max(view.zoom, 2)); };
 
     const remove = el('button', { type: 'button', className: 'remove', title: `„${blip.label}“ löschen`, ariaLabel: `${blip.label} löschen` });
     armDelete(remove, 'Löschen?', () => deleteBlip(blip.id));
@@ -400,7 +402,7 @@ function drawList() {
     icon.style.setProperty('--c', color(blip.color));
     const button = el('button', { type: 'button', className: blip.key === picked ? 'selected' : '' },
       icon, el('span', { className: 'name', textContent: foreignName(blip), title: foreignName(blip) }));
-    button.onclick = () => { pickForeign(blip); centerOn(blip.coords, Math.max(view.zoom, 2)); };
+    button.onclick = () => { if (pickForeign(blip)) centerOn(blip.coords, Math.max(view.zoom, 2)); };
     const remove = el('button', { type: 'button', className: 'remove', title: 'Diesen Blip löschen', ariaLabel: `${foreignName(blip)} löschen` });
     armDelete(remove, 'Löschen?', () => deleteForeign(blip));
     return el('li', {}, button, remove);
@@ -408,6 +410,9 @@ function drawList() {
 }
 
 // Formular --------------------------------------------------------------------------------
+
+let untouched = '';     // Stand des Entwurfs beim Öffnen
+let warnedAt = 0;
 
 function defaults() {
   return {
@@ -417,14 +422,28 @@ function defaults() {
   };
 }
 
+// Schützt ungespeicherte Eingaben: Der erste Versuch warnt, der zweite verwirft sie.
+function mayDiscard() {
+  if (!draft || JSON.stringify(draft) === untouched || Date.now() - warnedAt < 4000) {
+    warnedAt = 0;
+    return true;
+  }
+  warnedAt = Date.now();
+  toast('Der Blip ist noch nicht gespeichert. Noch einmal klicken, um die Änderungen zu verwerfen.', true);
+  return false;
+}
+
 function edit(blip) {
+  if (!mayDiscard()) return false;
   picked = null;
   draft = { ...defaults(), ...structuredClone(blip) };
   draft.zone = draft.zone || null;
   draft.jobs = draft.jobs || [];
+  untouched = JSON.stringify(draft);
   setPlacing(!draft.id);
   fillForm();
   redraw();
+  return true;
 }
 
 function closeForm() {
@@ -453,8 +472,44 @@ function swatches(container, selected, pick) {
   }
   for (const button of list.children) {
     button.classList.toggle('selected', button.colorId === selected);
-    button.onclick = () => { pick(button.colorId); syncForm(); };
+    button.onclick = () => pick(button.colorId);
   }
+}
+
+// Versteht 12.5 und 12,5. Kein gültiger Wert ergibt NaN, den Fehler meldet dann der Server.
+const toNumber = value => value.trim() ? Number(value.trim().replace(',', '.')) : NaN;
+const rounded = value => Number.isFinite(value) ? Math.round(value * 100) / 100 : '';
+
+const ZONE_FIELDS = {
+  'z-radius': ['radius', 150], 'z-width': ['width', 200], 'z-height': ['height', 200],
+  'z-rotation': ['rotation', 0], 'z-alpha': ['alpha', 100],
+};
+
+// Jedes Feld ändert genau seinen Wert. Was niemand anfasst, bleibt wie gespeichert,
+// auch wenn ein Regler den Wert gar nicht anzeigen kann.
+const FIELDS = {
+  'f-label': input => { draft.label = input.value; },
+  'f-description': input => { draft.description = input.value; },
+  'f-image': input => { draft.image = input.value; },
+  'f-x': input => { draft.coords.x = toNumber(input.value); },
+  'f-y': input => { draft.coords.y = toNumber(input.value); },
+  'f-z': input => { draft.coords.z = toNumber(input.value); },
+  'f-icon': input => { draft.showIcon = input.checked; },
+  'f-scale': input => { draft.scale = Number(input.value); },
+  'f-display': input => { draft.display = Number(input.value); },
+  'f-short': input => { draft.shortRange = input.checked; },
+  'f-visibility': input => { draft.visibility = input.value; },
+  'f-zone': input => { draft.zone = input.value ? newZone(input.value) : null; },
+};
+for (const [id, [key]] of Object.entries(ZONE_FIELDS)) {
+  FIELDS[id] = input => { draft.zone[key] = toNumber(input.value) || 0; };
+}
+
+// Beim Wechsel der Form bleiben Farbe, Deckkraft und passende Maße erhalten.
+function newZone(shape) {
+  const zone = { shape, color: draft.zone?.color ?? draft.color };
+  for (const [key, fallback] of Object.values(ZONE_FIELDS)) zone[key] = draft.zone?.[key] ?? fallback;
+  return zone;
 }
 
 function fillForm() {
@@ -464,16 +519,34 @@ function fillForm() {
   $('f-image').value = draft.image;
   $('f-icon').checked = draft.showIcon;
   $('f-scale').value = draft.scale;
-  // Werte, die nur in der config.lua vorkommen, nicht stillschweigend ändern.
-  if (![...$('f-display').options].some(option => +option.value === draft.display)) {
+  // Werte, die nur in der config.lua vorkommen, als eigene Auswahl anbieten.
+  if (![...$('f-display').options].some(option => Number(option.value) === draft.display)) {
     $('f-display').append(new Option(`Wert ${draft.display}`, draft.display));
   }
   $('f-display').value = draft.display;
   $('f-short').checked = draft.shortRange;
   $('f-zone').value = draft.zone?.shape || '';
   $('f-visibility').value = draft.visibility;
-  for (const [input, key, fallback] of ZONE_INPUTS) $(input).value = draft.zone?.[key] ?? fallback;
+  fillCoords();
+  fillZone();
+  fillJobs();
 
+  $('delete').hidden = !draft.id;
+  $('reset').hidden = draft.source !== 'override';
+  disarmDelete();
+  $('form').querySelector('.fields').scrollTop = 0;
+  updateForm();
+}
+
+function fillCoords() {
+  for (const axis of ['x', 'y', 'z']) $(`f-${axis}`).value = rounded(draft.coords[axis]);
+}
+
+function fillZone() {
+  for (const [id, [key, fallback]] of Object.entries(ZONE_FIELDS)) $(id).value = draft.zone?.[key] ?? fallback;
+}
+
+function fillJobs() {
   const known = new Set(jobs.map(job => job.name));
   const all = [...jobs, ...draft.jobs.filter(name => !known.has(name)).map(name => ({ name, label: name }))];
   $('jobs').replaceChildren(...all.map(job => {
@@ -483,16 +556,7 @@ function fillForm() {
     };
     return el('label', { className: 'check' }, input, job.label);
   }));
-
-  $('delete').hidden = !draft.id;
-  $('reset').hidden = draft.source !== 'override';
-  disarmDelete();
-  fillCoords();
-  syncForm();
-}
-
-function fillCoords() {
-  for (const axis of ['x', 'y', 'z']) $(`f-${axis}`).value = Math.round(draft.coords[axis] * 100) / 100;
+  if (!all.length) $('jobs').append('Der Server hat keine Jobs gemeldet.');
 }
 
 function setCoords({ x, y, z }) {
@@ -501,66 +565,45 @@ function setCoords({ x, y, z }) {
   drawMap();
 }
 
-const ZONE_INPUTS = [
-  ['z-radius', 'radius', 150], ['z-width', 'width', 200], ['z-height', 'height', 200],
-  ['z-rotation', 'rotation', 0], ['z-alpha', 'alpha', 100],
-];
-
-// Übernimmt alle Felder in den Entwurf und zeichnet die abhängigen Teile neu.
-function syncForm() {
-  draft.label = $('f-label').value;
-  draft.description = $('f-description').value;
-  draft.image = $('f-image').value;
-  draft.showIcon = $('f-icon').checked;
-  draft.scale = +$('f-scale').value;
-  draft.display = +$('f-display').value;
-  draft.shortRange = $('f-short').checked;
-  draft.visibility = $('f-visibility').value;
-
-  const shape = $('f-zone').value;
-  if (shape) {
-    draft.zone = { shape, color: draft.zone?.color ?? draft.color };
-    for (const [input, key] of ZONE_INPUTS) draft.zone[key] = +$(input).value;
-  } else {
-    draft.zone = null;
-  }
-
+// Zeichnet alles neu, was vom Entwurf abhängt.
+function updateForm() {
+  const zone = draft.zone;
   $('f-left').textContent = `${600 - draft.description.length} Zeichen übrig`;
   $('scale-value').textContent = draft.scale.toFixed(2);
   $('icon-fields').hidden = !draft.showIcon;
-  $('zone-fields').hidden = !shape;
+  $('zone-fields').hidden = !zone;
   $('jobs').hidden = draft.visibility !== 'jobs';
-  for (const node of document.querySelectorAll('[data-shape]')) node.hidden = node.dataset.shape !== shape;
-  $('rotation-value').textContent = `${$('z-rotation').value}°`;
-  $('alpha-value').textContent = `${Math.round($('z-alpha').value / 2.55)} %`;
+  for (const node of document.querySelectorAll('[data-shape]')) node.hidden = node.dataset.shape !== zone?.shape;
+  if (zone) {
+    $('rotation-value').textContent = `${zone.rotation ?? 0}°`;
+    $('alpha-value').textContent = `${Math.round(zone.alpha / 2.55)} %`;
+    swatches('zone-colors', zone.color, id => { draft.zone.color = id; updateForm(); });
+  }
 
   const icon = iconById.get(draft.sprite);
   $('icon-preview').replaceChildren(blipImage(draft));
   $('symbol-note').hidden = !draft.symbol;
   $('icon-name').textContent = draft.symbol ? 'Eigenes Bild' : icon ? `${icon[1]} (${icon[0]})` : `Symbol ${draft.sprite}`;
-  swatches('colors', draft.color, id => { draft.color = id; });
-  swatches('zone-colors', draft.zone?.color, id => { draft.zone.color = id; });
+  swatches('colors', draft.color, id => { draft.color = id; updateForm(); });
 
   drawMap();
   drawCard();
 }
 
 $('form').addEventListener('input', event => {
-  if (/^f-[xyz]$/.test(event.target.id)) {
-    const value = event.target.valueAsNumber;
-    if (Number.isFinite(value)) draft.coords[event.target.id.slice(2)] = value;
-  }
-  syncForm();
+  const change = FIELDS[event.target.id];
+  if (!change) return;
+  change(event.target);
+  if (event.target.id === 'f-zone') fillZone();
+  updateForm();
 });
 
 $('form').addEventListener('submit', async event => {
   event.preventDefault();
   const target = draft;
-  const { id, label, description, image, coords, sprite, symbol, color, scale, display, shortRange, showIcon, zone, visibility, jobs } = draft;
+  const { source, rev, zone, ...data } = draft;
   $('save').disabled = true;
-  const answer = await act('save',
-    { id, label, description, image, coords, sprite, symbol, color, scale, display, shortRange, showIcon, zone: zone || undefined, visibility, jobs },
-    'Blip gespeichert.');
+  const answer = await act('save', { ...data, zone: zone || undefined }, 'Blip gespeichert.');
   $('save').disabled = false;
   if (answer.ok && draft === target) closeForm();
 });
@@ -576,33 +619,28 @@ $('new').onclick = () => edit(defaults());
 $('trash-open').onclick = () => $('trash').showModal();
 $('search').oninput = drawList;
 
+// Position ------------------------------------------------------------------------------------
+
 $('p-map').onclick = () => setPlacing(!placing);
-$('p-player').onclick = async () => {
+
+async function takePosition(kind, problem) {
   const target = draft;
   setPlacing(false);
-  const coords = await post('position', { kind: 'player' });
+  const coords = await post('position', { kind });
   if (draft !== target) return;
-  if (!coords) return toast('Deine Position war nicht abrufbar.', true);
+  if (!coords) return toast(problem, true);
   setCoords(coords);
   centerOn(coords);
-};
-$('p-waypoint').onclick = async () => {
-  const target = draft;
-  const coords = await post('position', { kind: 'waypoint' });
-  if (draft !== target) return;
-  if (!coords) return toast('Setze zuerst einen Wegpunkt auf der Karte.', true);
-  setPlacing(false);
-  setCoords(coords);
-  centerOn(draft.coords);
-};
-$('p-aim').onclick = () => {
+}
+$('p-player').onclick = () => takePosition('player', 'Deine Position war nicht abrufbar.');
+$('p-waypoint').onclick = () => takePosition('waypoint', 'Setze zuerst einen Wegpunkt auf der Karte.');
+
+$('p-aim').onclick = async () => {
   setPlacing(false);
   $('app').hidden = true;
-  post('aim').then(answer => {
-    if (answer) return;
-    $('app').hidden = false;
-    toast('Anvisieren ist gerade nicht möglich.', true);
-  });
+  if (await post('aim')) return;
+  $('app').hidden = false;
+  toast('Anvisieren ist gerade nicht möglich.', true);
 };
 
 // Dialoge ------------------------------------------------------------------------------------
@@ -613,7 +651,7 @@ function drawIcons() {
   $('icon-grid').replaceChildren(...matches.map(icon => {
     const button = el('button', { type: 'button', title: icon[1], className: !draft.symbol && draft.sprite === icon[0] ? 'selected' : '' },
       iconImage(icon[0]), el('span', { textContent: `${icon[0]} ${icon[1]}` }));
-    button.onclick = () => { draft.sprite = icon[0]; draft.symbol = ''; $('icons').close(); syncForm(); };
+    button.onclick = () => { draft.sprite = icon[0]; draft.symbol = ''; $('icons').close(); updateForm(); };
     return button;
   }));
   if (!matches.length) $('icon-grid').append('Kein Symbol gefunden.');
@@ -642,7 +680,7 @@ $('tab-own').onclick = () => showTab('own');
 function useSymbol(symbol) {
   draft.symbol = symbol;
   $('icons').close();
-  syncForm();
+  updateForm();
 }
 
 function drawOwnIcons() {
@@ -867,11 +905,11 @@ function closeApp() {
   $('app').hidden = true;
   post('close');
 }
-$('close').onclick = closeApp;
+$('close').onclick = () => { if (mayDiscard()) closeApp(); };
 window.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || $('app').hidden || document.querySelector('dialog[open]')) return;
   if (placing && draft?.id) setPlacing(false);
-  else closeApp();
+  else if (mayDiscard()) closeApp();
 });
 
 window.addEventListener('message', ({ data }) => {

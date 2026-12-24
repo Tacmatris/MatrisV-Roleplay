@@ -1,33 +1,41 @@
 -- Blip-Creator: verbindet die Oberfläche (html/) mit Spiel und Server.
 
 local open, aiming = false, false
-local pending, lastRequest = {}, 0
+
+-- Anfragen an den Server -----------------------------------------------------------------
+-- Jede bekommt eine Antwort, spätestens nach 30 Sekunden die Meldung "timeout".
 
 local LARGE <const> = { addIcon = true, import = true }   -- enthalten Bilder
+local pending, lastRequest = {}, 0
 
-local function request(name, data, cb)
+local function answer(id, result)
+    local cb = pending[id]
+    pending[id] = nil
+    if cb then cb(result) end
+end
+
+RegisterNUICallback('action', function(data, cb)
     lastRequest = lastRequest + 1
     local id = lastRequest
     pending[id] = cb
-    if LARGE[name] then
-        TriggerLatentServerEvent('ms_blip:server:action', 500000, id, name, data)
+    if LARGE[data.name] then
+        TriggerLatentServerEvent('ms_blip:server:action', 500000, id, data.name, data.data)
     else
-        TriggerServerEvent('ms_blip:server:action', id, name, data)
+        TriggerServerEvent('ms_blip:server:action', id, data.name, data.data)
     end
-
-    SetTimeout(30000, function()
-        if pending[id] then
-            pending[id] = nil
-            cb({ ok = false, result = 'timeout' })
-        end
-    end)
-end
+    SetTimeout(30000, function() answer(id, { ok = false, result = 'timeout' }) end)
+end)
 
 RegisterNetEvent('ms_blip:client:result', function(id, ok, result, detail)
-    local cb = pending[id]
-    pending[id] = nil
-    if cb then cb({ ok = ok, result = result, detail = detail }) end
+    answer(id, { ok = ok, result = result, detail = detail })
 end)
+
+-- Liefert der Oberfläche die gespeicherten Bilder zu den angefragten IDs.
+RegisterNUICallback('icons', function(data, cb)
+    CreateThread(function() cb(Symbols.load(data.ids)) end)
+end)
+
+-- Öffnen und schließen -------------------------------------------------------------------
 
 local function toTable(coords)
     return { x = coords.x, y = coords.y, z = coords.z }
@@ -42,18 +50,12 @@ local function foreignBlips()
 end
 
 RegisterNetEvent('ms_blip:client:openEditor', function(blips, jobs, icons, trash)
-    if aiming then
-        Notify('Beende zuerst das Anvisieren (Rücktaste).')
-        return
-    end
+    if aiming then return Notify('Beende zuerst das Anvisieren (Rücktaste).') end
     open = true
     Blips.reveal()
     SendNUIMessage({
         action = 'open',
-        blips = blips,
-        jobs = jobs,
-        icons = icons,
-        trash = trash,
+        blips = blips, jobs = jobs, icons = icons, trash = trash,
         foreign = foreignBlips(),
         player = toTable(GetEntityCoords(PlayerPedId()))
     })
@@ -66,46 +68,43 @@ RegisterNetEvent('ms_blip:client:editorList', function(blips, icons, trash)
 end)
 
 RegisterNUICallback('close', function(_, cb)
+    cb('ok')
     open = false
     SetNuiFocus(false, false)
     TriggerServerEvent('ms_blip:server:editorClosed')
-    cb('ok')
 end)
 
-RegisterNUICallback('action', function(data, cb)
-    request(data.name, data.data, cb)
-end)
-
--- Liefert der Oberfläche die gespeicherten Bilder zu den angefragten IDs.
-RegisterNUICallback('icons', function(data, cb)
-    CreateThread(function() cb(Symbols.load(data.ids)) end)
-end)
+-- Positionen -------------------------------------------------------------------------------
 
 -- Höhe des Bodens, falls die Stelle gerade geladen ist. Für die Karte ist sie
 -- nebensächlich, sie steuert nur die Höhenpfeile auf der Minimap.
-local function groundAt(x, y)
-    local found, z = GetGroundZFor_3dCoord(x, y, 1500.0, false)
-    return found and z or 30.0
+local function onGround(x, y)
+    local found, z = GetGroundZFor_3dCoord(x + 0.0, y + 0.0, 1500.0, false)
+    return { x = x, y = y, z = found and z or 30.0 }
 end
 
-RegisterNUICallback('position', function(data, cb)
-    if data.kind == 'player' then
-        cb(toTable(GetEntityCoords(PlayerPedId())))
-    elseif data.kind == 'waypoint' then
+local positions = {
+    player = function() return toTable(GetEntityCoords(PlayerPedId())) end,
+    waypoint = function()
         local waypoint = GetFirstBlipInfoId(8)
-        if not DoesBlipExist(waypoint) then return cb(false) end
+        if not DoesBlipExist(waypoint) then return false end
         local coords = GetBlipInfoIdCoord(waypoint)
-        cb({ x = coords.x, y = coords.y, z = groundAt(coords.x, coords.y) })
-    elseif data.kind == 'map' and tonumber(data.x) and tonumber(data.y) then
-        cb({ x = data.x, y = data.y, z = groundAt(data.x + 0.0, data.y + 0.0) })
-    else
-        cb(false)
+        return onGround(coords.x, coords.y)
+    end,
+    map = function(data)
+        local x, y = tonumber(data.x), tonumber(data.y)
+        return x and y and onGround(x, y) or false
     end
+}
+
+RegisterNUICallback('position', function(data, cb)
+    local find = positions[data.kind]
+    cb(find and find(data) or false)
 end)
 
--- Anvisieren ---------------------------------------------------------------------------
+-- Anvisieren -------------------------------------------------------------------------------
 
-local KEY_CONFIRM <const>, KEY_CANCEL <const> = 38, 177   -- E, Rücktaste
+local KEY_CONFIRM <const>, KEY_CANCEL <const>, KEY_PAUSE <const> = 38, 177, 200   -- E, Rücktaste, ESC
 local RANGE <const> = 1000.0
 
 local function aimedCoords()
@@ -120,6 +119,27 @@ local function aimedCoords()
     if hit == 1 or hit == true then return coords end
 end
 
+-- Läuft, bis bestätigt oder abgebrochen wurde. Gibt die Position oder nil zurück.
+local function aim()
+    AddTextEntry('MSBLIP_AIM', '~INPUT_PICKUP~ Position übernehmen~n~~INPUT_CELLPHONE_CANCEL~ Abbrechen')
+    while true do
+        Wait(0)
+        DisablePlayerFiring(PlayerId(), true)
+        for _, key in ipairs({ KEY_CONFIRM, KEY_CANCEL, KEY_PAUSE }) do DisableControlAction(0, key, true) end
+
+        local coords = aimedCoords()
+        if coords then
+            DrawMarker(28, coords.x, coords.y, coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.25,
+                93, 182, 229, 180, false, false, 2, false, nil, nil, false)
+        end
+        BeginTextCommandDisplayHelp('MSBLIP_AIM')
+        EndTextCommandDisplayHelp(0, false, false, -1)
+
+        if coords and IsDisabledControlJustPressed(0, KEY_CONFIRM) then return toTable(coords) end
+        if IsDisabledControlJustPressed(0, KEY_CANCEL) or IsEntityDead(PlayerPedId()) then return nil end
+    end
+end
+
 RegisterNUICallback('aim', function(_, cb)
     cb('ok')
     if aiming then return end
@@ -127,34 +147,11 @@ RegisterNUICallback('aim', function(_, cb)
     SetNuiFocus(false, false)
 
     CreateThread(function()
-        AddTextEntry('MSBLIP_AIM', '~INPUT_PICKUP~ Position übernehmen~n~~INPUT_CELLPHONE_CANCEL~ Abbrechen')
-        local result
-        while true do
-            Wait(0)
-            DisablePlayerFiring(PlayerId(), true)
-            DisableControlAction(0, KEY_CONFIRM, true)
-            DisableControlAction(0, KEY_CANCEL, true)
-            DisableControlAction(0, 200, true)
-
-            local coords = aimedCoords()
-            if coords then
-                DrawMarker(28, coords.x, coords.y, coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 0.25, 0.25,
-                    93, 182, 229, 180, false, false, 2, false, nil, nil, false)
-            end
-
-            BeginTextCommandDisplayHelp('MSBLIP_AIM')
-            EndTextCommandDisplayHelp(0, false, false, -1)
-
-            if coords and IsDisabledControlJustPressed(0, KEY_CONFIRM) then
-                result = toTable(coords)
-                break
-            elseif IsDisabledControlJustPressed(0, KEY_CANCEL) or IsEntityDead(PlayerPedId()) then
-                break
-            end
-        end
-
+        -- Auch nach einem Fehler muss der Creator zurückkommen.
+        local ok, result = pcall(aim)
+        if not ok then print(('^1[ms_blip] Anvisieren abgebrochen: %s^7'):format(result)) end
         aiming = false
+        SendNUIMessage({ action = 'aimed', coords = ok and result or nil })
         SetNuiFocus(true, true)
-        SendNUIMessage({ action = 'aimed', coords = result })
     end)
 end)

@@ -1,14 +1,38 @@
+-- Blips auf der Karte: anlegen, abgleichen, Karten-Fix und Blips anderer Scripts.
+
 Blips = {
     entries = {},    -- [id] = { data, blip, zone }
     byHandle = {}    -- [Blip-Handle] = data, für die Infokarte
 }
+Foreign = {}         -- Blips anderer Scripts
 
-local HIDDEN_KEY <const> = 'ms_blip:ausgeblendet'
-local list = {}
-local received = false
-local hidden = GetResourceKvpInt(HIDDEN_KEY) == 1
+-- Einstellungen ---------------------------------------------------------------------
+-- Fehlt etwas in der config.lua, zum Beispiel nach einem Update, gilt der Standardwert.
 
--- Fehlt die Datei, kennt FiveM die neue Dateiliste noch nicht. Die Blips sollen trotzdem kommen.
+if type(Config) ~= 'table' then
+    print('^1[ms_blip] Die config.lua enthält einen Fehler und wurde nicht geladen. Es gelten die Standardwerte.^7')
+    Config = {}
+end
+
+local function fill(target, defaults)
+    for key, value in pairs(defaults) do
+        if type(target[key]) ~= type(value) then
+            target[key] = value
+        elseif type(value) == 'table' and #value == 0 then
+            fill(target[key], value)
+        end
+    end
+end
+
+fill(Config, {
+    ToggleCommand = 'blips',
+    CheckCommand = 'blipcheck',
+    CustomIcons = { enabled = true, mapSize = 28, minimapSize = 28, hideSprite = false },
+    MapFix = { enabled = true, firstOpenPasses = { 0, 300, 900 }, passes = { 0 }, warmup = false },
+    Blips = {}
+})
+
+-- Fehlt die Datei, kennt FiveM die neue Dateiliste noch nicht. Die Blips kommen trotzdem.
 if not Symbols then
     print('^1[ms_blip] client/symbols.lua wurde nicht geladen. Bitte in der Server-Konsole "refresh" und dann "ensure ms_blip" eingeben.^7')
     Symbols = { set = function() end, remove = function() end, load = function() return {} end, status = function() return 'nicht geladen' end }
@@ -20,15 +44,24 @@ function Notify(message)
     EndTextCommandThefeedPostTicker(false, false)
 end
 
--- Blips anlegen und entfernen ---------------------------------------------------
+-- Anlegen und entfernen ----------------------------------------------------------------
+
+local HIDDEN_KEY <const> = 'ms_blip:ausgeblendet'
+
+local list = {}             -- was auf der Karte stehen soll
+local source = 'keine'      -- woher die Liste stammt
+local trashCount = 0
+local ready = false         -- Spieler ist im Spiel, vorher wird nichts angelegt
+local hidden = GetResourceKvpInt(HIDDEN_KEY) == 1
 
 local function hasCard(data)
     return (data.description or '') ~= '' or (data.image or '') ~= ''
 end
 
 -- Der Blip steht sofort im Eintrag, damit er auch nach einem Fehler verwaltet bleibt.
-local function createIcon(data, entry)
-    local blip = AddBlipForCoord(data.coords.x + 0.0, data.coords.y + 0.0, data.coords.z + 0.0)
+local function createIcon(entry, x, y, z)
+    local data = entry.data
+    local blip = AddBlipForCoord(x, y, z)
     entry.blip = blip
     SetBlipSprite(blip, data.sprite)
     SetBlipDisplay(blip, data.display)
@@ -40,58 +73,64 @@ local function createIcon(data, entry)
     AddTextComponentSubstringPlayerName(data.label)
     EndTextCommandSetBlipName(blip)
 
-    -- Nur "Mission-Creator-Blips" melden der Karte, dass man auf sie zeigt.
-    if hasCard(data) then SetBlipAsMissionCreatorBlip(blip, true) end
+    if hasCard(data) then
+        -- Nur "Mission-Creator-Blips" melden der Karte, dass man auf sie zeigt.
+        SetBlipAsMissionCreatorBlip(blip, true)
+        Blips.byHandle[blip] = data
+    end
+    if (data.symbol or '') ~= '' then Symbols.set(data, blip) end
 end
 
-local function createZone(data, entry)
-    local zone = data.zone
-    local c = vector3(data.coords.x + 0.0, data.coords.y + 0.0, data.coords.z + 0.0)
-    local blip
+local function createZone(entry, x, y, z)
+    local data, zone = entry.data, entry.data.zone
     if zone.shape == 'circle' then
-        blip = AddBlipForRadius(c.x, c.y, c.z, zone.radius + 0.0)
+        entry.zone = AddBlipForRadius(x, y, z, zone.radius + 0.0)
     else
-        blip = AddBlipForArea(c.x, c.y, c.z, zone.width + 0.0, zone.height + 0.0)
-        SetBlipRotation(blip, zone.rotation)
+        entry.zone = AddBlipForArea(x, y, z, zone.width + 0.0, zone.height + 0.0)
+        SetBlipRotation(entry.zone, zone.rotation)
     end
-    entry.zone = blip
-    SetBlipColour(blip, zone.color)
-    SetBlipAlpha(blip, zone.alpha)
-    SetBlipDisplay(blip, data.display)
-    SetBlipAsShortRange(blip, data.shortRange)
-    SetBlipHiddenOnLegend(blip, true)
-end
-
-local function remove(id)
-    local entry = Blips.entries[id]
-    if not entry then return end
-    Symbols.remove(id)
-    for _, blip in ipairs({ entry.blip or 0, entry.zone or 0 }) do
-        if blip ~= 0 then
-            Blips.byHandle[blip] = nil
-            if DoesBlipExist(blip) then RemoveBlip(blip) end
-        end
-    end
-    Blips.entries[id] = nil
+    SetBlipColour(entry.zone, zone.color)
+    SetBlipAlpha(entry.zone, zone.alpha)
+    SetBlipDisplay(entry.zone, data.display)
+    SetBlipAsShortRange(entry.zone, data.shortRange)
+    SetBlipHiddenOnLegend(entry.zone, true)
 end
 
 local function create(data)
     local entry = { data = data }
     Blips.entries[data.id] = entry
-    if data.zone then createZone(data, entry) end
-    if data.showIcon then
-        createIcon(data, entry)
-        if hasCard(data) then Blips.byHandle[entry.blip] = data end
-        if (data.symbol or '') ~= '' then Symbols.set(data, entry.blip) end
-    end
+    local x, y, z = data.coords.x + 0.0, data.coords.y + 0.0, data.coords.z + 0.0
+    if data.zone then createZone(entry, x, y, z) end
+    if data.showIcon then createIcon(entry, x, y, z) end
+end
+
+local function delete(blip)
+    if not blip then return end
+    Blips.byHandle[blip] = nil
+    if DoesBlipExist(blip) then RemoveBlip(blip) end
+end
+
+local function remove(id)
+    local entry = Blips.entries[id]
+    if not entry then return end
+    Blips.entries[id] = nil
+    delete(entry.blip)
+    delete(entry.zone)
+    Symbols.remove(id)
+end
+
+local function removeAll()
+    local ids = {}
+    for id in pairs(Blips.entries) do ids[#ids + 1] = id end
+    for _, id in ipairs(ids) do remove(id) end
 end
 
 -- Gleicht die Karte mit der Liste ab und fasst nur an, was sich geändert hat.
 local function rebuild()
+    if hidden or not ready then return removeAll() end
+
     local wanted = {}
-    if not hidden then
-        for _, data in ipairs(list) do wanted[data.id] = data end
-    end
+    for _, data in ipairs(list) do wanted[data.id] = data end
 
     local obsolete = {}
     for id, entry in pairs(Blips.entries) do
@@ -99,7 +138,6 @@ local function rebuild()
     end
     for _, id in ipairs(obsolete) do remove(id) end
 
-    if hidden then return end
     for _, data in ipairs(list) do
         if not Blips.entries[data.id] then
             -- Ein fehlerhafter Blip darf die übrigen nicht aufhalten.
@@ -108,6 +146,56 @@ local function rebuild()
         end
     end
 end
+
+-- Liste vom Server ---------------------------------------------------------------------
+
+RegisterNetEvent('ms_blip:client:sync', function(blips, inTrash)
+    list, source, trashCount = blips, 'Server', inTrash or 0
+    rebuild()
+end)
+
+RegisterNetEvent('ms_blip:client:notify', Notify)
+
+-- Notlösung, falls der Server nicht antwortet: die Blips direkt aus der config.lua.
+local function configBlips()
+    local result = {}
+    for index, entry in ipairs(Config.Blips) do
+        if type(entry) == 'table' and entry.coords and entry.label and (entry.visibility or 'all') == 'all' then
+            result[#result + 1] = {
+                id = 'config_' .. index, rev = 0,
+                label = entry.label,
+                description = entry.description or '',
+                image = entry.image or '',
+                symbol = entry.symbol or '',
+                coords = entry.coords,
+                sprite = entry.sprite or 1,
+                color = entry.color or 0,
+                scale = entry.scale or 0.7,
+                display = entry.display or 4,
+                shortRange = entry.shortRange ~= false,
+                showIcon = true
+            }
+        end
+    end
+    return result
+end
+
+local function requestList()
+    for attempt = 1, 20 do
+        TriggerServerEvent('ms_blip:server:ready')
+        local retryAt = GetGameTimer() + 5000
+        while source ~= 'Server' and GetGameTimer() < retryAt do Wait(100) end
+        if source == 'Server' then return end
+
+        if attempt == 3 then
+            print('^3[ms_blip] Der Server antwortet nicht. Es werden die Blips aus der config.lua angezeigt.^7')
+            list, source = configBlips(), 'config.lua (Server antwortet nicht)'
+            rebuild()
+        end
+    end
+end
+
+-- Aus- und einblenden --------------------------------------------------------------------
 
 local function setHidden(state)
     hidden = state
@@ -122,21 +210,13 @@ function Blips.reveal()
     Notify('Deine Blips waren ausgeblendet und sind jetzt wieder sichtbar.')
 end
 
-RegisterNetEvent('ms_blip:client:sync', function(blips)
-    list = blips
-    received = true
-    rebuild()
-end)
-
-RegisterNetEvent('ms_blip:client:notify', Notify)
-
 RegisterCommand(Config.ToggleCommand, function()
     setHidden(not hidden)
     Notify(hidden and ('Blips ausgeblendet. Mit /%s kommen sie zurück.'):format(Config.ToggleCommand) or 'Blips eingeblendet.')
 end, false)
 
 -- Zeigt in der F8-Konsole, wo Blips verloren gehen.
-RegisterCommand(Config.CheckCommand or 'blipcheck', function()
+RegisterCommand(Config.CheckCommand, function()
     local created, visible, own = 0, 0, 0
     local missing = {}
     for _, data in ipairs(list) do
@@ -150,26 +230,22 @@ RegisterCommand(Config.CheckCommand or 'blipcheck', function()
         end
         if (data.symbol or '') ~= '' then own = own + 1 end
     end
-    print(('[ms_blip] Version %s'):format(GetResourceMetadata(GetCurrentResourceName(), 'version', 0) or '?'))
-    print(('[ms_blip] Vom Server erhalten: %s, Blips: %d'):format(received and 'ja' or 'NEIN', #list))
+
+    local version = GetResourceMetadata(GetCurrentResourceName(), 'version', 0) or '?'
+    print(('[ms_blip] Version %s, Spieler bereit: %s'):format(version, ready and 'ja' or 'NEIN'))
+    print(('[ms_blip] Quelle: %s, Blips: %d, gelöscht (Papierkorb): %d'):format(source, #list, trashCount))
     print(('[ms_blip] Angelegt: %d, sichtbar: %d, per /%s ausgeblendet: %s'):format(created, visible, Config.ToggleCommand, hidden and 'JA' or 'nein'))
     print(('[ms_blip] Mit eigenem Bild: %d, Overlay: %s'):format(own, Symbols.status()))
     if #missing > 0 then print('[ms_blip] Nicht angelegt: ' .. table.concat(missing, ', ')) end
     Notify(('Blips: %d erhalten, %d angelegt, %d sichtbar. Details in der F8-Konsole.'):format(#list, created, visible))
 end, false)
 
-AddEventHandler('onResourceStop', function(resource)
-    if resource ~= GetCurrentResourceName() then return end
-    for _, entry in pairs(Blips.entries) do
-        if entry.blip then RemoveBlip(entry.blip) end
-        if entry.zone then RemoveBlip(entry.zone) end
-    end
-end)
-
--- Karten-Fix ------------------------------------------------------------------------
+-- Karten-Fix -----------------------------------------------------------------------------
 -- Die Karte im Pausemenü lädt erst beim Öffnen. Blips, die vorher angelegt wurden,
 -- übernimmt sie dabei nicht zuverlässig, daher half bisher nur Schließen und erneutes
--- Öffnen. Hier werden die Blips einmal neu angemeldet, sobald die Karte bereit ist.
+-- Öffnen. Hier werden die Blips neu angemeldet, sobald die Karte bereit ist.
+
+local PAUSE_MENU_READY <const> = 15
 
 local function setDisplay(visible)
     for _, entry in pairs(Blips.entries) do
@@ -179,25 +255,15 @@ local function setDisplay(visible)
     end
 end
 
--- Beim ersten Öffnen werden die Blips komplett neu angelegt, so wie es ein Script täte,
--- das erst bei offener Karte startet. Danach reicht kurzes Aus- und Einblenden.
-local function refreshBlips(recreate)
-    if recreate then
-        local ids = {}
-        for id in pairs(Blips.entries) do ids[#ids + 1] = id end
-        for _, id in ipairs(ids) do remove(id) end
-        Wait(0)
-        rebuild()
-        return
-    end
-    setDisplay(false)
+-- Einmal komplett neu anlegen, sonst genügt kurzes Aus- und Einblenden.
+local function refresh(recreate)
+    if recreate then removeAll() else setDisplay(false) end
     Wait(0)
-    setDisplay(true)
+    if recreate then rebuild() else setDisplay(true) end
 end
 
-local PAUSE_MENU_READY <const> = 15
-
-local function refreshOnOpen(passes, recreate)
+-- Gibt false zurück, wenn die Karte vorher geschlossen wurde.
+local function refreshOnOpen(first)
     local timeout = GetGameTimer() + 5000
     while GetPauseMenuState() ~= PAUSE_MENU_READY and GetGameTimer() < timeout do
         if not IsPauseMenuActive() then return false end
@@ -205,55 +271,30 @@ local function refreshOnOpen(passes, recreate)
     end
 
     local readyAt = GetGameTimer()
-    for _, delay in ipairs(passes) do
+    for index, delay in ipairs(first and Config.MapFix.firstOpenPasses or Config.MapFix.passes) do
         while GetGameTimer() - readyAt < delay do
             if not IsPauseMenuActive() then return false end
             Wait(0)
         end
-        refreshBlips(recreate)
+        refresh(first and index == 1)
     end
     return true
 end
 
-CreateThread(function()
-    while not NetworkIsSessionStarted() do Wait(100) end
-    -- Wiederholen, bis die Liste da ist, falls Server oder ESX noch nicht so weit waren.
-    CreateThread(function()
-        for _ = 1, 20 do
-            TriggerServerEvent('ms_blip:server:ready')
-            local retryAt = GetGameTimer() + 5000
-            while not received and GetGameTimer() < retryAt do Wait(100) end
-            if received then break end
-        end
-        if hidden then Notify(('Deine Blips sind ausgeblendet. Mit /%s kommen sie zurück.'):format(Config.ToggleCommand)) end
-    end)
-
-    if not Config.MapFix.enabled then return end
-
-    if Config.MapFix.warmup then
-        while not IsScreenFadedIn() or not DoesEntityExist(PlayerPedId()) do Wait(500) end
-        SetBigmapActive(true, false)
-        Wait(0)
-        SetBigmapActive(false, false)
-    end
-
-    local firstOpen = true
+local function watchPauseMap()
+    local first = true
     while true do
         if IsPauseMenuActive() then
-            local done = refreshOnOpen(firstOpen and Config.MapFix.firstOpenPasses or Config.MapFix.passes, firstOpen)
-            if done then firstOpen = false end
+            if refreshOnOpen(first) then first = false end
             while IsPauseMenuActive() do Wait(100) end
         end
         Wait(50)
     end
-end)
+end
 
--- Blips anderer Scripts ----------------------------------------------------------------
--- Im Creator auflisten und auf Wunsch ausblenden.
+-- Blips anderer Scripts --------------------------------------------------------------------
 -- Gelöscht werden sie nicht wirklich, denn das andere Script legt sie bei jedem Start neu
 -- an. Der Server merkt sich Symbol und Position, und jeder Spieler blendet sie dann aus.
-
-Foreign = {}
 
 local MAX_SPRITE <const> = 1100
 local TOLERANCE <const> = 1.5                                        -- Meter
@@ -261,27 +302,7 @@ local GAME_SPRITES <const> = { [6] = true, [7] = true, [8] = true }  -- Spieler,
 local MOVING_TYPES <const> = { [1] = true, [2] = true, [3] = true, [5] = true, [6] = true }
 
 local rules = {}         -- [Symbol] = { { x, y }, ... }
-local hiddenBlips = {}   -- [Blip] = ursprüngliche Anzeige
-
-local function ownHandles()
-    local own = {}
-    for _, entry in pairs(Blips.entries) do
-        if entry.blip then own[entry.blip] = true end
-        if entry.zone then own[entry.zone] = true end
-    end
-    return own
-end
-
-local function blipsWithSprite(sprite)
-    local found, seen = {}, {}
-    local blip = GetFirstBlipInfoId(sprite)
-    while DoesBlipExist(blip) and not seen[blip] do
-        seen[blip] = true
-        found[#found + 1] = blip
-        blip = GetNextBlipInfoId(sprite)
-    end
-    return found
-end
+local suppressed = {}    -- [Blip] = ursprüngliche Anzeige
 
 local function isRemoved(sprite, coords)
     for _, rule in ipairs(rules[sprite] or {}) do
@@ -290,81 +311,117 @@ local function isRemoved(sprite, coords)
     return false
 end
 
-local function enforce()
-    if not next(rules) and not next(hiddenBlips) then return end
-    local own = ownHandles()
+-- Feststehende Blips mit diesem Symbol, die nicht von ms_blip stammen.
+local function foreignBlips(sprite)
+    local own = {}
+    for _, entry in pairs(Blips.entries) do
+        if entry.blip then own[entry.blip] = true end
+        if entry.zone then own[entry.zone] = true end
+    end
 
+    local found, seen = {}, {}
+    local blip = GetFirstBlipInfoId(sprite)
+    while DoesBlipExist(blip) and not seen[blip] do
+        seen[blip] = true
+        if not own[blip] and not MOVING_TYPES[GetBlipInfoIdType(blip)] then found[#found + 1] = blip end
+        blip = GetNextBlipInfoId(sprite)
+    end
+    return found
+end
+
+local function enforce()
     for sprite in pairs(rules) do
-        for _, blip in ipairs(blipsWithSprite(sprite)) do
-            if not own[blip] and not MOVING_TYPES[GetBlipInfoIdType(blip)] and isRemoved(sprite, GetBlipInfoIdCoord(blip)) then
-                local display = GetBlipInfoIdDisplay(blip)
-                if display ~= 0 then
-                    hiddenBlips[blip] = display
-                    SetBlipDisplay(blip, 0)
-                end
+        for _, blip in ipairs(foreignBlips(sprite)) do
+            local display = GetBlipInfoIdDisplay(blip)
+            if display ~= 0 and isRemoved(sprite, GetBlipInfoIdCoord(blip)) then
+                suppressed[blip] = display
+                SetBlipDisplay(blip, 0)
             end
         end
     end
 end
 
-local function show(blip)
-    if DoesBlipExist(blip) then SetBlipDisplay(blip, hiddenBlips[blip]) end
-    hiddenBlips[blip] = nil
-end
-
-RegisterNetEvent('ms_blip:client:removed', function(list)
+RegisterNetEvent('ms_blip:client:removed', function(removed)
     rules = {}
-    for _, rule in ipairs(list) do
+    for _, rule in ipairs(removed) do
         rules[rule.sprite] = rules[rule.sprite] or {}
         table.insert(rules[rule.sprite], rule)
     end
 
-    -- Zurückgeholte Blips wieder einblenden
-    local restore = {}
-    for blip in pairs(hiddenBlips) do
-        if not DoesBlipExist(blip) or not isRemoved(GetBlipSprite(blip), GetBlipInfoIdCoord(blip)) then
-            restore[#restore + 1] = blip
+    local keep = {}
+    for blip, display in pairs(suppressed) do
+        if DoesBlipExist(blip) then
+            if isRemoved(GetBlipSprite(blip), GetBlipInfoIdCoord(blip)) then
+                keep[blip] = display
+            else
+                SetBlipDisplay(blip, display)
+            end
         end
     end
-    for _, blip in ipairs(restore) do show(blip) end
+    suppressed = keep
     enforce()
 end)
 
--- Alle sichtbaren, feststehenden Blips, die nicht im Creator verwaltet werden.
+-- Für den Creator: alle sichtbaren Blips, die dort nicht verwaltet werden.
 function Foreign.scan()
-    local own, known, list = ownHandles(), {}, {}
+    local known, result = {}, {}
 
     -- Per Export angelegte Blips gehören ebenfalls einem anderen Script. Bei ihnen ist
     -- der Name bekannt, und der Server lässt sie nach dem Löschen selbst weg.
     for id, entry in pairs(Blips.entries) do
         local data = entry.data
         if data.source == 'resource' and entry.blip then
-            list[#list + 1] = { key = id, sprite = data.sprite, color = data.color, coords = data.coords, label = data.label }
+            result[#result + 1] = { key = id, sprite = data.sprite, color = data.color, coords = data.coords, label = data.label }
         end
     end
 
     for sprite = 0, MAX_SPRITE do
-        if not GAME_SPRITES[sprite] then
-            for _, blip in ipairs(blipsWithSprite(sprite)) do
-                if not own[blip] and not MOVING_TYPES[GetBlipInfoIdType(blip)] and GetBlipInfoIdDisplay(blip) ~= 0 then
-                    local coords = GetBlipInfoIdCoord(blip)
-                    local key = ('%d_%d_%d'):format(sprite, math.floor(coords.x + 0.5), math.floor(coords.y + 0.5))
-                    if not known[key] and not isRemoved(sprite, coords) then
-                        known[key] = true
-                        list[#list + 1] = {
-                            key = key,
-                            sprite = sprite,
-                            color = GetBlipColour(blip),
-                            coords = { x = coords.x, y = coords.y, z = coords.z },
-                            place = GetLabelText(GetNameOfZone(coords.x, coords.y, coords.z))
-                        }
-                    end
-                end
+        for _, blip in ipairs(GAME_SPRITES[sprite] and {} or foreignBlips(sprite)) do
+            local coords = GetBlipInfoIdCoord(blip)
+            local key = ('%d_%d_%d'):format(sprite, math.floor(coords.x + 0.5), math.floor(coords.y + 0.5))
+            if GetBlipInfoIdDisplay(blip) ~= 0 and not known[key] and not isRemoved(sprite, coords) then
+                known[key] = true
+                result[#result + 1] = {
+                    key = key,
+                    sprite = sprite,
+                    color = GetBlipColour(blip),
+                    coords = { x = coords.x, y = coords.y, z = coords.z },
+                    place = GetLabelText(GetNameOfZone(coords.x, coords.y, coords.z))
+                }
             end
         end
     end
-    return list
+    return result
 end
+
+-- Ablauf --------------------------------------------------------------------------------------
+
+-- Erst wenn der Spieler wirklich im Spiel ist. Blips aus dem Ladebildschirm übernimmt die
+-- Karte sonst nicht.
+CreateThread(function()
+    local timeout = GetGameTimer() + 60000
+    while GetGameTimer() < timeout and not (NetworkIsSessionStarted() and NetworkIsPlayerActive(PlayerId())
+        and DoesEntityExist(PlayerPedId()) and not GetIsLoadingScreenActive()) do
+        Wait(200)
+    end
+    ready = true
+    rebuild()
+    if hidden then Notify(('Deine Blips sind ausgeblendet. Mit /%s kommen sie zurück.'):format(Config.ToggleCommand)) end
+
+    if not Config.MapFix.enabled then return end
+    if Config.MapFix.warmup then
+        while not IsScreenFadedIn() do Wait(500) end
+        SetBigmapActive(true, false)
+        Wait(0)
+        SetBigmapActive(false, false)
+    end
+    watchPauseMap()
+end)
+
+CreateThread(function()
+    while not NetworkIsSessionStarted() do Wait(100) end
+    requestList()
+end)
 
 -- Andere Scripts legen ihre Blips oft erst später oder erneut an.
 CreateThread(function()
@@ -376,7 +433,8 @@ end)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
-    for blip, display in pairs(hiddenBlips) do
+    removeAll()
+    for blip, display in pairs(suppressed) do
         if DoesBlipExist(blip) then SetBlipDisplay(blip, display) end
     end
 end)
