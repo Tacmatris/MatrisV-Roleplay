@@ -11,7 +11,7 @@ Blips für ESX mit Ingame-Creator, Karten-Fix und Infokarte im Stil von GTA-Onli
    add_ace group.admin ms_blip.admin allow
    ```
 
-Bei späteren Updates die Dateien `blips.json` und `icons.json` behalten. Darin liegt alles, was im Creator gespeichert wurde.
+Bei späteren Updates die Dateien `blips.json` und `icons.json` behalten. Darin liegt alles, was im Creator gespeichert wurde. Nach dem Austauschen in der Server-Konsole erst `refresh`, dann `ensure ms_blip` eingeben, sonst kennt FiveM neue Dateien nicht.
 
 ## Beschreibung zu einem Blip
 

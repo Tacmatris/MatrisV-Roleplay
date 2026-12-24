@@ -35,7 +35,7 @@ end
 
 -- Der Creator soll auch dann aufgehen, wenn ein fremder Blip nicht lesbar ist.
 local function foreignBlips()
-    local ok, result = pcall(Foreign.scan)
+    local ok, result = pcall(function() return Foreign.scan() end)
     if ok then return result end
     print(('^3[ms_blip] Blips anderer Scripts nicht lesbar: %s^7'):format(result))
     return {}
