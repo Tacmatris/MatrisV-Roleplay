@@ -28,13 +28,17 @@ SIREN TONE TABLE:
 	14 - Firesiren2 	(RESIDENT_VEHICLES_SIREN_FIRETRUCK_QUICK_01)	[SIREN_FIRETRUCK_QUICK_01]
 ]]
 
-RequestScriptAudioBank('DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_NEW', false)
-RequestScriptAudioBank('DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_OLD', false)
-RequestScriptAudioBank('DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_BIKE', false)
-RequestScriptAudioBank('DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSPD_NEW', false)
-RequestScriptAudioBank('DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSSD_NEW', false)
-RequestScriptAudioBank('DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSFD_NEW', false)
-RequestScriptAudioBank('DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SANFIRE_NEW', false)
+--Sound banks used by the sirens in SIREN_ASSIGNMENTS, loaded by UTIL/cl_lvc.lua.
+--GTA only provides a few slots for sound banks, so only add banks which are really used.
+SIREN_AUDIO_BANKS = {
+	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_NEW',
+	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_OLD',
+	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_BIKE',
+	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSPD_NEW',
+	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSSD_NEW',
+	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSFD_NEW',
+	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SANFIRE_NEW',
+}
 
 SIRENS = {	
 	--[[1]]	  { Name = 'Airhorn', 		String = 'SIRENS_AIRHORN', 								Ref = 0 }, --1
@@ -269,42 +273,42 @@ SIRENS = {
 }
 
 --ASSIGN SIRENS TO VEHICLES
+--	['<gameName or spawn name>'] = { <airhorn>, <siren 1>, <siren 2>, ... <siren 9> },
+--	The position determines the key: 1st siren = key 1, 2nd siren = key 2, etc. Upper / lower case does not matter.
 SIREN_ASSIGNMENTS = {
-	--['<gameName>'] = {tones},
-	['DEFAULT'] = {27, 28, 29, 18},
-	['bpcharg08'] = { 51, 52, 53, 54, 55 },
-	['ambo1'] = {141, 142, 143, 145},
-        ['bpcharg08'] = {  51, 64, 65, 18, 19},
-        ['bpcvpi11'] = {  51, 64, 65, 18, 19 },
-        ['noosebp3'] = {  51, 64, 65, 18, 19 },
-        ['bpfpiu16'] = { 51, 64, 65, 18, 19 },
-        ['bphoe08'] = { 51, 64, 65, 18, 19 },
-        ['bphoe21'] = {  51, 64, 65, 18, 19 },
-        ['bptransport'] = {  51, 64, 65, 18, 19 },
-        ['TCFiretruck'] = { 141, 142, 143, 145 },
-        ['20fireofsuv1'] = {  177, 178, 179, 180 },
-        ['2014firetahoe'] = {  177, 178, 179, 180 },
-        ['nsandbrush6'] = {141, 142, 143, 145},
-        ['nsandbrush4'] = {141, 142, 143, 145},
-	['slrr'] = {141, 142, 143, 145},
-	['mmladder'] = {141, 142, 143, 145},
-	['tatrafire'] = {141, 142, 143, 145},
-	['seawalkin'] = {141, 142, 143, 145},
-	['vrescuesa'] = {141, 142, 143, 145},
-	['vrescuewi'] = {141, 142, 143, 145},
-	['vtankerda'] = {141, 142, 143, 145},
+	['DEFAULT'] = { 27, 28, 29, 18 },
+
+	-- POLICE --
+	['bpcharg08'] = { 51, 64, 65, 18, 19 },
+	['bpcvpi11'] = { 51, 64, 65, 18, 19 },
+	['noosebp3'] = { 51, 64, 65, 18, 19 },
+	['bpfpiu16'] = { 51, 64, 65, 18, 19 },
+	['bphoe08'] = { 51, 64, 65, 18, 19 },
+	['bphoe21'] = { 51, 64, 65, 18, 19 },
+	['bptransport'] = { 51, 64, 65, 18, 19 },
 	['hvdominatorgtrbb'] = { 27, 28, 29, 18, 58, 59, 66 },
+
+	-- FIRE / EMS --
 	['20fireofsuv1'] = { 177, 178, 179, 180 },
-	['fd20exp'] = {141, 142, 143, 145},
-	['mtfft'] = {141, 142, 143, 145},
-	['2014firetahoe'] = {141, 142, 143, 145},
-	['onx_ambjog'] = {141, 142, 143, 145},
-	['onx_ambjog2'] = {141, 142, 143, 145},
-	['onx_ambjog3'] = {141, 142, 143, 145},
-	['ONX_AMBKEE2'] = {141, 142, 143, 145},
-	['ONX_AMBKEE'] = {141, 142, 143, 145},
-	['ONX_AMBBISON'] = {141, 142, 143, 145},
-	['onx_ambking'] = {141, 142, 143, 145},
-
-
+	['2014firetahoe'] = { 141, 142, 143, 145 },
+	['ambo1'] = { 141, 142, 143, 145 },
+	['TCFiretruck'] = { 141, 142, 143, 145 },
+	['nsandbrush6'] = { 141, 142, 143, 145 },
+	['nsandbrush4'] = { 141, 142, 143, 145 },
+	['slrr'] = { 141, 142, 143, 145 },
+	['mmladder'] = { 141, 142, 143, 145 },
+	['tatrafire'] = { 141, 142, 143, 145 },
+	['seawalkin'] = { 141, 142, 143, 145 },
+	['vrescuesa'] = { 141, 142, 143, 145 },
+	['vrescuewi'] = { 141, 142, 143, 145 },
+	['vtankerda'] = { 141, 142, 143, 145 },
+	['fd20exp'] = { 141, 142, 143, 145 },
+	['mtfft'] = { 141, 142, 143, 145 },
+	['onx_ambjog'] = { 141, 142, 143, 145 },
+	['onx_ambjog2'] = { 141, 142, 143, 145 },
+	['onx_ambjog3'] = { 141, 142, 143, 145 },
+	['ONX_AMBKEE2'] = { 141, 142, 143, 145 },
+	['ONX_AMBKEE'] = { 141, 142, 143, 145 },
+	['ONX_AMBBISON'] = { 141, 142, 143, 145 },
+	['onx_ambking'] = { 141, 142, 143, 145 },
 }

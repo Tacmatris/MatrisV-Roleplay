@@ -31,7 +31,7 @@ local save_prefix = 'lvc_'..community_id..'_'
 local repo_version = nil
 local backup_tone_table = {}
 local custom_tone_names = false
-local SIRENS_backup_string = nil
+local SIRENS_backup_names = { }
 local profiles = { }
 				
 ------------------------------------------------
@@ -64,6 +64,7 @@ end)
 			key = FindKvp(handle)
 			Citizen.Wait(0)
 		end
+		EndFindKvp(handle)
 		UTIL:Print('^4LVC ^5STORAGE: ^7Finished Dumping KVPs...')
 	end)
 --end
@@ -84,6 +85,7 @@ function STORAGE:DeleteKVPs(prefix)
 		key = FindKvp(handle)
 		Citizen.Wait(0)
 	end
+	EndFindKvp(handle)
 end
 
 --[[Getter for current version used in RageUI.]]
@@ -245,7 +247,8 @@ function STORAGE:LoadSettings(profile_name)
 						local tone_options = json.decode(profile_save_data.tone_options)
 							if tone_options ~= nil then
 								for tone_id, option in pairs(tone_options) do
-									if SIRENS[tone_id] ~= nil then
+									tone_id = tonumber(tone_id)		--JSON object keys are always strings
+									if tone_id ~= nil and type(option) == 'number' and UTIL:IsApprovedTone(tone_id) then
 										UTIL:SetToneOption(tone_id, option)
 									end
 								end
@@ -359,20 +362,25 @@ function STORAGE:FindSavedProfiles()
 		key = FindKvp(handle)
 		Citizen.Wait(0)
 	end
+	EndFindKvp(handle)
 end
 
 function STORAGE:GetSavedProfiles()
 	return profiles
 end
 ------------------------------------------------
---[[Setter for JSON string backup of SIRENS table in case of reset since we modify SIREN table directly.]]
+--[[Setter for backup of the tone names in case of reset since we modify SIREN table directly.]]
 function STORAGE:SetBackupTable()
-	SIRENS_backup_string = json.encode(SIRENS)
+	for i, siren in ipairs(SIRENS) do
+		SIRENS_backup_names[i] = siren.Name
+	end
 end
 
---[[Setter for SIRENS table using backup string of table.]]
+--[[Restores tone names in SIRENS table using backup.]]
 function STORAGE:RestoreBackupTable()
-	SIRENS = json.decode(SIRENS_backup_string)
+	for i, name in pairs(SIRENS_backup_names) do
+		SIRENS[i].Name = name
+	end
 end
 
 --[[Setter for bool that is used in saving to determine if tone strings have been modified.]]
@@ -388,8 +396,13 @@ function IsNewerVersion(version, test_version)
 		return false
 	end
 	
-	_, _, s1, s2, s3 = string.find( version, '(%d+)%.(%d+)%.(%d+)' )
-	_, _, c1, c2, c3 = string.find( test_version, '(%d+)%.(%d+)%.(%d+)' )
+	local s1, s2, s3 = string.match( version, '(%d+)%.(%d+)%.(%d+)' )
+	local c1, c2, c3 = string.match( test_version, '(%d+)%.(%d+)%.(%d+)' )
+	if s1 == nil or c1 == nil then		--e.g. empty if the server was unable to reach GitHub
+		return false
+	end
+	s1, s2, s3 = tonumber(s1), tonumber(s2), tonumber(s3)
+	c1, c2, c3 = tonumber(c1), tonumber(c2), tonumber(c3)
 	
 	if s1 > c1 then				-- s1.0.0 Vs c1.0.0
 		return 'older'

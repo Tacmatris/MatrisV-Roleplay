@@ -74,6 +74,7 @@ client_scripts {
 	'SIRENS.lua',
 	'/UTIL/cl_*.lua',
 	'/UI/cl_*.lua',
+	'/UI/locale/de.lua',			-- texts of the plugins, has to be loaded before them (en.lua for english)
 	'/PLUGINS/cl_plugins.lua',
 	'/PLUGINS/**/SETTINGS.lua',
 	'/PLUGINS/**/cl_*.lua',

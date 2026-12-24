@@ -43,15 +43,26 @@ airhorn_behavior			= airhorn_behavior_default or 4
 --LOCAL VARIABLES
 local radio_wheel_active = false
 
-local count_bcast_timer = 0
-local delay_bcast_timer = 200
+--	All timers below are in milliseconds, so behavior does not depend on the players frame rate.
+local bcast_pending = false
+local last_bcast_time = 0
+local delay_bcast_active = 3000		-- resync while lights, sirens or indicators are in use
+local delay_bcast_idle = 10000		-- resync while an emergency vehicle is idle
 
-local count_sndclean_timer = 0
-local delay_sndclean_timer = 400
+local last_sndclean_time = 0
+local delay_sndclean = 2000
+
+local hazard_press_time = nil
+local hazard_handled = false
+
+local last_driven_veh = nil
+
+--	No vehicle has more than 9 sirens (+ airhorn at position 1), so only keys 1-9 are registered.
+local MAX_SIREN_KEYS = 9
 
 local actv_ind_timer = false
-local count_ind_timer = 0
-local delay_ind_timer = 180
+local last_ind_time = 0
+local delay_ind_timer = 3000
 
 actv_lxsrnmute_temp = false
 local srntone_temp = 0
@@ -100,7 +111,11 @@ Citizen.CreateThread(function()
 							end
 						end
 					end
-					Citizen.Wait(1)
+					if player_is_emerg_driver then
+						Citizen.Wait(0)
+					else
+						Citizen.Wait(200)
+					end
 				end
 			else
 				Citizen.Wait(1000)
@@ -127,9 +142,9 @@ Citizen.CreateThread(function()
 		if player_is_emerg_driver then
 			-- HORN ON CYCLE
 			if IsDisabledControlPressed(0, 80) and horn_on_cycle then
-				if state_lxsiren[veh] ~= nil and state_lxsiren ~= 0 and not actv_manu then
-					while IsDisabledControlPressed(0, 80) and state_lxsiren ~= 0 do
-						Citizen.Wait(10)
+				if state_lxsiren[veh] ~= nil and state_lxsiren[veh] ~= 0 and not actv_manu then
+					while player_is_emerg_driver and IsDisabledControlPressed(0, 80) and state_lxsiren[veh] ~= nil and state_lxsiren[veh] ~= 0 do
+						Citizen.Wait(0)
 						if not actv_manu then
 							StartVehicleHorn(veh, 1, 0 , false)
 						end
@@ -148,10 +163,12 @@ Citizen.CreateThread(function()
 				radio_wheel_active = false
 			else
 				DisableControlAction(0, 85, true) -- INPUT_VEH_RADIO_WHEEL
-				SetVehicleRadioEnabled(veh, false)
+				SetVehicleRadioEnabled(veh, AUDIO.radio_masterswitch)
 			end
+			Citizen.Wait(0)
+		else
+			Citizen.Wait(200)
 		end
-		Citizen.Wait(0)
 	end
 end)
 
@@ -159,9 +176,9 @@ end)
 --Kill siren on Exit
 Citizen.CreateThread(function()
 	while park_kill or park_kill_masterswitch do
-		while park_kill and playerped ~= nil and veh ~= nil do
+		while park_kill and player_is_emerg_driver and playerped ~= nil and veh ~= nil do
 			if GetIsTaskActive(playerped, 2) then
-				if not tone_main_reset_standby and state_lxsiren[veh] ~= 0 then
+				if not tone_main_reset_standby and state_lxsiren[veh] ~= nil and state_lxsiren[veh] ~= 0 then
 					UTIL:SetToneByID('MAIN_MEM', state_lxsiren[veh])
 				end
 				SetLxSirenStateForVeh(veh, 0)
@@ -169,12 +186,12 @@ Citizen.CreateThread(function()
 				SetAirManuStateForVeh(veh, 0)
 				HUD:SetItemState('siren', false)
 				HUD:SetItemState('horn', false)
-				count_bcast_timer = delay_bcast_timer
+				QueueBroadcast()
 				Citizen.Wait(1000)
 			end
 			Citizen.Wait(0)
 		end
-		Citizen.Wait(1000)
+		Citizen.Wait(500)
 	end
 end)
 
@@ -192,7 +209,7 @@ Citizen.CreateThread(function()
 				end
 			end
 		end
-		Citizen.Wait(1000)
+		Citizen.Wait(250)
 	end
 end)
 
@@ -200,10 +217,11 @@ RegisterNetEvent('lvc:onVehicleChange')
 AddEventHandler('lvc:onVehicleChange', function()
 	last_veh = veh
 	UTIL:UpdateApprovedTones(veh)
-	STORAGE:ResetSettings()
-	STORAGE:LoadSettings()
 	UTIL:BuildToneOptions()
+	STORAGE:ResetSettings()		--rebuilds default tone options, saved ones are applied by LoadSettings afterwards.
+	STORAGE:LoadSettings()
 	HUD:RefreshHudItemStates()
+	QueueBroadcast()
 	SetVehRadioStation(veh, 'OFF')
 	Citizen.Wait(500)
 	SetVehRadioStation(veh, 'OFF')
@@ -223,7 +241,6 @@ end)
 
 --Toggle LUX lock command
 RegisterCommand('lvclock', function(source, args)
-	CopyVehicleDamages(veh, 1000)
 	if player_is_emerg_driver then
 		key_lock = not key_lock
 		AUDIO:Play('Key_Lock', AUDIO.lock_volume, true)
@@ -242,54 +259,91 @@ end)
 RegisterKeyMapping('lvclock', 'LVC: Lock out controls', 'keyboard', lockout_default_hotkey)
 
 ------------------------------------------------
---Dynamically Run RegisterCommand and KeyMapping functions for all 14 possible sirens
---Then at runtime 'slide' all sirens down removing any restricted sirens.
+--Registers one key per siren POSITION (1-9), not per tone in the SIRENS table.
+--Which tone is played is looked up in the vehicles SIREN_ASSIGNMENTS when the key is pressed.
 function RegisterKeyMaps()
-	for i, _ in ipairs(SIRENS) do
-		if i ~= 1 then
-			local command = '_lvc_siren_' .. i-1
-			local description = 'LVC Siren: ' .. MakeOrdinal(i-1)
+	for siren_num = 1, MAX_SIREN_KEYS do
+		local command = '_lvc_siren_' .. siren_num
+		RegisterCommand(command, function(source, args)
+			ToggleSirenByNumber(siren_num)
+		end)
 
-			RegisterCommand(command, function(source, args)
-				if veh ~= nil and player_is_emerg_driver ~= nil then
-					if IsVehicleSirenOn(veh) and player_is_emerg_driver and not key_lock then
-						local proposed_tone = UTIL:GetToneAtPos(i)
-						local tone_option = UTIL:GetToneOption(proposed_tone)
-						if i-1 < #UTIL:GetApprovedTonesTable() then
-							if tone_option ~= nil then
-								if tone_option == 1 or tone_option == 3 then
-									if ( state_lxsiren[veh] ~= proposed_tone or state_lxsiren[veh] == 0 ) then
-										HUD:SetItemState('siren', true)
-										AUDIO:Play('Upgrade', AUDIO.upgrade_volume)
-										SetLxSirenStateForVeh(veh, proposed_tone)
-										count_bcast_timer = delay_bcast_timer
-									else
-										if state_pwrcall[veh] == 0 then
-											HUD:SetItemState('siren', false)
-										end
-										AUDIO:Play('Downgrade', AUDIO.downgrade_volume)
-										SetLxSirenStateForVeh(veh, 0)
-										count_bcast_timer = delay_bcast_timer
-									end
-								end
-							else
-								HUD:ShowNotification('~b~~h~LVC~h~ ~r~~h~ERROR 2~h~~s~: Nil value caught.\ndetails: (' .. i .. ',' .. proposed_tone .. ',' .. UTIL:GetVehicleProfileName() .. ')', true)
-								HUD:ShowNotification('~b~~h~LVC~h~ ~r~~h~ERROR 2~h~~s~: Try switching vehicles and switching back OR loading profile settings (if save present).', true)
-							end
-						end
-					end
-				end
-			end)
+		--CHANGE BELOW if you'd like to change which keys are used by default.
+		local default_key = main_siren_set_register_keys_set_defaults and tostring(siren_num) or ''
+		RegisterKeyMapping(command, 'LVC: Sirene ' .. siren_num, 'keyboard', default_key)
+	end
+end
 
-			--CHANGE BELOW if you'd like to change which keys are used for example NUMROW1 through 0
-			if i > 0 and i < 11 and main_siren_set_register_keys_set_defaults then
-				RegisterKeyMapping(command, description, 'keyboard', i-1)
-			elseif i == 11 and main_siren_set_register_keys_set_defaults then
-				RegisterKeyMapping(command, description, 'keyboard', '0')
-			else
-				RegisterKeyMapping(command, description, 'keyboard', '')
+--Toggles the vehicles nth siren. Position 1 in SIREN_ASSIGNMENTS is the airhorn, so siren n is at position n+1.
+function ToggleSirenByNumber(siren_num)
+	if not player_is_emerg_driver or key_lock or veh == nil or last_veh ~= veh or state_lxsiren[veh] == nil then
+		return
+	end
+	if not IsVehicleSirenOn(veh) or IsPauseMenuActive() or UpdateOnscreenKeyboard() == 0 then
+		return
+	end
+
+	local tone = UTIL:GetToneAtPos(siren_num + 1)
+	if tone == nil or SIRENS[tone] == nil then		--vehicle has fewer sirens
+		return
+	end
+
+	local tone_option = UTIL:GetToneOption(tone) or 1
+	if tone_option ~= 1 and tone_option ~= 3 then
+		return
+	end
+
+	--While the airhorn interrupts the main siren, change the tone that is resumed afterwards.
+	local current_tone = state_lxsiren[veh]
+	if actv_lxsrnmute_temp then
+		current_tone = srntone_temp
+	end
+
+	local new_tone = tone
+	if current_tone == tone then
+		new_tone = 0
+	end
+
+	if new_tone ~= 0 then
+		HUD:SetItemState('siren', true)
+		AUDIO:Play('Upgrade', AUDIO.upgrade_volume)
+	else
+		if state_pwrcall[veh] == nil or state_pwrcall[veh] == 0 then
+			HUD:SetItemState('siren', false)
+		end
+		AUDIO:Play('Downgrade', AUDIO.downgrade_volume)
+	end
+
+	if actv_lxsrnmute_temp then
+		srntone_temp = new_tone
+	else
+		SetLxSirenStateForVeh(veh, new_tone)
+	end
+	AUDIO:ResetActivityTimer()
+	QueueBroadcast()
+end
+
+--[[Loads all sound banks from SIRENS.lua. Banks load asynchronously, the request has to be repeated until it succeeds.
+	This also makes the start order of LVC and the sound resource irrelevant.]]
+function LoadAudioBanks()
+	local pending = { }
+	for _, bank in ipairs(SIREN_AUDIO_BANKS or { }) do
+		table.insert(pending, bank)
+	end
+
+	local give_up_time = GetGameTimer() + 60000
+	while #pending > 0 and GetGameTimer() < give_up_time do
+		for i = #pending, 1, -1 do
+			local loaded = RequestScriptAudioBank(pending[i], false)
+			if loaded == true or loaded == 1 then
+				table.remove(pending, i)
 			end
 		end
+		Citizen.Wait(250)
+	end
+
+	for _, bank in ipairs(pending) do
+		UTIL:Print(('^3LVC Warning: sound bank "%s" could not be loaded. Is the sound resource started?'):format(bank), true)
 	end
 end
 
@@ -302,35 +356,44 @@ Citizen.CreateThread(function()
 	
 	if SIREN_ASSIGNMENTS ~= nil then
 		UTIL:FixOversizeKeys(SIREN_ASSIGNMENTS)
+		UTIL:CheckSirenAssignments(MAX_SIREN_KEYS + 1)
 		RegisterKeyMaps()
 		STORAGE:SetBackupTable()
 	end
+	Citizen.CreateThread(LoadAudioBanks)
 	
 	local resourceName = string.lower( GetCurrentResourceName() )
 	SendNUIMessage( { _type = 'setResourceName', name = resourceName } )
 end)
 
+--On resource stop, stop all sounds otherwise they would play until the player reconnects.
+AddEventHandler('onResourceStop', function(resource)
+	if resource ~= GetCurrentResourceName() then
+		return
+	end
+	for _, sounds in ipairs({ snd_lxsiren, snd_pwrcall, snd_airmanu }) do
+		for _, sound_id in pairs(sounds) do
+			StopSound(sound_id)
+			ReleaseSoundId(sound_id)
+		end
+	end
+	for _, bank in ipairs(SIREN_AUDIO_BANKS or { }) do
+		ReleaseNamedScriptAudioBank(bank)
+	end
+	SetNuiFocus(false, false)
+end)
+
 ------------------------------------------------
 -------------------FUNCTIONS--------------------
 ------------------------------------------------
---Make number into ordinal number, used for FiveM RegisterKeys
-function MakeOrdinal(number)
-	local sufixes = { 'th', 'st', 'nd', 'rd', 'th', 'th', 'th', 'th', 'th', 'th' }
-	local mod = (number % 100)
-	if mod == 11 or mod == 12 or mod == 13 then
-		return number .. 'th'
-	else
-		return number..sufixes[(number % 10) + 1]
-	end
-end
-
 ---------------------------------------------------------------------
 function CleanupSounds()
-	if count_sndclean_timer > delay_sndclean_timer then
-		count_sndclean_timer = 0
+	local now = GetGameTimer()
+	if now - last_sndclean_time > delay_sndclean then
+		last_sndclean_time = now
 		for k, v in pairs(state_lxsiren) do
 			if v > 0 then
-				if not DoesEntityExist(k) or IsEntityDead(k) then
+				if not DoesEntityExist(k) or IsEntityDead(k) or IsAbandonedWithoutLights(k) then
 					if snd_lxsiren[k] ~= nil then
 						StopSound(snd_lxsiren[k])
 						ReleaseSoundId(snd_lxsiren[k])
@@ -342,7 +405,7 @@ function CleanupSounds()
 		end
 		for k, v in pairs(state_pwrcall) do
 			if v > 0 then
-				if not DoesEntityExist(k) or IsEntityDead(k) then
+				if not DoesEntityExist(k) or IsEntityDead(k) or IsAbandonedWithoutLights(k) then
 					if snd_pwrcall[k] ~= nil then
 						StopSound(snd_pwrcall[k])
 						ReleaseSoundId(snd_pwrcall[k])
@@ -353,7 +416,7 @@ function CleanupSounds()
 			end
 		end
 		for k, v in pairs(state_airmanu) do
-			if v == true then
+			if v > 0 then
 				if not DoesEntityExist(k) or IsEntityDead(k) or IsVehicleSeatFree(k, -1) then
 					if snd_airmanu[k] ~= nil then
 						StopSound(snd_airmanu[k])
@@ -364,8 +427,40 @@ function CleanupSounds()
 				end
 			end
 		end
-	else
-		count_sndclean_timer = count_sndclean_timer + 1
+	end
+end
+
+--Sirens only run while the lights are on. True if nobody is driving and the lights were turned off.
+function IsAbandonedWithoutLights(veh)
+	return IsVehicleSeatFree(veh, -1) and not IsVehicleSirenOn(veh)
+end
+
+---------------------------------------------------------------------
+--[[Vehicle states are sent to other players on the next frame.]]
+function QueueBroadcast()
+	bcast_pending = true
+end
+
+--[[Stops airhorn / manual tone and resumes the main siren if it was interrupted by the airhorn.]]
+function ReleaseHornAndManu(veh)
+	if actv_horn or actv_manu then
+		actv_horn = false
+		actv_manu = false
+		HUD:SetItemState('horn', false)
+		HUD:SetItemState('siren', state_lxsiren[veh] ~= nil and state_lxsiren[veh] > 0 or actv_lxsrnmute_temp)
+	end
+	if state_airmanu[veh] ~= nil and state_airmanu[veh] ~= 0 then
+		SetAirManuStateForVeh(veh, 0)
+		if state_airmanu[veh] == 0 then		--unchanged if vehicle is destroyed, handled by CleanupSounds
+			QueueBroadcast()
+		end
+	end
+	if actv_lxsrnmute_temp then
+		actv_lxsrnmute_temp = false
+		if srntone_temp > 0 and IsVehicleSirenOn(veh) then
+			SetLxSirenStateForVeh(veh, srntone_temp)
+			QueueBroadcast()
+		end
 	end
 end
 ---------------------------------------------------------------------
@@ -396,9 +491,15 @@ function TogMuteDfltSrnForVeh(veh, toggle)
 end
 
 ---------------------------------------------------------------------
+--Verifies a state is either 0 (off) or an existing tone, states of other players are received via network.
+function IsValidTone(tone)
+	return tone == 0 or (tone ~= nil and SIRENS[tone] ~= nil)
+end
+
+---------------------------------------------------------------------
 function SetLxSirenStateForVeh(veh, newstate)
 	if DoesEntityExist(veh) and not IsEntityDead(veh) then
-		if newstate ~= state_lxsiren[veh] and newstate ~= nil then
+		if newstate ~= state_lxsiren[veh] and IsValidTone(newstate) then
 
 			if snd_lxsiren[veh] ~= nil then
 				StopSound(snd_lxsiren[veh])
@@ -418,7 +519,7 @@ end
 ---------------------------------------------------------------------
 function SetPowercallStateForVeh(veh, newstate)
 	if DoesEntityExist(veh) and not IsEntityDead(veh) then
-		if newstate ~= state_pwrcall[veh] and newstate ~= nil then
+		if newstate ~= state_pwrcall[veh] and IsValidTone(newstate) then
 			if snd_pwrcall[veh] ~= nil then
 				StopSound(snd_pwrcall[veh])
 				ReleaseSoundId(snd_pwrcall[veh])
@@ -436,7 +537,7 @@ end
 ---------------------------------------------------------------------
 function SetAirManuStateForVeh(veh, newstate)
 	if DoesEntityExist(veh) and not IsEntityDead(veh) then
-		if newstate ~= state_airmanu[veh] and newstate ~= nil then
+		if newstate ~= state_airmanu[veh] and IsValidTone(newstate) then
 			if snd_airmanu[veh] ~= nil then
 				StopSound(snd_airmanu[veh])
 				ReleaseSoundId(snd_airmanu[veh])
@@ -534,8 +635,18 @@ Citizen.CreateThread(function()
 	while true do
 		CleanupSounds()
 		DistantCopCarSirens(false)
+
+		local is_driver = veh ~= nil and playerped ~= nil and GetPedInVehicleSeat(veh, -1) == playerped
+		--	LEFT / CHANGED VEHICLE: do not leave airhorn or manual tone stuck
+		if last_driven_veh ~= nil and (not is_driver or last_driven_veh ~= veh) then
+			ReleaseHornAndManu(last_driven_veh)
+			hazard_press_time = nil
+			last_driven_veh = nil
+		end
+
 		----- IS IN VEHICLE -----
-		if GetPedInVehicleSeat(veh, -1) == playerped then
+		if is_driver then
+			last_driven_veh = veh
 			if state_indic[veh] == nil then
 				state_indic[veh] = ind_state_o
 			end
@@ -544,16 +655,13 @@ Citizen.CreateThread(function()
 			if actv_ind_timer == true then
 				if state_indic[veh] == ind_state_l or state_indic[veh] == ind_state_r then
 					if GetEntitySpeed(veh) < 6 then
-						count_ind_timer = 0
+						last_ind_time = GetGameTimer()
 					else
-						if count_ind_timer > delay_ind_timer then
-							count_ind_timer = 0
+						if GetGameTimer() - last_ind_time > delay_ind_timer then
 							actv_ind_timer = false
 							state_indic[veh] = ind_state_o
 							TogIndicStateForVeh(veh, state_indic[veh])
-							count_bcast_timer = delay_bcast_timer
-						else
-							count_ind_timer = count_ind_timer + 1
+							QueueBroadcast()
 						end
 					end
 				end
@@ -563,25 +671,25 @@ Citizen.CreateThread(function()
 			--- IS EMERG VEHICLE ---
 			if GetVehicleClass(veh) == 18 then
 				state_lights = IsVehicleSirenOn(veh)
-				--  FORCE RADIO ENABLED PER FRAME
-				if AUDIO.radio_masterswitch then
-					SetVehicleRadioEnabled(veh, true)
+
+				--- SET INIT TABLE VALUES ---
+				if state_lxsiren[veh] == nil then
+					state_lxsiren[veh] = 0
 				end
+				if state_pwrcall[veh] == nil then
+					state_pwrcall[veh] = 0
+				end
+				if state_airmanu[veh] == nil then
+					state_airmanu[veh] = 0
+				end
+				TogMuteDfltSrnForVeh(veh, true)
+				dsrn_mute = true
 
-				if UpdateOnscreenKeyboard() ~= 0 and not IsEntityDead(veh) then
-					--- SET INIT TABLE VALUES ---
-					if state_lxsiren[veh] == nil then
-						state_lxsiren[veh] = 0
-					end
-					if state_pwrcall[veh] == nil then
-						state_pwrcall[veh] = 0
-					end
-					if state_airmanu[veh] == nil then
-							state_airmanu[veh] = 0
-					end
-					TogMuteDfltSrnForVeh(veh, true)
-					dsrn_mute = true
-
+				--	TONES ARE ASSIGNED IN lvc:onVehicleChange, CONTROLS ARE NOT AVAILABLE BEFORE THAT
+				local tones_ready = last_veh == veh and UTIL:GetToneCount() > 0
+				if not tones_ready or UpdateOnscreenKeyboard() == 0 or IsEntityDead(veh) then
+					ReleaseHornAndManu(veh)
+				else
 					--- IF LIGHTS ARE OFF TURN OFF SIREN ---
 					if not state_lights and state_lxsiren[veh] > 0 then
 						--	SAVE TONE BEFORE TURNING OFF
@@ -589,11 +697,11 @@ Citizen.CreateThread(function()
 							UTIL:SetToneByID('MAIN_MEM', state_lxsiren[veh])
 						end
 						SetLxSirenStateForVeh(veh, 0)
-						count_bcast_timer = delay_bcast_timer
+						QueueBroadcast()
 					end
 					if not state_lights and state_pwrcall[veh] > 0 then
 						SetPowercallStateForVeh(veh, 0)
-						count_bcast_timer = delay_bcast_timer
+						QueueBroadcast()
 					end
 
 					----- CONTROLS -----
@@ -623,10 +731,20 @@ Citizen.CreateThread(function()
 									end
 								end
 								AUDIO:ResetActivityTimer()
-								count_bcast_timer = delay_bcast_timer
+								QueueBroadcast()
 							------ TOG LX SIREN ------
 							elseif IsDisabledControlJustReleased(0, 19) then
-								if state_lxsiren[veh] == 0 then
+								if actv_lxsrnmute_temp and srntone_temp > 0 then
+									--	SIREN IS ON BUT INTERRUPTED BY AIRHORN, DO NOT RESUME
+									AUDIO:Play('Downgrade', AUDIO.downgrade_volume)
+									if state_pwrcall[veh] == 0 then
+										HUD:SetItemState('siren', false)
+									end
+									if not tone_main_reset_standby then
+										UTIL:SetToneByID('MAIN_MEM', srntone_temp)
+									end
+									srntone_temp = 0
+								elseif state_lxsiren[veh] == 0 and not actv_lxsrnmute_temp then
 									if state_lights then
 										local new_tone = nil
 										AUDIO:Play('Upgrade', AUDIO.upgrade_volume)
@@ -654,7 +772,7 @@ Citizen.CreateThread(function()
 											SetLxSirenStateForVeh(veh, new_tone)
 										end
 									end
-								else
+								elseif state_lxsiren[veh] > 0 then
 									AUDIO:Play('Downgrade', AUDIO.downgrade_volume)
 									-- ONLY CHANGE NUI STATE IF PWRCALL IS OFF AS WELL
 									if state_pwrcall[veh] == 0 then
@@ -666,7 +784,7 @@ Citizen.CreateThread(function()
 									SetLxSirenStateForVeh(veh, 0)
 								end
 								AUDIO:ResetActivityTimer()
-								count_bcast_timer = delay_bcast_timer
+								QueueBroadcast()
 							-- POWERCALL
 							elseif IsDisabledControlJustReleased(0, 172) and not IsMenuOpen() then
 								if state_pwrcall[veh] == 0 then
@@ -674,7 +792,7 @@ Citizen.CreateThread(function()
 										AUDIO:Play('Upgrade', AUDIO.upgrade_volume)
 										HUD:SetItemState('siren', true)
 										SetPowercallStateForVeh(veh, UTIL:GetToneID('AUX'))
-										count_bcast_timer = delay_bcast_timer
+										QueueBroadcast()
 									end
 								else
 									AUDIO:Play('Downgrade', AUDIO.downgrade_volume)
@@ -684,7 +802,7 @@ Citizen.CreateThread(function()
 									SetPowercallStateForVeh(veh, 0)
 								end
 								AUDIO:ResetActivityTimer()
-								count_bcast_timer = delay_bcast_timer
+								QueueBroadcast()
 							end
 							-- CYCLE LX SRN TONES
 							if state_lxsiren[veh] > 0 then
@@ -694,7 +812,7 @@ Citizen.CreateThread(function()
 									end
 									HUD:SetItemState('horn', false)
 									SetLxSirenStateForVeh(veh, UTIL:GetNextSirenTone(state_lxsiren[veh], veh, true))
-									count_bcast_timer = delay_bcast_timer
+									QueueBroadcast()
 								elseif IsDisabledControlPressed(0, 80) then
 									HUD:SetItemState('horn', true)
 								end
@@ -737,7 +855,7 @@ Citizen.CreateThread(function()
 
 
 							--AIRHORN AND MANU BUTTON SFX
-							if AUDIO.airhorn_button_SFX and airhorn_behavior == 4 or (airhorn_behavior == 2 and state_lights) or (airhorn_behavior == 3 and (state_lxsiren[veh] > 0 or state_pwrcall[veh] > 0)) then
+							if AUDIO.airhorn_button_SFX and (airhorn_behavior == 4 or (airhorn_behavior == 2 and state_lights) or (airhorn_behavior == 3 and (state_lxsiren[veh] > 0 or state_pwrcall[veh] > 0))) then
 								if IsDisabledControlJustPressed(0, 86) then
 									AUDIO:Play('Press', AUDIO.upgrade_volume)
 								end
@@ -767,6 +885,11 @@ Citizen.CreateThread(function()
 						end
 					end
 
+					--	KEY RELEASE IS NOT DETECTED IN THESE CASES, OTHERWISE THE HORN WOULD GET STUCK
+					if IsPauseMenuActive() or key_lock or radio_wheel_active or GetIsTaskActive(playerped, 2) then
+						ReleaseHornAndManu(veh)
+					end
+
 					---- ADJUST HORN / MANU STATE ----
 					local hmanu_state_new = 0
 					if actv_horn == true and actv_manu == false then
@@ -785,7 +908,9 @@ Citizen.CreateThread(function()
 							end
 						else
 							if actv_lxsrnmute_temp == true then
-								SetLxSirenStateForVeh(veh, srntone_temp)
+								if state_lights then
+									SetLxSirenStateForVeh(veh, srntone_temp)
+								end
 								actv_lxsrnmute_temp = false
 							end
 						end
@@ -793,7 +918,7 @@ Citizen.CreateThread(function()
 
 					if state_airmanu[veh] ~= hmanu_state_new then
 						SetAirManuStateForVeh(veh, hmanu_state_new)
-						count_bcast_timer = delay_bcast_timer
+						QueueBroadcast()
 					end
 				end
 			else
@@ -816,8 +941,8 @@ Citizen.CreateThread(function()
 							actv_ind_timer = true
 						end
 						TogIndicStateForVeh(veh, state_indic[veh])
-						count_ind_timer = 0
-						count_bcast_timer = delay_bcast_timer
+						last_ind_time = GetGameTimer()
+						QueueBroadcast()
 					-- IND R
 					elseif IsDisabledControlJustReleased(0, right_signal_key) then -- INPUT_VEH_NEXT_RADIO_TRACK
 						local cstate = state_indic[veh]
@@ -829,37 +954,45 @@ Citizen.CreateThread(function()
 							actv_ind_timer = true
 						end
 						TogIndicStateForVeh(veh, state_indic[veh])
-						count_ind_timer = 0
-						count_bcast_timer = delay_bcast_timer
-					-- IND H
-					elseif IsControlPressed(0, hazard_key) then -- INPUT_FRONTEND_CANCEL / Backspace
-						if GetLastInputMethod(0) then -- last input was with kb
-							Citizen.Wait(hazard_hold_duration)
-							if IsControlPressed(0, hazard_key) then -- INPUT_FRONTEND_CANCEL / Backspace
-								local cstate = state_indic[veh]
-								if cstate == ind_state_h then
-									state_indic[veh] = ind_state_o
-									AUDIO:Play('Hazards_Off', AUDIO.hazards_volume, true) -- Hazards Off
-								else
-									state_indic[veh] = ind_state_h
-									AUDIO:Play('Hazards_On', AUDIO.hazards_volume, true) -- Hazards On
-								end
-								TogIndicStateForVeh(veh, state_indic[veh])
-								actv_ind_timer = false
-								count_ind_timer = 0
-								count_bcast_timer = delay_bcast_timer
-								Citizen.Wait(300)
-							end
-						end
+						last_ind_time = GetGameTimer()
+						QueueBroadcast()
 					end
+
+					-- IND H (hold to toggle, must not block this thread as siren controls are handled here as well)
+					if IsControlPressed(0, hazard_key) and GetLastInputMethod(0) then -- INPUT_FRONTEND_CANCEL / Backspace, last input was with kb
+						if hazard_press_time == nil then
+							hazard_press_time = GetGameTimer()
+							hazard_handled = false
+						elseif not hazard_handled and GetGameTimer() - hazard_press_time >= hazard_hold_duration then
+							hazard_handled = true
+							if state_indic[veh] == ind_state_h then
+								state_indic[veh] = ind_state_o
+								AUDIO:Play('Hazards_Off', AUDIO.hazards_volume, true) -- Hazards Off
+							else
+								state_indic[veh] = ind_state_h
+								AUDIO:Play('Hazards_On', AUDIO.hazards_volume, true) -- Hazards On
+							end
+							TogIndicStateForVeh(veh, state_indic[veh])
+							actv_ind_timer = false
+							QueueBroadcast()
+						end
+					else
+						hazard_press_time = nil
+					end
+				else
+					hazard_press_time = nil
 				end
 
 
 				----- AUTO BROADCAST VEH STATES -----
-				if count_bcast_timer > delay_bcast_timer then
-					count_bcast_timer = 0
+				local is_emerg = GetVehicleClass(veh) == 18
+				local is_active = state_indic[veh] ~= ind_state_o or (is_emerg and (state_lights or state_lxsiren[veh] > 0 or state_pwrcall[veh] > 0 or state_airmanu[veh] > 0))
+				local since_bcast = GetGameTimer() - last_bcast_time
+				if bcast_pending or (is_active and since_bcast > delay_bcast_active) or (is_emerg and since_bcast > delay_bcast_idle) then
+					bcast_pending = false
+					last_bcast_time = GetGameTimer()
 					--- IS EMERG VEHICLE ---
-					if GetVehicleClass(veh) == 18 then
+					if is_emerg then
 						TriggerServerEvent('lvc:TogDfltSrnMuted_s', dsrn_mute)
 						TriggerServerEvent('lvc:SetLxSirenState_s', state_lxsiren[veh])
 						TriggerServerEvent('lvc:SetPwrcallState_s', state_pwrcall[veh])
@@ -867,11 +1000,11 @@ Citizen.CreateThread(function()
 					end
 					--- IS ANY OTHER VEHICLE ---
 					TriggerServerEvent('lvc:TogIndicState_s', state_indic[veh])
-				else
-					count_bcast_timer = count_bcast_timer + 1
 				end
 			end
+			Citizen.Wait(0)
+		else
+			Citizen.Wait(200)
 		end
-		Citizen.Wait(0)
 	end
 end)

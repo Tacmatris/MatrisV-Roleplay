@@ -54,7 +54,7 @@ custom_manual_tones_master_switch = true
 custom_aux_tones_master_switch = true
 --	Enables auxiliary tone settings menu item so players can change which tone is played when AUX siren (Up-Arrow) is enabled. 
 main_siren_set_register_keys_set_defaults = true
---	Enables RegisterKeyMapping for all main_allowed_tones and sets the default keys to numrow 1-0.
+--	Sets the default keys of siren 1-9 to numrow 1-9. If disabled, the keys are listed in the FiveM settings without a default key.
 
 
 --------------TURN SIGNALS / HAZARDS---------------

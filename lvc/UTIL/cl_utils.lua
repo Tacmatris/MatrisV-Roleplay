@@ -26,7 +26,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ]]
 UTIL = { }
 
-local approved_tones = nil
+local approved_tones = { }
 local tone_options = { }
 local tone_table_names_ids = { }
 local profile = nil
@@ -35,18 +35,42 @@ local tone_PMANU_id = nil
 local tone_SMANU_id = nil
 local tone_AUX_id = nil
 local tone_ARHRN_id = nil
+local profile_lookups = setmetatable({ }, { __mode = 'k' })
+
+---------------------------------------------------------------------
+--[[Case-insensitive index of profile names: { ['<lowercase name>'] = '<name as written in table>' }]]
+local function GetProfileLookup(tbl)
+	local lookup = profile_lookups[tbl]
+	if lookup == nil then
+		lookup = { }
+		for name, _ in pairs(tbl) do
+			lookup[string.lower(name)] = name
+		end
+		profile_lookups[tbl] = lookup
+	end
+	return lookup
+end
 
 ---------------------------------------------------------------------
 --[[Return sub-table for sirens or plugin settings tables, given veh, and name of whatever setting.]]
 function UTIL:GetProfileFromTable(print_name, tbl, veh)
 	local veh_name = GetDisplayNameFromVehicleModel(GetEntityModel(veh))
+	local spawn_name = GetEntityArchetypeName(veh) or ''
 	local lead_and_trail_wildcard = veh_name:gsub('%d+', '#')
-	local lead = veh_name:match('%d*%a+')
-	local trail = veh_name:gsub(lead, ''):gsub('%d+', '#')
+	local lead = veh_name:match('%d*%a+') or ''
+	local trail = veh_name:sub(#lead + 1):gsub('%d+', '#')
 	local trail_only_wildcard = string.format('%s%s', lead, trail)
 	
 	local profile_table, profile
 	if tbl ~= nil then
+		--Upper / lower case is ignored, if <gameName> has no profile the spawn name is used.
+		local lookup = GetProfileLookup(tbl)
+		if tbl[veh_name] == nil then
+			veh_name = lookup[veh_name:lower()] or lookup[spawn_name:lower()] or veh_name
+		end
+		trail_only_wildcard = lookup[trail_only_wildcard:lower()] or trail_only_wildcard
+		lead_and_trail_wildcard = lookup[lead_and_trail_wildcard:lower()] or lead_and_trail_wildcard
+
 		if tbl[veh_name] ~= nil then							--Does profile exist as outlined in vehicle.meta
 			profile_table = tbl[veh_name]
 			profile = veh_name
@@ -87,11 +111,42 @@ end
 --[[Shorten oversized <gameName> strings in SIREN_ASSIGNMENTS (SIRENS.LUA).
     GTA only allows 11 characters. So to reduce confusion we'll shorten it if the user does not.]]
 function UTIL:FixOversizeKeys(TABLE)
-	for i, tbl in pairs(TABLE) do
-		if string.len(i) > 11 then
-			local shortened_gameName = string.sub(i,1,11)
-			TABLE[shortened_gameName] = TABLE[i]
-			TABLE[i] = nil
+	--Collect first, adding keys to a table while iterating over it is undefined behavior in Lua.
+	local oversized = { }
+	for name, _ in pairs(TABLE) do
+		if string.len(name) > 11 then
+			table.insert(oversized, name)
+		end
+	end
+	table.sort(oversized)
+
+	local lookup = GetProfileLookup(TABLE)
+	for _, name in ipairs(oversized) do
+		local shortened_gameName = string.sub(name, 1, 11)
+		if TABLE[shortened_gameName] == nil then
+			TABLE[shortened_gameName] = TABLE[name]
+			TABLE[name] = nil
+			lookup[string.lower(shortened_gameName)] = shortened_gameName
+			lookup[string.lower(name)] = shortened_gameName		--full name is still found by spawn name
+		end
+	end
+end
+
+---------------------------------------------------------------------
+--[[Verifies SIREN_ASSIGNMENTS once on start, removes tones that do not exist and cuts off everything above max_tones.]]
+function UTIL:CheckSirenAssignments(max_tones)
+	for name, tones in pairs(SIREN_ASSIGNMENTS) do
+		for i = #tones, 1, -1 do
+			if SIRENS[tones[i]] == nil then
+				UTIL:Print(('^3LVC Warning: SIRENS.lua: "%s" uses tone %s which does not exist.'):format(name, tostring(tones[i])), true)
+				table.remove(tones, i)
+			end
+		end
+		if #tones > max_tones then
+			UTIL:Print(('^3LVC Warning: SIRENS.lua: "%s" has %d tones, only airhorn + %d sirens are supported.'):format(name, #tones, max_tones - 1), true)
+			for i = #tones, max_tones + 1, -1 do
+				table.remove(tones, i)
+			end
 		end
 	end
 end
@@ -121,12 +176,8 @@ end
 
 --[[Getter for approved_tones table, used in RageUI]]
 function UTIL:GetApprovedTonesTable()
-	if approved_tones == nil then
-		if veh ~= nil then
-			UpdateApprovedTones(veh)
-		else
-			UpdateApprovedTones('DEFAULT')
-		end
+	if #approved_tones == 0 and veh ~= nil then
+		UTIL:UpdateApprovedTones(veh)
 	end
 	return approved_tones
 end
@@ -143,7 +194,6 @@ function UTIL:BuildToneOptions()
 		else
 			HUD:ShowNotification('~b~LVC ~r~Error 204:~s~ tone does not exist. See console.', false)
 			UTIL:Print(('^1LVC(%s) Error: approved tone "%d" does not exist. Verify all approved tones exist in SIRENS table.'):format(STORAGE:GetCurrentVersion(), id))
-			break;
 		end
 	end
 	tone_options = temp_array
@@ -258,38 +308,29 @@ end
 
 ---------------------------------------------------------------------
 --[[Gets next tone based off vehicle profile and current tone.]]
-function UTIL:GetNextSirenTone(current_tone, veh, main_tone, last_pos)
-	local main_tone = main_tone or false
-	local last_pos = last_pos or nil
-	local result
-
-	if last_pos == nil then
-		for i, tone_id in pairs(approved_tones) do
-			if tone_id == current_tone then
-				temp_pos = i
-				break
-			end
-		end
-	else
-		temp_pos = last_pos
-	end
-
-	if temp_pos < #approved_tones then
-		temp_pos = temp_pos+1
-		result = approved_tones[temp_pos]
-	else
-		temp_pos = 2
-		result = approved_tones[2]
-	end
-
-	if main_tone then
-		--Check if the tone is set to 'disable' or 'button-only' if so, find next tone
-		if tone_options[result] > 2 then
-			result = UTIL:GetNextSirenTone(result, veh, main_tone, temp_pos)
+function UTIL:GetNextSirenTone(current_tone, veh, main_tone)
+	local count = #approved_tones
+	local pos = 1
+	for i, tone_id in ipairs(approved_tones) do
+		if tone_id == current_tone then
+			pos = i
+			break
 		end
 	end
 
-	return result
+	--Position 1 is the airhorn and is skipped. Every siren is checked once at most.
+	for _ = 2, count do
+		pos = pos + 1
+		if pos > count then
+			pos = 2
+		end
+		--Skip tones which are set to 'disabled' or 'button-only'
+		if not main_tone or (tone_options[approved_tones[pos]] or 1) < 3 then
+			return approved_tones[pos]
+		end
+	end
+
+	return current_tone
 end
 
 ---------------------------------------------------------------------
@@ -302,11 +343,9 @@ end
 --[[Ensure not all sirens are disabled / button only]]
 function UTIL:IsOkayToDisable()
 	local count = 0
-	for i, option in pairs(tone_options) do
-		if i ~= 1 then
-			if option < 3 then
-				count = count + 1
-			end
+	for i, tone_id in ipairs(approved_tones) do
+		if i ~= 1 and (tone_options[tone_id] or 1) < 3 then		--position 1 is the airhorn
+			count = count + 1
 		end
 	end
 	if count > 1 then

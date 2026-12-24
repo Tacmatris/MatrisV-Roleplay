@@ -34,6 +34,11 @@ local plugins_cv = { }		-- table of active plugins current versions plugins_cv =
 local plugins_rv = { }		-- table of active plugins repository versions
 
 ---------------VEHICLE STATE EVENTS----------------
+--States are sent to all players, do not pass on anything that is not a valid state.
+local function IsValidState(state)
+	return type(state) == 'number' and state >= 0 and state < 1000 and state % 1 == 0
+end
+
 RegisterServerEvent('lvc:GetRepoVersion_s')
 AddEventHandler('lvc:GetRepoVersion_s', function()
 	TriggerClientEvent('lvc:SendRepoVersion_c', source, repo_version)
@@ -41,26 +46,31 @@ end)
 
 RegisterServerEvent('lvc:TogDfltSrnMuted_s')
 AddEventHandler('lvc:TogDfltSrnMuted_s', function(toggle)
+	if type(toggle) ~= 'boolean' then return end
 	TriggerClientEvent('lvc:TogDfltSrnMuted_c', -1, source, toggle)
 end)
 
 RegisterServerEvent('lvc:SetLxSirenState_s')
 AddEventHandler('lvc:SetLxSirenState_s', function(newstate)
+	if not IsValidState(newstate) then return end
 	TriggerClientEvent('lvc:SetLxSirenState_c', -1, source, newstate)
 end)
 
 RegisterServerEvent('lvc:SetPwrcallState_s')
 AddEventHandler('lvc:SetPwrcallState_s', function(newstate)
+	if not IsValidState(newstate) then return end
 	TriggerClientEvent('lvc:SetPwrcallState_c', -1, source, newstate)
 end)
 
 RegisterServerEvent('lvc:SetAirManuState_s')
 AddEventHandler('lvc:SetAirManuState_s', function(newstate)
+	if not IsValidState(newstate) then return end
 	TriggerClientEvent('lvc:SetAirManuState_c', -1, source, newstate)
 end)
 
 RegisterServerEvent('lvc:TogIndicState_s')
 AddEventHandler('lvc:TogIndicState_s', function(newstate)
+	if not IsValidState(newstate) then return end
 	TriggerClientEvent('lvc:TogIndicState_c', -1, source, newstate)
 end)
 

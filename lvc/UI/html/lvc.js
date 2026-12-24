@@ -19,7 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ---------------------------------------------------
 */
 
-var resourceName = "";
+var resourceName = GetParentResourceName();
 var time_folder = "day/";
 var ta_pattern = "ta/pattern_3/";
 var audioPlayer = null;
@@ -122,9 +122,7 @@ window.addEventListener('message', function(event) {
 	}else if ( type == "hud:setHudScale" ){
 		scale = event.data.scale
 		elements.sirenbox.style.transform = "scale(" + scale + " )";
-	}else if ( type == "hud:getHudScale" ){
-		sendData( "hud:sendHudScale", scale = scale );
-	}else if ( type == "hud:setHudPosition" ){
+	}else if ( type == "hud:setHudPosition" && event.data.pos ){
 		elements.sirenbox.style.left = event.data.pos.left;
 		elements.sirenbox.style.top = event.data.pos.top;
 	}else if ( type == "hud:resetPosition" ){
@@ -139,14 +137,14 @@ $( document ).keyup( function( event ) {
 	//					Esc				Backspace				Space
 	if ( event.keyCode == 27 || event.keyCode == 9 || event.keyCode == 32 ) 
 	{
-		sendData( "hud:setHudPositon", data = { left: elements.sirenbox.style.left, top: elements.sirenbox.style.top } );
-		sendData( "hud:setMoveState", state = false );
+		sendData( "hud:setHudPositon", { left: elements.sirenbox.style.left, top: elements.sirenbox.style.top } );
+		sendData( "hud:setMoveState", false );
 	}
 } );
 
 $( document ).contextmenu( function() {
-		sendData( "hud:setHudPositon", data = { left: elements.sirenbox.style.left, top: elements.sirenbox.style.top } );
-		sendData( "hud:setMoveState", state = false );
+		sendData( "hud:setHudPositon", { left: elements.sirenbox.style.left, top: elements.sirenbox.style.top } );
+		sendData( "hud:setMoveState", false );
 } );
 
 

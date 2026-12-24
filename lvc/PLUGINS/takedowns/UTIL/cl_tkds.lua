@@ -121,8 +121,10 @@ CreateThread(function()
 					end
 				end
 			end
+			Wait(0)
+		else
+			Wait(1000)
 		end
-		Wait(0)
 	end
 end)
 

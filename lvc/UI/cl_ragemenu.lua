@@ -197,9 +197,10 @@ Citizen.CreateThread(function()
 						UTIL:SetToneByID('PMANU', Item.Value)
 					  end,
 					  onSelected = function()
-						proposed_name = HUD:KeyboardInput('Enter new tone name for ' .. SIRENS[PMANU].String .. ':', SIRENS[PMANU].Name, 15)
+						local tone_id = UTIL:GetToneID('PMANU')		--PMANU is the list position, not the tone id
+						local proposed_name = HUD:KeyboardInput('Enter new tone name for ' .. SIRENS[tone_id].String .. ':', SIRENS[tone_id].Name, 15)
 						if proposed_name ~= nil then
-							UTIL:ChangeToneString(PMANU, proposed_name)
+							UTIL:ChangeToneString(tone_id, proposed_name)
 							TonesTable = UTIL:GetApprovedTonesTableNameAndID()
 						end
 					  end,
@@ -215,9 +216,10 @@ Citizen.CreateThread(function()
 						UTIL:SetToneByID('SMANU', Item.Value)
 					  end,
 					  onSelected = function()
-						proposed_name = HUD:KeyboardInput('Enter new tone name for ' .. SIRENS[SMANU].String .. ':', SIRENS[SMANU].Name, 15)
+						local tone_id = UTIL:GetToneID('SMANU')		--SMANU is the list position, not the tone id
+						local proposed_name = HUD:KeyboardInput('Enter new tone name for ' .. SIRENS[tone_id].String .. ':', SIRENS[tone_id].Name, 15)
 						if proposed_name ~= nil then
-							UTIL:ChangeToneString(SMANU, proposed_name)
+							UTIL:ChangeToneString(tone_id, proposed_name)
 							TonesTable = UTIL:GetApprovedTonesTableNameAndID()
 						end
 					  end,
@@ -236,9 +238,10 @@ Citizen.CreateThread(function()
 						UTIL:SetToneByID('AUX', Item.Value)
 					  end,
 					  onSelected = function()
-						proposed_name = HUD:KeyboardInput('Enter new tone name for ' .. SIRENS[AUX].String .. ':', SIRENS[AUX].Name, 15)
+						local tone_id = UTIL:GetToneID('AUX')		--AUX is the list position, not the tone id
+						local proposed_name = HUD:KeyboardInput('Enter new tone name for ' .. SIRENS[tone_id].String .. ':', SIRENS[tone_id].Name, 15)
 						if proposed_name ~= nil then
-							UTIL:ChangeToneString(AUX, proposed_name)
+							UTIL:ChangeToneString(tone_id, proposed_name)
 							TonesTable = UTIL:GetApprovedTonesTableNameAndID()
 						end
 					  end,
@@ -327,7 +330,7 @@ Citizen.CreateThread(function()
 				RageUI.Separator('Tone Options')
 				for i, tone in pairs(approved_tones) do
 					if i ~= 1 then
-						RageUI.List(SIRENS[tone].Name, { 'Cycle & Button', 'Cycle Only', 'Button Only', 'Disabled' }, UTIL:GetToneOption(tone), '~g~Cycle:~s~ play as you cycle through sirens.\n~g~Button:~s~ play when registered key is pressed.\n~b~Select to rename siren tones.', {}, true, {
+						RageUI.List(SIRENS[tone].Name, { 'Cycle & Button', 'Cycle Only', 'Button Only', 'Disabled' }, UTIL:GetToneOption(tone) or 1, '~g~Cycle:~s~ play as you cycle through sirens.\n~g~Button:~s~ play when registered key is pressed.\n~b~Select to rename siren tones.', {}, true, {
 							onListChange = function(Index, Item)
 								if UTIL:IsOkayToDisable() or Index < 3 then
 									UTIL:SetToneOption(tone, Index)
@@ -336,7 +339,7 @@ Citizen.CreateThread(function()
 								end
 							end,
 							onSelected = function()
-								proposed_name = HUD:KeyboardInput('Enter new tone name for ' .. SIRENS[tone].String .. ':', SIRENS[tone].Name, 15)
+								local proposed_name = HUD:KeyboardInput('Enter new tone name for ' .. SIRENS[tone].String .. ':', SIRENS[tone].Name, 15)
 								if proposed_name ~= nil then
 									UTIL:ChangeToneString(tone, proposed_name)
 									TonesTable = UTIL:GetApprovedTonesTableNameAndID()

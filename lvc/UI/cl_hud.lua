@@ -28,19 +28,15 @@ HUD = { }
 
 local show_HUD = hud_first_default
 local HUD_temp_hidden = false
-local HUD_scale
+local HUD_scale = 0.6
 local HUD_pos 
 local HUD_backlight_mode = 1 
 local HUD_backlight_state = false
 
----------------------------------------------------------------------
---[[Gets initial HUD scale from JS]]
-Citizen.CreateThread(function()
-	Citizen.Wait(1000)
-	SendNUIMessage({
-	  _type = 'hud:getHudScale',
-	})
-end)
+--Natives return booleans as true/false or 1/false depending on the runtime
+local function IsTrue(value)
+	return value == true or value == 1
+end
 
 ---------------------------------------------------------------------
 --[[Handles HUD back light control.]]
@@ -48,14 +44,11 @@ Citizen.CreateThread(function()
 	local current_backlight_state
 	while true do
 		if player_is_emerg_driver then
-			while HUD:GetHudBacklightMode() == 1 do
+			while player_is_emerg_driver and HUD:GetHudBacklightMode() == 1 do
 				local _, veh_lights, veh_headlights  = GetVehicleLightsState(veh)
-				if veh_lights == 1 and veh_headlights == 0 and HUD:GetHudBacklightState() == false then
-					HUD:SetHudBacklightState(true)
-				elseif (veh_lights == 1 and veh_headlights == 1) or (veh_lights == 0 and veh_headlights == 1) and HUD:GetHudBacklightState() == false then
-					HUD:SetHudBacklightState(true)
-				elseif (veh_lights == 0 and veh_headlights == 0) and HUD:GetHudBacklightState() == true then
-					HUD:SetHudBacklightState(false)
+				local lights_on = IsTrue(veh_lights) or IsTrue(veh_headlights)
+				if lights_on ~= HUD:GetHudBacklightState() then
+					HUD:SetHudBacklightState(lights_on)
 				end
 				Citizen.Wait(500)
 			end
@@ -69,13 +62,14 @@ end)
 Citizen.CreateThread(function()
 	while true do
 		if show_HUD or HUD_temp_hidden then
-			if (not player_is_emerg_driver) or (IsHudHidden() == 1) or (IsPauseMenuActive() == 1) then
+			local hide = not player_is_emerg_driver or IsTrue(IsHudHidden()) or IsTrue(IsPauseMenuActive())
+			if hide then
 				if not HUD_temp_hidden then
 					HUD:SetHudState(false, true)
 					HUD_temp_hidden = true
 				end
-			elseif player_is_emerg_driver and (IsHudHidden() ~= 1) and (IsPauseMenuActive() ~= 1) and HUD_temp_hidden then
-				HUD:SetHudState(true, true)
+			elseif HUD_temp_hidden then
+				HUD:SetHudState(show_HUD, true)
 				HUD_temp_hidden = false
 			end
 		end
@@ -99,29 +93,21 @@ function HUD:SetHudState(state, temporary)
 end
 
 ------------------------------------------------
---[[Getter for HUD scale. Updates local save from JS and returns.]]
+--[[Getter for HUD scale.]]
 function HUD:GetHudScale()
-	SendNUIMessage({
-	  _type = 'hud:getHudScale'
-	})
-	HUD_scale = HUD_scale or 0.6
 	return HUD_scale
 end
 
 --[[Setter for HUD scale. Updates JS & CSS.]]
 function HUD:SetHudScale(scale)
 	if scale ~= nil then
+		HUD_scale = scale
 		SendNUIMessage({
 		  _type = 'hud:setHudScale',
 		  scale = scale,
 		})
 	end
 end
-
---[[Callback for JS -> LUA to set HUD_scale with current CSS]]
-RegisterNUICallback( 'hud:sendHudScale', function(scale, cb)
-	HUD_scale = scale
-end )
 
 ------------------------------------------------
 --[[Toggles HUD images based on their state on/off]]
@@ -211,6 +197,9 @@ end
 ------------------------------------------------
 --[[Setter for HUD position, used when loading save data.]]
 function HUD:SetHudPosition(data)
+	if data == nil then
+		return
+	end
 	HUD_pos = data
 	SendNUIMessage({
 	  _type = 'hud:setHudPosition',
@@ -234,6 +223,7 @@ end
 RegisterNUICallback( 'hud:setHudPositon', function(data, cb)
 	HUD_pos = data
 	STORAGE:SaveHUDSettings()
+	cb('ok')
 end )
 
 ------------------------------------------------
@@ -244,7 +234,8 @@ end
 
 --[[Sets NUI focus to false when right-click, esc, etc. are clicked.]]
 RegisterNUICallback( 'hud:setMoveState', function(state, cb)
-	SetNuiFocus(state, state)
+	SetNuiFocus(false, false)
+	cb('ok')
 end )
 
 ------------------------------------------------
