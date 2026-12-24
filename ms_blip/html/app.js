@@ -18,10 +18,16 @@ const ERRORS = {
   zone: 'Die Maße der Zone sind ungültig (1 bis 10000 Meter).',
   empty: 'Ohne Symbol braucht der Blip eine Zone.',
   jobs: 'Bitte mindestens einen Job auswählen.',
+  symbol: 'Das eigene Symbol ist ungültig.',
+  icon: 'Das Bild konnte nicht als Symbol gespeichert werden.',
+  link: 'Bitte einen öffentlichen Link eingeben, der mit https:// beginnt.',
+  download: 'Unter diesem Link war kein Bild erreichbar.',
+  tooBig: 'Das Bild ist größer als 2 MB.',
+  noImage: 'Der Link führt nicht direkt zu einem Bild (PNG, JPG, WebP oder GIF).',
   visibility: 'Die Sichtbarkeit ist ungültig.',
   missing: 'Diesen Blip gibt es nicht mehr.',
   permission: 'Dafür fehlt dir die Berechtigung.',
-  write: 'Die Datei blips.json konnte nicht geschrieben werden. Die Änderung gilt nur bis zum Neustart.',
+  write: 'Die Datei konnte auf dem Server nicht geschrieben werden. Die Änderung gilt nur bis zum Neustart.',
   timeout: 'Der Server hat nicht geantwortet.',
 };
 
@@ -30,6 +36,8 @@ let jobs = [];
 let player = { x: 0, y: 0, z: 30 };
 let draft = null;       // Blip im Formular; ohne id = neu
 let placing = false;
+let iconIds = [];           // eigene Bilder auf dem Server
+const ownIcons = new Map(); // davon schon geladen: id -> Data-URL
 const view = { x: 0, y: 0, zoom: 1 };
 
 async function post(name, data = {}) {
@@ -45,12 +53,16 @@ function el(tag, props = {}, ...children) {
 
 let toastTimer;
 function toast(message, error = false) {
+  // Offene Dialoge liegen über allem, deshalb muss die Meldung mit hinein.
+  (document.querySelector('dialog[open]') || $('app')).append($('toast'));
   $('toast').textContent = message;
   $('toast').className = error ? 'error' : '';
   $('toast').hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, error ? 6000 : 2500);
 }
+
+for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', () => $('app').append($('toast')));
 
 async function act(name, data, success) {
   const answer = await post('action', { name, data });
@@ -66,6 +78,25 @@ async function act(name, data, success) {
 }
 
 // Symbole ---------------------------------------------------------------------
+
+// Adresse des eigenen Bildes oder null, solange es noch lädt.
+function ownIconUrl(symbol) {
+  const id = symbol.match(/^icon:(\w+)$/)?.[1];
+  return id ? ownIcons.get(id) || null : symbol;
+}
+
+async function loadOwnIcons() {
+  const missing = iconIds.filter(id => !ownIcons.has(id));
+  if (!missing.length) return;
+  for (const [id, data] of Object.entries(await post('icons', { ids: missing }))) ownIcons.set(id, data);
+  redraw();
+  if ($('icons').open) drawOwnIcons();
+}
+
+function blipImage(blip) {
+  const url = blip.symbol && ownIconUrl(blip.symbol);
+  return url ? el('img', { src: url, alt: '', draggable: false }) : iconImage(blip.sprite);
+}
 
 function iconImage(sprite) {
   const icon = iconById.get(sprite);
@@ -89,19 +120,12 @@ const toCoords = (sx, sy) => ({
   y: WORLD.top - (sy - view.y) / view.zoom / WORLD.pxPerMeter,
 });
 
-function loadTiles() {
-  if ($('tiles').childElementCount) return;
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 2; col++) {
-      const name = `minimap_sea_${row}_${col}`;
-      const img = el('img', { src: `https://nui-img/${name}/${name}`, alt: '', draggable: false });
-      img.style.left = `${col * 450}px`;
-      img.style.top = `${row * 450}px`;
-      img.onerror = () => { img.hidden = true; };   // dann bleibt das Raster sichtbar
-      $('tiles').append(img);
-    }
-  }
+function setMapStyle(style) {
+  $('tiles').src = `map/${style}.webp`;
+  $('map').classList.toggle('satellite', style === 'satellite');
+  for (const button of document.querySelectorAll('[data-style]')) button.classList.toggle('active', button.dataset.style === style);
 }
+for (const button of document.querySelectorAll('[data-style]')) button.onclick = () => setMapStyle(button.dataset.style);
 
 // Alle Blips, wobei der gerade bearbeitete durch seinen Entwurf ersetzt wird.
 function visibleBlips() {
@@ -141,11 +165,15 @@ function drawMap() {
     const marker = el('button', { type: 'button', className: 'marker', title: blip.label || 'Neuer Blip' });
     marker.coords = blip.coords;
     marker.style.setProperty('--c', color(blip.showIcon ? blip.color : blip.zone?.color));
-    if (blip.showIcon) marker.append(iconImage(blip.sprite));
+    if (blip.showIcon) marker.append(blipImage(blip));
+    marker.classList.toggle('own', !!(blip.showIcon && blip.symbol && ownIconUrl(blip.symbol)));
     if (blip === draft) marker.classList.add('selected');
     marker.onclick = () => { if (blip !== draft) edit(blip); };
     markers.push(marker);
   }
+  const you = el('div', { id: 'you' });
+  you.coords = player;
+  markers.unshift(you);
   $('zones').replaceChildren(...zones);
   $('markers').replaceChildren(...markers);
   drawView();
@@ -250,7 +278,7 @@ function drawList() {
   $('blips').replaceChildren(...matches.map(blip => {
     const icon = el('span', { className: 'icon' });
     icon.style.setProperty('--c', color(blip.showIcon ? blip.color : blip.zone?.color));
-    icon.append(blip.showIcon ? iconImage(blip.sprite) : '');
+    icon.append(blip.showIcon ? blipImage(blip) : '');
     const button = el('button', { type: 'button', className: draft && draft.id === blip.id ? 'selected' : '' },
       icon,
       el('span', { className: 'name', textContent: blip.label, title: blip.label }),
@@ -268,7 +296,7 @@ function drawList() {
 function defaults() {
   return {
     label: '', description: '', image: '', coords: { ...player },
-    sprite: 1, color: 0, scale: 0.7, display: 4, shortRange: true, showIcon: true,
+    sprite: 1, symbol: '', color: 0, scale: 0.7, display: 4, shortRange: true, showIcon: true,
     zone: null, visibility: 'all', jobs: [],
   };
 }
@@ -389,9 +417,9 @@ function syncForm() {
   $('alpha-value').textContent = `${Math.round($('z-alpha').value / 2.55)} %`;
 
   const icon = iconById.get(draft.sprite);
-  $('icon-img').src = icon ? ICON_URL + icon[2] : '';
-  $('icon-img').hidden = !icon;
-  $('icon-name').textContent = icon ? `${icon[1]} (${icon[0]})` : `Symbol ${draft.sprite}`;
+  $('icon-preview').replaceChildren(blipImage(draft));
+  $('symbol-note').hidden = !draft.symbol;
+  $('icon-name').textContent = draft.symbol ? 'Eigenes Bild' : icon ? `${icon[1]} (${icon[0]})` : `Symbol ${draft.sprite}`;
   swatches('colors', draft.color, id => { draft.color = id; });
   swatches('zone-colors', draft.zone?.color, id => { draft.zone.color = id; });
 
@@ -410,10 +438,10 @@ $('form').addEventListener('input', event => {
 $('form').addEventListener('submit', async event => {
   event.preventDefault();
   const target = draft;
-  const { id, label, description, image, coords, sprite, color, scale, display, shortRange, showIcon, zone, visibility, jobs } = draft;
+  const { id, label, description, image, coords, sprite, symbol, color, scale, display, shortRange, showIcon, zone, visibility, jobs } = draft;
   $('save').disabled = true;
   const answer = await act('save',
-    { id, label, description, image, coords, sprite, color, scale, display, shortRange, showIcon, zone: zone || undefined, visibility, jobs },
+    { id, label, description, image, coords, sprite, symbol, color, scale, display, shortRange, showIcon, zone: zone || undefined, visibility, jobs },
     'Blip gespeichert.');
   $('save').disabled = false;
   if (answer.ok && draft === target) closeForm();
@@ -468,20 +496,132 @@ function drawIcons() {
   const query = $('icon-search').value.trim().toLowerCase();
   const matches = ICONS.filter(([id, name]) => name.toLowerCase().includes(query) || String(id) === query);
   $('icon-grid').replaceChildren(...matches.map(icon => {
-    const button = el('button', { type: 'button', title: icon[1], className: draft.sprite === icon[0] ? 'selected' : '' },
+    const button = el('button', { type: 'button', title: icon[1], className: !draft.symbol && draft.sprite === icon[0] ? 'selected' : '' },
       iconImage(icon[0]), el('span', { textContent: `${icon[0]} ${icon[1]}` }));
-    button.onclick = () => { draft.sprite = icon[0]; $('icons').close(); syncForm(); };
+    button.onclick = () => { draft.sprite = icon[0]; draft.symbol = ''; $('icons').close(); syncForm(); };
     return button;
   }));
   if (!matches.length) $('icon-grid').append('Kein Symbol gefunden.');
 }
 $('icon-open').onclick = () => {
   $('icon-search').value = '';
+  $('own-edit').hidden = true;
+  $('own-link').value = '';
+  showTab(draft.symbol ? 'own' : 'game');
   drawIcons();
+  drawOwnIcons();
   $('icons').showModal();
   $('icon-grid').querySelector('.selected')?.scrollIntoView({ block: 'center' });
 };
 $('icon-search').oninput = drawIcons;
+
+function showTab(name) {
+  for (const tab of ['game', 'own']) {
+    $(`tab-${tab}`).classList.toggle('active', tab === name);
+    $(`page-${tab}`).hidden = tab !== name;
+  }
+}
+$('tab-game').onclick = () => showTab('game');
+$('tab-own').onclick = () => showTab('own');
+
+function useSymbol(symbol) {
+  draft.symbol = symbol;
+  $('icons').close();
+  syncForm();
+}
+
+function drawOwnIcons() {
+  const ready = iconIds.filter(id => ownIcons.has(id));
+  $('own-grid').replaceChildren(...ready.map(id => {
+    const symbol = `icon:${id}`;
+    const button = el('button', { type: 'button', className: draft.symbol === symbol ? 'selected' : '', title: 'Dieses Bild verwenden' },
+      el('img', { src: ownIcons.get(id), alt: 'Eigenes Bild' }));
+    button.onclick = () => useSymbol(symbol);
+    return button;
+  }));
+  if (!ready.length) $('own-grid').append(el('p', { textContent: 'Noch keine eigenen Bilder. Füge oben einen Link ein und klicke auf Laden.' }));
+}
+
+// Zuschneiden: Bild, Rahmen und Farbe werden zu einem Symbol mit 128 x 128 Pixeln.
+const own = { image: null, frame: 'pin', color: '#e03232', zoom: 1, dark: true };
+
+function drawOwn() {
+  const canvas = $('own-canvas'), ctx = canvas.getContext('2d');
+  const { image, frame, zoom } = own;
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.save();
+
+  const cx = 64, cy = frame === 'pin' ? 48 : 64, radius = frame === 'pin' ? 44 : 60;
+  if (frame !== 'none') {
+    ctx.beginPath();
+    if (frame === 'pin') {
+      const spread = Math.PI * 0.2;   // Öffnung des Kreises zur Spitze hin
+      ctx.moveTo(64, 126);
+      ctx.arc(cx, cy, radius, Math.PI / 2 + spread, Math.PI / 2 - spread);
+      ctx.closePath();
+    } else {
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    }
+    ctx.fillStyle = own.color;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius - 7, 0, Math.PI * 2);
+    ctx.fillStyle = own.dark ? '#14181c' : '#ffffff';
+    ctx.fill();
+    ctx.clip();
+  }
+
+  const box = (frame === 'none' ? 128 : (radius - 7) * 1.5) * zoom;
+  const fit = box / Math.max(image.naturalWidth, image.naturalHeight);
+  const width = image.naturalWidth * fit, height = image.naturalHeight * fit;
+  ctx.drawImage(image, cx - width / 2, cy - height / 2, width, height);
+  ctx.restore();
+
+  for (const button of document.querySelectorAll('[data-frame]')) button.classList.toggle('active', button.dataset.frame === frame);
+  $('own-colors').hidden = $('own-dark').parentElement.hidden = frame === 'none';
+  swatches('own-colors', own.colorId, id => { own.colorId = id; own.color = color(id); drawOwn(); });
+}
+for (const button of document.querySelectorAll('[data-frame]')) button.onclick = () => { own.frame = button.dataset.frame; drawOwn(); };
+$('own-zoom').oninput = () => { own.zoom = +$('own-zoom').value; drawOwn(); };
+$('own-dark').onchange = () => { own.dark = $('own-dark').checked; drawOwn(); };
+
+$('own-form').onsubmit = async event => {
+  event.preventDefault();
+  const link = $('own-link').value.trim();
+  if (!link) return;
+  $('own-load').disabled = true;
+  try {
+    let source = link;
+    if (!/^images\/[\w.-]+$/.test(link)) {
+      const answer = await post('action', { name: 'fetchImage', data: { url: link } });
+      if (!answer.ok) return toast(ERRORS[answer.result] || ERRORS.download, true);
+      source = answer.result;
+    }
+    const image = new Image();
+    image.src = source;
+    try { await image.decode(); } catch { return toast(ERRORS.noImage, true); }
+    Object.assign(own, { image, zoom: 1, colorId: draft.color, color: color(draft.color) });
+    $('own-zoom').value = 1;
+    $('own-dark').checked = own.dark;
+    $('own-edit').hidden = false;
+    drawOwn();
+  } finally {
+    $('own-load').disabled = false;
+  }
+};
+
+$('own-save').onclick = async () => {
+  const data = $('own-canvas').toDataURL('image/png');
+  $('own-save').disabled = true;
+  const answer = await act('addIcon', { image: data }, 'Symbol gespeichert.');
+  $('own-save').disabled = false;
+  if (!answer.ok) return;
+  ownIcons.set(answer.result, data);
+  if (!iconIds.includes(answer.result)) iconIds.push(answer.result);
+  useSymbol(`icon:${answer.result}`);
+};
+
 for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => button.closest('dialog').close();
 
 function openTransfer(title, help, text, action, run) {
@@ -494,9 +634,13 @@ function openTransfer(title, help, text, action, run) {
   $('transfer').showModal();
   $('transfer-text').select();
 }
+function usedIcons(list) {
+  const ids = list.map(blip => blip.symbol?.match(/^icon:(\w+)$/)?.[1]).filter(id => ownIcons.has(id));
+  return Object.fromEntries(ids.map(id => [id, ownIcons.get(id)]));
+}
 $('export').onclick = () => {
   const list = blips.map(({ id, source, rev, ...blip }) => blip);
-  openTransfer('Blips exportieren', 'Alle Blips als Text zum Sichern oder Weitergeben.', JSON.stringify({ blips: list }, null, 2), 'Kopieren', () => {
+  openTransfer('Blips exportieren', 'Alle Blips als Text zum Sichern oder Weitergeben.', JSON.stringify({ blips: list, icons: usedIcons(list) }, null, 2), 'Kopieren', () => {
     $('transfer-text').select();
     document.execCommand('copy');   // navigator.clipboard ist in FiveM gesperrt
     toast('In die Zwischenablage kopiert.');
@@ -506,7 +650,7 @@ $('import').onclick = () => {
   openTransfer('Blips importieren', 'Exportierten Text einfügen. Die Blips kommen zu den vorhandenen dazu.', '', 'Importieren', async () => {
     let data;
     try { data = JSON.parse($('transfer-text').value); } catch { return toast('Der Text ist kein gültiger Export.', true); }
-    if ((await act('import', { blips: data?.blips }, 'Blips importiert.')).ok) $('transfer').close();
+    if ((await act('import', { blips: data?.blips, icons: data?.icons }, 'Blips importiert.')).ok) $('transfer').close();
   });
 };
 
@@ -528,17 +672,21 @@ window.addEventListener('keydown', event => {
 window.addEventListener('message', ({ data }) => {
   if (data.action === 'open') {
     ({ blips, jobs, player } = data);
+    iconIds = data.icons;
     draft = null;
     $('app').hidden = false;
     $('form').hidden = true;
     $('search').value = '';
     setPlacing(false);
-    loadTiles();
+    if (!$('tiles').getAttribute('src')) setMapStyle('original');
     redraw();
     centerOn(player, 1.5);
+    loadOwnIcons();
   } else if (data.action === 'list') {
     blips = data.blips;
+    iconIds = data.icons;
     if (!$('app').hidden) redraw();
+    loadOwnIcons();
   } else if (data.action === 'aimed') {
     $('app').hidden = false;
     if (data.coords && draft) {

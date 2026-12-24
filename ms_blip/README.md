@@ -11,7 +11,7 @@ Blips für ESX mit Ingame-Creator, Karten-Fix und Infokarte im Stil von GTA-Onli
    add_ace group.admin ms_blip.admin allow
    ```
 
-Bei späteren Updates die Datei `blips.json` behalten. Darin liegt alles, was im Creator gespeichert wurde.
+Bei späteren Updates die Dateien `blips.json` und `icons.json` behalten. Darin liegt alles, was im Creator gespeichert wurde.
 
 ## Beschreibung zu einem Blip
 
@@ -24,6 +24,30 @@ description = "Frische Burger und kalte Getränke.\nTäglich ab 18 Uhr geöffnet
 Zeigt man auf der großen Karte auf den Blip, erscheint oben links die Infokarte mit Name und Beschreibung. Ohne Beschreibung und Bild erscheint keine Karte.
 
 Wurde ein Config-Blip im Creator geändert, gilt die Version aus dem Creator. „Auf Config zurücksetzen“ macht das rückgängig. Wird ein Blip in der `config.lua` umbenannt, verfällt seine Änderung aus dem Creator.
+
+## Eigene Bilder als Symbol
+
+Im Creator bei „Symbol“ auf den Knopf klicken, dann „Eigene Bilder“:
+
+1. Direkten Link zu einem Bild einfügen (PNG, JPG, WebP oder GIF, höchstens 2 MB) und „Laden“ klicken.
+2. „Nur Bild“, „Kreis“ oder „Pin“ wählen, Größe und Farbe einstellen.
+3. „Als Symbol verwenden“ und den Blip speichern.
+
+Das fertige Symbol liegt danach auf dem Server in `icons.json`. Der Link wird nicht mehr gebraucht. Bilder, die kein Blip benutzt, werden beim nächsten Start entfernt.
+
+In der `config.lua` geht es mit einer Datei aus `html/images`:
+
+```lua
+symbol = 'images/burger.png',
+```
+
+Größe und Verhalten stehen unter `Config.CustomIcons`. In der Legende neben der Karte zeigt GTA weiterhin das GTA-Symbol, das lässt sich nicht ändern.
+
+`overlay.gfx` zeichnet die Bilder auf Karte und Minimap. Der Quelltext dazu ist `tools/build_overlay.py`.
+
+## Karte im Creator
+
+Die Kartenbilder liegen in `html/map` (`original.webp`, `satellite.webp`). Wer eine eigene Karte streamt, kann sie dort ersetzen. Seitenverhältnis 2:3, gleicher Ausschnitt wie die sechs `minimap_sea`-Kacheln. Die Kartengrafik gehört Rockstar Games.
 
 ## Befehle
 

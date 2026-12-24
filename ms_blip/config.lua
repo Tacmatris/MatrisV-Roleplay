@@ -10,6 +10,18 @@ Config.ToggleCommand = 'blips'            -- Spieler blendet die Blips für sich
 Config.AcePermission = 'ms_blip.admin'
 Config.AdminGroups = { 'admin', 'superadmin' }
 
+-- Eigene Bilder als Symbol ----------------------------------------------------
+
+Config.CustomIcons = {
+    enabled = true,
+    mapSize = 28,                         -- Größe auf der großen Karte (bei scale = 1.0)
+    minimapSize = 28,                     -- Größe auf der Minimap (bei scale = 1.0)
+
+    -- Blendet das GTA-Symbol unter dem eigenen Bild aus. Auf false stellen, falls
+    -- ein Blip mit eigenem Bild auf der Karte komplett fehlt.
+    hideSprite = true
+}
+
 -- Karten-Fix ----------------------------------------------------------------
 
 Config.MapFix = {
@@ -30,6 +42,8 @@ Config.MapFix = {
 --
 -- Optional:
 --   image      = 'https://...' oder 'images/datei.png' (liegt in html/images)
+--   symbol     = 'images/datei.png'  eigenes Bild als Blip-Symbol (liegt in html/images)
+--                Bilder per Link fügst du im Creator hinzu.
 --   display    = 4 (Standard), 2 = Karte + Minimap, 3 = nur Karte, 5 = nur Minimap
 --   visibility = 'all' (Standard) oder 'jobs'
 --   jobs       = { 'police', 'ambulance' }

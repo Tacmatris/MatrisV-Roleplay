@@ -3,13 +3,19 @@
 local open, aiming = false, false
 local pending, lastRequest = {}, 0
 
+local LARGE <const> = { addIcon = true, import = true }   -- enthalten Bilder
+
 local function request(name, data, cb)
     lastRequest = lastRequest + 1
     local id = lastRequest
     pending[id] = cb
-    TriggerServerEvent('ms_blip:server:action', id, name, data)
+    if LARGE[name] then
+        TriggerLatentServerEvent('ms_blip:server:action', 500000, id, name, data)
+    else
+        TriggerServerEvent('ms_blip:server:action', id, name, data)
+    end
 
-    SetTimeout(10000, function()
+    SetTimeout(30000, function()
         if pending[id] then
             pending[id] = nil
             cb({ ok = false, result = 'timeout' })
@@ -27,7 +33,7 @@ local function toTable(coords)
     return { x = coords.x, y = coords.y, z = coords.z }
 end
 
-RegisterNetEvent('ms_blip:client:openEditor', function(blips, jobs)
+RegisterNetEvent('ms_blip:client:openEditor', function(blips, jobs, icons)
     if aiming then return end
     open = true
     SetNuiFocus(true, true)
@@ -35,12 +41,13 @@ RegisterNetEvent('ms_blip:client:openEditor', function(blips, jobs)
         action = 'open',
         blips = blips,
         jobs = jobs,
+        icons = icons,
         player = toTable(GetEntityCoords(PlayerPedId()))
     })
 end)
 
-RegisterNetEvent('ms_blip:client:editorList', function(blips)
-    if open then SendNUIMessage({ action = 'list', blips = blips }) end
+RegisterNetEvent('ms_blip:client:editorList', function(blips, icons)
+    if open then SendNUIMessage({ action = 'list', blips = blips, icons = icons }) end
 end)
 
 RegisterNUICallback('close', function(_, cb)
@@ -52,6 +59,11 @@ end)
 
 RegisterNUICallback('action', function(data, cb)
     request(data.name, data.data, cb)
+end)
+
+-- Liefert der Oberfläche die gespeicherten Bilder zu den angefragten IDs.
+RegisterNUICallback('icons', function(data, cb)
+    CreateThread(function() cb(Symbols.load(data.ids)) end)
 end)
 
 -- Höhe des Bodens, falls die Stelle gerade geladen ist. Für die Karte ist sie

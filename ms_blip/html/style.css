@@ -85,12 +85,8 @@ small { float: right; font-size: 12px; }
 .map.placing { cursor: crosshair; }
 #world { position: absolute; left: 0; top: 0; width: 900px; height: 1350px; transform-origin: 0 0; }
 #tiles, #zones { position: absolute; inset: 0; }
-#tiles {
-  background-image: linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px);
-  background-size: 50px 50px;
-}
-#tiles img { position: absolute; width: 450.5px; height: 450.5px; pointer-events: none; }
-#tiles img.full { width: 900px; height: 1350px; }
+#tiles { width: 100%; height: 100%; pointer-events: none; }
+.map.satellite { background: #0b1540; }
 .zone { position: absolute; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); }
 .zone.circle { border-radius: 50%; }
 
@@ -103,7 +99,12 @@ small { float: right; font-size: 12px; }
 .marker img { max-width: 19px; max-height: 19px; pointer-events: none; }
 .marker:hover, .marker.selected { z-index: 2; border-color: var(--c); box-shadow: 0 0 0 3px #fff; }
 .map.placing .marker { pointer-events: none; }
-.icon img, .marker img, #icon-grid img, #icon-img { filter: drop-shadow(0 0 1px #000); }
+.marker.own { background: none; border-color: transparent; }
+.marker.own img { max-width: 32px; max-height: 32px; }
+.marker.own.selected, .marker.own:hover { border-color: #fff; box-shadow: none; }
+#you { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; border: 3px solid #2b7de0; }
+#you::after { content: "Du"; position: absolute; left: 16px; top: -6px; font-size: 12px; font-weight: 600; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.icon img, .marker img, #icon-grid img, #icon-preview img { filter: drop-shadow(0 0 1px #000); }
 
 /* Vorschau der Infokarte, Aufbau wie im Spiel */
 #card { position: absolute; left: 20px; top: 20px; width: 288px; pointer-events: none; }
@@ -115,6 +116,8 @@ small { float: right; font-size: 12px; }
 
 #hint, #cursor { position: absolute; bottom: 16px; padding: 6px 10px; background: rgba(8, 12, 15, .85); border-radius: 4px; pointer-events: none; }
 #hint { left: 50%; transform: translateX(-50%); white-space: nowrap; }
+#styles { position: absolute; left: 16px; bottom: 16px; display: flex; gap: 4px; }
+#styles button { background: rgba(8, 12, 15, .85); }
 #cursor { right: 16px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 12px; }
 #cursor:empty { display: none; }
 #close { position: absolute; right: 16px; top: 16px; background: rgba(8, 12, 15, .85); }
@@ -129,8 +132,10 @@ fieldset { min-width: 0; margin: 0; padding: 12px 0 0; border: 0; border-top: 1p
 legend { float: left; width: 100%; padding: 0; font-weight: 600; }
 #icon-fields, #zone-fields { display: grid; gap: 10px; }
 #icon-open { display: flex; align-items: center; gap: 10px; text-align: left; }
-#icon-img { width: 24px; height: 24px; object-fit: contain; }
-#colors, #zone-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 4px; max-height: 74px; overflow-y: auto; padding: 3px; }
+#icon-preview { width: 24px; height: 24px; display: grid; place-items: center; }
+#icon-preview img { max-width: 24px; max-height: 24px; }
+#symbol-note { margin: 0; color: var(--muted); font-size: 12px; }
+#colors, #zone-colors, #own-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(22px, 1fr)); gap: 4px; max-height: 74px; overflow-y: auto; padding: 3px; }
 .swatch { height: 20px; padding: 0; border: 0; background: var(--c); }
 .swatch.selected { box-shadow: 0 0 0 2px #0c1014, 0 0 0 4px #fff; }
 #jobs { display: grid; gap: 6px; max-height: 170px; overflow-y: auto; }
@@ -140,13 +145,24 @@ legend { float: left; width: 100%; padding: 0; font-weight: 600; }
 dialog { width: 760px; max-width: 90vw; padding: 16px; color: var(--ink); background: #11171c; border: 1px solid var(--line); border-radius: 6px; }
 dialog::backdrop { background: rgba(0, 0, 0, .5); }
 dialog header { display: flex; gap: 8px; margin-bottom: 12px; }
-#icon-grid { height: 56vh; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; align-content: start; }
-#icon-grid button { height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; overflow: hidden; }
-#icon-grid button.selected { border-color: var(--accent); }
+#icon-search { margin-bottom: 12px; }
+dialog header [data-close] { margin-left: auto; }
+#page-game, #page-own { height: 62vh; display: flex; flex-direction: column; }
+#own-form { flex: none; }
+#own-load { flex: none; }
+#own-edit { display: flex; gap: 20px; padding: 16px 0; }
+#own-canvas { width: 160px; height: 160px; flex: none; border-radius: 4px; background: repeating-conic-gradient(#2a333b 0 25%, #1d252c 0 50%) 0 0 / 20px 20px; }
+.fields-own { flex: 1; display: grid; gap: 10px; align-content: start; }
+#own-grid { margin-top: 16px; }
+#icon-grid, #own-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; align-content: start; }
+#icon-grid button, #own-grid button { height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; overflow: hidden; }
+#icon-grid button.selected, #own-grid button.selected { border-color: var(--accent); }
 #icon-grid img { width: 28px; height: 28px; object-fit: contain; }
+#own-grid img { width: 56px; height: 56px; object-fit: contain; }
+#own-grid p { grid-column: 1 / -1; margin: 0; color: var(--muted); }
 #icon-grid span { max-width: 100%; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #transfer p { margin: 6px 0 12px; color: var(--muted); }
 #transfer-text { height: 46vh; margin-bottom: 12px; font: 12px/1.5 Consolas, monospace; }
 
-#toast { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); z-index: 10; padding: 10px 16px; border-radius: 4px; background: #1f6f43; }
+#toast { position: fixed; left: 50%; bottom: 7vh; transform: translateX(-50%); z-index: 10; padding: 10px 16px; border-radius: 4px; background: #1f6f43; }
 #toast.error { background: #a33232; }

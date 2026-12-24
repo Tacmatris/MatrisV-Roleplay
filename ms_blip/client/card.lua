@@ -3,7 +3,9 @@
 
 local COLUMN <const> = 1
 local ROW_TEXT <const> = 5
-local TXD <const>, TXN <const> = 'ms_blip_card', 'photo'
+-- Eigener Name pro Start: Nach einem Neustart der Ressource lässt sich ein alter
+-- Name nicht noch einmal verwenden.
+local TXD <const>, TXN <const> = ('ms_blip_card_%d'):format(GetGameTimer()), 'photo'
 
 local dui
 local picture = ''

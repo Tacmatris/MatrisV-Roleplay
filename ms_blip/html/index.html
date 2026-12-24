@@ -26,7 +26,7 @@
   </section>
 
   <section class="map" id="map">
-    <div id="world"><div id="tiles"></div><div id="zones"></div></div>
+    <div id="world"><img id="tiles" alt="" draggable="false"><div id="zones"></div></div>
     <div id="markers"></div>
     <aside id="card" hidden>
       <div id="card-photo"></div>
@@ -34,6 +34,10 @@
       <p id="card-text"></p>
     </aside>
     <div id="hint" hidden>Klicke auf die Karte, um den Blip zu setzen</div>
+    <div id="styles" role="group" aria-label="Kartenansicht">
+      <button type="button" data-style="original">Karte</button>
+      <button type="button" data-style="satellite">Satellit</button>
+    </div>
     <div id="cursor"></div>
     <button id="close" aria-label="Schließen">Schließen <kbd>ESC</kbd></button>
   </section>
@@ -69,7 +73,8 @@
         <legend>Symbol</legend>
         <label class="check"><input id="f-icon" type="checkbox"> Symbol anzeigen</label>
         <div id="icon-fields">
-          <button type="button" id="icon-open"><img id="icon-img" alt=""><span id="icon-name"></span></button>
+          <button type="button" id="icon-open"><span id="icon-preview"></span><span id="icon-name"></span></button>
+          <p id="symbol-note">In der Legende neben der Karte zeigt GTA weiterhin das GTA-Symbol.</p>
           <div id="colors" role="listbox" aria-label="Farbe"></div>
           <label>Größe <small id="scale-value"></small>
             <input id="f-scale" type="range" min="0.3" max="2" step="0.05">
@@ -128,10 +133,35 @@
 
   <dialog id="icons">
     <header>
-      <input id="icon-search" type="search" placeholder="Symbol suchen, Name oder Nummer" aria-label="Symbol suchen">
+      <button type="button" id="tab-game">GTA-Symbole</button>
+      <button type="button" id="tab-own">Eigene Bilder</button>
       <button type="button" data-close>Schließen</button>
     </header>
-    <div id="icon-grid"></div>
+    <div id="page-game">
+      <input id="icon-search" type="search" placeholder="Symbol suchen, Name oder Nummer" aria-label="Symbol suchen">
+      <div id="icon-grid"></div>
+    </div>
+    <div id="page-own">
+      <form id="own-form" class="row">
+        <input id="own-link" placeholder="https://… (PNG, JPG, WebP oder GIF) oder images/datei.png" aria-label="Link zum Bild">
+        <button id="own-load">Laden</button>
+      </form>
+      <div id="own-edit" hidden>
+        <canvas id="own-canvas" width="128" height="128"></canvas>
+        <div class="fields-own">
+          <div class="row" id="own-shapes">
+            <button type="button" data-frame="none">Nur Bild</button>
+            <button type="button" data-frame="circle">Kreis</button>
+            <button type="button" data-frame="pin">Pin</button>
+          </div>
+          <label>Bildgröße <input id="own-zoom" type="range" min="0.4" max="3" step="0.05"></label>
+          <label class="check"><input id="own-dark" type="checkbox"> Dunkler Hintergrund</label>
+          <div id="own-colors" role="listbox" aria-label="Farbe des Rahmens"></div>
+          <button type="button" class="primary" id="own-save">Als Symbol verwenden</button>
+        </div>
+      </div>
+      <div id="own-grid"></div>
+    </div>
   </dialog>
 
   <dialog id="transfer">

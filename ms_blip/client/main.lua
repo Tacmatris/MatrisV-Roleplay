@@ -56,6 +56,7 @@ end
 local function remove(id)
     local entry = Blips.entries[id]
     if not entry then return end
+    Symbols.remove(id)
     for _, blip in ipairs({ entry.blip or 0, entry.zone or 0 }) do
         if blip ~= 0 then
             Blips.byHandle[blip] = nil
@@ -71,6 +72,7 @@ local function create(data)
     if data.showIcon then
         entry.blip = createIcon(data)
         if hasCard(data) then Blips.byHandle[entry.blip] = data end
+        if (data.symbol or '') ~= '' then Symbols.set(data, entry.blip) end
     end
     Blips.entries[data.id] = entry
 end
