@@ -271,36 +271,14 @@ end, false)
 -- Bilddaten
 ---------------------------------------------------------------------------
 
-local ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-local SEXTET = {}
-for i = 1, #ALPHABET do SEXTET[ALPHABET:byte(i)] = i - 1 end
-
---- Base64 in Häppchen dekodieren, damit der Server-Thread nicht hängt.
-local function decodeBase64(text)
-    if #text == 0 or #text % 4 ~= 0 or text:find('[^%w%+/=]') then return nil end
-    local padding = text:sub(-2) == '==' and 2 or text:sub(-1) == '=' and 1 or 0
-    if text:find('=', 1, true) and text:find('=', 1, true) ~= #text - padding + 1 then return nil end
-    SEXTET[61] = 0
-    local chunks, byte, char = {}, string.byte, string.char
-    for start = 1, #text, 32768 do
-        local part, n = {}, 0
-        for i = start, math.min(start + 32767, #text), 4 do
-            local a, b, c, d = byte(text, i, i + 3)
-            local v = SEXTET[a] << 18 | SEXTET[b] << 12 | SEXTET[c] << 6 | SEXTET[d]
-            n = n + 1
-            part[n] = char(v >> 16, v >> 8 & 255, v & 255)
-        end
-        chunks[#chunks + 1] = table.concat(part)
-        Wait(0)
-    end
-    local data = table.concat(chunks)
-    return data:sub(1, #data - padding)
-end
-
-local function imageType(data)
-    if data:sub(1, 3) == '\xFF\xD8\xFF' then return 'jpg', 'image/jpeg' end
-    if data:sub(1, 8) == '\x89PNG\r\n\x1A\n' then return 'png', 'image/png' end
-    if data:sub(1, 4) == 'RIFF' and data:sub(9, 12) == 'WEBP' then return 'webp', 'image/webp' end
+--- Prüft Base64 und erkennt das Format an den ersten Zeichen.
+local function imageType(text)
+    if #text < 64 or #text % 4 ~= 0 or text:find('[^%w%+/=]') then return nil end
+    local pad = text:find('=', 1, true)
+    if pad and (pad < #text - 1 or text:sub(-1) ~= '=') then return nil end
+    if text:sub(1, 4) == '/9j/' then return 'jpg', 'image/jpeg' end
+    if text:sub(1, 10) == 'iVBORw0KGg' then return 'png', 'image/png' end
+    if text:sub(1, 5) == 'UklGR' and text:sub(12, 16) == 'XRUJQ' then return 'webp', 'image/webp' end
 end
 
 ---------------------------------------------------------------------------
@@ -319,29 +297,25 @@ local function clean(value, max)
     return value ~= '' and value or nil
 end
 
+--- files: { name, mime, data = Base64 }. cb(status, Antwort) läuft in einem eigenen Thread.
 local function post(url, payload, files, cb)
     payload.allowed_mentions = { parse = {} }
-    local boundary = ('----photomode%d%d'):format(os.time(), math.random(100000, 999999))
-    local body = { ('--%s\r\nContent-Disposition: form-data; name="payload_json"\r\nContent-Type: application/json\r\n\r\n%s\r\n'):format(boundary, json.encode(payload)) }
-    for i, file in ipairs(files or {}) do
-        body[#body + 1] = ('--%s\r\nContent-Disposition: form-data; name="files[%d]"; filename="%s"\r\nContent-Type: %s\r\n\r\n'):format(boundary, i - 1, file.name, file.mime)
-        body[#body + 1] = file.data
-        body[#body + 1] = '\r\n'
-    end
-    body[#body + 1] = ('--%s--\r\n'):format(boundary)
-
-    body = table.concat(body)
+    url = url .. (url:find('?', 1, true) and '&' or '?') .. 'wait=true'
+    local body = json.encode(payload)
 
     local function send(try)
-        PerformHttpRequest(url .. (url:find('?', 1, true) and '&' or '?') .. 'wait=true', function(status, response, _, err)
-            status = tonumber(status) or 0
-            -- Discord bremst oder ist kurz nicht erreichbar: später erneut versuchen.
-            if (status == 429 or status >= 500) and try < 3 then
-                local after = tonumber((tostring(response or err or ''):match('"retry_after":%s*([%d%.]+)'))) or 3
-                return SetTimeout(math.floor(math.min(after, 20) * 1000) + 500, function() send(try + 1) end)
-            end
-            cb(status, response, err)
-        end, 'POST', body, { ['Content-Type'] = 'multipart/form-data; boundary=' .. boundary })
+        local ok, err = pcall(function()
+            exports[GetCurrentResourceName()]:sendDiscord(url, body, files or {}, function(status, text)
+                status, text = tonumber(status) or 0, tostring(text or '')
+                -- Discord bremst oder ist kurz nicht erreichbar: später erneut versuchen.
+                if (status == 429 or status >= 500) and try < 3 then
+                    local after = tonumber((text:match('"retry_after":%s*([%d%.]+)'))) or 3
+                    return SetTimeout(math.floor(math.min(after, 20) * 1000) + 500, function() send(try + 1) end)
+                end
+                CreateThread(function() cb(status, text) end)
+            end)
+        end)
+        if not ok then cb(0, tostring(err)) end
     end
     send(1)
 end
@@ -349,17 +323,17 @@ end
 local function delivered(status) return status >= 200 and status < 300 end
 
 --- Verständlicher Grund, bei anderen Fehlern mit der Antwort von Discord.
-local function reason(status, err)
+local function reason(status, text)
     if status == 401 or status == 403 or status == 404 then
         return ('URL ist falsch oder der Webhook wurde gelöscht (HTTP %d)'):format(status)
     elseif status == 413 then
-        return 'Bild ist für Discord zu groß, Config.Capture.MaxWidth oder Quality senken (HTTP 413)'
+        return 'Bild ist für Discord zu groß, Config.Upload.TargetBytes senken (HTTP 413)'
     elseif status == 429 then
         return 'Discord nimmt gerade keine weiteren Nachrichten an (HTTP 429)'
     elseif status == 0 then
-        return 'Discord hat nicht innerhalb von 5 Sekunden geantwortet (Internetverbindung oder Firewall des Servers prüfen)'
+        return ('Discord ist vom Server aus nicht erreichbar (%s)'):format(text)
     end
-    return ('Discord antwortet mit HTTP %d %s'):format(status, tostring(err or ''):sub(1, 300))
+    return ('Discord antwortet mit HTTP %d %s'):format(status, text:sub(1, 300))
 end
 
 -- Kleines Testbild, damit der Test auch den Bildversand prüft.
@@ -370,12 +344,10 @@ local function testWebhook(src, kind)
     if not url then
         return notify(src, ('Webhook %s: nicht eingetragen'):format(kind), 'error')
     end
-    CreateThread(function() -- decodeBase64 wartet zwischendurch
-        local files = kind == 'gallery' and { { name = 'test.png', mime = 'image/png', data = decodeBase64(TEST_IMAGE) } } or nil
-        post(url, { username = Config.ServerName, content = 'Test: Der Fotomodus ist verbunden.' }, files, function(status, _, err)
-            local ok = delivered(status)
-            notify(src, ('Webhook %s: %s'):format(kind, ok and 'funktioniert' or reason(status, err)), ok and 'success' or 'error')
-        end)
+    local files = kind == 'gallery' and { { name = 'test.png', mime = 'image/png', data = TEST_IMAGE } } or nil
+    post(url, { username = Config.ServerName, content = 'Test: Der Fotomodus ist verbunden.' }, files, function(status, text)
+        local ok = delivered(status)
+        notify(src, ('Webhook %s: %s'):format(kind, ok and 'funktioniert' or reason(status, text)), ok and 'success' or 'error')
     end)
 end
 
@@ -427,8 +399,8 @@ local function sendAudit(id, fields, imageUrl)
             title = '#' .. id, color = 0x5B6470, timestamp = os.date('!%Y-%m-%dT%H:%M:%SZ'),
             image = imageUrl and { url = imageUrl } or nil, fields = fields,
         } },
-    }, nil, function(status, _, err)
-        if not delivered(status) then print(('[photomode] Audit-Webhook: %s'):format(reason(status, err))) end
+    }, nil, function(status, text)
+        if not delivered(status) then print(('[photomode] Audit-Webhook: %s'):format(reason(status, text))) end
     end)
 end
 
@@ -493,11 +465,9 @@ RegisterNetEvent('photomode:server:upload', function(token, images)
     for i = 1, grant.count do
         local raw = images[i]
         if type(raw) ~= 'string' or #raw > Config.Upload.MaxImageBytes * 4 / 3 + 4 then return finish(false, Config.Text.uploadBad) end
-        local data = decodeBase64(raw)
-        local ext, mime
-        if data then ext, mime = imageType(data) end
+        local ext, mime = imageType(raw)
         if not ext then return finish(false, Config.Text.uploadBad) end
-        files[i] = { name = ('foto_%d.%s'):format(i, ext), mime = mime, data = data }
+        files[i] = { name = ('foto_%d.%s'):format(i, ext), mime = mime, data = raw }
     end
 
     local number = GetResourceKvpInt('photoCounter') + 1
@@ -531,9 +501,9 @@ RegisterNetEvent('photomode:server:upload', function(token, images)
     if not url then return finish(false, Config.Text.uploadOff) end
     post(url, {
         username = Config.ServerName, content = current and ('#' .. current.tag) or nil, embeds = embeds,
-    }, files, function(status, response, err)
+    }, files, function(status, response)
         if not delivered(status) then
-            local why = reason(status, err)
+            local why = reason(status, response)
             print(('^1[photomode] Galerie-Webhook: %s^0'):format(why))
             return finish(false, isStaff(src) and ('%s (%s)'):format(Config.Text.uploadFail, why) or Config.Text.uploadFail)
         end

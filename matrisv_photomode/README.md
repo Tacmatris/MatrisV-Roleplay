@@ -124,6 +124,7 @@ Wetter-Scripts wie vSync, `qb-weathersync` oder `cd_easytime` überschreiben Zei
 | `client/remote.lua` | Pose und 3D-Text für andere Spieler |
 | `client/contest.lua` | Wettbewerb |
 | `server/webhook.lua` | Webhook-URLs |
+| `server/discord.js` | Versand der Bilder an Discord |
 | `server/main.lua` | Prüfung, Schutz, Discord, Audit, Abstimmung |
 | `html/fx.js` | WebGL-Effekte für Vorschau und Export |
 | `html/script.js` | Oberfläche |
