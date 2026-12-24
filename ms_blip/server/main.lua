@@ -4,7 +4,7 @@ local RESOURCE <const> = GetCurrentResourceName()
 local DATA_FILE <const> = 'blips.json'
 local ICON_FILE <const> = 'icons.json'
 local MAX_ICON_LENGTH <const> = 120000      -- Zeichen; ein Symbol hat 128 x 128 Pixel
-local MAX_DOWNLOAD <const> = 2 * 1024 * 1024
+local MAX_DOWNLOAD <const> = 8 * 1024 * 1024
 local PNG_PREFIX <const> = 'data:image/png;base64,'
 
 local base, baseOrder = {}, {}   -- Blips aus der config.lua
@@ -51,11 +51,14 @@ local function image(value)
     return nil
 end
 
+local IMAGE_FILES <const> = { png = true, jpg = true, jpeg = true, webp = true, gif = true }
+
 -- Eigenes Symbol: Datei aus html/images oder ein im Creator gespeichertes Bild.
 local function symbol(value)
     value = text(value, 200)
     if not value or value == '' then return value end
-    if value:match('^images/[%w_%-%.]+%.png$') or value:match('^images/[%w_%-%.]+%.jpe?g$') then return value end
+    local extension = value:match('^images/[%w_%-%.]+%.(%a+)$')
+    if extension and IMAGE_FILES[extension:lower()] then return value end
     local id = value:match('^icon:(%w+)$')
     if id then return icons[id] and value or '' end
     return nil
@@ -532,7 +535,7 @@ end
 
 local function fetchImage(src, requestId, url)
     local function reply(ok, result)
-        TriggerLatentClientEvent('ms_blip:client:result', src, 1000000, requestId, ok, result)
+        TriggerLatentClientEvent('ms_blip:client:result', src, 2000000, requestId, ok, result)
     end
     if not isPublicLink(url) then return reply(false, 'link') end
 

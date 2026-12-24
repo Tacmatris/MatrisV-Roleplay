@@ -43,6 +43,7 @@ Config.MapFix = {
 -- Optional:
 --   image      = 'https://...' oder 'images/datei.png' (liegt in html/images)
 --   symbol     = 'images/datei.png'  eigenes Bild als Blip-Symbol (liegt in html/images)
+--                Größe und Auflösung sind egal, das Bild wird automatisch angepasst.
 --                Bilder per Link fügst du im Creator hinzu.
 --   display    = 4 (Standard), 2 = Karte + Minimap, 3 = nur Karte, 5 = nur Minimap
 --   visibility = 'all' (Standard) oder 'jobs'

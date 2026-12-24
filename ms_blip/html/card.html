@@ -3,15 +3,19 @@
 <meta charset="utf-8">
 <title>Infokarte</title>
 <style>
-  html, body { margin: 0; height: 100%; background: #000; }
-  #photo { height: 100%; background: center / cover no-repeat; }
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  div { position: absolute; inset: 0; background: center / contain no-repeat; }
+  /* Passt das Seitenverhältnis nicht, füllt eine unscharfe Kopie den Rand. */
+  div:first-of-type { inset: -30px; background-size: cover; filter: blur(16px) brightness(.55); }
 </style>
-<div id="photo"></div>
+<div></div>
+<div></div>
 <script>
   // Seite für das Bild der Infokarte. Sie läuft unsichtbar als Textur im Spiel.
   window.addEventListener('message', ({ data }) => {
-    if (typeof data.src === 'string') {
-      document.getElementById('photo').style.backgroundImage = data.src ? `url("${encodeURI(decodeURI(data.src))}")` : '';
+    if (typeof data.src !== 'string') return;
+    for (const layer of document.querySelectorAll('div')) {
+      layer.style.backgroundImage = data.src ? `url("${data.src.replace(/["\\\s]/g, '')}")` : '';
     }
   });
 </script>

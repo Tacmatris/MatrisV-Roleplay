@@ -10,6 +10,8 @@ local TXD <const> = ('ms_blip_icons_%d'):format(GetGameTimer())
 local overlay, txd
 local images = {}        -- [id] = Data-URL vom Server
 local requested = {}
+local files = {}         -- [Symbol] = Datei aus html/images, fertig angepasst (false = unlesbar)
+local fileTries = {}
 local textures = {}      -- [Symbol] = Texturname
 local textureCount = 0
 local items = {}         -- [Blip-ID] = { slot, data, blip }
@@ -51,6 +53,31 @@ function Symbols.load(ids)
     return result
 end
 
+-- Dateien aus html/images -------------------------------------------------------------
+-- Die unsichtbare Oberfläche schneidet sie zu und bringt sie auf 128 x 128 Pixel, damit
+-- jede Bildgröße funktioniert und keine riesigen Texturen im Speicher liegen.
+
+local function requestFile(symbol)
+    local try = fileTries[symbol] or { count = 0, at = 0 }
+    fileTries[symbol] = try
+    if try.count >= 15 or GetGameTimer() < try.at then return end
+
+    -- Kurz nach dem Start hört die Oberfläche noch nicht zu, daher mehrere Versuche.
+    try.count, try.at = try.count + 1, GetGameTimer() + 2000
+    resendUntil = math.max(resendUntil, GetGameTimer() + 3000)
+    SendNUIMessage({ action = 'normalize', symbol = symbol })
+end
+
+RegisterNUICallback('normalized', function(data, cb)
+    cb('ok')
+    if files[data.symbol] then return end
+    files[data.symbol] = data.data
+    resendUntil = GetGameTimer() + 5000
+    if not data.data then
+        print(('^3[ms_blip] html/%s fehlt oder ist kein Bild. Es bleibt das GTA-Symbol.^7'):format(data.symbol))
+    end
+end)
+
 -- Zeichnen ----------------------------------------------------------------------------
 
 local function textureFor(symbol)
@@ -65,7 +92,9 @@ local function textureFor(symbol)
             return nil
         end
     else
-        source = 'html/' .. symbol
+        source = files[symbol]
+        if source == nil then requestFile(symbol) end
+        if not source then return nil end
     end
 
     txd = txd or CreateRuntimeTxd(TXD)

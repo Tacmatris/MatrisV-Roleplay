@@ -22,7 +22,7 @@ const ERRORS = {
   icon: 'Das Bild konnte nicht als Symbol gespeichert werden.',
   link: 'Bitte einen öffentlichen Link eingeben, der mit https:// beginnt.',
   download: 'Unter diesem Link war kein Bild erreichbar.',
-  tooBig: 'Das Bild ist größer als 2 MB.',
+  tooBig: 'Das Bild ist größer als 8 MB.',
   noImage: 'Der Link führt nicht direkt zu einem Bild (PNG, JPG, WebP oder GIF).',
   visibility: 'Die Sichtbarkeit ist ungültig.',
   missing: 'Diesen Blip gibt es nicht mehr.',
@@ -250,7 +250,11 @@ function drawCard() {
   if ($('card').hidden) return;
 
   $('card-title').textContent = draft.label;
-  $('card-photo').style.backgroundImage = /^(https:\/\/|images\/)/.test(image) ? `url("${image.replace(/["\\\s]/g, '')}")` : '';
+  const hasPhoto = /^(https:\/\/|images\/)/.test(image);
+  $('card-photo').hidden = !hasPhoto;
+  for (const layer of $('card-photo').children) {
+    layer.style.backgroundImage = hasPhoto ? `url("${image.replace(/["\\\s]/g, '')}")` : '';
+  }
 
   // Farbcodes wie ~r~ und Umbrüche ~n~ so darstellen wie das Spiel.
   const parts = [];
@@ -269,6 +273,38 @@ function drawCard() {
   $('card-text').replaceChildren(...(text ? parts : []));
 }
 
+// Löschen ---------------------------------------------------------------------------------
+
+// Erster Klick fragt nach, zweiter Klick innerhalb von drei Sekunden löscht.
+function armDelete(button, question, run) {
+  const label = button.textContent;
+  let timer;
+  const disarm = () => {
+    clearTimeout(timer);
+    button.classList.remove('sure');
+    button.textContent = label;
+  };
+  button.onclick = () => {
+    if (button.classList.contains('sure')) {
+      disarm();
+      run();
+      return;
+    }
+    button.classList.add('sure');
+    button.textContent = question;
+    timer = setTimeout(disarm, 3000);
+  };
+  return disarm;
+}
+
+async function deleteBlip(id) {
+  const answer = await act('delete', { id }, 'Blip gelöscht.');
+  if (!answer.ok) return;
+  blips = blips.filter(blip => blip.id !== id);
+  if (draft?.id === id) closeForm();
+  else redraw();
+}
+
 // Liste ---------------------------------------------------------------------------------
 
 function drawList() {
@@ -284,7 +320,10 @@ function drawList() {
       el('span', { className: 'name', textContent: blip.label, title: blip.label }),
       el('span', { className: 'tag', textContent: { override: 'geändert', custom: 'eigener' }[blip.source] || '' }));
     button.onclick = () => { edit(blip); centerOn(blip.coords, Math.max(view.zoom, 2)); };
-    return el('li', {}, button);
+
+    const remove = el('button', { type: 'button', className: 'remove', title: `„${blip.label}“ löschen`, ariaLabel: `${blip.label} löschen` });
+    armDelete(remove, 'Löschen?', () => deleteBlip(blip.id));
+    return el('li', {}, button, remove);
   }));
   if (!matches.length) {
     $('blips').append(el('li', { className: 'empty', textContent: query ? 'Kein Blip gefunden.' : 'Noch keine Blips angelegt.' }));
@@ -447,22 +486,7 @@ $('form').addEventListener('submit', async event => {
   if (answer.ok && draft === target) closeForm();
 });
 
-let deleteTimer;
-function disarmDelete() {
-  clearTimeout(deleteTimer);
-  $('delete').classList.remove('sure');
-  $('delete').textContent = 'Löschen';
-}
-$('delete').onclick = async () => {
-  if (!$('delete').classList.contains('sure')) {
-    $('delete').classList.add('sure');
-    $('delete').textContent = 'Wirklich löschen?';
-    deleteTimer = setTimeout(disarmDelete, 3000);
-    return;
-  }
-  disarmDelete();
-  if ((await act('delete', { id: draft.id }, 'Blip gelöscht.')).ok) closeForm();
-};
+const disarmDelete = armDelete($('delete'), 'Wirklich löschen?', () => deleteBlip(draft.id));
 $('reset').onclick = async () => {
   if ((await act('reset', { id: draft.id }, 'Blip auf den Stand der config.lua gesetzt.')).ok) closeForm();
 };
@@ -542,6 +566,94 @@ function drawOwnIcons() {
   if (!ready.length) $('own-grid').append(el('p', { textContent: 'Noch keine eigenen Bilder. Füge oben einen Link ein und klicke auf Laden.' }));
 }
 
+// Bilder automatisch anpassen ----------------------------------------------------------------
+
+const SYMBOL_SIZE = 128;   // Auflösung eines fertigen Symbols
+const WORK_SIZE = 512;     // größte Auflösung, mit der weitergearbeitet wird
+
+function canvasOf(width, height) {
+  const canvas = el('canvas', { width: Math.max(1, Math.round(width)), height: Math.max(1, Math.round(height)) });
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  return [canvas, ctx];
+}
+
+// Sucht den eigentlichen Inhalt: ohne durchsichtigen oder einfarbigen Rand.
+// Ergebnis in Anteilen von 0 bis 1, dazu ob das Bild durchsichtige Stellen hat.
+function findContent(image, width, height) {
+  const scale = Math.min(1, 256 / Math.max(width, height));
+  const [canvas, ctx] = canvasOf(width * scale, height * scale);
+  const w = canvas.width, h = canvas.height;
+  ctx.drawImage(image, 0, 0, w, h);
+  const { data } = ctx.getImageData(0, 0, w, h);
+
+  const differs = (a, b) => {
+    if (data[a + 3] < 16 && data[b + 3] < 16) return false;
+    return [0, 1, 2, 3].some(channel => Math.abs(data[a + channel] - data[b + channel]) > 24);
+  };
+  const corners = [0, w - 1, (h - 1) * w, h * w - 1].map(index => index * 4);
+  const plainBorder = corners.every(corner => !differs(corners[0], corner));
+
+  let left = w, top = h, right = -1, bottom = -1, clear = 0;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const at = (y * w + x) * 4;
+      if (data[at + 3] < 128) clear++;
+      if (plainBorder ? differs(corners[0], at) : data[at + 3] >= 16) {
+        left = Math.min(left, x); right = Math.max(right, x);
+        top = Math.min(top, y); bottom = Math.max(bottom, y);
+      }
+    }
+  }
+  const transparent = clear > w * h * 0.02;
+  if (right < 0) return { x: 0, y: 0, width: 1, height: 1, transparent };
+  return { x: left / w, y: top / h, width: (right - left + 1) / w, height: (bottom - top + 1) / h, transparent };
+}
+
+// Schneidet leere Ränder ab und verkleinert große Bilder schrittweise, damit sie scharf bleiben.
+function prepareImage(image) {
+  const { naturalWidth: width, naturalHeight: height } = image;
+  if (!width || !height) throw new Error('Bild ohne Größe');
+  const content = findContent(image, width, height);
+
+  let source = image;
+  let sx = content.x * width, sy = content.y * height;
+  let sw = content.width * width, sh = content.height * height;
+  for (;;) {
+    const longest = Math.max(sw, sh);
+    const scale = longest > WORK_SIZE ? Math.max(0.5, WORK_SIZE / longest) : 1;
+    const [canvas, ctx] = canvasOf(sw * scale, sh * scale);
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    if (Math.max(canvas.width, canvas.height) <= WORK_SIZE) return { canvas, transparent: content.transparent };
+    [source, sx, sy, sw, sh] = [canvas, 0, 0, canvas.width, canvas.height];
+  }
+}
+
+async function loadImage(source) {
+  const image = new Image();
+  image.src = source;
+  await image.decode();
+  return prepareImage(image);
+}
+
+function drawFitted(ctx, picture, cx, cy, box, fill = false) {
+  const { width, height } = picture;
+  const scale = box / (fill ? Math.min(width, height) : Math.max(width, height));
+  ctx.drawImage(picture, cx - width * scale / 2, cy - height * scale / 2, width * scale, height * scale);
+}
+
+// Für Dateien aus der config.lua: beliebige Größe hinein, fertiges Symbol heraus.
+async function normalizeSymbol(symbol) {
+  let data = false;
+  try {
+    const { canvas: picture } = await loadImage(symbol);
+    const [canvas, ctx] = canvasOf(SYMBOL_SIZE, SYMBOL_SIZE);
+    drawFitted(ctx, picture, SYMBOL_SIZE / 2, SYMBOL_SIZE / 2, SYMBOL_SIZE);
+    data = canvas.toDataURL('image/png');
+  } catch { /* data bleibt false, der Client meldet die Datei */ }
+  post('normalized', { symbol, data });
+}
+
 // Zuschneiden: Bild, Rahmen und Farbe werden zu einem Symbol mit 128 x 128 Pixeln.
 const own = { image: null, frame: 'pin', color: '#e03232', zoom: 1, dark: true };
 
@@ -572,10 +684,10 @@ function drawOwn() {
     ctx.clip();
   }
 
-  const box = (frame === 'none' ? 128 : (radius - 7) * 1.5) * zoom;
-  const fit = box / Math.max(image.naturalWidth, image.naturalHeight);
-  const width = image.naturalWidth * fit, height = image.naturalHeight * fit;
-  ctx.drawImage(image, cx - width / 2, cy - height / 2, width, height);
+  // Fotos füllen den Rahmen ganz aus, freigestellte Logos passen vollständig hinein.
+  const fill = frame !== 'none' && !own.transparent;
+  const box = frame === 'none' ? 128 : (radius - 7) * (fill ? 2 : 1.5);
+  drawFitted(ctx, image, cx, cy, box * zoom, fill);
   ctx.restore();
 
   for (const button of document.querySelectorAll('[data-frame]')) button.classList.toggle('active', button.dataset.frame === frame);
@@ -598,10 +710,9 @@ $('own-form').onsubmit = async event => {
       if (!answer.ok) return toast(ERRORS[answer.result] || ERRORS.download, true);
       source = answer.result;
     }
-    const image = new Image();
-    image.src = source;
-    try { await image.decode(); } catch { return toast(ERRORS.noImage, true); }
-    Object.assign(own, { image, zoom: 1, colorId: draft.color, color: color(draft.color) });
+    let picture;
+    try { picture = await loadImage(source); } catch { return toast(ERRORS.noImage, true); }
+    Object.assign(own, { image: picture.canvas, transparent: picture.transparent, zoom: 1, colorId: draft.color, color: color(draft.color) });
     $('own-zoom').value = 1;
     $('own-dark').checked = own.dark;
     $('own-edit').hidden = false;
@@ -687,6 +798,8 @@ window.addEventListener('message', ({ data }) => {
     iconIds = data.icons;
     if (!$('app').hidden) redraw();
     loadOwnIcons();
+  } else if (data.action === 'normalize') {
+    normalizeSymbol(data.symbol);
   } else if (data.action === 'aimed') {
     $('app').hidden = false;
     if (data.coords && draft) {

@@ -25,13 +25,19 @@ Zeigt man auf der großen Karte auf den Blip, erscheint oben links die Infokarte
 
 Wurde ein Config-Blip im Creator geändert, gilt die Version aus dem Creator. „Auf Config zurücksetzen“ macht das rückgängig. Wird ein Blip in der `config.lua` umbenannt, verfällt seine Änderung aus dem Creator.
 
+## Blips löschen
+
+Im Creator in der Liste auf den Papierkorb neben dem Blip klicken und mit einem zweiten Klick bestätigen. Das geht auch mit Blips aus der `config.lua`; „Gelöschte Config-Blips zurückholen“ macht es bei ihnen rückgängig. Selbst angelegte Blips sind endgültig weg.
+
 ## Eigene Bilder als Symbol
 
 Im Creator bei „Symbol“ auf den Knopf klicken, dann „Eigene Bilder“:
 
-1. Direkten Link zu einem Bild einfügen (PNG, JPG, WebP oder GIF, höchstens 2 MB) und „Laden“ klicken.
+1. Direkten Link zu einem Bild einfügen (PNG, JPG, WebP oder GIF, höchstens 8 MB) und „Laden“ klicken.
 2. „Nur Bild“, „Kreis“ oder „Pin“ wählen, Größe und Farbe einstellen.
 3. „Als Symbol verwenden“ und den Blip speichern.
+
+Leere Ränder werden automatisch abgeschnitten, und jedes Bild wird auf die passende Auflösung gebracht. Fotos füllen den Rahmen, Logos mit durchsichtigem Hintergrund passen vollständig hinein.
 
 Das fertige Symbol liegt danach auf dem Server in `icons.json`. Der Link wird nicht mehr gebraucht. Bilder, die kein Blip benutzt, werden beim nächsten Start entfernt.
 

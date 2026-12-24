@@ -66,12 +66,22 @@ small { float: right; font-size: 12px; }
 #count { color: var(--muted); }
 .list footer { display: grid; gap: 8px; }
 #blips { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 0; list-style: none; }
-#blips button {
-  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left;
+#blips li { display: flex; }
+#blips li > button:first-child {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left;
   border: 0; background: none; padding: 7px 8px;
 }
-#blips button:hover { background: var(--field); }
+#blips li:hover { background: var(--field); border-radius: 4px; }
 #blips button.selected { background: #24323c; }
+#blips .remove {
+  flex: none; min-width: 34px; border: 0; color: var(--muted); font-size: 12px; opacity: .55;
+  background: none;
+}
+#blips .remove:not(.sure) {
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23ff9a9a' stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.6 9h6.8l.6-9M6.7 7v4.2M9.3 7v4.2'/%3E%3C/svg%3E") center no-repeat;
+}
+#blips li:hover .remove, #blips .remove:focus-visible, #blips .remove.sure { opacity: 1; }
+#blips .remove.sure { background: var(--danger); color: #fff; }
 #blips .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #blips .tag { color: var(--muted); font-size: 12px; }
 #blips .empty { padding: 8px; color: var(--muted); }
@@ -108,8 +118,9 @@ small { float: right; font-size: 12px; }
 
 /* Vorschau der Infokarte, Aufbau wie im Spiel */
 #card { position: absolute; left: 20px; top: 20px; width: 288px; pointer-events: none; }
-#card-photo { height: 144px; background: #000 center / cover no-repeat; }
-#card-photo:empty:not([style*=url]) { display: none; }
+#card-photo { position: relative; height: 144px; background: #000; overflow: hidden; }
+#card-photo div { position: absolute; inset: 0; background: center / contain no-repeat; }
+#card-photo div:first-child { inset: -16px; background-size: cover; filter: blur(10px) brightness(.55); }
 #card-title { padding: 7px 10px; background: #000; font-size: 18px; overflow-wrap: anywhere; }
 #card-text { margin: 2px 0 0; padding: 9px 10px; background: rgba(0, 0, 0, .72); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
 #card-text:empty { display: none; }
@@ -154,6 +165,7 @@ dialog header [data-close] { margin-left: auto; }
 #own-canvas { width: 160px; height: 160px; flex: none; border-radius: 4px; background: repeating-conic-gradient(#2a333b 0 25%, #1d252c 0 50%) 0 0 / 20px 20px; }
 .fields-own { flex: 1; display: grid; gap: 10px; align-content: start; }
 #own-grid { margin-top: 16px; }
+#own-note { margin: 0; color: var(--muted); font-size: 12px; }
 #icon-grid, #own-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 6px; align-content: start; }
 #icon-grid button, #own-grid button { height: 78px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; overflow: hidden; }
 #icon-grid button.selected, #own-grid button.selected { border-color: var(--accent); }

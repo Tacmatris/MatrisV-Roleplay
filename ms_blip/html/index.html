@@ -29,7 +29,7 @@
     <div id="world"><img id="tiles" alt="" draggable="false"><div id="zones"></div></div>
     <div id="markers"></div>
     <aside id="card" hidden>
-      <div id="card-photo"></div>
+      <div id="card-photo" hidden><div></div><div></div></div>
       <h2 id="card-title"></h2>
       <p id="card-text"></p>
     </aside>
@@ -154,6 +154,7 @@
             <button type="button" data-frame="circle">Kreis</button>
             <button type="button" data-frame="pin">Pin</button>
           </div>
+          <p id="own-note">Leere Ränder und Auflösung werden automatisch angepasst.</p>
           <label>Bildgröße <input id="own-zoom" type="range" min="0.4" max="3" step="0.05"></label>
           <label class="check"><input id="own-dark" type="checkbox"> Dunkler Hintergrund</label>
           <div id="own-colors" role="listbox" aria-label="Farbe des Rahmens"></div>
