@@ -35,7 +35,7 @@ end)
 
 RegisterNetEvent('lvc:onVehicleChange')
 AddEventHandler('lvc:onVehicleChange', function()
-	if player_is_emerg_driver and veh ~= nil then
+	if trailer_masterswitch and player_is_emerg_driver and veh ~= nil then
 		TRAIL.TBL, profile = UTIL:GetProfileFromTable('TRAILERS', TRAILERS, veh, true)
 
 		if not profile then

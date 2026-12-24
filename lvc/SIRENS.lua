@@ -28,30 +28,34 @@ SIREN TONE TABLE:
 	14 - Firesiren2 	(RESIDENT_VEHICLES_SIREN_FIRETRUCK_QUICK_01)	[SIREN_FIRETRUCK_QUICK_01]
 ]]
 
---Sound banks used by the sirens in SIREN_ASSIGNMENTS, loaded by UTIL/cl_lvc.lua.
---GTA only provides a few slots for sound banks, so only add banks which are really used.
+--GERMAN SIRENS ("Deutsche Sirenen von Einfach John V3.0")
+--	Tones 1, 2, 3, 5, 7, 8, 10 and 11 are sounds of the base game which are replaced by the RESIDENT.rpf of that pack.
+--	Players without this RESIDENT.rpf hear the original GTA sounds instead.
+
+--Sound banks of the Server-Sided-Sounds resource used in SIREN_ASSIGNMENTS, loaded by UTIL/cl_lvc.lua.
+--GTA only provides a few slots for sound banks, so only enable banks which are really used.
 SIREN_AUDIO_BANKS = {
-	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_NEW',
-	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_OLD',
-	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_BIKE',
-	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSPD_NEW',
-	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSSD_NEW',
-	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSFD_NEW',
-	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SANFIRE_NEW',
+	--'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_NEW',
+	--'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_OLD',
+	--'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_BIKE',
+	--'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSPD_NEW',
+	--'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSSD_NEW',
+	--'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_LSFD_NEW',
+	--'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SANFIRE_NEW',
 }
 
 SIRENS = {	
-	--[[1]]	  { Name = 'Airhorn', 		String = 'SIRENS_AIRHORN', 								Ref = 0 }, --1
-	--[[2]]	  { Name = 'Wail', 			String = 'VEHICLES_HORNS_SIREN_1', 						Ref = 0 }, --2
-	--[[3]]	  { Name = 'Yelp', 			String = 'VEHICLES_HORNS_SIREN_2', 						Ref = 0 }, --3
+	--[[1]]	  { Name = 'Horn', String = 'SIRENS_AIRHORN', 								Ref = 0 }, --1
+	--[[2]]	  { Name = 'MS 350 Land', String = 'VEHICLES_HORNS_SIREN_1', 						Ref = 0 }, --2
+	--[[3]]	  { Name = 'MS 350 Stadt', String = 'VEHICLES_HORNS_SIREN_2', 						Ref = 0 }, --3
 	--[[4]]	  { Name = 'Priority', 		String = 'VEHICLES_HORNS_POLICE_WARNING', 				Ref = 0 }, --4
-	--[[5]]	  { Name = 'CustomA', 		String = 'RESIDENT_VEHICLES_SIREN_WAIL_01', 			Ref = 0 }, --5
+	--[[5]]	  { Name = 'RTK 7 Stadt', String = 'RESIDENT_VEHICLES_SIREN_WAIL_01', 			Ref = 0 }, --5
 	--[[6]]	  { Name = 'CustomB', 		String = 'RESIDENT_VEHICLES_SIREN_WAIL_02', 			Ref = 0 }, --6
-	--[[7]]	  { Name = 'CustomC', 		String = 'RESIDENT_VEHICLES_SIREN_WAIL_03', 			Ref = 0 }, --7
-	--[[8]]	  { Name = 'CustomD', 		String = 'RESIDENT_VEHICLES_SIREN_QUICK_01', 			Ref = 0 }, --8
+	--[[7]]	  { Name = 'Hänsch 624 Land', String = 'RESIDENT_VEHICLES_SIREN_WAIL_03', 			Ref = 0 }, --7
+	--[[8]]	  { Name = 'RTK 7 Land', String = 'RESIDENT_VEHICLES_SIREN_QUICK_01', 			Ref = 0 }, --8
 	--[[9]]	  { Name = 'CustomE',		String = 'RESIDENT_VEHICLES_SIREN_QUICK_02',			Ref = 0 }, --9
-	--[[10]]  { Name = 'CustomF',		String = 'RESIDENT_VEHICLES_SIREN_QUICK_03', 			Ref = 0 }, --10
-	--[[11]]  { Name = 'Powercall', 	String = 'VEHICLES_HORNS_AMBULANCE_WARNING', 			Ref = 0 }, --11
+	--[[10]]  { Name = 'Hänsch 624 Stadt', String = 'RESIDENT_VEHICLES_SIREN_QUICK_03', 			Ref = 0 }, --10
+	--[[11]]  { Name = 'Pressluft', String = 'VEHICLES_HORNS_AMBULANCE_WARNING', 			Ref = 0 }, --11
 	--[[12]]  { Name = 'Fire Horn', 	String = 'VEHICLES_HORNS_FIRETRUCK_WARNING', 			Ref = 0 }, --12
 	--[[13]]  { Name = 'Fire Yelp', 	String = 'RESIDENT_VEHICLES_SIREN_FIRETRUCK_WAIL_01', 	Ref = 0 }, --13
 	--[[14]]  { Name = 'Fire Wail', 	String = 'RESIDENT_VEHICLES_SIREN_FIRETRUCK_QUICK_01', 	Ref = 0 }, --14
@@ -276,39 +280,39 @@ SIRENS = {
 --	['<gameName or spawn name>'] = { <airhorn>, <siren 1>, <siren 2>, ... <siren 9> },
 --	The position determines the key: 1st siren = key 1, 2nd siren = key 2, etc. Upper / lower case does not matter.
 SIREN_ASSIGNMENTS = {
-	['DEFAULT'] = { 27, 28, 29, 18 },
+	['DEFAULT'] = { 1, 10, 7, 5, 8 },
 
-	-- POLICE --
-	['bpcharg08'] = { 51, 64, 65, 18, 19 },
-	['bpcvpi11'] = { 51, 64, 65, 18, 19 },
-	['noosebp3'] = { 51, 64, 65, 18, 19 },
-	['bpfpiu16'] = { 51, 64, 65, 18, 19 },
-	['bphoe08'] = { 51, 64, 65, 18, 19 },
-	['bphoe21'] = { 51, 64, 65, 18, 19 },
-	['bptransport'] = { 51, 64, 65, 18, 19 },
-	['hvdominatorgtrbb'] = { 27, 28, 29, 18, 58, 59, 66 },
+	-- POLICE: key 1 = Hänsch 624 Stadt, 2 = Hänsch 624 Land, 3 = RTK 7 Stadt, 4 = RTK 7 Land --
+	['bpcharg08'] = { 1, 10, 7, 5, 8 },
+	['bpcvpi11'] = { 1, 10, 7, 5, 8 },
+	['noosebp3'] = { 1, 10, 7, 5, 8 },
+	['bpfpiu16'] = { 1, 10, 7, 5, 8 },
+	['bphoe08'] = { 1, 10, 7, 5, 8 },
+	['bphoe21'] = { 1, 10, 7, 5, 8 },
+	['bptransport'] = { 1, 10, 7, 5, 8 },
+	['hvdominatorgtrbb'] = { 1, 10, 7, 5, 8 },
 
-	-- FIRE / EMS --
-	['20fireofsuv1'] = { 177, 178, 179, 180 },
-	['2014firetahoe'] = { 141, 142, 143, 145 },
-	['ambo1'] = { 141, 142, 143, 145 },
-	['TCFiretruck'] = { 141, 142, 143, 145 },
-	['nsandbrush6'] = { 141, 142, 143, 145 },
-	['nsandbrush4'] = { 141, 142, 143, 145 },
-	['slrr'] = { 141, 142, 143, 145 },
-	['mmladder'] = { 141, 142, 143, 145 },
-	['tatrafire'] = { 141, 142, 143, 145 },
-	['seawalkin'] = { 141, 142, 143, 145 },
-	['vrescuesa'] = { 141, 142, 143, 145 },
-	['vrescuewi'] = { 141, 142, 143, 145 },
-	['vtankerda'] = { 141, 142, 143, 145 },
-	['fd20exp'] = { 141, 142, 143, 145 },
-	['mtfft'] = { 141, 142, 143, 145 },
-	['onx_ambjog'] = { 141, 142, 143, 145 },
-	['onx_ambjog2'] = { 141, 142, 143, 145 },
-	['onx_ambjog3'] = { 141, 142, 143, 145 },
-	['ONX_AMBKEE2'] = { 141, 142, 143, 145 },
-	['ONX_AMBKEE'] = { 141, 142, 143, 145 },
-	['ONX_AMBBISON'] = { 141, 142, 143, 145 },
-	['onx_ambking'] = { 141, 142, 143, 145 },
+	-- FIRE / EMS: key 1 = MS 350 Stadt, 2 = MS 350 Land, 3 = Pressluft --
+	['20fireofsuv1'] = { 1, 3, 2, 11 },
+	['2014firetahoe'] = { 1, 3, 2, 11 },
+	['ambo1'] = { 1, 3, 2, 11 },
+	['TCFiretruck'] = { 1, 3, 2, 11 },
+	['nsandbrush6'] = { 1, 3, 2, 11 },
+	['nsandbrush4'] = { 1, 3, 2, 11 },
+	['slrr'] = { 1, 3, 2, 11 },
+	['mmladder'] = { 1, 3, 2, 11 },
+	['tatrafire'] = { 1, 3, 2, 11 },
+	['seawalkin'] = { 1, 3, 2, 11 },
+	['vrescuesa'] = { 1, 3, 2, 11 },
+	['vrescuewi'] = { 1, 3, 2, 11 },
+	['vtankerda'] = { 1, 3, 2, 11 },
+	['fd20exp'] = { 1, 3, 2, 11 },
+	['mtfft'] = { 1, 3, 2, 11 },
+	['onx_ambjog'] = { 1, 3, 2, 11 },
+	['onx_ambjog2'] = { 1, 3, 2, 11 },
+	['onx_ambjog3'] = { 1, 3, 2, 11 },
+	['ONX_AMBKEE2'] = { 1, 3, 2, 11 },
+	['ONX_AMBKEE'] = { 1, 3, 2, 11 },
+	['ONX_AMBBISON'] = { 1, 3, 2, 11 },
+	['onx_ambking'] = { 1, 3, 2, 11 },
 }
