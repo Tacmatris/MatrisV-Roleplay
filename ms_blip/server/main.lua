@@ -697,6 +697,15 @@ RegisterNetEvent('ms_blip:server:editorClosed', function()
     editors[source] = nil
 end)
 
+-- Verbindungstest für /blipcheck
+RegisterNetEvent('ms_blip:server:ping', function(kind)
+    if kind == 'small' then
+        TriggerClientEvent('ms_blip:client:pong', source, kind)
+    elseif kind == 'large' then
+        TriggerLatentClientEvent('ms_blip:client:pong', source, 500000, kind)
+    end
+end)
+
 RegisterNetEvent('ms_blip:server:ready', function()
     local src = source
     syncRemoved(src)

@@ -13,6 +13,10 @@ Blips für ESX mit Ingame-Creator, Karten-Fix und Infokarte im Stil von GTA-Onli
 
 Bei späteren Updates die Dateien `blips.json` und `icons.json` behalten. Darin liegt alles, was im Creator gespeichert wurde. Die eigene `config.lua` darf ebenfalls bleiben, für fehlende Einträge gelten Standardwerte. Nach dem Austauschen in der Server-Konsole erst `refresh`, dann `ensure ms_blip` eingeben, sonst kennt FiveM neue Dateien nicht.
 
+### ElectronAC
+
+In der `fxmanifest.lua` stehen ganz oben zwei Zeilen für das Anticheat, eine für den Server und eine für den Client. Fehlt eine davon, können Anfragen des Clients verloren gehen und der Creator meldet „Der Server hat nicht geantwortet“. Wer ElectronAC nicht nutzt, löscht beide Zeilen.
+
 ## Beschreibung zu einem Blip
 
 Entweder im Spiel mit `/blipcreator` oder in der `config.lua`:
@@ -67,7 +71,7 @@ Die Kartenbilder liegen in `html/map` (`original.webp`, `satellite.webp`). Wer e
 | --- | --- |
 | `/blipcreator` | Creator öffnen (nur Admins) |
 | `/blips` | Blips für sich selbst aus- und einblenden |
-| `/blipcheck` | Zeigt in der F8-Konsole, wie viele Blips angekommen und sichtbar sind |
+| `/blipcheck` | Zeigt in der F8-Konsole, wie viele Blips angekommen und sichtbar sind und ob der Server antwortet |
 
 ## Karten-Fix
 

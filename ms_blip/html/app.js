@@ -28,7 +28,7 @@ const ERRORS = {
   missing: 'Diesen Blip gibt es nicht mehr.',
   permission: 'Dafür fehlt dir die Berechtigung.',
   write: 'Die Datei konnte auf dem Server nicht geschrieben werden. Die Änderung gilt nur bis zum Neustart.',
-  timeout: 'Der Server hat nicht geantwortet.',
+  timeout: 'Der Server hat nicht geantwortet. Gib im Chat /blipcheck ein, den Grund zeigt dann die F8-Konsole.',
   error: 'Auf dem Server ist ein Fehler aufgetreten. Details stehen in der Server-Konsole.',
 };
 

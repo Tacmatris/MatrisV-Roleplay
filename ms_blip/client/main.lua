@@ -215,6 +215,29 @@ RegisterCommand(Config.ToggleCommand, function()
     Notify(hidden and ('Blips ausgeblendet. Mit /%s kommen sie zurück.'):format(Config.ToggleCommand) or 'Blips eingeblendet.')
 end, false)
 
+-- Verbindungstest: kleine Anfragen und der Weg für Bilder laufen getrennt.
+local answered = {}
+
+RegisterNetEvent('ms_blip:client:pong', function(kind) answered[kind] = GetGameTimer() end)
+
+local function testConnection()
+    local started = GetGameTimer()
+    answered = {}
+    TriggerServerEvent('ms_blip:server:ping', 'small')
+    TriggerLatentServerEvent('ms_blip:server:ping', 500000, 'large')
+    while not (answered.small and answered.large) and GetGameTimer() - started < 5000 do Wait(50) end
+
+    local function outcome(kind)
+        return answered[kind] and ('Antwort nach %d ms'):format(answered[kind] - started) or 'KEINE ANTWORT'
+    end
+    print(('[ms_blip] Verbindung zum Server: %s, für Bilder: %s'):format(outcome('small'), outcome('large')))
+    if not answered.small then
+        print('^1[ms_blip] Anfragen kommen nicht an. In der fxmanifest.lua müssen beide ElectronAC-Zeilen stehen (server.lua und client.lua), danach refresh und ensure ms_blip. Sonst zeigt die Server-Konsole den Grund.^7')
+    elseif not answered.large then
+        print('^1[ms_blip] Bilder kommen nicht an. In der server.cfg darf sv_enableNetEventReassembly nicht auf false stehen.^7')
+    end
+end
+
 -- Zeigt in der F8-Konsole, wo Blips verloren gehen.
 RegisterCommand(Config.CheckCommand, function()
     local created, visible, own = 0, 0, 0
@@ -238,6 +261,7 @@ RegisterCommand(Config.CheckCommand, function()
     print(('[ms_blip] Mit eigenem Bild: %d, Overlay: %s'):format(own, Symbols.status()))
     if #missing > 0 then print('[ms_blip] Nicht angelegt: ' .. table.concat(missing, ', ')) end
     Notify(('Blips: %d erhalten, %d angelegt, %d sichtbar. Details in der F8-Konsole.'):format(#list, created, visible))
+    CreateThread(testConnection)
 end, false)
 
 -- Karten-Fix -----------------------------------------------------------------------------
