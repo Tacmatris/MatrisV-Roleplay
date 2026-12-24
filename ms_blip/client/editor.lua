@@ -33,24 +33,35 @@ local function toTable(coords)
     return { x = coords.x, y = coords.y, z = coords.z }
 end
 
+-- Der Creator soll auch dann aufgehen, wenn ein fremder Blip nicht lesbar ist.
+local function foreignBlips()
+    local ok, result = pcall(Foreign.scan)
+    if ok then return result end
+    print(('^3[ms_blip] Blips anderer Scripts nicht lesbar: %s^7'):format(result))
+    return {}
+end
+
 RegisterNetEvent('ms_blip:client:openEditor', function(blips, jobs, icons, trash)
-    if aiming then return end
+    if aiming then
+        Notify('Beende zuerst das Anvisieren (Rücktaste).')
+        return
+    end
     open = true
-    SetNuiFocus(true, true)
     SendNUIMessage({
         action = 'open',
         blips = blips,
         jobs = jobs,
         icons = icons,
         trash = trash,
-        foreign = Foreign.scan(),
+        foreign = foreignBlips(),
         player = toTable(GetEntityCoords(PlayerPedId()))
     })
+    SetNuiFocus(true, true)   -- erst jetzt, sonst hinge der Mauszeiger bei einem Fehler fest
 end)
 
 RegisterNetEvent('ms_blip:client:editorList', function(blips, icons, trash)
     if not open then return end
-    SendNUIMessage({ action = 'list', blips = blips, icons = icons, trash = trash, foreign = Foreign.scan() })
+    SendNUIMessage({ action = 'list', blips = blips, icons = icons, trash = trash, foreign = foreignBlips() })
 end)
 
 RegisterNUICallback('close', function(_, cb)
@@ -84,7 +95,7 @@ RegisterNUICallback('position', function(data, cb)
         if not DoesBlipExist(waypoint) then return cb(false) end
         local coords = GetBlipInfoIdCoord(waypoint)
         cb({ x = coords.x, y = coords.y, z = groundAt(coords.x, coords.y) })
-    elseif data.kind == 'map' then
+    elseif data.kind == 'map' and tonumber(data.x) and tonumber(data.y) then
         cb({ x = data.x, y = data.y, z = groundAt(data.x + 0.0, data.y + 0.0) })
     else
         cb(false)

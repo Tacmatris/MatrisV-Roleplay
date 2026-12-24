@@ -83,4 +83,4 @@ exports.ms_blip:removeBlip(id)
 exports.ms_blip:getBlips()
 ```
 
-Per Export angelegte Blips werden nicht gespeichert und verschwinden, wenn die aufrufende Ressource stoppt.
+Per Export angelegte Blips werden nicht gespeichert und verschwinden, wenn die aufrufende Ressource stoppt. Im Creator stehen sie mit Namen unter „Andere Scripts“ und lassen sich dort löschen und zurückholen.

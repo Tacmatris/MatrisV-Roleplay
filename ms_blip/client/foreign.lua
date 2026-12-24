@@ -79,9 +79,19 @@ RegisterNetEvent('ms_blip:client:removed', function(list)
     enforce()
 end)
 
--- Alle sichtbaren, feststehenden Blips, die nicht von ms_blip stammen.
+-- Alle sichtbaren, feststehenden Blips, die nicht im Creator verwaltet werden.
 function Foreign.scan()
     local own, known, list = ownHandles(), {}, {}
+
+    -- Per Export angelegte Blips gehören ebenfalls einem anderen Script. Bei ihnen ist
+    -- der Name bekannt, und der Server lässt sie nach dem Löschen selbst weg.
+    for id, entry in pairs(Blips.entries) do
+        local data = entry.data
+        if data.source == 'resource' and entry.blip then
+            list[#list + 1] = { key = id, sprite = data.sprite, color = data.color, coords = data.coords, label = data.label }
+        end
+    end
+
     for sprite = 0, MAX_SPRITE do
         if not GAME_SPRITES[sprite] then
             for _, blip in ipairs(blipsWithSprite(sprite)) do

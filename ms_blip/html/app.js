@@ -29,6 +29,7 @@ const ERRORS = {
   permission: 'Dafür fehlt dir die Berechtigung.',
   write: 'Die Datei konnte auf dem Server nicht geschrieben werden. Die Änderung gilt nur bis zum Neustart.',
   timeout: 'Der Server hat nicht geantwortet.',
+  error: 'Auf dem Server ist ein Fehler aufgetreten. Details stehen in der Server-Konsole.',
 };
 
 let blips = [];
@@ -43,10 +44,20 @@ let iconIds = [];           // eigene Bilder auf dem Server
 const ownIcons = new Map(); // davon schon geladen: id -> Data-URL
 const view = { x: 0, y: 0, zoom: 1 };
 
-async function post(name, data = {}) {
-  const response = await fetch(`https://${RESOURCE}/${name}`, { method: 'POST', body: JSON.stringify(data) });
-  return response.json();
+// Antwortet immer: Kommt nichts zurück, gibt es `fallback`. Der Client bricht Anfragen an
+// den Server nach 30 Sekunden selbst ab, die Grenze hier ist nur das letzte Netz.
+async function post(name, data = {}, fallback = false) {
+  try {
+    const response = await fetch(`https://${RESOURCE}/${name}`, {
+      method: 'POST', body: JSON.stringify(data), signal: AbortSignal.timeout(40000),
+    });
+    return await response.json();
+  } catch {
+    return fallback;
+  }
 }
+
+const NO_ANSWER = { ok: false, result: 'timeout' };
 
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
@@ -68,7 +79,7 @@ function toast(message, error = false) {
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('close', () => $('app').append($('toast')));
 
 async function act(name, data, success) {
-  const answer = await post('action', { name, data });
+  const answer = await post('action', { name, data }, NO_ANSWER);
   if (answer.ok) {
     toast(success);
   } else if (answer.result === 'import') {
@@ -91,7 +102,7 @@ function ownIconUrl(symbol) {
 async function loadOwnIcons() {
   const missing = iconIds.filter(id => !ownIcons.has(id));
   if (!missing.length) return;
-  for (const [id, data] of Object.entries(await post('icons', { ids: missing }))) ownIcons.set(id, data);
+  for (const [id, data] of Object.entries(await post('icons', { ids: missing }, {}))) ownIcons.set(id, data);
   redraw();
   if ($('icons').open) drawOwnIcons();
 }
@@ -237,7 +248,8 @@ $('map').addEventListener('pointerup', async event => {
   const at = toCoords(event.clientX - box.left, event.clientY - box.top);
   const target = draft;
   setPlacing(false);
-  const coords = await post('position', { kind: 'map', ...at });
+  // Ohne Antwort bleibt die Stelle trotzdem gültig, nur die Höhe ist dann geschätzt.
+  const coords = await post('position', { kind: 'map', ...at }, { ...at, z: 30 });
   if (coords && draft === target) setCoords(coords);
 });
 $('map').addEventListener('pointercancel', () => { drag = null; $('map').classList.remove('dragging'); });
@@ -322,6 +334,7 @@ async function deleteBlip(id) {
 
 // Den Namen gibt GTA nicht heraus, deshalb Symbol und Gegend.
 function foreignName(blip) {
+  if (blip.label) return blip.label;   // per Export angelegt, dann ist der Name bekannt
   const name = iconById.get(blip.sprite)?.[1].replaceAll('_', ' ') || `Symbol ${blip.sprite}`;
   return blip.place && blip.place !== 'NULL' ? `${name}, ${blip.place}` : name;
 }
@@ -554,7 +567,9 @@ $('form').addEventListener('submit', async event => {
 
 const disarmDelete = armDelete($('delete'), 'Wirklich löschen?', () => deleteBlip(draft.id));
 $('reset').onclick = async () => {
-  if ((await act('reset', { id: draft.id }, 'Blip auf den Stand der config.lua gesetzt.')).ok) closeForm();
+  const target = draft;
+  const answer = await act('reset', { id: target.id }, 'Blip auf den Stand der config.lua gesetzt.');
+  if (answer.ok && draft === target) closeForm();
 };
 $('cancel').onclick = closeForm;
 $('new').onclick = () => edit(defaults());
@@ -563,12 +578,18 @@ $('search').oninput = drawList;
 
 $('p-map').onclick = () => setPlacing(!placing);
 $('p-player').onclick = async () => {
+  const target = draft;
   setPlacing(false);
-  setCoords(await post('position', { kind: 'player' }));
-  centerOn(draft.coords);
+  const coords = await post('position', { kind: 'player' });
+  if (draft !== target) return;
+  if (!coords) return toast('Deine Position war nicht abrufbar.', true);
+  setCoords(coords);
+  centerOn(coords);
 };
 $('p-waypoint').onclick = async () => {
+  const target = draft;
   const coords = await post('position', { kind: 'waypoint' });
+  if (draft !== target) return;
   if (!coords) return toast('Setze zuerst einen Wegpunkt auf der Karte.', true);
   setPlacing(false);
   setCoords(coords);
@@ -577,7 +598,11 @@ $('p-waypoint').onclick = async () => {
 $('p-aim').onclick = () => {
   setPlacing(false);
   $('app').hidden = true;
-  post('aim');
+  post('aim').then(answer => {
+    if (answer) return;
+    $('app').hidden = false;
+    toast('Anvisieren ist gerade nicht möglich.', true);
+  });
 };
 
 // Dialoge ------------------------------------------------------------------------------------
@@ -767,17 +792,19 @@ $('own-dark').onchange = () => { own.dark = $('own-dark').checked; drawOwn(); };
 $('own-form').onsubmit = async event => {
   event.preventDefault();
   const link = $('own-link').value.trim();
-  if (!link) return;
+  if (!link) return toast('Bitte zuerst einen Link einfügen.', true);
+  const target = draft;
   $('own-load').disabled = true;
   try {
     let source = link;
     if (!/^images\/[\w.-]+$/.test(link)) {
-      const answer = await post('action', { name: 'fetchImage', data: { url: link } });
+      const answer = await post('action', { name: 'fetchImage', data: { url: link } }, NO_ANSWER);
       if (!answer.ok) return toast(ERRORS[answer.result] || ERRORS.download, true);
       source = answer.result;
     }
     let picture;
     try { picture = await loadImage(source); } catch { return toast(ERRORS.noImage, true); }
+    if (!draft || draft !== target) return;
     Object.assign(own, { image: picture.canvas, transparent: picture.transparent, zoom: 1, colorId: draft.color, color: color(draft.color) });
     $('own-zoom').value = 1;
     $('own-dark').checked = own.dark;
@@ -790,13 +817,14 @@ $('own-form').onsubmit = async event => {
 
 $('own-save').onclick = async () => {
   const data = $('own-canvas').toDataURL('image/png');
+  const target = draft;
   $('own-save').disabled = true;
   const answer = await act('addIcon', { image: data }, 'Symbol gespeichert.');
   $('own-save').disabled = false;
   if (!answer.ok) return;
   ownIcons.set(answer.result, data);
   if (!iconIds.includes(answer.result)) iconIds.push(answer.result);
-  useSymbol(`icon:${answer.result}`);
+  if (draft === target) useSymbol(`icon:${answer.result}`);
 };
 
 for (const button of document.querySelectorAll('[data-close]')) button.onclick = () => button.closest('dialog').close();

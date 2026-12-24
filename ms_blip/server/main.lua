@@ -253,7 +253,7 @@ end
 
 local function loadSaved()
     local data = readJson(DATA_FILE)
-    if not data or type(data.blips) ~= 'table' then return end
+    if not data or type(data.blips) ~= 'table' then return false end
 
     for _, entry in ipairs(type(data.removed) == 'table' and data.removed or {}) do
         local rule = foreignRule(entry)
@@ -279,6 +279,7 @@ local function loadSaved()
             end
         end
     end
+    return true
 end
 
 local function persist()
@@ -355,6 +356,16 @@ local function publicCopy(blip)
     return copy
 end
 
+-- Wurde dieser per Export angelegte Blip im Creator gelöscht?
+local function isRemoved(blip)
+    for _, rule in pairs(removed) do
+        if rule.sprite == blip.sprite and math.abs(rule.x - blip.coords.x) < 1.5 and math.abs(rule.y - blip.coords.y) < 1.5 then
+            return true
+        end
+    end
+    return false
+end
+
 -- Jeder Spieler bekommt nur die Blips, die er auch sehen darf.
 local function sync(src, jobName, merged)
     if jobName == nil then
@@ -368,7 +379,7 @@ local function sync(src, jobName, merged)
         if canSee(blip, jobName, identifier) then list[#list + 1] = publicCopy(blip) end
     end
     for _, blip in pairs(runtime) do
-        if canSee(blip, jobName, identifier) then list[#list + 1] = publicCopy(blip) end
+        if not isRemoved(blip) and canSee(blip, jobName, identifier) then list[#list + 1] = publicCopy(blip) end
     end
     TriggerClientEvent('ms_blip:client:sync', src, list)
 end
@@ -640,11 +651,12 @@ RegisterNetEvent('ms_blip:server:icons', function(ids)
     end
 end)
 
-RegisterNetEvent('ms_blip:server:action', function(requestId, name, data)
-    local src = source
+local function handleAction(src, requestId, name, data)
     local action = type(name) == 'string' and actions[name]
-    if type(requestId) ~= 'number' or not (action or name == 'fetchImage') then return end
-    data = type(data) == 'table' and data or {}
+    if not action and name ~= 'fetchImage' then
+        TriggerClientEvent('ms_blip:client:result', src, requestId, false, 'error')
+        return
+    end
 
     if not isAdmin(src) then
         print(('^3[ms_blip] %s (%d) hat ohne Berechtigung "%s" aufgerufen.^7'):format(GetPlayerName(src) or '?', src, name))
@@ -664,6 +676,18 @@ RegisterNetEvent('ms_blip:server:action', function(requestId, name, data)
         end
     end
     TriggerClientEvent('ms_blip:client:result', src, requestId, ok, result, detail)
+end
+
+RegisterNetEvent('ms_blip:server:action', function(requestId, name, data)
+    local src = source
+    if type(requestId) ~= 'number' then return end
+
+    -- Auch bei einem Fehler im Script bekommt der Creator sofort eine Antwort.
+    local fine, problem = pcall(handleAction, src, requestId, name, type(data) == 'table' and data or {})
+    if not fine then
+        print(('^1[ms_blip] Fehler bei "%s": %s^7'):format(tostring(name), problem))
+        TriggerClientEvent('ms_blip:client:result', src, requestId, false, 'error')
+    end
 end)
 
 RegisterCommand(Config.EditorCommand, function(src)
@@ -750,5 +774,5 @@ end)
 
 loadIcons()
 loadConfig()
-loadSaved()
-dropUnusedIcons()
+-- Ist blips.json beschädigt, bleiben alle Bilder erhalten.
+if loadSaved() then dropUnusedIcons() end

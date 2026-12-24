@@ -7,7 +7,7 @@ lua54 'yes'
 
 description 'Konfigurierbare Blips für ESX mit Ingame-Creator und GTA-Online-Infokarte'
 author 'Tacmatris'
-version '2.3.0'
+version '2.3.1'
 
 shared_script 'config.lua'
 
