@@ -15,7 +15,7 @@ Bei späteren Updates die Dateien `blips.json` und `icons.json` behalten. Darin 
 
 ### ElectronAC
 
-In der `fxmanifest.lua` stehen ganz oben zwei Zeilen für das Anticheat, eine für den Server und eine für den Client. Fehlt eine davon, können Anfragen des Clients verloren gehen und der Creator meldet „Der Server hat nicht geantwortet“. Wer ElectronAC nicht nutzt, löscht beide Zeilen.
+Ganz oben in der `fxmanifest.lua` müssen dieselben ElectronAC-Zeilen stehen wie in den anderen Scripts auf dem Server. Seit Version 2.14.0 nutzt ElectronAC eine gemeinsame `shared_script`-Zeile statt getrennter Zeilen für Server und Client. Passen die Zeilen nicht, können Anfragen des Spiels verloren gehen und der Creator meldet „Der Server hat nicht geantwortet“. `/blipcheck` zeigt dann, welche Zeilen die anderen Scripts nutzen. Bei Updates von `ms_blip` die eigenen Zeilen behalten.
 
 ## Beschreibung zu einem Blip
 

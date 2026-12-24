@@ -1,4 +1,4 @@
--- Anticheat: Beide Zeilen gehören zusammen und müssen ganz oben stehen.
+-- Anticheat: Hier müssen dieselben ElectronAC-Zeilen stehen wie in den anderen Scripts.
 server_script '@ElectronAC/src/include/server.lua'
 client_script '@ElectronAC/src/include/client.lua'
 
@@ -9,7 +9,7 @@ lua54 'yes'
 
 description 'Konfigurierbare Blips für ESX mit Ingame-Creator und GTA-Online-Infokarte'
 author 'Tacmatris'
-version '3.0.1'
+version '3.0.2'
 
 shared_script 'config.lua'
 

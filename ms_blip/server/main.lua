@@ -784,3 +784,10 @@ loadIcons()
 loadConfig()
 -- Ist blips.json beschädigt, bleiben alle Bilder erhalten.
 if loadBlips() then dropUnusedIcons() end
+
+-- Nach einem Neustart der Ressource bekommen alle Spieler ihre Blips von selbst.
+CreateThread(function()
+    Wait(5000)
+    syncRemoved(-1)
+    syncAll()
+end)

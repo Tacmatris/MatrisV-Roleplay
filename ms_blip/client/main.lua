@@ -220,6 +220,43 @@ local answered = {}
 
 RegisterNetEvent('ms_blip:client:pong', function(kind) answered[kind] = GetGameTimer() end)
 
+-- Welche Zeilen von ElectronAC stehen in diesem und in den anderen Scripts?
+local function anticheatLines()
+    local own, others = {}, {}
+    for index = 0, GetNumResources() - 1 do
+        local resource = GetResourceByFindIndex(index)
+        local target = resource == GetCurrentResourceName() and own or others
+        for _, key in ipairs(resource and { 'shared_script', 'server_script', 'client_script' } or {}) do
+            for entry = 0, GetNumResourceMetadata(resource, key) - 1 do
+                local file = GetResourceMetadata(resource, key, entry)
+                if file and file:find('^@ElectronAC/') then
+                    local line = ("%s '%s'"):format(key, file)
+                    target[line] = (target[line] or 0) + 1
+                end
+            end
+        end
+    end
+    return own, others
+end
+
+local function printAnticheat()
+    local own, others = anticheatLines()
+    local wrong = false
+    print('[ms_blip] ElectronAC-Zeilen in ms_blip:')
+    for line in pairs(own) do
+        print('[ms_blip]     ' .. line)
+        if next(others) and not others[line] then wrong = true end
+    end
+    print('[ms_blip] ElectronAC-Zeilen in deinen anderen Scripts:')
+    for line, count in pairs(others) do
+        print(('[ms_blip]     %s (in %d Scripts)'):format(line, count))
+        if not own[line] then wrong = true end
+    end
+    if wrong then
+        print('^1[ms_blip] Die Zeilen unterscheiden sich. Ganz oben in ms_blip/fxmanifest.lua die Zeilen der anderen Scripts eintragen, dann refresh und ensure ms_blip.^7')
+    end
+end
+
 local function testConnection()
     local started = GetGameTimer()
     answered = {}
@@ -232,7 +269,8 @@ local function testConnection()
     end
     print(('[ms_blip] Verbindung zum Server: %s, für Bilder: %s'):format(outcome('small'), outcome('large')))
     if not answered.small then
-        print('^1[ms_blip] Anfragen kommen nicht an. In der fxmanifest.lua müssen beide ElectronAC-Zeilen stehen (server.lua und client.lua), danach refresh und ensure ms_blip. Sonst zeigt die Server-Konsole den Grund.^7')
+        print('^1[ms_blip] Anfragen des Spiels kommen nicht beim Server an.^7')
+        printAnticheat()
     elseif not answered.large then
         print('^1[ms_blip] Bilder kommen nicht an. In der server.cfg darf sv_enableNetEventReassembly nicht auf false stehen.^7')
     end
