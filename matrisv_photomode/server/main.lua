@@ -297,11 +297,29 @@ local function clean(value, max)
     return value ~= '' and value or nil
 end
 
+--- Grund, falls server/discord.js nicht läuft, sonst nil.
+local function senderProblem()
+    local resource = GetCurrentResourceName()
+    if pcall(function() return exports[resource].sendDiscord end) then return nil end
+    if not LoadResourceFile(resource, 'server/discord.js') then
+        return 'Die Datei server/discord.js fehlt. Bitte den ganzen Ordner aus dem ZIP kopieren'
+    end
+    for i = 0, GetNumResourceMetadata(resource, 'server_script') - 1 do
+        if GetResourceMetadata(resource, 'server_script', i) == 'server/discord.js' then
+            return 'server/discord.js startet nicht. Der Grund steht in der Serverkonsole beim Start der Resource'
+        end
+    end
+    return ('Der Server kennt server/discord.js noch nicht. In der Serverkonsole erst "refresh", dann "ensure %s" eingeben'):format(resource)
+end
+
 --- files: { name, mime, data = Base64 }. cb(status, Antwort) läuft in einem eigenen Thread.
 local function post(url, payload, files, cb)
     payload.allowed_mentions = { parse = {} }
     url = url .. (url:find('?', 1, true) and '&' or '?') .. 'wait=true'
     local body = json.encode(payload)
+
+    local problem = senderProblem()
+    if problem then return cb(-1, problem) end
 
     local function send(try)
         local ok, err = pcall(function()
@@ -330,6 +348,8 @@ local function reason(status, text)
         return 'Bild ist für Discord zu groß, Config.Upload.TargetBytes senken (HTTP 413)'
     elseif status == 429 then
         return 'Discord nimmt gerade keine weiteren Nachrichten an (HTTP 429)'
+    elseif status == -1 then
+        return text
     elseif status == 0 then
         return ('Discord ist vom Server aus nicht erreichbar (%s)'):format(text)
     end
@@ -521,6 +541,9 @@ end)
 ---------------------------------------------------------------------------
 
 CreateThread(function()
+    Wait(1000) -- bis alle Scripte der Resource geladen sind
+    local problem = senderProblem()
+    if problem then print(('^1[photomode] Fotos kommen nicht in Discord an. %s.^0'):format(problem)) end
     if not webhook('gallery') then print('^1[photomode] Kein Webhook eingetragen, Fotos kommen nicht in Discord an. Hier eingeben: photowebhook gallery "https://discord.com/api/webhooks/..."^0') end
     if not webhook('audit') then print('[photomode] Hinweis: Kein Audit-Webhook eingetragen, es wird kein Team-Log geschrieben.') end
     if GetResourceState(Config.Capture.ScreenshotResource) == 'missing' then

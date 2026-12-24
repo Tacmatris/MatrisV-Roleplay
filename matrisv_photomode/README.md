@@ -31,6 +31,8 @@ Jedes Foto geht danach automatisch in den Kanal. Spieler können das unter Ausga
 
 Alternativ geht der Eintrag in `server/webhook.lua` oder in der `server.cfg` (`set photomode_webhook_gallery "..."`, nie `setr`). Webhooks nie in die `config.lua` schreiben: Sie würde an alle Clients ausgeliefert.
 
+Nach jedem Update des Ordners in der Serverkonsole erst `refresh`, dann `ensure matrisv_photomode` eingeben oder den ganzen Server neu starten. `restart` allein lädt neue Dateien nicht.
+
 Voraussetzungen: ESX Legacy, OneSync, Server-Build 5848 oder neuer. Läuft `screenshot-basic` nicht, nimmt die NUI das Spielbild selbst auf.
 
 ## Steuerung
