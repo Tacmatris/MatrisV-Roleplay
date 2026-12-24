@@ -53,7 +53,7 @@ In der `config.lua` geht es mit einer Datei aus `html/images`:
 symbol = 'images/burger.png',
 ```
 
-Größe und Verhalten stehen unter `Config.CustomIcons`. In der Legende neben der Karte zeigt GTA weiterhin das GTA-Symbol, das lässt sich nicht ändern.
+Größe und Verhalten stehen unter `Config.CustomIcons`. Das GTA-Symbol bleibt unter dem eigenen Bild sichtbar, bis du `hideSprite = true` setzt. Ausgeblendet wird es dann nur, wenn das Bild wirklich gezeichnet ist. In der Legende neben der Karte zeigt GTA immer das GTA-Symbol.
 
 `overlay.gfx` zeichnet die Bilder auf Karte und Minimap. Der Quelltext dazu ist `tools/build_overlay.py`.
 
@@ -67,6 +67,7 @@ Die Kartenbilder liegen in `html/map` (`original.webp`, `satellite.webp`). Wer e
 | --- | --- |
 | `/blipcreator` | Creator öffnen (nur Admins) |
 | `/blips` | Blips für sich selbst aus- und einblenden |
+| `/blipcheck` | Zeigt in der F8-Konsole, wie viele Blips angekommen und sichtbar sind |
 
 ## Karten-Fix
 

@@ -3,9 +3,16 @@ Blips = {
     byHandle = {}    -- [Blip-Handle] = data, für die Infokarte
 }
 
-local HIDDEN_KEY <const> = 'ms_blip:hidden'
+local HIDDEN_KEY <const> = 'ms_blip:ausgeblendet'
 local list = {}
+local received = false
 local hidden = GetResourceKvpInt(HIDDEN_KEY) == 1
+
+-- Fehlt die Datei, kennt FiveM die neue Dateiliste noch nicht. Die Blips sollen trotzdem kommen.
+if not Symbols then
+    print('^1[ms_blip] client/symbols.lua wurde nicht geladen. Bitte in der Server-Konsole "refresh" und dann "ensure ms_blip" eingeben.^7')
+    Symbols = { set = function() end, remove = function() end, load = function() return {} end, status = function() return 'nicht geladen' end }
+end
 
 function Notify(message)
     BeginTextCommandThefeedPost('STRING')
@@ -19,8 +26,10 @@ local function hasCard(data)
     return (data.description or '') ~= '' or (data.image or '') ~= ''
 end
 
-local function createIcon(data)
-    local blip = AddBlipForCoord(data.coords.x, data.coords.y, data.coords.z)
+-- Der Blip steht sofort im Eintrag, damit er auch nach einem Fehler verwaltet bleibt.
+local function createIcon(data, entry)
+    local blip = AddBlipForCoord(data.coords.x + 0.0, data.coords.y + 0.0, data.coords.z + 0.0)
+    entry.blip = blip
     SetBlipSprite(blip, data.sprite)
     SetBlipDisplay(blip, data.display)
     SetBlipScale(blip, data.scale + 0.0)
@@ -33,11 +42,11 @@ local function createIcon(data)
 
     -- Nur "Mission-Creator-Blips" melden der Karte, dass man auf sie zeigt.
     if hasCard(data) then SetBlipAsMissionCreatorBlip(blip, true) end
-    return blip
 end
 
-local function createZone(data)
-    local zone, c = data.zone, data.coords
+local function createZone(data, entry)
+    local zone = data.zone
+    local c = vector3(data.coords.x + 0.0, data.coords.y + 0.0, data.coords.z + 0.0)
     local blip
     if zone.shape == 'circle' then
         blip = AddBlipForRadius(c.x, c.y, c.z, zone.radius + 0.0)
@@ -45,12 +54,12 @@ local function createZone(data)
         blip = AddBlipForArea(c.x, c.y, c.z, zone.width + 0.0, zone.height + 0.0)
         SetBlipRotation(blip, zone.rotation)
     end
+    entry.zone = blip
     SetBlipColour(blip, zone.color)
     SetBlipAlpha(blip, zone.alpha)
     SetBlipDisplay(blip, data.display)
     SetBlipAsShortRange(blip, data.shortRange)
     SetBlipHiddenOnLegend(blip, true)
-    return blip
 end
 
 local function remove(id)
@@ -68,13 +77,13 @@ end
 
 local function create(data)
     local entry = { data = data }
-    if data.zone then entry.zone = createZone(data) end
+    Blips.entries[data.id] = entry
+    if data.zone then createZone(data, entry) end
     if data.showIcon then
-        entry.blip = createIcon(data)
+        createIcon(data, entry)
         if hasCard(data) then Blips.byHandle[entry.blip] = data end
         if (data.symbol or '') ~= '' then Symbols.set(data, entry.blip) end
     end
-    Blips.entries[data.id] = entry
 end
 
 -- Gleicht die Karte mit der Liste ab und fasst nur an, was sich geändert hat.
@@ -92,22 +101,61 @@ local function rebuild()
 
     if hidden then return end
     for _, data in ipairs(list) do
-        if not Blips.entries[data.id] then create(data) end
+        if not Blips.entries[data.id] then
+            -- Ein fehlerhafter Blip darf die übrigen nicht aufhalten.
+            local ok, problem = pcall(create, data)
+            if not ok then print(('^1[ms_blip] Blip "%s" ist fehlerhaft: %s^7'):format(data.label, problem)) end
+        end
     end
+end
+
+local function setHidden(state)
+    hidden = state
+    SetResourceKvpInt(HIDDEN_KEY, hidden and 1 or 0)
+    rebuild()
+end
+
+-- Beim Öffnen des Creators: Wer Blips bearbeitet, will sie auch sehen.
+function Blips.reveal()
+    if not hidden then return end
+    setHidden(false)
+    Notify('Deine Blips waren ausgeblendet und sind jetzt wieder sichtbar.')
 end
 
 RegisterNetEvent('ms_blip:client:sync', function(blips)
     list = blips
+    received = true
     rebuild()
 end)
 
 RegisterNetEvent('ms_blip:client:notify', Notify)
 
 RegisterCommand(Config.ToggleCommand, function()
-    hidden = not hidden
-    SetResourceKvpInt(HIDDEN_KEY, hidden and 1 or 0)
-    rebuild()
-    Notify(hidden and 'Blips ausgeblendet.' or 'Blips eingeblendet.')
+    setHidden(not hidden)
+    Notify(hidden and ('Blips ausgeblendet. Mit /%s kommen sie zurück.'):format(Config.ToggleCommand) or 'Blips eingeblendet.')
+end, false)
+
+-- Zeigt in der F8-Konsole, wo Blips verloren gehen.
+RegisterCommand(Config.CheckCommand or 'blipcheck', function()
+    local created, visible, own = 0, 0, 0
+    local missing = {}
+    for _, data in ipairs(list) do
+        local entry = Blips.entries[data.id]
+        local handle = entry and (entry.blip or entry.zone)
+        if handle and DoesBlipExist(handle) then
+            created = created + 1
+            if GetBlipInfoIdDisplay(handle) ~= 0 and GetBlipAlpha(handle) > 0 then visible = visible + 1 end
+        else
+            missing[#missing + 1] = data.label
+        end
+        if (data.symbol or '') ~= '' then own = own + 1 end
+    end
+    print(('[ms_blip] Version %s'):format(GetResourceMetadata(GetCurrentResourceName(), 'version', 0) or '?'))
+    print(('[ms_blip] Vom Server erhalten: %s, Blips: %d'):format(received and 'ja' or 'NEIN', #list))
+    print(('[ms_blip] Angelegt: %d, sichtbar: %d, per /%s ausgeblendet: %s'):format(created, visible, Config.ToggleCommand, hidden and 'JA' or 'nein'))
+    print(('[ms_blip] Mit eigenem Bild: %d, Overlay: %s'):format(own, Symbols.status()))
+    if #missing > 0 then print('[ms_blip] Nicht angelegt: ' .. table.concat(missing, ', ')) end
+    Notify(('Blips: %d erhalten, %d angelegt, %d sichtbar. Details in der F8-Konsole.'):format(#list, created, visible))
 end, false)
 
 AddEventHandler('onResourceStop', function(resource)
@@ -131,7 +179,17 @@ local function setDisplay(visible)
     end
 end
 
-local function refreshBlips()
+-- Beim ersten Öffnen werden die Blips komplett neu angelegt, so wie es ein Script täte,
+-- das erst bei offener Karte startet. Danach reicht kurzes Aus- und Einblenden.
+local function refreshBlips(recreate)
+    if recreate then
+        local ids = {}
+        for id in pairs(Blips.entries) do ids[#ids + 1] = id end
+        for _, id in ipairs(ids) do remove(id) end
+        Wait(0)
+        rebuild()
+        return
+    end
     setDisplay(false)
     Wait(0)
     setDisplay(true)
@@ -139,7 +197,7 @@ end
 
 local PAUSE_MENU_READY <const> = 15
 
-local function refreshOnOpen(passes)
+local function refreshOnOpen(passes, recreate)
     local timeout = GetGameTimer() + 5000
     while GetPauseMenuState() ~= PAUSE_MENU_READY and GetGameTimer() < timeout do
         if not IsPauseMenuActive() then return false end
@@ -152,14 +210,23 @@ local function refreshOnOpen(passes)
             if not IsPauseMenuActive() then return false end
             Wait(0)
         end
-        refreshBlips()
+        refreshBlips(recreate)
     end
     return true
 end
 
 CreateThread(function()
     while not NetworkIsSessionStarted() do Wait(100) end
-    TriggerServerEvent('ms_blip:server:ready')
+    -- Wiederholen, bis die Liste da ist, falls Server oder ESX noch nicht so weit waren.
+    CreateThread(function()
+        for _ = 1, 20 do
+            TriggerServerEvent('ms_blip:server:ready')
+            local retryAt = GetGameTimer() + 5000
+            while not received and GetGameTimer() < retryAt do Wait(100) end
+            if received then break end
+        end
+        if hidden then Notify(('Deine Blips sind ausgeblendet. Mit /%s kommen sie zurück.'):format(Config.ToggleCommand)) end
+    end)
 
     if not Config.MapFix.enabled then return end
 
@@ -173,7 +240,7 @@ CreateThread(function()
     local firstOpen = true
     while true do
         if IsPauseMenuActive() then
-            local done = refreshOnOpen(firstOpen and Config.MapFix.firstOpenPasses or Config.MapFix.passes)
+            local done = refreshOnOpen(firstOpen and Config.MapFix.firstOpenPasses or Config.MapFix.passes, firstOpen)
             if done then firstOpen = false end
             while IsPauseMenuActive() do Wait(100) end
         end

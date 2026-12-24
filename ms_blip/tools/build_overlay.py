@@ -50,6 +50,12 @@ def REMOVE_ICON(id):
             return null
         i = i + 1
 
+def IS_DRAWN(id):
+    icon = this.FIND(id)
+    if icon == null:
+        return 0
+    return icon.base
+
 def LOADED(target):
     target._x = 0 - target._width / 2
     target._y = 0 - target._height / 2
@@ -86,6 +92,7 @@ this.TIMELINE = {"root": this, "icons": [], "listener": {}}
 this.TIMELINE.FIND = FIND
 this.TIMELINE.SET_ICON = SET_ICON
 this.TIMELINE.REMOVE_ICON = REMOVE_ICON
+this.TIMELINE.IS_DRAWN = IS_DRAWN
 this.TIMELINE.listener.onLoadInit = LOADED
 this.TIMELINE.listener.onLoadError = FAILED
 this.onEnterFrame = UPDATE

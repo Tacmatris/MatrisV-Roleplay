@@ -113,7 +113,8 @@ local function isReady(texture)
 end
 
 local function hideSprite(item, hidden)
-    if Config.CustomIcons.hideSprite and item.hidden ~= hidden and DoesBlipExist(item.blip) then
+    if not Config.CustomIcons.hideSprite then return end
+    if (item.hidden or false) ~= hidden and DoesBlipExist(item.blip) then
         item.hidden = hidden
         SetBlipAlpha(item.blip, hidden and 0 or 255)
     end
@@ -146,8 +147,48 @@ local function draw(item, paused)
         ScaleformMovieMethodAddParamFloat(data.coords.y + 0.0)
         ScaleformMovieMethodAddParamFloat(data.scale * (paused and Config.CustomIcons.mapSize or Config.CustomIcons.minimapSize))
         EndScaleformMovieMethod()
-        hideSprite(item, true)
     end
+end
+
+-- Fragt das Overlay, ob es das Bild wirklich zeigt. FiveM selbst meldet ein Overlay auch
+-- dann als geladen, wenn es nicht funktioniert. Ohne ein Ja bleibt das GTA-Symbol sichtbar.
+local function isDrawn(item)
+    if not CallMinimapScaleformFunction(overlay, 'IS_DRAWN') then return false end
+    ScaleformMovieMethodAddParamInt(item.slot)
+    local answer = EndScaleformMovieMethodReturnValue()
+    local timeout = GetGameTimer() + 250
+    while not IsScaleformMovieMethodReturnValueReady(answer) do
+        if GetGameTimer() > timeout then return false end
+        Wait(0)
+    end
+    return GetScaleformMovieMethodReturnValueInt(answer) > 0
+end
+
+local function confirm()
+    local current = {}
+    for id, item in pairs(items) do current[id] = item end
+    for id, item in pairs(current) do
+        if items[id] == item then
+            local drawn = isDrawn(item)
+            if items[id] == item then
+                item.drawn = drawn
+                hideSprite(item, drawn)
+            end
+        end
+    end
+end
+
+function Symbols.status()
+    if not Config.CustomIcons.enabled then return 'abgeschaltet' end
+    if not next(items) then return 'nicht benutzt' end
+    if not overlay then return 'NICHT GELADEN' end
+    local total, drawn, textured = 0, 0, 0
+    for _, item in pairs(items) do
+        total = total + 1
+        if item.drawn then drawn = drawn + 1 end
+        if textures[item.data.symbol] then textured = textured + 1 end
+    end
+    return ('geladen, Bilder bereit: %d/%d, gezeichnet: %d/%d'):format(textured, total, drawn, total)
 end
 
 function Symbols.set(data, blip)
@@ -191,6 +232,7 @@ CreateThread(function()
         end
         if GetGameTimer() < resendUntil then
             for _, item in pairs(items) do draw(item, paused) end
+            confirm()
             Wait(250)
         else
             Wait(100)

@@ -4,6 +4,7 @@ Config = {}
 
 Config.EditorCommand = 'blipcreator'      -- öffnet den Blip-Creator (nur Admins)
 Config.ToggleCommand = 'blips'            -- Spieler blendet die Blips für sich aus/ein
+Config.CheckCommand = 'blipcheck'         -- zeigt in der F8-Konsole, ob Blips ankommen und sichtbar sind
 
 -- Zugriff auf den Creator: ACE-Recht ODER eine dieser ESX-Gruppen.
 -- ACE in der server.cfg:  add_ace group.admin ms_blip.admin allow
@@ -17,9 +18,9 @@ Config.CustomIcons = {
     mapSize = 28,                         -- Größe auf der großen Karte (bei scale = 1.0)
     minimapSize = 28,                     -- Größe auf der Minimap (bei scale = 1.0)
 
-    -- Blendet das GTA-Symbol unter dem eigenen Bild aus. Auf false stellen, falls
-    -- ein Blip mit eigenem Bild auf der Karte komplett fehlt.
-    hideSprite = true
+    -- true blendet das GTA-Symbol unter dem eigenen Bild aus. Erst einschalten, wenn
+    -- eigene Bilder auf der Karte zu sehen sind.
+    hideSprite = false
 }
 
 -- Karten-Fix ----------------------------------------------------------------

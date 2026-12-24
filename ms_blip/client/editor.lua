@@ -47,6 +47,7 @@ RegisterNetEvent('ms_blip:client:openEditor', function(blips, jobs, icons, trash
         return
     end
     open = true
+    Blips.reveal()
     SendNUIMessage({
         action = 'open',
         blips = blips,
