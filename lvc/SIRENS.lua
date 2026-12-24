@@ -273,8 +273,8 @@ SIRENS = {
 }
 
 --ASSIGN SIRENS TO VEHICLES
---	['<gameName or spawn name>'] = { <airhorn>, <siren 1>, <siren 2>, ... <siren 9> },
---	The position determines the key: 1st siren = key 1, 2nd siren = key 2, etc. Upper / lower case does not matter.
+--	['<gameName>'] = { <airhorn>, <siren 1>, <siren 2>, ... <siren 9> },
+--	The position determines the key: 1st siren = key 1, 2nd siren = key 2, etc. <gameName> is case-sensitive, vehicles without an entry use DEFAULT.
 SIREN_ASSIGNMENTS = {
 	['DEFAULT'] = { 27, 28, 29, 18 },
 

@@ -35,27 +35,11 @@ local tone_PMANU_id = nil
 local tone_SMANU_id = nil
 local tone_AUX_id = nil
 local tone_ARHRN_id = nil
-local profile_lookups = setmetatable({ }, { __mode = 'k' })
-
----------------------------------------------------------------------
---[[Case-insensitive index of profile names: { ['<lowercase name>'] = '<name as written in table>' }]]
-local function GetProfileLookup(tbl)
-	local lookup = profile_lookups[tbl]
-	if lookup == nil then
-		lookup = { }
-		for name, _ in pairs(tbl) do
-			lookup[string.lower(name)] = name
-		end
-		profile_lookups[tbl] = lookup
-	end
-	return lookup
-end
 
 ---------------------------------------------------------------------
 --[[Return sub-table for sirens or plugin settings tables, given veh, and name of whatever setting.]]
 function UTIL:GetProfileFromTable(print_name, tbl, veh)
 	local veh_name = GetDisplayNameFromVehicleModel(GetEntityModel(veh))
-	local spawn_name = GetEntityArchetypeName(veh) or ''
 	local lead_and_trail_wildcard = veh_name:gsub('%d+', '#')
 	local lead = veh_name:match('%d*%a+') or ''
 	local trail = veh_name:sub(#lead + 1):gsub('%d+', '#')
@@ -63,14 +47,6 @@ function UTIL:GetProfileFromTable(print_name, tbl, veh)
 	
 	local profile_table, profile
 	if tbl ~= nil then
-		--Upper / lower case is ignored, if <gameName> has no profile the spawn name is used.
-		local lookup = GetProfileLookup(tbl)
-		if tbl[veh_name] == nil then
-			veh_name = lookup[veh_name:lower()] or lookup[spawn_name:lower()] or veh_name
-		end
-		trail_only_wildcard = lookup[trail_only_wildcard:lower()] or trail_only_wildcard
-		lead_and_trail_wildcard = lookup[lead_and_trail_wildcard:lower()] or lead_and_trail_wildcard
-
 		if tbl[veh_name] ~= nil then							--Does profile exist as outlined in vehicle.meta
 			profile_table = tbl[veh_name]
 			profile = veh_name
@@ -120,14 +96,11 @@ function UTIL:FixOversizeKeys(TABLE)
 	end
 	table.sort(oversized)
 
-	local lookup = GetProfileLookup(TABLE)
 	for _, name in ipairs(oversized) do
 		local shortened_gameName = string.sub(name, 1, 11)
 		if TABLE[shortened_gameName] == nil then
 			TABLE[shortened_gameName] = TABLE[name]
 			TABLE[name] = nil
-			lookup[string.lower(shortened_gameName)] = shortened_gameName
-			lookup[string.lower(name)] = shortened_gameName		--full name is still found by spawn name
 		end
 	end
 end
