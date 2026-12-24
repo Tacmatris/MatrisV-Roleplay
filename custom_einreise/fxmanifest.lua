@@ -22,6 +22,7 @@ shared_scripts {
 }
 
 client_scripts {
+    'client/parachute.lua',
     'client/main.lua',
     'client/legal.lua',
     'client/illegal.lua',

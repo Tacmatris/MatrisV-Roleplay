@@ -1045,6 +1045,11 @@ end
 ---------------------------------------------------------------------------
 
 CreateThread(function()
+    if GetCurrentResourceName() ~= 'custom_einreise' then
+        Utils.Warn(('Der Ressourcen-Ordner heißt "%s" statt "custom_einreise": Aufrufe wie exports.custom_einreise:… '
+            .. '(z. B. aus um-multicharacter) finden die Exports dann nicht. Ordner bitte in "custom_einreise" umbenennen.')
+            :format(GetCurrentResourceName()))
+    end
     if Utils.IsZeroVector(Config.JetInteriorCoords) then
         print('^3[custom_einreise]^7 Config.JetInteriorCoords ist noch ein Platzhalter → legaler Flug nutzt den Fallback (fliegender Luxor).')
     end

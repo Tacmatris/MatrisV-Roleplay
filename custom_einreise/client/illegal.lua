@@ -1887,31 +1887,3 @@ Einreise.Handlers.illegal_pablo = function(token, data, resumed)
         Utils.DeleteEntity(pablo)
     end)
 end
-
----------------------------------------------------------------------------
--- ox_inventory: Item "Fallschirmrot" (client.export = 'custom_einreise.useParachute')
----------------------------------------------------------------------------
-
-exports('useParachute', function(data)
-    local ped = PlayerPedId()
-    local state = GetPedParachuteState(ped)
-    if IsPedInParachuteFreeFall(ped) or state == 1 or state == 2 then
-        Utils.Notify('Du benutzt gerade einen Fallschirm.', 'error')
-        return
-    end
-    if HasPedGotWeapon(ped, PARACHUTE, false) then
-        Utils.Notify('Du trägst bereits einen Fallschirm.', 'error')
-        return
-    end
-    exports.ox_inventory:useItem(data, function(result)
-        if not result then return end
-        local cfg = Config.Illegal.Parachute
-        local playerPed = PlayerPedId()
-        GiveWeaponToPed(playerPed, PARACHUTE, 1, false, false)
-        SetPedGadget(playerPed, PARACHUTE, true)
-        SetPlayerParachuteTintIndex(PlayerId(), cfg.Tint)
-        SetPlayerReserveParachuteTintIndex(PlayerId(), cfg.Tint)
-        SetPlayerParachutePackTintIndex(PlayerId(), cfg.PackTint)
-        Utils.Notify('Roter Fallschirm angelegt.', 'success')
-    end)
-end)
