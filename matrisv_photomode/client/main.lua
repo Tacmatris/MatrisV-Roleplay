@@ -73,7 +73,13 @@ Config.Freeze.TimeScale = float(Config.Freeze.TimeScale)
 -- Tasten kommen aus der NUI (html/script.js), nicht aus dem Spiel.
 local held, taps = {}, {}
 
-function PM.down(name) return held[name] == true end
+-- Kommt eine Bewegungstaste doch beim Spiel an, zählt sie auch. Die Figur bewegt sie nicht,
+-- weil alle Spieltasten gesperrt sind.
+local GAME_KEYS = { forward = 32, back = 33, left = 34, right = 35 }
+
+function PM.down(name)
+    return held[name] == true or (GAME_KEYS[name] ~= nil and PM.truthy(IsDisabledControlPressed(0, GAME_KEYS[name])))
+end
 function PM.tapped(name) return taps[name] == true end
 
 ---------------------------------------------------------------------------

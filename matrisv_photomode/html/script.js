@@ -807,7 +807,7 @@ $('shutter').addEventListener('click', () => action('shoot'));
    Nur die Tasten aus Config.Controls gehen als Kamerabefehl an Lua. */
 
 const KEY_CODES = { 9: 'Tab', 13: 'Enter', 16: 'ShiftLeft', 17: 'ControlLeft', 27: 'Escape', 32: 'Space', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown' };
-const pressed = new Set();
+const pressed = new Map(); // KeyboardEvent.code -> Name aus Config.Controls
 let keyNames = {};      // KeyboardEvent.code -> Name aus Config.Controls
 let toggleCode = '';
 let toggleSeen = 0;
@@ -818,6 +818,11 @@ function codeOf(e) {
     if (k >= 65 && k <= 90) return `Key${String.fromCharCode(k)}`;
     if (k >= 112 && k <= 123) return `F${k - 111}`;
     return KEY_CODES[k] || '';
+}
+
+/** Name der Kamerataste, notfalls über den Tastencode von Windows, falls e.code nicht passt. */
+function nameOf(e, code) {
+    return keyNames[code] || keyNames[codeOf({ keyCode: e.keyCode })];
 }
 
 function labelToCode(label) {
@@ -835,7 +840,7 @@ function resetKeys() {
 }
 
 function releaseKeys() {
-    for (const code of pressed) if (keyNames[code]) action('key', { name: keyNames[code], on: false });
+    for (const name of pressed.values()) if (name) action('key', { name, on: false });
     pressed.clear();
 }
 
@@ -857,9 +862,10 @@ addEventListener('keydown', (e) => {
         toggleSeen = performance.now();
         if (repeat) return;
     }
-    pressed.add(code);
+    const name = nameOf(e, code);
+    pressed.set(code, name);
     // Beenden wirkt beim Loslassen, sonst bekäme das Spiel den Rest des Tastendrucks.
-    if (keyNames[code] && keyNames[code] !== 'exit') action('key', { name: keyNames[code], on: true });
+    if (name && name !== 'exit') action('key', { name, on: true });
 });
 
 addEventListener('keyup', (e) => {
@@ -867,10 +873,11 @@ addEventListener('keyup', (e) => {
     e.preventDefault();
     const code = codeOf(e);
     if (code === toggleCode) toggleSeen = -Infinity;
+    const name = pressed.get(code);
     if (!pressed.delete(code) || !open) return;
     if (code === toggleCode) { action('exit'); return; }
-    if (!keyNames[code]) return;
-    if (keyNames[code] === 'exit') action('key', { name: 'exit', on: true });
-    action('key', { name: keyNames[code], on: false });
+    if (!name) return;
+    if (name === 'exit') action('key', { name: 'exit', on: true });
+    action('key', { name, on: false });
 });
 addEventListener('resize', () => { if (open) { drawGuides(); drawOverlay(); } });

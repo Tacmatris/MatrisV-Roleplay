@@ -6,7 +6,7 @@ PM.Cam = Cam
 local C = Config.Camera
 local handle
 local pos, pitch, yaw, roll, fov
-local startInterior = 0
+local homeInteriors = {} -- hier darf die Kamera sein: draußen und dort, wo der Spieler steht
 local target          -- { entity } oder { point }
 local dollyK          -- konstantes Produkt aus Abstand und Bildwinkel
 local orbit           -- { angle, radius, height }
@@ -51,8 +51,7 @@ end
 
 local function foreignInterior(p)
     if not C.BlockInteriors then return false end
-    local interior = GetInteriorAtCoords(p.x, p.y, p.z)
-    return interior ~= 0 and interior ~= startInterior
+    return not homeInteriors[GetInteriorAtCoords(p.x, p.y, p.z)]
 end
 
 --- Bewegt die Kamera um delta, gleitet an Wänden entlang.
@@ -62,7 +61,8 @@ local function move(delta)
         if len < 0.0001 then return end
         local dir = delta / len
         local hit, _, normal = probe(pos, pos + dir * (len + C.WallDistance), C.CollisionFlags, PlayerPedId())
-        if not hit then
+        -- Ohne Richtung der Wand steckt die Kamera schon in etwas, dann darf sie heraus.
+        if not hit or #normal < 0.1 then
             local nextPos = insideRadius(pos + delta)
             if not foreignInterior(nextPos) then pos = nextPos end
             return
@@ -387,11 +387,17 @@ end
 function Cam.start(smartInfo)
     local ped = PlayerPedId()
     local rot = GetGameplayCamRot(2)
-    startInterior = GetInteriorFromEntity(ped)
     target, dollyK, orbit, Cam.override, Cam.dollyRun = nil, nil, nil, nil, nil
     smart, clock, lastKey, lastSent = smartInfo, 0.0, '', 0
 
     pos = insideRadius(GetGameplayCamCoord())
+    -- Der Bereich eines MLO reicht oft über seine Wände hinaus. Dann gilt der Spieler als draußen,
+    -- seine Position aber als drinnen. Beides zählt, sonst ließe sich die Kamera nicht bewegen.
+    local a = PM.anchor()
+    homeInteriors = {
+        [0] = true, [GetInteriorFromEntity(ped)] = true,
+        [GetInteriorAtCoords(a.x, a.y, a.z)] = true, [GetInteriorAtCoords(pos.x, pos.y, pos.z)] = true,
+    }
     pitch, yaw, roll = rot.x, rot.z, 0.0
     fov = PM.clamp(GetGameplayCamFov(), C.MinFov, C.MaxFov)
     PM.s.fov, PM.s.roll = fov, roll
