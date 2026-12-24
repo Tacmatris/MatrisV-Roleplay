@@ -174,3 +174,22 @@ Citizen.CreateThread( function()
 	print('\t^7|      Updates, Support, Feedback: ^5discord.link/LVC      ^7|')
 	print('\t^7|________________________________________________________|\n\n')
 end)
+
+---------------SOUND RESOURCE CHECK----------------
+--	The sirens are part of a separate resource, without it LVC works but all sirens are silent.
+Citizen.CreateThread(function()
+	Citizen.Wait(15000)
+	local sirens = LoadResourceFile(GetCurrentResourceName(), 'SIRENS.lua') or ''
+	if not sirens:find("\n%s*'DLC_SERVERSIDEAUDIO") then
+		return
+	end
+	for i = 0, GetNumResources() - 1 do
+		local name = GetResourceByFindIndex(i)
+		if name ~= nil and GetResourceState(name) == 'started' and LoadResourceFile(name, 'data/serversideaudio_sounds.dat54.rel') ~= nil then
+			print(('^2LVC: Sirenen-Sounds gefunden in Ressource "%s".^7'):format(name))
+			return
+		end
+	end
+	print('^1LVC FEHLER: Die Ressource mit den Sirenen-Sounds laeuft nicht, alle Sirenen sind STUMM!^7')
+	print('^1LVC FEHLER: In der server.cfg vor "ensure lvc" eintragen: ensure Server-Sided-Sounds-and-Sirens^7')
+end)

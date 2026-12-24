@@ -235,6 +235,7 @@ RegisterCommand('lvcdebug', function(source, args)
 	HUD:ShowNotification(('~y~~h~Info:~h~ ~s~debug mode set to %s. See console.'):format(debug_mode), true)
 	UTIL:Print(('^3LVC Info: debug mode set to %s temporarily. Debug_mode resets after resource restart unless set in fxmanifest. Make sure to run "refresh" to see fxmanifest changes.'):format(debug_mode), true)
 	if debug_mode then
+		PrintSirenStatus()
 		TriggerEvent('lvc:onVehicleChange')
 	end
 end)
@@ -323,27 +324,66 @@ function ToggleSirenByNumber(siren_num)
 	QueueBroadcast()
 end
 
---[[Loads all sound banks from SIRENS.lua. Banks load asynchronously, the request has to be repeated until it succeeds.
-	This also makes the start order of LVC and the sound resource irrelevant.]]
-function LoadAudioBanks()
-	local pending = { }
+--[[Requests all sound banks from SIRENS.lua which are not loaded yet, returns the names of the missing ones.]]
+local loaded_banks = { }
+function RequestAudioBanks()
+	local missing = { }
 	for _, bank in ipairs(SIREN_AUDIO_BANKS or { }) do
-		table.insert(pending, bank)
-	end
-
-	local give_up_time = GetGameTimer() + 60000
-	while #pending > 0 and GetGameTimer() < give_up_time do
-		for i = #pending, 1, -1 do
-			local loaded = RequestScriptAudioBank(pending[i], false)
+		if not loaded_banks[bank] then
+			local loaded = RequestScriptAudioBank(bank, false)
 			if loaded == true or loaded == 1 then
-				table.remove(pending, i)
+				loaded_banks[bank] = true
+			else
+				table.insert(missing, bank)
 			end
 		end
-		Citizen.Wait(250)
 	end
+	return missing
+end
 
-	for _, bank in ipairs(pending) do
-		UTIL:Print(('^3LVC Warning: sound bank "%s" could not be loaded. Is the sound resource started?'):format(bank), true)
+--First request directly on script load, banks load asynchronously so the request is repeated until all are available.
+RequestAudioBanks()
+Citizen.CreateThread(function()
+	local warn_time = GetGameTimer() + 60000
+	local warned = false
+	while true do
+		local missing = RequestAudioBanks()
+		if #missing == 0 then
+			warned = false
+			warn_time = GetGameTimer() + 60000
+			Citizen.Wait(1000)
+		elseif GetGameTimer() < warn_time then
+			Citizen.Wait(250)
+		else
+			if not warned then
+				warned = true
+				UTIL:Print(('^1LVC: %d sound banks are not available, sirens are silent. Is "Server-Sided-Sounds-and-Sirens" started? Missing: %s'):format(#missing, table.concat(missing, ', ')), true)
+			end
+			Citizen.Wait(5000)
+		end
+	end
+end)
+
+--Sound resource may have been (re)started after LVC, load the banks again.
+AddEventHandler('onClientResourceStart', function(resource)
+	if resource ~= GetCurrentResourceName() then
+		loaded_banks = { }
+	end
+end)
+
+--[[Prints everything required for a siren to be audible, used by /lvcdebug.]]
+function PrintSirenStatus()
+	local missing = RequestAudioBanks()
+	UTIL:Print(('^3LVC Status: sound banks loaded: %d of %d %s'):format(#(SIREN_AUDIO_BANKS or { }) - #missing, #(SIREN_AUDIO_BANKS or { }), table.concat(missing, ', ')), true)
+	if veh == nil or not DoesEntityExist(veh) then
+		UTIL:Print('^3LVC Status: no vehicle', true)
+		return
+	end
+	UTIL:Print(('^3LVC Status: vehicle "%s", class %s (18 required), driver of emergency vehicle: %s, lights on: %s, locked: %s'):format(
+		GetDisplayNameFromVehicleModel(GetEntityModel(veh)), tostring(GetVehicleClass(veh)), tostring(player_is_emerg_driver), tostring(IsVehicleSirenOn(veh)), tostring(key_lock)), true)
+	for i = 2, UTIL:GetToneCount() do
+		local tone = UTIL:GetToneAtPos(i)
+		UTIL:Print(('^3LVC Status: key %d = %s (tone %d, option %s)'):format(i - 1, SIRENS[tone].Name, tone, tostring(UTIL:GetToneOption(tone))), true)
 	end
 end
 
@@ -360,7 +400,6 @@ Citizen.CreateThread(function()
 		RegisterKeyMaps()
 		STORAGE:SetBackupTable()
 	end
-	Citizen.CreateThread(LoadAudioBanks)
 	
 	local resourceName = string.lower( GetCurrentResourceName() )
 	SendNUIMessage( { _type = 'setResourceName', name = resourceName } )
@@ -376,9 +415,6 @@ AddEventHandler('onResourceStop', function(resource)
 			StopSound(sound_id)
 			ReleaseSoundId(sound_id)
 		end
-	end
-	for _, bank in ipairs(SIREN_AUDIO_BANKS or { }) do
-		ReleaseNamedScriptAudioBank(bank)
 	end
 	SetNuiFocus(false, false)
 end)
