@@ -84,6 +84,16 @@ small { float: right; font-size: 12px; }
 #blips .remove.sure { background: var(--danger); color: #fff; }
 #blips .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #blips .tag { color: var(--muted); font-size: 12px; }
+#blips .section { padding: 14px 8px 6px; border-top: 1px solid var(--line); margin-top: 8px; font-weight: 600; justify-content: space-between; }
+#blips .section:hover { background: none; }
+#blips .section span { color: var(--muted); font-weight: 400; }
+#trash-list { list-style: none; margin: 0; padding: 0; max-height: 56vh; overflow-y: auto; display: grid; gap: 4px; }
+#trash-list li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+#trash-list .name { flex: 1; min-width: 0; }
+#trash-list .tag { color: var(--muted); font-size: 12px; }
+.marker.foreign { width: 24px; height: 24px; margin: -12px 0 0 -12px; border-width: 1px; opacity: .7; }
+.marker.foreign img { max-width: 15px; max-height: 15px; }
+.marker.foreign:hover, .marker.foreign.selected { opacity: 1; }
 #blips .empty { padding: 8px; color: var(--muted); }
 
 .icon { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-bottom: 3px solid var(--c); font-size: 11px; }

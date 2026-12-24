@@ -21,7 +21,7 @@
         <button id="export">Exportieren</button>
         <button id="import">Importieren</button>
       </div>
-      <button id="restore" class="link">Gelöschte Config-Blips zurückholen</button>
+      <button id="trash-open">Papierkorb</button>
     </footer>
   </section>
 
@@ -163,6 +163,14 @@
       </div>
       <div id="own-grid"></div>
     </div>
+  </dialog>
+
+  <dialog id="trash">
+    <header>
+      <h2>Papierkorb</h2>
+      <button type="button" data-close>Schließen</button>
+    </header>
+    <ul id="trash-list"></ul>
   </dialog>
 
   <dialog id="transfer">

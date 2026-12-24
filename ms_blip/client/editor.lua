@@ -33,7 +33,7 @@ local function toTable(coords)
     return { x = coords.x, y = coords.y, z = coords.z }
 end
 
-RegisterNetEvent('ms_blip:client:openEditor', function(blips, jobs, icons)
+RegisterNetEvent('ms_blip:client:openEditor', function(blips, jobs, icons, trash)
     if aiming then return end
     open = true
     SetNuiFocus(true, true)
@@ -42,12 +42,15 @@ RegisterNetEvent('ms_blip:client:openEditor', function(blips, jobs, icons)
         blips = blips,
         jobs = jobs,
         icons = icons,
+        trash = trash,
+        foreign = Foreign.scan(),
         player = toTable(GetEntityCoords(PlayerPedId()))
     })
 end)
 
-RegisterNetEvent('ms_blip:client:editorList', function(blips, icons)
-    if open then SendNUIMessage({ action = 'list', blips = blips, icons = icons }) end
+RegisterNetEvent('ms_blip:client:editorList', function(blips, icons, trash)
+    if not open then return end
+    SendNUIMessage({ action = 'list', blips = blips, icons = icons, trash = trash, foreign = Foreign.scan() })
 end)
 
 RegisterNUICallback('close', function(_, cb)

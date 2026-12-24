@@ -10,6 +10,7 @@ local PNG_PREFIX <const> = 'data:image/png;base64,'
 local base, baseOrder = {}, {}   -- Blips aus der config.lua
 local saved = {}                 -- im Spiel angelegt oder geändert (blips.json)
 local runtime = {}               -- von anderen Ressourcen per Export angelegt
+local removed = {}               -- ausgeblendete Blips anderer Scripts: [Schlüssel] = { sprite, x, y, ... }
 local editors = {}               -- Spieler mit geöffnetem Creator
 local icons = {}                 -- eigene Symbole: [id] = PNG als Data-URL (icons.json)
 local delivered = {}             -- [Spieler][id] = true, jedes Symbol geht nur einmal raus
@@ -179,8 +180,34 @@ local function loadConfig()
     end
 end
 
+-- Ist der Ordner schreibgeschützt, landet alles in der Datenbank des Servers (KVP).
+-- Sonst wären gelöschte Blips nach dem Neustart wieder da.
+local function writeFile(file, data)
+    if SaveResourceFile(RESOURCE, file, data, -1) then
+        DeleteResourceKvp(file)
+        return true
+    end
+    SetResourceKvp(file, data)
+    return GetResourceKvpString(file) == data
+end
+
+-- Beschreibt einen Blip eines anderen Scripts. Er hat keine ID, daher zählen Symbol und Position.
+local function foreignRule(input)
+    if type(input) ~= 'table' then return nil end
+    local sprite = integer(input.sprite, 0, 2000)
+    local x, y = number(input.x, -16000, 16000), number(input.y, -16000, 16000)
+    local label = text(input.label, 120)
+    if not (sprite and x and y and label) then return nil end
+    return {
+        id = ('ext_%d_%d_%d'):format(sprite, math.floor(x + 0.5), math.floor(y + 0.5)),
+        sprite = sprite, x = x, y = y,
+        color = integer(input.color, 0, 85, 0) or 0,
+        label = label
+    }
+end
+
 local function readJson(file)
-    local raw = LoadResourceFile(RESOURCE, file)
+    local raw = GetResourceKvpString(file) or LoadResourceFile(RESOURCE, file)
     if not raw or raw == '' then return nil end
 
     local ok, data = pcall(json.decode, raw)
@@ -204,7 +231,7 @@ local function loadIcons()
 end
 
 local function persistIcons()
-    return SaveResourceFile(RESOURCE, ICON_FILE, json.encode(icons), -1)
+    return writeFile(ICON_FILE, json.encode(icons))
 end
 
 -- Entfernt beim Start Bilder, die kein Blip mehr benutzt.
@@ -227,6 +254,11 @@ end
 local function loadSaved()
     local data = readJson(DATA_FILE)
     if not data or type(data.blips) ~= 'table' then return end
+
+    for _, entry in ipairs(type(data.removed) == 'table' and data.removed or {}) do
+        local rule = foreignRule(entry)
+        if rule then removed[rule.id] = rule end
+    end
 
     for _, entry in ipairs(data.blips) do
         if type(entry) == 'table' and type(entry.id) == 'string' then
@@ -260,7 +292,11 @@ local function persist()
     end
     table.sort(list, function(a, b) return a.id < b.id end)
 
-    return SaveResourceFile(RESOURCE, DATA_FILE, json.encode({ version = 1, blips = list }, { indent = true }), -1)
+    local hidden = {}
+    for _, rule in pairs(removed) do hidden[#hidden + 1] = rule end
+    table.sort(hidden, function(a, b) return a.id < b.id end)
+
+    return writeFile(DATA_FILE, json.encode({ version = 1, blips = list, removed = hidden }, { indent = true }))
 end
 
 -- Zusammenführen und Verteilen ------------------------------------------------
@@ -350,14 +386,38 @@ local function iconIds()
     return ids
 end
 
+-- Inhalt des Papierkorbs im Creator
+local function trashList()
+    local list = {}
+    for _, id in ipairs(baseOrder) do
+        if saved[id] and saved[id].deleted then
+            local blip = base[id]
+            list[#list + 1] = { id = id, label = blip.label, sprite = blip.sprite, color = blip.color }
+        end
+    end
+    local hidden = {}
+    for _, rule in pairs(removed) do hidden[#hidden + 1] = rule end
+    table.sort(hidden, function(a, b) return a.id < b.id end)
+    for _, rule in ipairs(hidden) do
+        list[#list + 1] = { id = rule.id, label = rule.label, sprite = rule.sprite, color = rule.color, foreign = true }
+    end
+    return list
+end
+
+local function syncRemoved(target)
+    local list = {}
+    for _, rule in pairs(removed) do list[#list + 1] = { sprite = rule.sprite, x = rule.x, y = rule.y } end
+    TriggerClientEvent('ms_blip:client:removed', target, list)
+end
+
 local function syncAll()
     local merged = mergedBlips()
     for _, src in ipairs(GetPlayers()) do sync(tonumber(src), nil, merged) end
 
     if next(editors) then
         local list = editorList()
-        local ids = iconIds()
-        for src in pairs(editors) do TriggerClientEvent('ms_blip:client:editorList', src, list, ids) end
+        local ids, trash = iconIds(), trashList()
+        for src in pairs(editors) do TriggerClientEvent('ms_blip:client:editorList', src, list, ids, trash) end
     end
 end
 
@@ -448,10 +508,26 @@ function actions.reset(_, data)
     return true
 end
 
--- Holt alle im Creator gelöschten config.lua-Blips zurück.
-function actions.restoreDeleted()
-    for id, blip in pairs(saved) do
-        if blip.deleted then saved[id] = nil end
+-- Blendet einen Blip eines anderen Scripts für alle Spieler aus.
+function actions.removeForeign(_, data)
+    local rule = foreignRule(data)
+    if not rule then return false, 'invalid' end
+    removed[rule.id] = rule
+    syncRemoved(-1)
+    return true
+end
+
+-- Holt einen Blip aus dem Papierkorb zurück.
+function actions.restore(_, data)
+    local id = data.id
+    if type(id) ~= 'string' then return false, 'missing' end
+    if removed[id] then
+        removed[id] = nil
+        syncRemoved(-1)
+    elseif base[id] and saved[id] and saved[id].deleted then
+        saved[id] = nil
+    else
+        return false, 'missing'
     end
     return true
 end
@@ -600,7 +676,7 @@ RegisterCommand(Config.EditorCommand, function(src)
         return
     end
     editors[src] = true
-    TriggerClientEvent('ms_blip:client:openEditor', src, editorList(), jobList(), iconIds())
+    TriggerClientEvent('ms_blip:client:openEditor', src, editorList(), jobList(), iconIds(), trashList())
 end, false)
 
 RegisterNetEvent('ms_blip:server:editorClosed', function()
@@ -610,6 +686,7 @@ end)
 -- Spielerereignisse --------------------------------------------------------------
 
 RegisterNetEvent('ms_blip:server:ready', function()
+    syncRemoved(source)
     sync(source)
 end)
 

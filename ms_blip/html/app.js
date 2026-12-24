@@ -36,6 +36,9 @@ let jobs = [];
 let player = { x: 0, y: 0, z: 30 };
 let draft = null;       // Blip im Formular; ohne id = neu
 let placing = false;
+let foreign = [];           // Blips anderer Scripts
+let picked = null;          // davon auf der Karte oder in der Liste angeklickt
+let trash = [];
 let iconIds = [];           // eigene Bilder auf dem Server
 const ownIcons = new Map(); // davon schon geladen: id -> Data-URL
 const view = { x: 0, y: 0, zoom: 1 };
@@ -171,6 +174,16 @@ function drawMap() {
     marker.onclick = () => { if (blip !== draft) edit(blip); };
     markers.push(marker);
   }
+  for (const blip of foreign) {
+    const marker = el('button', { type: 'button', className: 'marker foreign', title: foreignName(blip) });
+    marker.coords = blip.coords;
+    marker.style.setProperty('--c', color(blip.color));
+    marker.classList.toggle('selected', blip.key === picked);
+    marker.append(iconImage(blip.sprite));
+    marker.onclick = () => pickForeign(blip);
+    markers.unshift(marker);
+  }
+
   const you = el('div', { id: 'you' });
   you.coords = player;
   markers.unshift(you);
@@ -305,6 +318,43 @@ async function deleteBlip(id) {
   else redraw();
 }
 
+// Blips anderer Scripts ----------------------------------------------------------------------
+
+// Den Namen gibt GTA nicht heraus, deshalb Symbol und Gegend.
+function foreignName(blip) {
+  const name = iconById.get(blip.sprite)?.[1].replaceAll('_', ' ') || `Symbol ${blip.sprite}`;
+  return blip.place && blip.place !== 'NULL' ? `${name}, ${blip.place}` : name;
+}
+
+function pickForeign(blip) {
+  if (draft) closeForm();
+  picked = blip.key;
+  $('search').value = '';
+  redraw();
+  $('blips').querySelector('.selected')?.scrollIntoView({ block: 'center' });
+}
+
+async function deleteForeign(blip) {
+  const { sprite, color: blipColor, coords } = blip;
+  const answer = await act('removeForeign', { sprite, color: blipColor, x: coords.x, y: coords.y, label: foreignName(blip) }, 'Blip gelöscht.');
+  if (!answer.ok) return;
+  foreign = foreign.filter(other => other.key !== blip.key);
+  redraw();
+}
+
+function drawTrash() {
+  $('trash-open').textContent = `Papierkorb (${trash.length})`;
+  $('trash-list').replaceChildren(...trash.map(blip => {
+    const icon = el('span', { className: 'icon' }, iconImage(blip.sprite));
+    icon.style.setProperty('--c', color(blip.color));
+    const button = el('button', { type: 'button', textContent: 'Zurückholen' });
+    button.onclick = () => act('restore', { id: blip.id }, 'Blip ist wieder da.');
+    return el('li', {}, icon, el('span', { className: 'name', textContent: blip.label }),
+      el('span', { className: 'tag', textContent: blip.foreign ? 'anderes Script' : 'config.lua' }), button);
+  }));
+  if (!trash.length) $('trash-list').append(el('li', { textContent: 'Der Papierkorb ist leer. Selbst angelegte Blips landen nicht hier, sie werden sofort gelöscht.' }));
+}
+
 // Liste ---------------------------------------------------------------------------------
 
 function drawList() {
@@ -326,8 +376,22 @@ function drawList() {
     return el('li', {}, button, remove);
   }));
   if (!matches.length) {
-    $('blips').append(el('li', { className: 'empty', textContent: query ? 'Kein Blip gefunden.' : 'Noch keine Blips angelegt.' }));
+    $('blips').append(el('li', { className: 'empty', textContent: query ? 'Kein eigener Blip gefunden.' : 'Noch keine Blips angelegt.' }));
   }
+
+  const others = foreign.filter(blip => foreignName(blip).toLowerCase().includes(query));
+  if (!others.length) return;
+  $('blips').append(el('li', { className: 'section' }, 'Andere Scripts', el('span', { textContent: others.length })));
+  $('blips').append(...others.map(blip => {
+    const icon = el('span', { className: 'icon' }, iconImage(blip.sprite));
+    icon.style.setProperty('--c', color(blip.color));
+    const button = el('button', { type: 'button', className: blip.key === picked ? 'selected' : '' },
+      icon, el('span', { className: 'name', textContent: foreignName(blip), title: foreignName(blip) }));
+    button.onclick = () => { pickForeign(blip); centerOn(blip.coords, Math.max(view.zoom, 2)); };
+    const remove = el('button', { type: 'button', className: 'remove', title: 'Diesen Blip löschen', ariaLabel: `${foreignName(blip)} löschen` });
+    armDelete(remove, 'Löschen?', () => deleteForeign(blip));
+    return el('li', {}, button, remove);
+  }));
 }
 
 // Formular --------------------------------------------------------------------------------
@@ -341,6 +405,7 @@ function defaults() {
 }
 
 function edit(blip) {
+  picked = null;
   draft = { ...defaults(), ...structuredClone(blip) };
   draft.zone = draft.zone || null;
   draft.jobs = draft.jobs || [];
@@ -357,6 +422,7 @@ function closeForm() {
 }
 
 function redraw() {
+  drawTrash();
   drawList();
   drawMap();
   drawCard();
@@ -492,7 +558,7 @@ $('reset').onclick = async () => {
 };
 $('cancel').onclick = closeForm;
 $('new').onclick = () => edit(defaults());
-$('restore').onclick = () => act('restoreDeleted', {}, 'Gelöschte Config-Blips sind wieder da.');
+$('trash-open').onclick = () => $('trash').showModal();
 $('search').oninput = drawList;
 
 $('p-map').onclick = () => setPlacing(!placing);
@@ -782,7 +848,8 @@ window.addEventListener('keydown', event => {
 
 window.addEventListener('message', ({ data }) => {
   if (data.action === 'open') {
-    ({ blips, jobs, player } = data);
+    ({ blips, jobs, player, foreign, trash } = data);
+    picked = null;
     iconIds = data.icons;
     draft = null;
     $('app').hidden = false;
@@ -794,7 +861,7 @@ window.addEventListener('message', ({ data }) => {
     centerOn(player, 1.5);
     loadOwnIcons();
   } else if (data.action === 'list') {
-    blips = data.blips;
+    ({ blips, foreign, trash } = data);
     iconIds = data.icons;
     if (!$('app').hidden) redraw();
     loadOwnIcons();

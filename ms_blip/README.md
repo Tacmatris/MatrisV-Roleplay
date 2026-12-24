@@ -27,7 +27,13 @@ Wurde ein Config-Blip im Creator geändert, gilt die Version aus dem Creator. �
 
 ## Blips löschen
 
-Im Creator in der Liste auf den Papierkorb neben dem Blip klicken und mit einem zweiten Klick bestätigen. Das geht auch mit Blips aus der `config.lua`; „Gelöschte Config-Blips zurückholen“ macht es bei ihnen rückgängig. Selbst angelegte Blips sind endgültig weg.
+Im Creator in der Liste auf den Papierkorb neben dem Blip klicken und mit einem zweiten Klick bestätigen.
+
+- **Eigene Blips** sind sofort und endgültig weg.
+- **Blips aus der `config.lua`** landen im Papierkorb und lassen sich dort zurückholen.
+- **Blips anderer Scripts** stehen in der Liste unter „Andere Scripts“, benannt nach Symbol und Gegend, weil GTA den Namen nicht verrät. Sie werden für alle Spieler ausgeblendet, auch nach einem Neustart. Das andere Script bleibt unverändert.
+
+Verschiebt das andere Script seinen Blip oder ändert dessen Symbol, taucht er wieder auf. Blips an Spielern und Fahrzeugen stehen nicht in der Liste.
 
 ## Eigene Bilder als Symbol
 
