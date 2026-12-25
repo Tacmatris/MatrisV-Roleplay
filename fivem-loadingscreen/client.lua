@@ -24,6 +24,6 @@ CreateThread(function()
     SendLoadingScreenMessage(json.encode({ eventName = 'shutdownLoadingScreen' }))
 
     -- Sicherheitsnetz: falls die Rückmeldung ausbleibt, trotzdem schließen
-    -- (großzügig bemessen: Video + Hinweis + Überblendungen)
-    SetTimeout(90000, closeLoadingScreen)
+    -- (Video max. 25 s + Hinweis 2 s + Diashow 12 s + Überblendungen = ca. 41 s)
+    SetTimeout(60000, closeLoadingScreen)
 end)

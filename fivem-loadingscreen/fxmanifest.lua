@@ -3,7 +3,7 @@ game 'gta5'
 
 author 'Dein Name'
 description 'Schlichter FiveM Loadingscreen mit Bilder-Diashow und Musik-Player'
-version '2.0.0'
+version '2.1.0'
 
 -- Sagt FiveM, dass diese Resource als Loadingscreen verwendet wird
 loadscreen 'index.html'

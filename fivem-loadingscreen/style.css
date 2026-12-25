@@ -80,6 +80,15 @@ html, body {
     transition: opacity 0.6s ease-in-out;
 }
 
+/* Solange das Intro (Logo) läuft: nichts darf durch den schwarzen
+   Hintergrund scheinen */
+body.intro-active #slideshow,
+body.intro-active #overlay,
+body.intro-active #loading-container,
+body.intro-active #music-hint {
+    visibility: hidden;
+}
+
 #video-screen.fade-out {
     opacity: 0;
     pointer-events: none;
@@ -92,6 +101,10 @@ html, body {
     aspect-ratio: 3 / 2;
     object-fit: contain;       /* Seitenverhältnis bleibt immer erhalten */
     background: #000;
+    /* Drückt fast-schwarze Videopixel auf echtes Schwarz. So ist kein
+       graues Rechteck um das Logo sichtbar, falls die Grafikkarte das
+       Videoschwarz etwas zu hell ausgibt. */
+    filter: contrast(1.06);
 }
 
 /* =========================================================
@@ -170,6 +183,8 @@ html, body {
    LADEBALKEN (unten mittig)
 ========================================================= */
 #loading-container {
+    --bar-height: 14px;        /* Dicke des Ladebalkens */
+
     position: fixed;
     bottom: 50px;
     left: 50%;
@@ -190,19 +205,30 @@ html, body {
 /* Nicht-geladener Teil: dunkler, halbtransparenter Hintergrund */
 #progress-bar-bg {
     width: 100%;
-    height: 6px;
+    height: var(--bar-height);
     background: rgba(255, 255, 255, 0.15);
-    border-radius: 4px;
+    border-radius: calc(var(--bar-height) / 2);
     overflow: hidden;
     box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
-/* Geladener Teil: exakte Farbe #3211ef */
+/* Geladener Teil: Farbverlauf (Schwarz-Violett -> Beere -> Koralle -> Orange) */
 #progress-bar-fill {
     width: 0%;
     height: 100%;
-    background: #3211ef;
-    border-radius: 4px;
+    background: linear-gradient(
+        105deg,
+        #12090f 0%,
+        #1d0b1f 15%,
+        #2c0c2c 28%,
+        #4d143b 40%,
+        #7f1c4c 52%,
+        #c33b5b 65%,
+        #ff5c6b 80%,
+        #ff7b61 90%,
+        #fca872 100%
+    );
+    border-radius: inherit;
     transition: width 0.3s ease-out;
 }
 
