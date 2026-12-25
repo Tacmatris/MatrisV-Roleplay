@@ -164,6 +164,7 @@ local function openInventory(source, invType, data, ignoreSecurityChecks)
 		if not right then return end
 
 		if not ignoreSecurityChecks and right.groups and not server.hasGroup(left, right.groups) then return end
+		if not ignoreSecurityChecks and right.private and right.owner ~= left.owner then return end
 
 		local hookPayload = {
 			source = source,

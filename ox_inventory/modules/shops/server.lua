@@ -204,6 +204,11 @@ lib.callback.register('ox_inventory:buyItem', function(source, data)
 			return false, false, { type = 'error', description = 'Der Shop wurde geändert. Bitte öffne ihn neu.' }
 		end
 
+		-- Der Job kann gewechselt haben, waehrend der Shop offen war
+		if shop.groups and not server.hasGroup(playerInv, shop.groups) then
+			return false, false, { type = 'error', description = locale('stash_lowgrade') }
+		end
+
 		local fromData = shop.items[data.fromSlot]
 		local toData = playerInv.items[data.toSlot]
 

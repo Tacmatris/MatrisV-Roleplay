@@ -209,8 +209,18 @@ local function loadInventoryData(data, player, ignoreSecurityChecks)
 			if not ignoreSecurityChecks and player and stash.groups and not server.hasGroup(player, stash.groups) then return end
 
 			local owner
+			local groups = stash.groups
 
-			if stash.owner then
+			if stash.perGroup then
+				-- Jeder Job hat seinen eigenen Inhalt. Welcher es ist, entscheidet nur der Job des Spielers.
+				owner = player and server.hasGroup(player, groups) or not player and data.owner
+
+				if not owner or not groups[owner] then return end
+
+				groups = { [owner] = groups[owner] }
+			elseif stash.private and player and not ignoreSecurityChecks then
+				owner = player.owner
+			elseif stash.owner then
 				if stash.owner == true then
 					owner = data.owner or player?.owner
 				else
@@ -221,9 +231,10 @@ local function loadInventoryData(data, player, ignoreSecurityChecks)
 			inventory = Inventories[owner and ('%s:%s'):format(stash.name, owner) or stash.name]
 
 			if not inventory then
-				inventory = Inventory.Create(stash.name, stash.label or stash.name, 'stash', stash.slots, 0, stash.maxWeight, owner, nil, stash.groups)
+				inventory = Inventory.Create(stash.name, stash.label or stash.name, 'stash', stash.slots, 0, stash.maxWeight, owner, nil, groups)
                 inventory.coords = stash.coords
                 inventory.distance = stash.distance
+                inventory.private = stash.private
 			end
 		end
 	end
@@ -2850,7 +2861,9 @@ function Inventory.SetStash(name, properties)
 
 	for _, inv in pairs(Inventories) do
 		if inv.type == 'stash' and inv.dbId == name then
-			if not properties or previous?.owner ~= properties.owner then
+			local ownGroup = properties?.perGroup and properties.groups[inv.owner]
+
+			if not properties or previous?.owner ~= properties.owner or previous?.perGroup ~= properties.perGroup or (properties.perGroup and not ownGroup) then
 				-- Schliesst das Lager bei allen Spielern und speichert den Inhalt
 				Inventory.Remove(inv)
 			else
@@ -2858,7 +2871,7 @@ function Inventory.SetStash(name, properties)
 				inv.label = properties.label
 				inv.slots = properties.slots
 				inv.maxWeight = properties.maxWeight
-				inv.groups = properties.groups
+				inv.groups = ownGroup and { [inv.owner] = ownGroup } or properties.groups
 				inv.coords = properties.coords
 				inv.distance = properties.distance
 			end

@@ -95,7 +95,9 @@
 .oxc-entry:hover { background: rgba(255, 255, 255, 0.08); }
 .oxc-entry.is-active { border-color: rgba(var(--c-accent), 0.7); background: rgba(var(--c-accent), 0.14); }
 .oxc-entry b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.oxc-entry span { color: var(--c-dim); font-size: 0.86em; }
+.oxc-entry span { display: block; color: var(--c-dim); font-size: 0.86em; }
+.oxc-entry .oxc-entry-jobs { color: rgb(var(--c-accent2)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oxc-mode { max-width: 60vh; margin-bottom: 1.4vh; }
 
 /* ------------------------------- Formular ------------------------------- */
 .oxc-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
@@ -153,6 +155,7 @@
 .oxc-line > span:first-child { flex: 1; font-variant-numeric: tabular-nums; }
 .oxc-line label { display: flex; align-items: center; gap: 0.8vh; color: var(--c-dim); }
 .oxc-line input[type="number"] { width: 8vh; height: 3.2vh; }
+.oxc-line select { width: 26vh; height: 3.2vh; }
 
 /* ------------------------------ Item-Karten ------------------------------ */
 .oxc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(30vh, 1fr)); align-items: start; gap: 1vh; }

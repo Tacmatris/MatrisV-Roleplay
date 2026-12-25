@@ -139,7 +139,7 @@
   function blank(kind) {
     return kind === 'shop'
       ? { label: '', items: [], locations: [], groups: {}, blip: { enabled: false, id: 59, colour: 69, scale: 0.6 }, ped: '', scenario: '' }
-      : { label: '', slots: 50, weight: 100000, personal: false, locations: [], groups: {} };
+      : { label: '', slots: 50, weight: 100000, personal: false, perJob: false, locations: [], groups: {} };
   }
 
   function load(entry) {
@@ -148,6 +148,7 @@
     Object.keys(data).forEach(function (k) { if (data[k] !== null) draft[k] = data[k]; });
     // Leere Lua-Tabellen kommen als [] an
     if (Array.isArray(draft.groups)) draft.groups = {};
+    draft.restricted = Object.keys(draft.groups).length > 0;
     state.draft = draft;
     state.id = entry.id;
     state.kind = entry.kind;
@@ -157,6 +158,7 @@
   function missing() {
     var d = state.draft;
     if (!d.label.trim()) return 'Bitte einen Namen eintragen.';
+    if (d.restricted && !Object.keys(d.groups).length) return 'Bitte mindestens einen Job auswählen.';
     if (!d.locations.length) return 'Es fehlt noch ein Standort.';
     if (state.kind === 'shop') {
       if (!d.items.length) return 'Der Shop hat noch keine Items.';
@@ -167,6 +169,21 @@
       if (!(d.weight >= 1000)) return 'Das Gewicht muss mindestens 1 kg betragen.';
     }
     return null;
+  }
+
+  function jobOf(name) { return state.jobs.filter(function (j) { return j.name === name; })[0]; }
+  function jobLabel(name) { var job = jobOf(name); return job && job.label || name; }
+  function gradesOf(name) { var job = jobOf(name); return job && Array.isArray(job.grades) ? job.grades : []; }
+  function jobsOf(data) { return Object.keys(data.groups || {}).map(jobLabel).join(', '); }
+
+  // Rang als Liste mit Namen, ohne bekannte Ränge als Zahl
+  function gradeInput(grades, value, onChange, none) {
+    if (!grades.length) return input('number', value, onChange, none ? { min: 1, placeholder: none } : { min: 0 });
+    var options = grades.filter(function (g) { return !none || g.grade > 0; }).map(function (g) { return [String(g.grade), g.label + ' (' + g.grade + ')']; });
+    if (none) options.unshift(['', none]);
+    var current = value === undefined || value === null ? '' : String(value);
+    if (!options.some(function (o) { return o[0] === current; })) options.push([current, 'Rang ' + current]);
+    return select(options, current, function (v) { onChange(v === '' ? null : Number(v)); });
   }
 
   function labelOf(name) { return state.byName[name] ? state.byName[name].label : name; }
@@ -205,6 +222,7 @@
 
     var data = clone(state.draft);
     if (state.kind === 'shop' && !data.ped) data.scenario = '';
+    if (!data.restricted) data.groups = {};
 
     post('creatorSave', { id: state.id, kind: state.kind, data: data }).then(function (res) {
       state.busy = false;
@@ -270,7 +288,7 @@
 
     clear(listEl);
     state.entries.filter(function (e) {
-      return e.kind === state.kind && norm(e.data.label).indexOf(norm(state.filter)) !== -1;
+      return e.kind === state.kind && norm(e.data.label + ' ' + jobsOf(e.data)).indexOf(norm(state.filter)) !== -1;
     }).forEach(function (e) {
       var places = e.data.locations.length + (e.data.locations.length === 1 ? ' Standort' : ' Standorte');
       var info = e.kind === 'shop' ? (e.data.items.length + ' Items · ' + places) : (e.data.slots + ' Slots · ' + places);
@@ -280,6 +298,7 @@
       });
       b.appendChild(el('b', null, e.data.label));
       b.appendChild(el('span', null, info));
+      if (jobsOf(e.data)) b.appendChild(el('span', 'oxc-entry-jobs', 'Nur ' + jobsOf(e.data)));
       listEl.appendChild(b);
     });
   }
@@ -298,7 +317,6 @@
         field('Slots', input('number', d.slots, function (v) { d.slots = v; }, { min: 1, max: 500 })),
         field('Maximales Gewicht in kg', input('number', d.weight / 1000, function (v) { d.weight = v === null ? null : Math.round(v * 1000); }, { min: 1 }))
       ]));
-      s.appendChild(check('Jeder Spieler hat hier sein eigenes, privates Lager', d.personal, function (v) { d.personal = v; }));
       return s;
     }
 
@@ -351,18 +369,48 @@
     return s;
   }
 
+  // Wem gehört der Inhalt des Lagers?
+  function contents(d, s) {
+    var options = [['', 'Alle mit Zugriff teilen sich den Inhalt'], ['personal', 'Jeder Spieler hat seinen eigenen Inhalt']];
+    if (d.restricted) options.push(['job', 'Jeder Job hat seinen eigenen Inhalt']);
+    var value = d.personal ? 'personal' : d.restricted && d.perJob ? 'job' : '';
+    s.appendChild(el('div', 'oxc-row', [field('Inhalt', select(options, value, function (v) {
+      d.personal = v === 'personal';
+      d.perJob = v === 'job';
+    }))]));
+    if (state.id) s.appendChild(el('p', 'oxc-hint', 'Wenn du das umstellst, startet das Lager leer. Der bisherige Inhalt ist wieder da, sobald du zurückstellst.'));
+  }
+
   function access(d) {
-    var s = section('Zugriff');
+    var s = section('Wer hat Zugriff?');
     var names = Object.keys(d.groups);
-    s.appendChild(el('p', 'oxc-hint', names.length ? 'Nur diese Jobs haben Zugriff.' : 'Alle Spieler haben Zugriff. Wähle einen Job, um das einzuschränken.'));
+    var mode = el('div', 'oxc-tabs oxc-mode');
+    [[false, 'Alle Spieler'], [true, 'Nur bestimmte Jobs']].forEach(function (m) {
+      var active = !!d.restricted === m[0];
+      var b = button(m[1], 'oxc-tab' + (active ? ' is-active' : ''), function () {
+        if (active) return;
+        d.restricted = m[0];
+        touch();
+        renderForm();
+      });
+      b.setAttribute('aria-pressed', String(active));
+      mode.appendChild(b);
+    });
+    s.appendChild(mode);
+
+    if (state.kind === 'stash') contents(d, s);
+    if (!d.restricted) return s;
+
+    s.appendChild(el('p', 'oxc-hint', state.kind === 'shop'
+      ? 'Andere Spieler können den Shop nicht öffnen und sehen ihn auch nicht auf der Karte.'
+      : 'Andere Spieler sehen das Lager nicht und können es nicht öffnen.'));
 
     if (names.length) {
       var lines = el('div', 'oxc-lines');
       names.forEach(function (name) {
-        var job = state.jobs.filter(function (j) { return j.name === name; })[0];
         lines.appendChild(el('div', 'oxc-line', [
-          el('span', null, job ? job.label : name),
-          el('label', null, [el('span', null, 'ab Rang'), input('number', d.groups[name], function (v) { d.groups[name] = v || 0; }, { min: 0 })]),
+          el('span', null, jobLabel(name)),
+          el('label', null, [el('span', null, 'ab Rang'), gradeInput(gradesOf(name), d.groups[name], function (v) { d.groups[name] = v || 0; })]),
           iconButton('×', 'Job entfernen', function () { delete d.groups[name]; touch(); renderForm(); })
         ]));
       });
@@ -394,13 +442,14 @@
 
   function itemCard(d, entry) {
     var item = state.byName[entry.name];
-    var more = !!(entry.currency || entry.license || entry.grade);
+    var jobs = d.restricted ? Object.keys(d.groups) : [];
+    var more = !!(entry.currency || entry.license || (entry.grade && jobs.length));
     var card = el('div', 'oxc-card');
     var extra = el('div', 'oxc-card-more');
     extra.hidden = !more;
     extra.style.display = more ? '' : 'none';
 
-    var toggle = iconButton('⋯', 'Währung, Lizenz und Rang', function () {
+    var toggle = iconButton('⋯', jobs.length ? 'Währung, Lizenz und Rang' : 'Währung und Lizenz', function () {
       var hidden = extra.style.display === 'none';
       extra.style.display = hidden ? '' : 'none';
       extra.hidden = !hidden;
@@ -433,7 +482,10 @@
     extra.appendChild(field('Lizenz', select([['', 'Keine']].concat(state.licenses.map(function (l) { return [l.name, l.label || l.name]; }))
       .concat(entry.license && !state.licenses.some(function (l) { return l.name === entry.license; }) ? [[entry.license, entry.license]] : []),
       entry.license, function (v) { entry.license = v || null; })));
-    extra.appendChild(field('Ab Rang', input('number', entry.grade, function (v) { entry.grade = v; }, { min: 1, placeholder: 'alle' })));
+    // Ränge gibt es nur in Job-Shops. Bei mehreren Jobs gilt die Zahl für alle, deshalb dort ohne Namen.
+    if (jobs.length) {
+      extra.appendChild(field('Ab Rang', gradeInput(jobs.length === 1 ? gradesOf(jobs[0]) : [], entry.grade, function (v) { entry.grade = v || null; }, 'Alle Ränge')));
+    }
     card.appendChild(extra);
     return card;
   }
@@ -472,9 +524,9 @@
     }
 
     formEl.appendChild(basics(d));
+    formEl.appendChild(access(d));
     formEl.appendChild(places(d));
     if (state.kind === 'shop') formEl.appendChild(goods(d));
-    formEl.appendChild(access(d));
     formEl.scrollTop = scroll;
 
     if (state.id) {

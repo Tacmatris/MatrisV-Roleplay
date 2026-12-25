@@ -8,6 +8,15 @@ AddEventHandler('esx:setJob', function(source, job, lastJob)
 	if not inventory then return end
 	inventory.player.groups[lastJob.name] = nil
 	inventory.player.groups[job.name] = job.grade
+
+	-- Offenes Job-Lager oder offenen Shop schliessen, wenn der neue Job keinen Zugriff mehr hat
+	if not inventory.open then return end
+
+	local open = inventory.open ~= inventory.id and Inventory(inventory.open)
+
+	if inventory.currentShop or (open and open.groups and not server.hasGroup(inventory, open.groups)) then
+		inventory:closeInventory()
+	end
 end)
 
 local ESX

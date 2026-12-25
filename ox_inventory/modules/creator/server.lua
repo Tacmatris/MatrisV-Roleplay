@@ -80,20 +80,26 @@ local function checkLocations(list)
 	return result
 end
 
----@param groups any
----@return table<string, number>?
-local function checkGroups(groups)
-	if type(groups) ~= 'table' then return end
+---Lieber ablehnen als einen fehlerhaften Job weglassen, sonst waere der Eintrag ploetzlich fuer alle offen.
+---@param data table
+---@return table<string, number>? groups, string? error
+local function checkGroups(data)
+	local groups = data.groups
+
+	if groups ~= nil and type(groups) ~= 'table' then return nil, 'Die Jobs sind ungültig.' end
 
 	local result = {}
 
-	for name, grade in pairs(groups) do
-		if type(name) == 'string' and name:match('^[%w_%-]+$') then
-			result[name] = integer(grade, 0, 1000) or 0
-		end
+	for name, grade in pairs(groups or {}) do
+		if type(name) ~= 'string' or text(name, 50) ~= name then return nil, 'Ein Job ist ungültig.' end
+
+		result[name] = integer(grade, 0, 1000)
+
+		if not result[name] then return nil, ('Der Rang für den Job "%s" ist ungültig.'):format(name) end
 	end
 
-	return next(result) and result or nil
+	if next(result) then return result end
+	if data.restricted then return nil, 'Bitte mindestens einen Job auswählen.' end
 end
 
 ---@param data table
@@ -110,7 +116,10 @@ local function checkShop(data)
 	if type(data.items) ~= 'table' or #data.items == 0 then return nil, 'Der Shop hat noch keine Items.' end
 	if #data.items > MAX_ITEMS then return nil, ('Höchstens %s Items pro Shop.'):format(MAX_ITEMS) end
 
-	local groups = checkGroups(data.groups)
+	local groups, groupError = checkGroups(data)
+
+	if groupError then return nil, groupError end
+
 	local items = {}
 
 	for i = 1, #data.items do
@@ -186,13 +195,21 @@ local function checkStash(data)
 
 	if not weight then return nil, 'Das Gewicht muss mindestens 1 kg betragen.' end
 
+	local groups, groupError = checkGroups(data)
+
+	if groupError then return nil, groupError end
+
+	local personal = data.personal == true
+
 	return {
 		label = label,
 		locations = locations,
 		slots = slots,
 		weight = weight,
-		personal = data.personal == true,
-		groups = checkGroups(data.groups),
+		personal = personal,
+		-- Jeder Job hat am selben Standort seinen eigenen Inhalt
+		perJob = groups and not personal and data.perJob == true or false,
+		groups = groups,
 	}
 end
 
@@ -233,6 +250,8 @@ local function apply(entry)
 		name = name,
 		label = data.label,
 		owner = data.personal or nil,
+		perGroup = data.perJob or nil,
+		private = data.personal or nil,
 		slots = data.slots,
 		maxWeight = data.weight,
 		groups = data.groups,
@@ -351,10 +370,33 @@ lib.addCommand(COMMAND, {
 end)
 
 ---@param query string
+---@return table[]
 local function optionalQuery(query)
 	local ok, rows = pcall(MySQL.query.await, query)
 
 	return ok and type(rows) == 'table' and rows or {}
+end
+
+---Alle Jobs mit ihren Raengen, aufsteigend sortiert.
+local function jobList()
+	if shared.framework ~= 'esx' then return {} end
+
+	local jobs = optionalQuery('SELECT `name`, `label` FROM `jobs` ORDER BY `label`')
+	local grades = optionalQuery('SELECT `job_name`, `grade`, `label` FROM `job_grades` ORDER BY `grade`')
+	local byName = {}
+
+	for i = 1, #jobs do
+		jobs[i].grades = {}
+		byName[jobs[i].name] = jobs[i].grades
+	end
+
+	for i = 1, #grades do
+		local list = byName[grades[i].job_name]
+
+		if list then list[#list + 1] = { grade = tonumber(grades[i].grade), label = grades[i].label } end
+	end
+
+	return jobs
 end
 
 lib.callback.register('ox_inventory:creatorData', function(source)
@@ -362,7 +404,7 @@ lib.callback.register('ox_inventory:creatorData', function(source)
 
 	return {
 		entries = allEntries(),
-		jobs = shared.framework == 'esx' and optionalQuery('SELECT `name`, `label` FROM `jobs` ORDER BY `label`') or {},
+		jobs = jobList(),
 		licenses = shared.framework == 'esx' and optionalQuery('SELECT `type` AS `name`, `label` FROM `licenses` ORDER BY `label`') or {},
 	}
 end)
