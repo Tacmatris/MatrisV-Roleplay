@@ -108,7 +108,12 @@ local function raycast(from, to, flags, ignore)
 	local handle = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, flags, ignore or 0, 4)
 	local _, hit, coords, normal, entity = GetShapeTestResult(handle)
 
-	return hit == true or hit == 1, coords, normal, entity
+	hit = hit == true or hit == 1
+
+	-- Ein Treffer neben der Strecke ist Unsinn (kommt mit fxv2_oal auf manchen Builds vor)
+	if hit and #(coords - from) + #(to - coords) > #(to - from) + 0.5 then hit = false end
+
+	return hit, coords, normal, entity
 end
 
 ---Boden unterhalb eines Punktes (Welt und feste Objekte).
@@ -830,6 +835,16 @@ function Drops.resolveMotion(motion)
 	return motion.coords, motion.velocity
 end
 
+---Position relativ zum Fahrzeug.
+---Wichtig: Mit "use_experimental_fxv2_oal" (fxmanifest.lua) nehmen Natives keinen vector3 an,
+---Koordinaten muessen immer einzeln als x, y, z uebergeben werden.
+---@param vehicle number
+---@param coords vector3
+---@return vector3
+local function toVehicle(vehicle, coords)
+	return GetOffsetFromEntityGivenWorldCoords(vehicle, coords.x, coords.y, coords.z)
+end
+
 ---Startpunkt neben der Tuer des Werfers, auf der Hoehe seiner Hand.
 ---@param vehicle number
 ---@param ped number
@@ -837,9 +852,9 @@ end
 ---@return vector3 coords, vector3 velocity
 function Drops.windowMotion(vehicle, ped, side)
 	local min, max = GetModelDimensions(GetEntityModel(vehicle))
-	local seat = GetOffsetFromEntityGivenWorldCoords(vehicle, GetEntityCoords(ped))
+	local seat = toVehicle(vehicle, GetEntityCoords(ped))
 	local right = GetOffsetFromEntityInWorldCoords(vehicle, 1.0, 0.0, 0.0) - GetEntityCoords(vehicle)
-	local hand = GetOffsetFromEntityGivenWorldCoords(vehicle, GetWorldPositionOfEntityBone(ped, GetPedBoneIndex(ped, handBone(side))))
+	local hand = toVehicle(vehicle, GetWorldPositionOfEntityBone(ped, GetPedBoneIndex(ped, handBone(side))))
 
 	-- Manche Addon-Autos haben viel zu breite Modellmasse: Die Tuer ist nie weiter als 1.2 m vom Sitz weg
 	local door = math.min(side < 0 and -min.x or max.x, side * seat.x + 1.2)
@@ -860,7 +875,7 @@ end
 ---@param vehicle number
 ---@param ped number
 local function windowSide(vehicle, ped)
-	return GetOffsetFromEntityGivenWorldCoords(vehicle, GetEntityCoords(ped)).x < 0 and -1 or 1
+	return toVehicle(vehicle, GetEntityCoords(ped)).x < 0 and -1 or 1
 end
 
 ---@param model number
