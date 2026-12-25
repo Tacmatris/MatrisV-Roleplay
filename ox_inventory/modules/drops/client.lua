@@ -24,6 +24,24 @@ local currentInstance
 local busy = false
 local hooks
 
+---Prop, das der Spieler beim Wurf aus dem Auto gerade in der Hand haelt
+---@type { entity: number, model: number }?
+local held
+
+---Mit /dropdebug (nur Admins) schreibt jeder Schritt eines Wurfs eine Zeile in die F8-Konsole.
+local debugging = false
+
+local function log(text, ...)
+	if debugging then print(('[Wurf] ' .. text):format(...)) end
+end
+
+RegisterNetEvent('ox_inventory:dropDebug', function()
+	if source == '' then return end
+
+	debugging = not debugging
+	lib.notify({ type = 'inform', description = debugging and 'Wurf-Diagnose an: Item wegwerfen, dann F8 öffnen.' or 'Wurf-Diagnose aus.' })
+end)
+
 local NO_PROP = 'Das kannst du nicht auf den Boden legen. Wirf es in einen Mülleimer.'
 
 -- ---------------------------------------------------------------------------
@@ -187,7 +205,7 @@ end
 ---@param isActive fun(): boolean
 ---@return boolean
 local function ballistic(entity, velocity, floor, flags, isActive)
-	SetEntityCollision(entity, false, false)
+	SetEntityCollision(entity, false, true)
 	FreezeEntityPosition(entity, true)
 
 	local position = GetEntityCoords(entity)
@@ -307,15 +325,22 @@ end
 local function createProp(model, coords, rotation)
 	local success = pcall(lib.requestModel, model, 5000)
 
-	if not success or not HasModelLoaded(model) then return end
+	if not success or not HasModelLoaded(model) then
+		warn(('Prop %s konnte nicht geladen werden.'):format(model))
+		return
+	end
 
 	local entity = CreateObjectNoOffset(model, coords.x, coords.y, coords.z, false, true, true)
 
 	SetModelAsNoLongerNeeded(model)
 
-	if not entity or entity == 0 then return end
+	if not entity or entity == 0 then
+		warn(('Prop %s konnte nicht erstellt werden.'):format(model))
+		return
+	end
 
 	SetEntityAsMissionEntity(entity, true, true)
+	SetEntityVisible(entity, true, false)
 	-- Kleine Props blendet GTA sonst schon nach wenigen Metern aus
 	SetEntityLodDist(entity, math.floor(cfg.renderDistance) + 30)
 
@@ -450,6 +475,50 @@ local function glideTo(entity, coords, rotation)
 	SetEntityRotation(entity, rotation.x, rotation.y, rotation.z, 2, true)
 end
 
+---Zeigt das Item schon beim Ausholen in der Hand am Fenster.
+---@param model number
+---@param side number -1 links, 1 rechts
+local function hold(model, side)
+	local ped = cache.ped
+	local coords = GetEntityCoords(ped)
+	local entity = createProp(model, coords)
+
+	log('Prop in der Hand: %s (Model %s)', entity or 'FEHLER', model)
+
+	if not entity then return end
+
+	SetEntityCollision(entity, false, true)
+	AttachEntityToEntity(entity, ped, GetPedBoneIndex(ped, side < 0 and 18905 or 57005), 0.1, 0.03, side < 0 and 0.03 or -0.03, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
+
+	held = { entity = entity, model = model }
+end
+
+local function releaseHeld()
+	if held then
+		Utils.DeleteEntity(held.entity)
+		held = nil
+	end
+end
+
+---Uebernimmt das Prop aus der Hand, damit genau dieses Prop aus dem Fenster fliegt.
+---@param model number
+---@param coords vector3
+---@param rotation vector3?
+---@return number?
+local function takeHeld(model, coords, rotation)
+	if not held or held.model ~= model or not DoesEntityExist(held.entity) then return end
+
+	local entity = held.entity
+	held = nil
+
+	DetachEntity(entity, true, false)
+	SetEntityCoordsNoOffset(entity, coords.x, coords.y, coords.z, false, false, false)
+
+	if rotation then SetEntityRotation(entity, rotation.x, rotation.y, rotation.z, 2, true) end
+
+	return entity
+end
+
 ---@param dropId string
 ---@param motion table? nur direkt beim Wurf
 local function spawn(dropId, motion)
@@ -473,11 +542,18 @@ local function spawn(dropId, motion)
 		origin, velocity = Drops.resolveMotion(motion)
 	end
 
-	local entity = createProp(model, rest and rest.coords or origin, rest and rest.rotation or motion and motion.rotation)
+	local isOwner = drop.owner == cache.serverId
+	local entity = motion and isOwner and not rest and takeHeld(model, origin, motion.rotation)
+		or createProp(model, rest and rest.coords or origin, rest and rest.rotation or motion and motion.rotation)
 
 	drop.loading = nil
 
-	if not entity then return end
+	log('Prop %s in der Welt: %s bei %s, Tempo %.1f, Entfernung %.1f', dropId, entity or 'FEHLER', origin, #velocity, #(GetEntityCoords(cache.ped) - origin))
+
+	if not entity then
+		drop.retryAt = GetGameTimer() + 30000
+		return
+	end
 
 	-- Wurde waehrend des Ladens aufgehoben
 	if drops[dropId] ~= drop then return Utils.DeleteEntity(entity) end
@@ -489,7 +565,6 @@ local function spawn(dropId, motion)
 		return createZone(dropId, drop)
 	end
 
-	local isOwner = motion and motion.owner == cache.serverId
 	local thrown = motion and motion.vehicle ~= nil
 	local ground = groundBelow(origin + vec3(0.0, 0.0, 0.3), entity, 30.0)
 	local floor = ground and ground.z or origin.z - 1.0
@@ -528,6 +603,8 @@ local function spawn(dropId, motion)
 		end
 
 		if not landed then
+			log('Prop %s: Flug abgebrochen (noch da: %s)', dropId, DoesEntityExist(entity))
+
 			if drop.entity == entity then drop.moving = nil end
 			return
 		end
@@ -538,6 +615,8 @@ local function spawn(dropId, motion)
 		local coords, rotation = GetEntityCoords(entity), GetEntityRotation(entity, 2)
 
 		drop.localRest = { coords = coords, rotation = rotation }
+
+		log('Prop %s liegt bei %s, Entfernung %.1f, sichtbar %s', dropId, coords, #(GetEntityCoords(cache.ped) - coords), IsEntityVisible(entity))
 
 		if isOwner then
 			TriggerServerEvent('ox_inventory:settleDrop', dropId, coords, rotation)
@@ -567,7 +646,10 @@ local function createPoint(dropId, drop)
 		onEnter = function()
 			CreateThread(function() spawn(dropId) end)
 		end,
-		onExit = function()
+		onExit = function(self)
+			-- Der Punkt wurde nach der Landung ersetzt: Der alte darf das Prop nicht mehr loeschen
+			if drop.point ~= self then return end
+
 			-- Ein Prop im Flug (z.B. aus dem fahrenden Auto) darf erst zu Ende fallen
 			if drop.moving then
 				CreateThread(function()
@@ -595,7 +677,7 @@ end
 local function add(dropId, data, motion)
 	if drops[dropId] then Drops.remove(dropId) end
 
-	local drop = { data = data }
+	local drop = { data = data, owner = motion and motion.owner }
 
 	drops[dropId] = drop
 
@@ -618,6 +700,30 @@ function Drops.remove(dropId)
 	removePoint(drop)
 	despawn(drop)
 end
+
+---Holt Props zurueck, die in der Naehe liegen muessten, aber fehlen
+---(z.B. von einem anderen Script geloescht oder beim schnellen Wegfahren verloren).
+CreateThread(function()
+	while true do
+		Wait(1000)
+
+		local coords, now = GetEntityCoords(cache.ped), GetGameTimer()
+
+		for dropId, drop in pairs(drops) do
+			local missing = not drop.entity or not DoesEntityExist(drop.entity)
+
+			if missing and not drop.loading and now >= (drop.retryAt or 0) and isVisible(drop.data) then
+				local position = not drop.data.settled and drop.localRest?.coords or drop.data.coords
+
+				if #(coords - position) <= cfg.renderDistance then
+					log('Prop %s fehlt und wird neu erstellt', dropId)
+					despawn(drop)
+					CreateThread(function() spawn(dropId) end)
+				end
+			end
+		end
+	end
+end)
 
 function Drops.clear()
 	for dropId in pairs(drops) do Drops.remove(dropId) end
@@ -875,7 +981,9 @@ function Drops.drop(slot, count)
 
 			local current = PlayerData.inventory[slot]
 
-			if current?.name ~= item.name or current.count < count then return end
+			if current?.name ~= item.name or current.count < count then
+				return log('Abbruch: Slot %s hat sich geaendert', slot)
+			end
 		end
 
 		if count == item.count then hooks.disarm(slot) end
@@ -885,7 +993,11 @@ function Drops.drop(slot, count)
 		if cache.vehicle then
 			local anims = cfg.vehicle.anims
 
-			Drops.useWindow(vehicleMotion(cache.vehicle))
+			local start = vehicleMotion(cache.vehicle)
+
+			log('%sx %s aus dem Auto, Sitz %s, Seite %s, Fahrzeug %s', count, item.name, start.seat, start.side, start.vehicle)
+			Drops.useWindow(start)
+			hold(model, start.side)
 			playThrow(anims[cache.seat] or (windowSide(cache.vehicle, ped) < 0 and anims[1] or anims[2]), cfg.vehicle.duration)
 			Wait(cfg.vehicle.release)
 		else
@@ -901,6 +1013,8 @@ function Drops.drop(slot, count)
 			motion = motion,
 		})
 
+		log('Server: %s %s', success, not success and response or '')
+
 		if success then
 			hooks.updateInventory(response.items, response.weight)
 		elseif response == 'no_prop' then
@@ -909,6 +1023,7 @@ function Drops.drop(slot, count)
 	end)
 
 	busy = false
+	releaseHeld()
 
 	if not ok then warn(('Item konnte nicht abgelegt werden: %s'):format(err)) end
 end
@@ -963,6 +1078,8 @@ end
 
 AddEventHandler('onResourceStop', function(resource)
 	if resource ~= cache.resource then return end
+
+	if held then DeleteEntity(held.entity) end
 
 	for _, drop in pairs(drops) do
 		if drop.entity then DeleteEntity(drop.entity) end

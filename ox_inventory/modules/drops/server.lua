@@ -132,7 +132,7 @@ end
 ---@param source number
 ---@param data { slot: number, count: number, motion: table }
 lib.callback.register('ox_inventory:dropItem', function(source, data)
-	if type(data) ~= 'table' or onCooldown(source, 'drop', 250) then return false end
+	if type(data) ~= 'table' or onCooldown(source, 'drop', 250) then return false, 'zu schnell hintereinander' end
 
 	local slot, count = data.slot, data.count
 
@@ -154,7 +154,7 @@ lib.callback.register('ox_inventory:dropItem', function(source, data)
 		return false, 'no_prop'
 	end
 
-	if not Backpack.canLeave(playerInventory, fromData) then return false end
+	if not Backpack.canLeave(playerInventory, fromData) then return false, 'angelegter Rucksack' end
 
 	local fromRef = ('%s:%s'):format(playerInventory.id, slot)
 
@@ -191,7 +191,7 @@ lib.callback.register('ox_inventory:dropItem', function(source, data)
 		count = count,
 		action = 'move',
 		dropId = dropId,
-	}) then return false end
+	}) then return false, 'von einem anderen Script verboten (swapItems-Hook)' end
 
 	-- Ein Hook kann das Inventar veraendert haben
 	if playerInventory.items[slot] ~= fromData or fromData.count < count then return false end
@@ -449,6 +449,17 @@ CreateThread(function()
 			if timer > pending.expires then settling[id] = nil end
 		end
 	end
+end)
+
+local adminGroups = {}
+
+for i, group in ipairs((lib.load('data.creator') or {}).groups or { 'admin' }) do adminGroups[i] = 'group.' .. group end
+
+lib.addCommand('dropdebug', {
+	help = 'Wurf-Diagnose in der F8-Konsole an/aus',
+	restricted = adminGroups,
+}, function(source)
+	if source > 0 then TriggerClientEvent('ox_inventory:dropDebug', source) end
 end)
 
 CreateThread(function()
