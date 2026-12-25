@@ -24,8 +24,8 @@ local currentInstance
 local busy = false
 local hooks
 
----Prop, das der Spieler beim Wurf aus dem Auto gerade in der Hand haelt
----@type { entity: number, model: number }?
+---Prop, das der Spieler gerade in der Hand haelt oder losgelassen hat, bis der Server den Wurf bestaetigt
+---@type { entity: number, model: number, bone?: number, position?: vector3, velocity?: vector3 }?
 local held
 
 ---Mit /dropdebug (nur Admins) schreibt jeder Schritt eines Wurfs eine Zeile in die F8-Konsole.
@@ -480,28 +480,67 @@ local function glideTo(entity, coords, rotation)
 	SetEntityRotation(entity, rotation.x, rotation.y, rotation.z, 2, true)
 end
 
----Links wirft die linke Hand, rechts die rechte.
----@param side number -1 links, 1 rechts
-local function handBone(side)
-	return side < 0 and 18905 or 57005
+local LEFT_HAND, RIGHT_HAND = 18905, 57005
+
+---Haengt das gehaltene Prop an eine Hand (auch waehrend des Ausholens umsteckbar).
+---@param bone number
+local function attachHeld(bone)
+	if not held or held.bone == bone or not DoesEntityExist(held.entity) then return end
+
+	held.bone = bone
+	AttachEntityToEntity(held.entity, cache.ped, GetPedBoneIndex(cache.ped, bone), 0.1, 0.03, bone == LEFT_HAND and 0.03 or -0.03, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
 end
 
----Zeigt das Item schon beim Ausholen in der Hand am Fenster.
+---Zeigt das Item schon vor dem Loslassen in der Hand.
 ---@param model number
----@param side number -1 links, 1 rechts
-local function hold(model, side)
-	local ped = cache.ped
-	local coords = GetEntityCoords(ped)
-	local entity = createProp(model, coords)
+---@param bone number
+local function hold(model, bone)
+	local entity = createProp(model, GetEntityCoords(cache.ped))
 
 	log('Prop in der Hand: %s (Model %s)', entity or 'FEHLER', model)
 
 	if not entity then return end
 
 	SetEntityCollision(entity, false, true)
-	AttachEntityToEntity(entity, ped, GetPedBoneIndex(ped, handBone(side)), 0.1, 0.03, side < 0 and 0.03 or -0.03, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
 
 	held = { entity = entity, model = model }
+	attachHeld(bone)
+end
+
+---Laesst das Prop sofort los. Es fliegt schon, waehrend der Server noch antwortet,
+---sonst wuerde es bei hohem Ping an der Hand kleben bleiben.
+---@param motion table
+local function letGo(motion)
+	local prop = held
+
+	if not prop or not DoesEntityExist(prop.entity) then return end
+
+	local entity = prop.entity
+
+	DetachEntity(entity, true, false)
+	SetEntityCollision(entity, false, true)
+	FreezeEntityPosition(entity, true)
+
+	prop.position, prop.velocity = motion.coords, motion.velocity
+	SetEntityCoordsNoOffset(entity, prop.position.x, prop.position.y, prop.position.z, false, false, false)
+
+	CreateThread(function()
+		while true do
+			Wait(0)
+
+			if held ~= prop or not DoesEntityExist(entity) then return end
+
+			local dt = math.min(GetFrameTime(), 0.05)
+			local velocity = prop.velocity - vec3(0.0, 0.0, 9.81 * dt)
+			local position = prop.position + velocity * dt
+
+			-- Den Aufprall uebernimmt danach die normale Flugbahn
+			if raycast(prop.position, position, 1 | 16, entity) then return end
+
+			prop.position, prop.velocity = position, velocity
+			SetEntityCoordsNoOffset(entity, position.x, position.y, position.z, false, false, false)
+		end
+	end)
 end
 
 local function releaseHeld()
@@ -511,23 +550,19 @@ local function releaseHeld()
 	end
 end
 
----Uebernimmt das Prop aus der Hand, damit genau dieses Prop aus dem Fenster fliegt.
+---Uebernimmt das losgelassene Prop mitten im Flug, damit genau dieses Prop auf dem Boden landet.
 ---@param model number
 ---@param coords vector3
----@param rotation vector3?
----@return number?
-local function takeHeld(model, coords, rotation)
-	if not held or held.model ~= model or not DoesEntityExist(held.entity) then return end
+---@param velocity vector3
+---@return number? entity, vector3 coords, vector3 velocity
+local function takeHeld(model, coords, velocity)
+	local prop = held
 
-	local entity = held.entity
+	if not prop or not prop.position or prop.model ~= model or not DoesEntityExist(prop.entity) then return nil, coords, velocity end
+
 	held = nil
 
-	DetachEntity(entity, true, false)
-	SetEntityCoordsNoOffset(entity, coords.x, coords.y, coords.z, false, false, false)
-
-	if rotation then SetEntityRotation(entity, rotation.x, rotation.y, rotation.z, 2, true) end
-
-	return entity
+	return prop.entity, prop.position, prop.velocity
 end
 
 ---@param dropId string
@@ -554,8 +589,13 @@ local function spawn(dropId, motion)
 	end
 
 	local isOwner = drop.owner == cache.serverId
-	local entity = motion and isOwner and not rest and takeHeld(model, origin, motion.rotation)
-		or createProp(model, rest and rest.coords or origin, rest and rest.rotation or motion and motion.rotation)
+	local entity
+
+	if motion and isOwner and not rest then
+		entity, origin, velocity = takeHeld(model, origin, velocity)
+	end
+
+	entity = entity or createProp(model, rest and rest.coords or origin, rest and rest.rotation or motion and motion.rotation)
 
 	drop.loading = nil
 
@@ -845,31 +885,65 @@ local function toVehicle(vehicle, coords)
 	return GetOffsetFromEntityGivenWorldCoords(vehicle, coords.x, coords.y, coords.z)
 end
 
----Startpunkt neben der Tuer des Werfers, auf der Hoehe seiner Hand.
+---Die Hand, die gerade weiter aus dem Fenster zeigt.
+---@param vehicle number
+---@param ped number
+---@param side number -1 links, 1 rechts
+---@param current number? Hand, die das Item gerade haelt
+---@return number bone, number reach Abstand zur Fahrzeugmitte Richtung Fenster, vector3 coords
+local function throwingHand(vehicle, ped, side, current)
+	current = current or side < 0 and LEFT_HAND or RIGHT_HAND
+
+	local other = current == LEFT_HAND and RIGHT_HAND or LEFT_HAND
+	local coords = GetWorldPositionOfEntityBone(ped, GetPedBoneIndex(ped, current))
+	local otherCoords = GetWorldPositionOfEntityBone(ped, GetPedBoneIndex(ped, other))
+	local reach = toVehicle(vehicle, coords).x * side
+	local otherReach = toVehicle(vehicle, otherCoords).x * side
+
+	if otherReach > reach + 0.15 then return other, otherReach, otherCoords end
+
+	return current, reach, coords
+end
+
+---Wurf aus der Hand, vom eigenen Sitz durch das eigene Fenster.
 ---@param vehicle number
 ---@param ped number
 ---@param side number -1 links, 1 rechts
 ---@return vector3 coords, vector3 velocity
 function Drops.windowMotion(vehicle, ped, side)
-	local min, max = GetModelDimensions(GetEntityModel(vehicle))
-	local seat = toVehicle(vehicle, GetEntityCoords(ped))
 	local right = GetOffsetFromEntityInWorldCoords(vehicle, 1.0, 0.0, 0.0) - GetEntityCoords(vehicle)
-	local hand = toVehicle(vehicle, GetWorldPositionOfEntityBone(ped, GetPedBoneIndex(ped, handBone(side))))
+	local seat = GetEntityCoords(ped)
+	local _, _, coords = throwingHand(vehicle, ped, side)
 
-	-- Manche Addon-Autos haben viel zu breite Modellmasse: Die Tuer ist nie weiter als 1.2 m vom Sitz weg
-	local door = math.min(side < 0 and -min.x or max.x, side * seat.x + 1.2)
-	local height = math.min(math.max(hand.z, seat.z + 0.2), seat.z + 0.8)
-	local coords = GetOffsetFromEntityInWorldCoords(vehicle, side * (door + cfg.vehicle.distance), seat.y + 0.1, height)
+	-- Ped ohne Handknochen (z.B. Tiere)
+	if #(coords - seat) > 1.8 then coords = seat + vec3(0.0, 0.0, 0.35) end
 
-	-- Parkt das Auto dicht an einer Wand, bleibt das Prop davor
-	local inside = GetOffsetFromEntityInWorldCoords(vehicle, seat.x, seat.y + 0.1, height)
-	local hit, wall = raycast(inside, coords, 1 | 16, vehicle)
+	return coords, GetEntityVelocity(vehicle) * 0.97 + right * (side * cfg.vehicle.side) + vec3(0.0, 0.0, cfg.vehicle.up)
+end
 
-	if hit then coords = wall - right * (side * 0.15) end
+---Wartet beim Ausholen, bis die Hand am Fenster ist bzw. am weitesten draussen war.
+---@param vehicle number
+---@param side number
+local function windUp(vehicle, side)
+	local min, max = GetModelDimensions(GetEntityModel(vehicle))
+	local door = math.min(side < 0 and -min.x or max.x, toVehicle(vehicle, GetEntityCoords(cache.ped)).x * side + 1.2) - 0.1
+	local started = GetGameTimer()
+	local first, peak
 
-	local velocity = GetEntityVelocity(vehicle) * 0.92 + right * (side * cfg.vehicle.side) + vec3(0.0, 0.0, cfg.vehicle.up)
+	while cache.vehicle == vehicle do
+		local bone, reach = throwingHand(vehicle, cache.ped, side, held and held.bone)
+		local elapsed = GetGameTimer() - started
 
-	return coords, velocity
+		attachHeld(bone)
+
+		first = first or reach
+		peak = math.max(peak or reach, reach)
+
+		if elapsed >= cfg.vehicle.release then return end
+		if elapsed >= 200 and peak - first > 0.15 and (reach >= door or peak - reach > 0.04) then return end
+
+		Wait(0)
+	end
 end
 
 ---@param vehicle number
@@ -937,6 +1011,7 @@ local openWindows = {}
 
 ---Fenster kurz oeffnen (nur wenn es zu und heil ist).
 ---@param motion { vehicle: number, side: number, seat: number }
+---@return boolean? rolling true, wenn das Fenster gerade erst aufgeht
 function Drops.useWindow(motion)
 	if not cfg.vehicle.window or not motion.vehicle or not NetworkDoesNetworkIdExist(motion.vehicle) then return end
 
@@ -971,6 +1046,8 @@ function Drops.useWindow(motion)
 
 		if DoesEntityExist(vehicle) then RollUpWindow(vehicle, window) end
 	end)
+
+	return true
 end
 
 ---@param anim { dict: string, clip: string }
@@ -1031,17 +1108,27 @@ function Drops.drop(slot, count)
 			local start = vehicleMotion(cache.vehicle)
 
 			log('%sx %s aus dem Auto, Sitz %s, Seite %s, Fahrzeug %s', count, item.name, start.seat, start.side, start.vehicle)
-			Drops.useWindow(start)
-			hold(model, start.side)
-			playThrow(anims[cache.seat] or (windowSide(cache.vehicle, ped) < 0 and anims[1] or anims[2]), cfg.vehicle.duration)
-			Wait(cfg.vehicle.release)
+			hold(model, start.side < 0 and LEFT_HAND or RIGHT_HAND)
+
+			if Drops.useWindow(start) then Wait(cfg.vehicle.windowLead) end
+
+			playThrow(anims[cache.seat] or (start.side < 0 and anims[1] or anims[2]), cfg.vehicle.duration)
+
+			if cache.vehicle then windUp(cache.vehicle, start.side) end
 		else
+			hold(model, RIGHT_HAND)
 			playThrow(cfg.foot.anim, cfg.foot.anim.duration)
 			Wait(cfg.foot.anim.release)
 		end
 
 		-- Waehrend der Animation kann man ein- oder aussteigen
 		local motion = cache.vehicle and vehicleMotion(cache.vehicle) or handMotion(model, nil, true)
+
+		letGo(motion)
+
+		-- Fenster ab jetzt noch kurz offen lassen
+		if motion.vehicle then Drops.useWindow(motion) end
+
 		local success, response = lib.callback.await('ox_inventory:dropItem', false, {
 			slot = slot,
 			count = count,

@@ -37,11 +37,11 @@ return {
 			[2] = { dict = 'veh@drivebystd_rps_grenades', clip = 'throw_90r' },
 		},
 		duration = 1000,
-		release = 450,        -- ms bis das Item die Hand verlaesst
-		distance = 1.0,       -- so viele Meter neben der Tuer erscheint das Prop
-		side = 3.5,
-		up = 1.2,
+		release = 800,        -- spaetestens nach so vielen ms loest sich das Item aus der Hand (sonst beim Schwung nach draussen)
+		side = 1.8,           -- Schwung nach draussen (Meter pro Sekunde)
+		up = 0.8,             -- Schwung nach oben
 		window = true,        -- Fenster runter und danach wieder hoch
+		windowLead = 350,     -- ms, die das Fenster Vorsprung vor dem Wurf hat
 		windowOpenTime = 1500,
 	},
 
