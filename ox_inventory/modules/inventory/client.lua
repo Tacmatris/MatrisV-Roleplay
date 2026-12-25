@@ -84,32 +84,22 @@ function Inventory.OpenTrunk(entity)
     end
 end
 
-if shared.target then
-	exports.ox_target:addModel(Inventory.Dumpsters, {
-        icon = 'fas fa-dumpster',
-        label = locale('search_dumpster'),
-        onSelect = function(data) return Inventory.OpenDumpster(data.entity) end,
-        distance = 2
-	})
+exports.ox_target:addModel(Inventory.Dumpsters, {
+    icon = 'fas fa-dumpster',
+    label = locale('search_dumpster'),
+    onSelect = function(data) return Inventory.OpenDumpster(data.entity) end,
+    distance = 2
+})
 
-    exports.ox_target:addGlobalVehicle({
-        icon = 'fas fa-truck-ramp-box',
-        label = locale('open_label', locale('storage')),
-        distance = 1.5,
-        canInteract = Inventory.CanAccessTrunk,
-        onSelect = function(data)
-            return Inventory.OpenTrunk(data.entity)
-        end
-    })
-else
-	local dumpsters = table.create(0, #Inventory.Dumpsters)
-
-	for i = 1, #Inventory.Dumpsters do
-		dumpsters[Inventory.Dumpsters[i]] = true
-	end
-
-	Inventory.Dumpsters = dumpsters
-end
+exports.ox_target:addGlobalVehicle({
+    icon = 'fas fa-truck-ramp-box',
+    label = locale('open_label', locale('storage')),
+    distance = 1.5,
+    canInteract = Inventory.CanAccessTrunk,
+    onSelect = function(data)
+        return Inventory.OpenTrunk(data.entity)
+    end
+})
 
 ---@param search 'slots' | 1 | 'count' | 2
 ---@param item table | string
@@ -287,107 +277,127 @@ local function openEvidence()
 	client.openInventory('policeevidence')
 end
 
----@param point CPoint
-local function nearbyEvidence(point)
-	---@diagnostic disable-next-line: param-type-mismatch
-	DrawMarker(40, point.coords.x, point.coords.y, point.coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.4, 0.4, 200, 200, 200, 222, false, true, 0, false, false, false, false)
-
-	if point.isClosest and point.currentDistance < 1.2 then
-		--CSYON EDIT FÜR E--
-		local isInventoryBusy = LocalPlayer.state.invOpen
-		if not isInventoryBusy then
-			exports['rlo_helpnotify']:showHelpNotification('Asservatenkammer öffnen')
-		end
-		--CSYON EDIT FÜR E--
-		if IsControlJustReleased(0, 38) then
-			openEvidence()
-		end
-	end
-end
-
 Inventory.Evidence = setmetatable(data('evidence'), {
 	__call = function(self)
 		for _, evidence in pairs(self) do
-			if evidence.point then
-				evidence.point:remove()
-            elseif evidence.zoneId then
-                exports.ox_target:removeZone(evidence.zoneId)
-                evidence.zone = nil
-            end
+			if evidence.zoneId then
+				exports.ox_target:removeZone(evidence.zoneId, true)
+				evidence.zoneId = nil
+			end
 
-			if client.hasGroup(shared.police) then
-				if shared.target then
-					if evidence.target then
-                        evidence.zoneId = Utils.CreateBoxZone(evidence.target, {
-                            {
-                                icon = evidence.target.icon or 'fas fa-warehouse',
-                                label = locale('open_police_evidence'),
-                                groups = shared.police,
-                                onSelect = openEvidence,
-                                iconColor = evidence.target.iconColor,
-                            }
-                        })
-					end
-				else
-					evidence.target = nil
-					evidence.point = lib.points.new({
-						coords = evidence.coords,
-						distance = 16,
-						inv = 'policeevidence',
-						nearby = nearbyEvidence
-					})
-				end
+			local coords = evidence.coords or evidence.target?.loc
+
+			if coords and client.hasGroup(shared.police) then
+				evidence.zoneId = Utils.CreateSphereZone(coords, {
+					icon = 'fas fa-warehouse',
+					label = locale('open_police_evidence'),
+					canInteract = function() return client.hasGroup(shared.police) ~= nil end,
+					onSelect = openEvidence,
+				})
 			end
 		end
 	end
 })
 
-local function nearbyStash(self)
-	---@diagnostic disable-next-line: param-type-mismatch
-	DrawMarker(40, self.coords.x, self.coords.y, self.coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.4, 0.4, 200, 200, 200, 222, false, true, 0, false, false, false, false)
+---Lager koennen eine oder mehrere Koordinaten haben.
+---@param stash OxStash
+---@return vector3[]
+local function getStashCoords(stash)
+	local coords = stash.coords or stash.target?.loc
+
+	if not coords then return {} end
+
+	return type(coords) == 'table' and coords[1] and type(coords[1]) ~= 'number' and coords or { coords }
+end
+
+---@param stash OxStash
+local function removeStashZones(stash)
+	if not stash.zones then return end
+
+	for i = 1, #stash.zones do
+		exports.ox_target:removeZone(stash.zones[i], true)
+	end
+
+	stash.zones = nil
 end
 
 Inventory.Stashes = setmetatable(data('stashes'), {
 	__call = function(self)
-		for id, stash in pairs(self) do
+		for _, stash in pairs(self) do
 			if stash.jobs then stash.groups = stash.jobs end
 
-			if stash.point then
-				stash.point:remove()
-            elseif stash.zoneId then
-                exports.ox_target:removeZone(stash.zoneId)
-                stash.zoneId = nil
-            end
+			removeStashZones(stash)
 
 			if not stash.groups or client.hasGroup(stash.groups) then
-				if shared.target then
-					if stash.target then
-                        stash.zoneId = Utils.CreateBoxZone(stash.target, {
-                            {
-                                icon = stash.target.icon or 'fas fa-warehouse',
-                                label = stash.target.label or locale('open_stash'),
-                                groups = stash.groups,
-                                onSelect = function()
-                                    exports.ox_inventory:openInventory('stash', stash.name)
-                                end,
-                                iconColor = stash.target.iconColor,
-                            },
-                        })
-					end
-				else
-					stash.target = nil
-					stash.point = lib.points.new({
-						coords = stash.coords,
-						distance = 16,
-						inv = 'stash',
-						invId = stash.name,
-						nearby = nearbyStash
-					})
+				local coords = getStashCoords(stash)
+
+				stash.zones = {}
+
+				for i = 1, #coords do
+					stash.zones[i] = Utils.CreateSphereZone(coords[i], {
+						icon = stash.icon or 'fas fa-box-open',
+						label = stash.target?.label or stash.label or locale('open_stash'),
+						canInteract = stash.groups and function()
+							return client.hasGroup(stash.groups) ~= nil
+						end or nil,
+						onSelect = function()
+							client.openInventory('stash', stash.name)
+						end,
+					}, stash.radius)
 				end
 			end
 		end
 	end
 })
+
+---Lager aus dem Creator austauschen, ohne Neustart.
+---@param stashes OxStash[]
+function Inventory.SetCreatorStashes(stashes)
+	for i = #Inventory.Stashes, 1, -1 do
+		local stash = Inventory.Stashes[i]
+
+		if stash.creator then
+			removeStashZones(stash)
+			table.remove(Inventory.Stashes, i)
+		end
+	end
+
+	for i = 1, #stashes do
+		stashes[i].creator = true
+		Inventory.Stashes[#Inventory.Stashes + 1] = stashes[i]
+	end
+
+	if PlayerData.loaded then Inventory.Stashes() end
+end
+
+local licenseZones = {}
+
+---Lizenzen aus data/licenses.lua
+function Inventory.Licenses()
+	for i = 1, #licenseZones do
+		exports.ox_target:removeZone(licenseZones[i], true)
+	end
+
+	table.wipe(licenseZones)
+
+	for id, license in pairs(data('licenses')) do
+		licenseZones[#licenseZones + 1] = Utils.CreateSphereZone(license.coords, {
+			icon = 'fas fa-id-card',
+			label = ('%s (%s%s)'):format(locale('purchase_license', license.name), locale('$'), license.price),
+			onSelect = function()
+				lib.callback('ox_inventory:buyLicense', 1000, function(success, message)
+					if success ~= nil then
+						lib.notify({
+							id = message,
+							type = success == false and 'error' or 'success',
+							description = locale(message, locale('license', license.name:gsub("^%l", string.upper)))
+						})
+					end
+				end, id)
+			end,
+		})
+	end
+end
 
 RegisterNetEvent('ox_inventory:refreshMaxWeight', function(data)
     if data.inventoryId == cache.serverId then

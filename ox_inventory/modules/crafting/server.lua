@@ -33,11 +33,16 @@ local function createCraftingBench(id, data)
 			end
 		end
 
-		if shared.target then
-			data.points = nil
-		else
-			data.zones = nil
+		-- Muss zu modules/crafting/client.lua passen
+		if not data.zones and data.points then
+			data.zones = {}
+
+			for i = 1, #data.points do
+				data.zones[i] = { coords = data.points[i] }
+			end
 		end
+
+		data.points = nil
 
 		CraftingBenches[id] = data
 	end
@@ -54,7 +59,7 @@ local function getCraftingCoords(source, bench, index)
 	if not bench.zones and not bench.points then
 		return GetEntityCoords(GetPlayerPed(source))
 	else
-		return shared.target and bench.zones[index].coords or bench.points[index]
+		return bench.zones[index]?.coords
 	end
 end
 

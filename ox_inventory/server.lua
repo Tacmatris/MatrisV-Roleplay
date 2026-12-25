@@ -16,6 +16,10 @@ local Backpack = require 'modules.backpack.server'
 require 'modules.crafting.server'
 require 'modules.shops.server'
 
+local Drops = require 'modules.drops.server'
+
+require 'modules.creator.server'
+
 ---@param player table
 ---@param data table?
 --- player requires source, identifier, and name
@@ -66,7 +70,7 @@ function server.setPlayerInventory(player, data)
 		Backpack.apply(inv)
 
 		if server.syncInventory then server.syncInventory(inv) end
-		TriggerClientEvent('ox_inventory:setPlayerInventory', player.source, Inventory.Drops, inventory, totalWeight, inv.player)
+		TriggerClientEvent('ox_inventory:setPlayerInventory', player.source, Drops.GetAll(), inventory, totalWeight, inv.player)
 	end
 end
 exports('setPlayerInventory', server.setPlayerInventory)

@@ -131,6 +131,22 @@ function Utils.CreateBlip(settings, coords)
 	return blip
 end
 
+---Unsichtbare Kugel-Zone fuer ox_target an einer einfachen Koordinate.
+---@param coords vector3
+---@param option OxTargetOption
+---@param radius? number
+---@return number
+function Utils.CreateSphereZone(coords, option, radius)
+    option.distance = option.distance or 2.5
+
+    return exports.ox_target:addSphereZone({
+        coords = vec3(coords.x, coords.y, coords.z),
+        radius = radius or 1.5,
+        debug = false,
+        options = { option },
+    })
+end
+
 ---Takes OxTargetBoxZone or legacy zone data (PolyZone) and creates a zone.
 ---@param data OxTargetBoxZone | { length: number, minZ: number, maxZ: number, loc: vector3, heading: number, width: number, distance: number }
 ---@param options? OxTargetOption[]

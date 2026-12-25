@@ -27,6 +27,7 @@ end
 local Shops = require 'modules.shops.client'
 local Utils = require 'modules.utils.client'
 local Weapon = require 'modules.weapon.client'
+local Drops = require 'modules.drops.client'
 
 function client.onLogout()
 	if not PlayerData.loaded then return end
@@ -36,16 +37,9 @@ function client.onLogout()
 		client.parachute = false
 	end
 
-	for _, point in pairs(client.drops) do
-		if point.entity then
-			Utils.DeleteEntity(point.entity)
-		end
-
-		point:remove()
-	end
+	Drops.clear()
 
 	PlayerData.loaded = false
-	client.drops = nil
 
 	client.closeInventory()
 	Shops.wipeShops()

@@ -112,7 +112,7 @@ for _, stash in pairs(lib.load('data.stashes') or {}) do
 		slots = stash.slots,
 		maxWeight = stash.weight,
 		groups = stash.groups or stash.jobs,
-		coords = shared.target and stash.target?.loc or stash.coords,
+		coords = stash.coords or stash.target?.loc,
         distance = stash.distance or 10
 	}
 end
@@ -429,6 +429,7 @@ end
 local Items = require 'modules.items.server'
 local Backpack = require 'modules.backpack.server'
 local WeaponLimit = require 'modules.weaponlimit.shared'
+local DropRules = require 'modules.drops.shared'
 
 CreateThread(function()
     Inventory.accounts = server.accounts
@@ -1589,6 +1590,20 @@ local function generateInvId(prefix)
 	end
 end
 
+Inventory.GenerateId = generateInvId
+Inventory.DropContents = oxlynDropItems
+
+---Liegt nur ein einziges Item im Drop, sieht man auf dem Boden dessen Prop. Sonst liegt dort eine Tasche.
+local function describeDrop(record, inventory)
+	local slot, data = next(inventory.items)
+
+	if record.model or not data or next(inventory.items, slot) or not DropRules.canDrop(data.name) then return end
+
+	record.item = data.name
+	record.count = data.count
+	record.label = data.metadata.label or data.label
+end
+
 local function CustomDrop(prefix, items, coords, slots, maxWeight, instance, model)
 	local dropId = generateInvId()
 	local inventory = Inventory.Create(dropId, ('%s %s'):format(prefix, dropId:gsub('%D', '')), 'drop', slots or shared.dropslots, 0, maxWeight or shared.dropweight, false, {})
@@ -1603,6 +1618,8 @@ local function CustomDrop(prefix, items, coords, slots, maxWeight, instance, mod
 		model = model,
 		items = oxlynDropItems(inventory),
 	}
+
+	describeDrop(Inventory.Drops[dropId], inventory)
 
 	TriggerClientEvent('ox_inventory:createDrop', -1, dropId, Inventory.Drops[dropId])
 
@@ -1635,6 +1652,8 @@ exports('CreateDropFromPlayer', function(playerId)
 		items = oxlynDropItems(inventory),
 	}
 
+	describeDrop(Inventory.Drops[dropId], inventory)
+
 	Inventory.Clear(playerInventory)
 	TriggerClientEvent('ox_inventory:createDrop', -1, dropId, Inventory.Drops[dropId])
 
@@ -1652,82 +1671,10 @@ local TriggerEventHooks = require 'modules.hooks.server'
 ---@field toType string
 ---@field coords? vector3
 
----@param source number
----@param playerInventory OxInventory
----@param fromData SlotWithItem?
----@param data SwapSlotData
-local function dropItem(source, playerInventory, fromData, data)
-    if not fromData then return end
-
-    if not Backpack.canLeave(playerInventory, fromData) then return end
-
-	local toData = table.clone(fromData)
-	toData.slot = data.toSlot
-	toData.count = data.count
-	toData.weight = Inventory.SlotWeight(Items(toData.name), toData)
-
-    if toData.weight > shared.playerweight then return end
-
-    local dropId = generateInvId('drop')
-
-	if not TriggerEventHooks('swapItems', {
-		source = source,
-		fromInventory = playerInventory.id,
-		fromSlot = fromData,
-		fromType = playerInventory.type,
-		toInventory = 'newdrop',
-		toSlot = data.toSlot,
-		toType = 'drop',
-		count = data.count,
-        action = 'move',
-        dropId = dropId,
-	}) then return end
-
-    fromData.count -= data.count
-    fromData.weight = Inventory.SlotWeight(Items(fromData.name), fromData)
-
-    if fromData.count < 1 then
-        fromData = nil
-    else
-        toData.metadata = table.clone(toData.metadata)
-    end
-
-	local slot = data.fromSlot
-	playerInventory.weight -= toData.weight
-	playerInventory.items[slot] = fromData
-
-	if slot == playerInventory.weapon then
-		playerInventory.weapon = nil
-	end
-
-	local inventory = Inventory.Create(dropId, ('Drop %s'):format(dropId:gsub('%D', '')), 'drop', shared.dropslots, toData.weight, shared.dropweight, false, {[data.toSlot] = toData})
-
-	if not inventory then return end
-
-	inventory.coords = data.coords
-	Inventory.Drops[dropId] = {coords = inventory.coords, instance = data.instance, items = oxlynDropItems(inventory)}
-	playerInventory.changed = true
-
-	TriggerClientEvent('ox_inventory:createDrop', -1, dropId, Inventory.Drops[dropId], playerInventory.open and source, slot)
-
-	if server.loglevel > 0 then
-		lib.logger(playerInventory.owner, 'swapSlots', ('%sx %s transferred from "%s" to "%s"'):format(data.count, toData.name, playerInventory.label, dropId))
-	end
-
-	if server.syncInventory then server.syncInventory(playerInventory) end
-
-	return true, {
-		weight = playerInventory.weight,
-		items = {
-			{
-				item = fromData or { slot = data.fromSlot },
-				inventory = playerInventory.id
-			}
-		}
-	}
-end
-
 local activeSlots = {}
+
+-- modules/drops/server.lua sperrt dieselben Slots, damit nichts dupliziert werden kann
+Inventory.ActiveSlots = activeSlots
 
 ---@param source number
 ---@param data SwapSlotData
@@ -1748,15 +1695,16 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 
     if data.toType == 'inspect' or data.fromType == 'inspect' then return end
 
-	-- Slots müssen im (durch Rucksäcke variablen) Inventar wirklich existieren
-	if data.toType ~= 'newdrop' then
-		local toSlots, fromSlots = toInventory.slots, fromInventory.slots
+	-- Auf den Boden geht es nur noch ueber 'ox_inventory:dropItem' (modules/drops/server.lua)
+	if data.toType == 'newdrop' then return false end
 
-		if type(data.toSlot) ~= 'number' or type(data.fromSlot) ~= 'number'
-			or data.toSlot < 1 or data.fromSlot < 1 or data.toSlot % 1 ~= 0 or data.fromSlot % 1 ~= 0
-			or (toSlots and data.toSlot > toSlots) or (fromSlots and data.fromSlot > fromSlots) then
-			return false
-		end
+	-- Slots müssen im (durch Rucksäcke variablen) Inventar wirklich existieren
+	local toSlots, fromSlots = toInventory.slots, fromInventory.slots
+
+	if type(data.toSlot) ~= 'number' or type(data.fromSlot) ~= 'number'
+		or data.toSlot < 1 or data.fromSlot < 1 or data.toSlot % 1 ~= 0 or data.fromSlot % 1 ~= 0
+		or (toSlots and data.toSlot > toSlots) or (fromSlots and data.fromSlot > fromSlots) then
+		return false
 	end
 
 	local fromRef = ('%s:%s'):format(fromInventory.id, data.fromSlot)
@@ -1796,7 +1744,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 		activeSlots[toRef] = nil
 	end)
 
-	if toInventory and (data.toType == 'newdrop' or fromInventory ~= toInventory or data.fromSlot ~= data.toSlot) then
+	if toInventory and (fromInventory ~= toInventory or data.fromSlot ~= data.toSlot) then
 		local fromData = fromInventory.items[data.fromSlot]
 
 		if not fromData then
@@ -1816,9 +1764,17 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
             data.count = fromData.count
         end
 
-        if data.toType == 'newdrop' then
-            return dropItem(source, playerInventory, fromData, data)
-        end
+		-- Wird gerade aufgehoben
+		if fromInventory.busy or toInventory.busy then return false end
+
+		-- Auch in eine Tasche auf dem Boden duerfen nur Items, die ein Prop haben
+		if toInventory.type == 'drop' and not sameInventory and not DropRules.canDrop(fromData.name) then
+			return false, 'drop_no_prop'
+		end
+
+		if fromInventory.type == 'drop' and toData and not sameInventory and toData.name ~= fromData.name and not DropRules.canDrop(toData.name) then
+			return false, 'drop_no_prop'
+		end
 
 		if fromData then
             if fromData.metadata.container and toInventory.type == 'container' then return false end
@@ -2516,6 +2472,13 @@ local function saveInventories(clearInventories)
                 if NetworkGetEntityFromNetworkId(inv.netid) ~= inv.entityId then
                     Inventory.Remove(inv)
                 end
+            elseif inv.type == 'drop' then
+                -- Items auf dem Boden haben ihre eigene Zeit (data/drops.lua)
+                local minutes = DropRules.cfg.despawnMinutes
+
+                if minutes > 0 and time - inv.time >= minutes * 60 then
+                    Inventory.Remove(inv)
+                end
             elseif time - inv.time >= inventoryClearTime then
                 Inventory.Remove(inv)
             end
@@ -2876,6 +2839,32 @@ local function registerStash(name, label, slots, maxWeight, owner, groups, coord
 end
 
 exports('RegisterStash', registerStash)
+
+---Vom Creator genutzt: Lager anlegen oder aendern, ohne Daten entfernen. Der Inhalt bleibt in der Datenbank.
+---@param name string
+---@param properties table?
+function Inventory.SetStash(name, properties)
+	local previous = RegisteredStashes[name]
+
+	RegisteredStashes[name] = properties
+
+	for _, inv in pairs(Inventories) do
+		if inv.type == 'stash' and inv.dbId == name then
+			if not properties or previous?.owner ~= properties.owner then
+				-- Schliesst das Lager bei allen Spielern und speichert den Inhalt
+				Inventory.Remove(inv)
+			else
+				Inventory.CloseAll(inv)
+				inv.label = properties.label
+				inv.slots = properties.slots
+				inv.maxWeight = properties.maxWeight
+				inv.groups = properties.groups
+				inv.coords = properties.coords
+				inv.distance = properties.distance
+			end
+		end
+	end
+end
 
 ---@param properties TemporaryStashProperties
 function Inventory.CreateTemporaryStash(properties)

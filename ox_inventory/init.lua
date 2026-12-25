@@ -19,7 +19,8 @@ shared = {
     playerweight = GetConvarInt('inventory:weight', 50000),
     dropslots = GetConvarInt('inventory:dropslots', 50),
     dropweight = GetConvarInt('inventory:dropweight', 50000),
-    target = GetConvarInt('inventory:target', 0) == 1,
+    -- Shops, Lager, Asservatenkammer, Lizenzen und Werkbaenke laufen immer ueber ox_target
+    target = true,
     police = json.decode(GetConvar('inventory:police', '["police", "sheriff"]')),
 }
 
@@ -87,7 +88,6 @@ else
         weaponanims = GetConvarInt('inventory:weaponanims', 1) == 1,
         itemnotify = GetConvarInt('inventory:itemnotify', 1) == 1,
         imagepath = GetConvar('inventory:imagepath', 'nui://ox_inventory/web/images'),
-        dropprops = GetConvarInt('inventory:dropprops', 0) == 1,
         dropmodel = joaat(GetConvar('inventory:dropmodel', 'prop_med_bag_01b')),
         weaponmismatch = GetConvarInt('inventory:weaponmismatch', 1) == 1,
         ignoreweapons = json.decode(GetConvar('inventory:ignoreweapons', '[]')),
@@ -204,9 +204,8 @@ if not LoadResourceFile(shared.resource, 'web/build/index.html') then
 end
 
 -- No we're not going to support qtarget any longer.
-if shared.target and GetResourceState('ox_target') ~= 'started' then
-    shared.target = false
-    warn('ox_target is not loaded - it should start before ox_inventory')
+if GetResourceState('ox_target') ~= 'started' then
+    warn('ox_target ist nicht gestartet - es muss in der server.cfg VOR ox_inventory stehen, sonst sind Shops, Lager und Items auf dem Boden nicht benutzbar')
 end
 
 -- Basis-Slots & Rucksaecke (data/backpacks.lua). Die Datei hat Vorrang vor der Convar "inventory:slots".

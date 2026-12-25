@@ -4,20 +4,28 @@ local shopTypes = {}
 local shops = {}
 local createBlip = require 'modules.utils.client'.CreateBlip
 
-for shopType, shopData in pairs(data('shops') --[[@as table<string, OxShop>]]) do
+---@param shopType string
+---@param shopData OxShop
+---@param creator? boolean aus dem Ingame-Creator
+local function addShopType(shopType, shopData, creator)
 	local shop = {
 		name = shopData.name,
 		groups = shopData.groups or shopData.jobs,
 		blip = shopData.blip,
 		label = shopData.label,
-        icon = shopData.icon
+		icon = shopData.icon,
+		creator = creator,
 	}
 
-	if shared.target then
-		shop.model = shopData.model
+	-- Muss zur Reihenfolge in modules/shops/server.lua passen (locations vor targets)
+	if shopData.peds then
+		shop.targets = shopData.peds
+	elseif shopData.locations then
+		shop.locations = shopData.locations
+	elseif shopData.targets then
 		shop.targets = shopData.targets
 	else
-		shop.locations = shopData.locations
+		shop.model = shopData.model
 	end
 
 	shopTypes[shopType] = shop
@@ -29,21 +37,8 @@ for shopType, shopData in pairs(data('shops') --[[@as table<string, OxShop>]]) d
 	end
 end
 
-local function nearbyShop(point)
-	---@diagnostic disable-next-line: param-type-mismatch
-	DrawMarker(40, point.coords.x, point.coords.y, point.coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.4, 0.4, 120, 255, 120, 100, false, true, 0, false, false, false, false)
-
-	if point.isClosest and point.currentDistance < 1.2 then
-		--CSYON EDIT FÜR E--
-		local isInventoryBusy = LocalPlayer.state.invOpen
-		if not isInventoryBusy then
-			exports['helpnotify']:showHelpNotification('Shop öffnen')
-		end
-		--CSYON EDIT FÜR E--
-		if IsControlJustReleased(0, 38) then
-			client.openInventory('shop', { id = point.invId, type = point.type })
-		end
-	end
+for shopType, shopData in pairs(data('shops') --[[@as table<string, OxShop>]]) do
+	addShopType(shopType, shopData)
 end
 
 ---@param point CPoint
@@ -66,7 +61,9 @@ local function onEnterShop(point)
             {
                 icon = point.icon or 'fas fa-shopping-basket',
                 label = point.label,
-                groups = point.groups,
+                canInteract = point.groups and function()
+                    return client.hasGroup(point.groups) ~= nil
+                end or nil,
                 onSelect = function()
                     client.openInventory('shop', { id = point.invId, type = point.type })
                 end,
@@ -101,7 +98,7 @@ local function wipeShops()
 		local shop = shops[i]
 
 		if shop.zoneId then
-            exports.ox_target:removeZone(shop.zoneId)
+            exports.ox_target:removeZone(shop.zoneId, true)
             shop.zoneId = nil
 		end
 
@@ -128,12 +125,11 @@ local function refreshShops()
 		local blip = shop.blip
 		local label = shop.label or locale('open_label', shop.name)
 
-		if shared.target then
-			if shop.model then
-				if not hasShopAccess(shop) then goto skipLoop end
+		if shop.model then
+			if not hasShopAccess(shop) then goto skipLoop end
 
-				exports.ox_target:removeModel(shop.model, shop.name)
-				exports.ox_target:addModel(shop.model, {
+			exports.ox_target:removeModel(shop.model, shop.name)
+			exports.ox_target:addModel(shop.model, {
                     {
                         name = shop.name,
                         icon = shop.icon or 'fas fa-shopping-basket',
@@ -143,57 +139,58 @@ local function refreshShops()
                         end,
                         distance = 2
                     },
-				})
-			elseif shop.targets then
-				for i = 1, #shop.targets do
-					local target = shop.targets[i]
-					local shopid = ('%s-%s'):format(type, i)
+			})
+		elseif shop.targets then
+			for i = 1, #shop.targets do
+				local target = shop.targets[i]
+				local shopid = ('%s-%s'):format(type, i)
 
-					if target.ped then
-						id += 1
+				if target.ped then
+					id += 1
 
-						shops[id] = lib.points.new({
-							coords = target.loc,
-							heading = target.heading,
-							distance = 60,
-							inv = 'shop',
-							invId = i,
-							type = type,
-							blip = blip and hasShopAccess(shop) and createBlip(blip, target.loc),
-							ped = target.ped,
-							scenario = target.scenario,
-							label = label,
-							groups = shop.groups,
-							icon = shop.icon,
-							iconColor = target.iconColor,
-							onEnter = onEnterShop,
-							onExit = onExitShop,
-							shopDistance = target.distance,
-						})
-					else
-						if not hasShopAccess(shop) then goto nextShop end
+					shops[id] = lib.points.new({
+						coords = target.loc,
+						heading = target.heading,
+						distance = 60,
+						inv = 'shop',
+						invId = i,
+						type = type,
+						blip = blip and hasShopAccess(shop) and createBlip(blip, target.loc),
+						ped = target.ped,
+						scenario = target.scenario,
+						label = label,
+						groups = shop.groups,
+						icon = shop.icon,
+						iconColor = target.iconColor,
+						onEnter = onEnterShop,
+						onExit = onExitShop,
+						shopDistance = target.distance,
+					})
+				else
+					if not hasShopAccess(shop) then goto nextShop end
 
-						id += 1
+					id += 1
 
-						shops[id] = {
-							zoneId = Utils.CreateBoxZone(target, {
+					shops[id] = {
+						zoneId = Utils.CreateBoxZone(target, {
                                 {
                                     name = shopid,
                                     icon = 'fas fa-shopping-basket',
                                     label = label,
-                                    groups = shop.groups,
+                                    canInteract = shop.groups and function()
+                                        return client.hasGroup(shop.groups) ~= nil
+                                    end or nil,
                                     onSelect = function()
                                         client.openInventory('shop', { id = i, type = type })
                                     end,
                                     iconColor = target.iconColor,
                                 }
                             }),
-							blip = blip and createBlip(blip, target.coords)
-						}
-					end
-
-					::nextShop::
+						blip = blip and createBlip(blip, target.coords or target.loc)
+					}
 				end
+
+				::nextShop::
 			end
 		elseif shop.locations then
 			if not hasShopAccess(shop) then goto skipLoop end
@@ -202,15 +199,20 @@ local function refreshShops()
 				local coords = shop.locations[i]
 				id += 1
 
-				shops[id] = lib.points.new(coords, 16, {
-					coords = coords,
-					distance = 16,
-					inv = 'shop',
-					invId = i,
-					type = type,
-					nearby = nearbyShop,
+				shops[id] = {
+					zoneId = Utils.CreateSphereZone(coords, {
+						name = ('%s-%s'):format(type, i),
+						icon = shop.icon or 'fas fa-shopping-basket',
+						label = label,
+						canInteract = shop.groups and function()
+							return client.hasGroup(shop.groups) ~= nil
+						end or nil,
+						onSelect = function()
+							client.openInventory('shop', { id = i, type = type })
+						end,
+					}),
 					blip = blip and createBlip(blip, coords)
-				})
+				}
 			end
 		end
 
@@ -218,7 +220,24 @@ local function refreshShops()
 	end
 end
 
+---Shops aus dem Creator austauschen, ohne Neustart.
+---@param list table<string, OxShop>
+local function setCreatorShops(list)
+	wipeShops()
+
+	for shopType, shop in pairs(shopTypes) do
+		if shop.creator then shopTypes[shopType] = nil end
+	end
+
+	for shopType, shop in pairs(list) do
+		addShopType(shopType, shop, true)
+	end
+
+	if PlayerData.loaded then refreshShops() end
+end
+
 return {
+	setCreatorShops = setCreatorShops,
 	refreshShops = refreshShops,
 	wipeShops = wipeShops,
 }

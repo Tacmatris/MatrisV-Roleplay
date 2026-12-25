@@ -9,7 +9,7 @@
 /coverage
 
 # production
-/build
+# /build gehoert ins Repo: die NUI liegt nur fertig gebaut vor
 
 # misc
 .DS_Store

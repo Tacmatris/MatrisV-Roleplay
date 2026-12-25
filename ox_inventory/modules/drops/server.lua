@@ -1,0 +1,460 @@
+if not lib then return end
+
+---Items auf dem Boden: ablegen, aus dem Auto werfen, aufheben, leere Becher.
+---Der Server entscheidet ueber Items und Besitz, die Props fallen lokal bei jedem Client.
+local Drops = {}
+
+local Shared = require 'modules.drops.shared'
+local Items = require 'modules.items.server'
+local Inventory = require 'modules.inventory.server'
+local Backpack = require 'modules.backpack.server'
+local TriggerEventHooks = require 'modules.hooks.server'
+
+local cfg = Shared.cfg
+local activeSlots = Inventory.ActiveSlots
+
+---Leere Becher und anderer Abfall (kein Inventar dahinter)
+---@type table<string, table>
+local Litter = {}
+
+---Wer darf fuer welches Prop noch die Endposition melden?
+---@type table<string, { source: number, start: vector3, expires: number }>
+local settling = {}
+
+local cooldowns = {}
+
+local MAX_SPEED = 95.0     -- m/s, schneller faehrt kein Auto
+local MAX_TRAVEL = 150.0   -- Meter zwischen Wurf und Endposition
+local SETTLE_TIME = 30000
+
+---@param source number
+---@param key string
+---@param ms number
+local function onCooldown(source, key, ms)
+	local now = GetGameTimer()
+	local list = cooldowns[source]
+
+	if not list then
+		list = {}
+		cooldowns[source] = list
+	end
+
+	if list[key] and now - list[key] < ms then return true end
+
+	list[key] = now
+	return false
+end
+
+AddEventHandler('playerDropped', function()
+	cooldowns[source] = nil
+end)
+
+---Prueft die Wurfdaten vom Client und ersetzt Unsinn durch die Position des Spielers.
+---@param source number
+---@param motion table?
+---@return table motion
+local function checkMotion(source, motion)
+	motion = type(motion) == 'table' and motion or {}
+
+	local ped = GetPlayerPed(source)
+	local pedCoords = GetEntityCoords(ped)
+	local vehicle = GetVehiclePedIsIn(ped, false)
+	local coords = Shared.vector(motion.coords)
+
+	-- Im Auto hinkt die Position auf dem Server hinterher
+	if not coords or #(coords - pedCoords) > (vehicle ~= 0 and 45.0 or 6.0) then
+		coords = pedCoords
+	end
+
+	local seat = tonumber(motion.seat)
+
+	return {
+		owner = source,
+		coords = coords,
+		rotation = Shared.vector(motion.rotation) or vec3(0.0, 0.0, 0.0),
+		velocity = Shared.clamp(Shared.vector(motion.velocity) or vec3(0.0, 0.0, 0.0), MAX_SPEED),
+		vehicle = vehicle ~= 0 and motion.vehicle and NetworkGetNetworkIdFromEntity(vehicle) or nil,
+		side = motion.side == 1 and 1 or -1,
+		seat = seat and math.floor(seat) or nil,
+	}
+end
+
+---@param id string
+---@param motion table
+local function awaitSettle(id, motion)
+	settling[id] = {
+		source = motion.owner,
+		start = motion.coords,
+		expires = GetGameTimer() + SETTLE_TIME,
+	}
+end
+
+---Der werfende Client meldet, wo das Prop liegen geblieben ist. Danach sehen es alle an derselben Stelle.
+RegisterNetEvent('ox_inventory:settleDrop', function(id, coords, rotation)
+	local source = source
+	local pending = settling[id]
+
+	if not pending or pending.source ~= source then return end
+
+	settling[id] = nil
+
+	coords, rotation = Shared.vector(coords), Shared.vector(rotation)
+
+	if not coords or not rotation then return end
+	if GetGameTimer() > pending.expires or #(coords - pending.start) > MAX_TRAVEL then return end
+
+	local record = Inventory.Drops[id] or Litter[id]
+
+	if not record then return end
+
+	record.coords = coords
+	record.rotation = rotation
+	record.settled = true
+
+	local inventory = Inventory.Drops[id] and Inventory(id)
+
+	if inventory then inventory.coords = coords end
+
+	TriggerClientEvent('ox_inventory:dropSettled', -1, id, coords, rotation)
+end)
+
+---Alles, was gerade auf dem Boden liegt (fuer Spieler, die neu dazukommen).
+function Drops.GetAll()
+	local all = {}
+
+	for id, record in pairs(Inventory.Drops) do all[id] = record end
+	for id, record in pairs(Litter) do all[id] = record end
+
+	return all
+end
+
+---Legt ein Item aus dem Spieler-Inventar auf den Boden.
+---@param source number
+---@param data { slot: number, count: number, motion: table }
+lib.callback.register('ox_inventory:dropItem', function(source, data)
+	if type(data) ~= 'table' or onCooldown(source, 'drop', 250) then return false end
+
+	local slot, count = data.slot, data.count
+
+	if type(slot) ~= 'number' or type(count) ~= 'number' or count < 1 or count % 1 ~= 0 then return false end
+
+	local playerInventory = Inventory(source) --[[@as OxInventory?]]
+
+	if not playerInventory?.player then return false end
+
+	local fromData = playerInventory.items[slot]
+
+	if not fromData then return false end
+
+	local item = Items(fromData.name)
+
+	if not item then return false end
+
+	if not Shared.canDrop(fromData.name) then
+		return false, 'no_prop'
+	end
+
+	if not Backpack.canLeave(playerInventory, fromData) then return false end
+
+	local fromRef = ('%s:%s'):format(playerInventory.id, slot)
+
+	if activeSlots[fromRef] then return false end
+
+	activeSlots[fromRef] = true
+
+	local _ <close> = defer(function()
+		activeSlots[fromRef] = nil
+	end)
+
+	if count > fromData.count then count = fromData.count end
+
+	-- Eine geoeffnete Tasche schliessen, bevor sie auf dem Boden landet
+	if fromData.metadata.container and playerInventory.open == fromData.metadata.container then
+		playerInventory:closeInventory()
+	end
+
+	local toData = table.clone(fromData)
+	toData.slot = 1
+	toData.count = count
+	toData.weight = Inventory.SlotWeight(item, toData)
+
+	local dropId = Inventory.GenerateId('drop')
+
+	if not TriggerEventHooks('swapItems', {
+		source = source,
+		fromInventory = playerInventory.id,
+		fromSlot = fromData,
+		fromType = playerInventory.type,
+		toInventory = 'newdrop',
+		toSlot = 1,
+		toType = 'drop',
+		count = count,
+		action = 'move',
+		dropId = dropId,
+	}) then return false end
+
+	-- Ein Hook kann das Inventar veraendert haben
+	if playerInventory.items[slot] ~= fromData or fromData.count < count then return false end
+
+	local motion = checkMotion(source, data.motion)
+	local inventory = Inventory.Create(dropId, ('Drop %s'):format(dropId:gsub('%D', '')), 'drop', shared.dropslots, toData.weight, math.max(shared.dropweight, toData.weight), false, { toData })
+
+	if not inventory then return false end
+
+	inventory.coords = motion.coords
+
+	fromData.count -= count
+
+	if fromData.count > 0 then
+		toData.metadata = table.clone(toData.metadata)
+		fromData.weight = Inventory.SlotWeight(item, fromData)
+	else
+		fromData = nil
+	end
+
+	playerInventory.weight -= toData.weight
+	playerInventory.items[slot] = fromData
+	playerInventory.changed = true
+
+	if not fromData and slot == playerInventory.weapon then
+		playerInventory.weapon = nil
+	end
+
+	local record = {
+		coords = motion.coords,
+		instance = Player(source).state.instance,
+		item = toData.name,
+		count = count,
+		label = toData.metadata.label or toData.label,
+		items = Inventory.DropContents(inventory),
+	}
+
+	Inventory.Drops[dropId] = record
+
+	awaitSettle(dropId, motion)
+	TriggerClientEvent('ox_inventory:createDrop', -1, dropId, record, source, slot, motion)
+
+	if server.loglevel > 0 then
+		lib.logger(playerInventory.owner, 'swapSlots', ('%sx %s transferred from "%s" to "%s"'):format(count, toData.name, playerInventory.label, dropId))
+	end
+
+	if server.syncInventory then server.syncInventory(playerInventory) end
+
+	Backpack.refresh(playerInventory)
+
+	return true, {
+		weight = playerInventory.weight,
+		items = {
+			{
+				item = fromData or { slot = slot },
+				inventory = playerInventory.id
+			}
+		}
+	}
+end)
+
+---Sucht zuerst einen passenden Stapel, dann einen freien Slot.
+---@param inventory OxInventory
+---@param item OxServerItem
+---@param metadata table
+---@return number?
+local function findSlot(inventory, item, metadata)
+	local empty
+
+	for i = 1, inventory.slots do
+		local slotData = inventory.items[i]
+
+		if not slotData then
+			empty = empty or i
+		elseif item.stack and slotData.name == item.name and table.matches(slotData.metadata, metadata) then
+			return i
+		end
+	end
+
+	return empty
+end
+
+---@param source number
+---@param record table
+local function canReach(source, record)
+	local ped = GetPlayerPed(source)
+
+	if record.instance and record.instance ~= Player(source).state.instance then return false end
+	if GetVehiclePedIsIn(ped, false) ~= 0 then return false end
+
+	-- Solange das Prop noch rollt, kennt der Server nur die Wurfposition
+	return #(GetEntityCoords(ped) - record.coords) <= (record.settled and 5.0 or 40.0)
+end
+
+---Hebt ein einzelnes Item auf. 'open' heisst: Es liegen mehrere Items darin, der Client oeffnet den Drop.
+lib.callback.register('ox_inventory:pickupDrop', function(source, dropId)
+	if type(dropId) ~= 'string' or onCooldown(source, 'pickup', 200) then return false end
+
+	local record = Inventory.Drops[dropId]
+	local drop = record and Inventory(dropId) --[[@as OxInventory?]]
+	local playerInventory = Inventory(source) --[[@as OxInventory?]]
+
+	if not drop or drop.type ~= 'drop' or not playerInventory?.player or not canReach(source, record) then return false end
+
+	-- Jemand anderes hebt es gerade auf oder schaut hinein
+	if drop.busy or next(drop.openedBy) then return false end
+
+	local dropSlot, slotData = next(drop.items)
+
+	if not slotData then
+		Inventory.Remove(drop)
+		return false
+	end
+
+	if next(drop.items, dropSlot) then return 'open' end
+
+	local item = Items(slotData.name)
+
+	if not item then return false end
+
+	if playerInventory.weight + slotData.weight > playerInventory.maxWeight then
+		return false, 'cannot_carry'
+	end
+
+	if item.weapon then
+		local allowed, reason, holster = Inventory.CanCarryWeapon(playerInventory, item, slotData.count)
+
+		if not allowed then
+			Inventory.NotifyWeaponLimit(playerInventory, reason, holster)
+			return false
+		end
+	end
+
+	local toSlot = findSlot(playerInventory, item, slotData.metadata)
+
+	if not toSlot then return false, 'cannot_carry' end
+
+	local toRef = ('%s:%s'):format(playerInventory.id, toSlot)
+
+	if activeSlots[toRef] then return false end
+
+	activeSlots[toRef] = true
+	drop.busy = true
+
+	local _ <close> = defer(function()
+		activeSlots[toRef] = nil
+		drop.busy = nil
+	end)
+
+	if not TriggerEventHooks('swapItems', {
+		source = source,
+		fromInventory = drop.id,
+		fromSlot = slotData,
+		fromType = 'drop',
+		toInventory = playerInventory.id,
+		toSlot = playerInventory.items[toSlot] or toSlot,
+		toType = 'player',
+		count = slotData.count,
+		action = playerInventory.items[toSlot] and 'stack' or 'move',
+	}) then return false end
+
+	-- Nach den Hooks noch einmal pruefen: Drop unveraendert, Slot weiterhin passend
+	if Inventory.Drops[dropId] ~= record or drop.items[dropSlot] ~= slotData then return false end
+	if findSlot(playerInventory, item, slotData.metadata) ~= toSlot then return false end
+
+	drop.items = {}
+	drop.weight = 0
+	Inventory.Remove(drop)
+
+	Inventory.SetSlot(playerInventory, item, slotData.count, slotData.metadata, toSlot)
+	playerInventory:syncSlotsWithClients({
+		{
+			item = playerInventory.items[toSlot],
+			inventory = playerInventory.id
+		}
+	}, true)
+
+	if server.syncInventory then server.syncInventory(playerInventory) end
+
+	Backpack.refresh(playerInventory)
+
+	if server.loglevel > 0 then
+		lib.logger(playerInventory.owner, 'swapSlots', ('%sx %s transferred from "%s" to "%s"'):format(slotData.count, slotData.name, dropId, playerInventory.label))
+	end
+
+	return true
+end)
+
+local function removeLitter(id)
+	if not Litter[id] then return end
+
+	Litter[id] = nil
+	settling[id] = nil
+	TriggerClientEvent('ox_inventory:removeDrop', -1, id)
+end
+
+---Ein leerer Becher (oder anderer Abfall aus data/drops.lua) faellt zu Boden.
+RegisterNetEvent('ox_inventory:dropLitter', function(model, motion)
+	local source = source
+
+	if type(model) ~= 'number' and type(model) ~= 'string' then return end
+	if type(model) == 'number' and model % 1 ~= 0 then return end
+	if not Shared.isLitter(model) or onCooldown(source, 'litter', 1000) then return end
+
+	local count, oldest = 0, nil
+
+	for id, record in pairs(Litter) do
+		count += 1
+
+		if not oldest or record.time < Litter[oldest].time then oldest = id end
+	end
+
+	if oldest and count >= cfg.litter.max then removeLitter(oldest) end
+
+	motion = checkMotion(source, motion)
+
+	local id = Inventory.GenerateId('litter')
+
+	while Litter[id] do id = Inventory.GenerateId('litter') end
+
+	Litter[id] = {
+		coords = motion.coords,
+		instance = Player(source).state.instance,
+		model = Shared.hash(model),
+		litter = true,
+		time = os.time(),
+	}
+
+	awaitSettle(id, motion)
+	TriggerClientEvent('ox_inventory:createLitter', -1, id, Litter[id], source, motion)
+end)
+
+RegisterNetEvent('ox_inventory:pickupLitter', function(id)
+	local source = source
+	local record = Litter[id]
+
+	if not record or not cfg.litter.pickup or not canReach(source, record) then return end
+
+	removeLitter(id)
+end)
+
+CreateThread(function()
+	local lifetime = cfg.litter.despawnMinutes * 60
+
+	while true do
+		Wait(30000)
+
+		local now, timer = os.time(), GetGameTimer()
+
+		for id, record in pairs(Litter) do
+			if now - record.time >= lifetime then removeLitter(id) end
+		end
+
+		for id, pending in pairs(settling) do
+			if timer > pending.expires then settling[id] = nil end
+		end
+	end
+end)
+
+CreateThread(function()
+	if GetResourceState('oxlyn_itemdrops') == 'started' then
+		warn('oxlyn_itemdrops laeuft parallel. ox_inventory zeigt abgelegte Items jetzt selbst als Prop an - bitte oxlyn_itemdrops stoppen, sonst siehst du alles doppelt.')
+	end
+end)
+
+return Drops

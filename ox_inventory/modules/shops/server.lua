@@ -3,7 +3,6 @@ if not lib then return end
 local Items = require 'modules.items.server'
 local Inventory = require 'modules.inventory.server'
 local Shops = {}
-local locations = shared.target and 'targets' or 'locations'
 
 ---@class OxShopItem
 ---@field slot number
@@ -48,7 +47,7 @@ end
 ---@param shopType string
 ---@param properties OxShop
 local function registerShopType(shopType, properties)
-	local shopLocations = properties[locations] or properties.locations
+	local shopLocations = properties.locations or properties.targets
 
 	if shopLocations then
 		Shops[shopType] = properties
@@ -73,23 +72,25 @@ local function createShop(shopType, id)
 
 	if not shop then return end
 
-	local store = (shop[locations] or shop.locations)?[id]
+	local store = (shop.locations or shop.targets)?[id]
 
 	if not store then return end
 
 	local groups = shop.groups or shop.jobs
     local coords
 
-    if shared.target then
-        if store.length then
-            local z = store.loc.z + math.abs(store.minZ - store.maxZ) / 2
-            coords = vec3(store.loc.x, store.loc.y, z)
-        else
-            coords = store.coords or store.loc
-        end
-    else
-        coords = store
-    end
+	local distance
+
+	if type(store) == 'vector3' or type(store) == 'vector4' then
+		coords = vec3(store.x, store.y, store.z)
+	elseif store.length then
+		local z = store.loc.z + math.abs(store.minZ - store.maxZ) / 2
+		coords = vec3(store.loc.x, store.loc.y, z)
+		distance = store.distance
+	else
+		coords = store.coords or store.loc or vec3(store.x, store.y, store.z)
+		distance = store.distance
+	end
 
 	shop[id] = {
 		label = shop.name,
@@ -99,7 +100,7 @@ local function createShop(shopType, id)
 		slots = #shop.inventory,
 		type = 'shop',
 		coords = coords,
-		distance = shared.target and shop.targets?[id]?.distance,
+		distance = distance,
 	}
 
 	setupShopItems(id, shopType, shop.name, groups)
@@ -194,7 +195,15 @@ lib.callback.register('ox_inventory:buyItem', function(source, data)
 
 		if shopId then shopId = tonumber(shopId) end
 
-		local shop = shopId and Shops[shopType][shopId] or Shops[shopType]
+		local shop = Shops[shopType]
+
+		if shopId then shop = shop and shop[shopId] end
+
+		-- Der Shop wurde im Creator gerade geaendert oder geloescht
+		if not shop?.items then
+			return false, false, { type = 'error', description = 'Der Shop wurde geändert. Bitte öffne ihn neu.' }
+		end
+
 		local fromData = shop.items[data.fromSlot]
 		local toData = playerInv.items[data.toSlot]
 
@@ -295,3 +304,12 @@ lib.callback.register('ox_inventory:buyItem', function(source, data)
 end)
 
 server.shops = Shops
+
+---Vom Creator genutzt. Ohne Daten wird der Shop entfernt.
+---@param shopType string
+---@param properties OxShop?
+function server.setShop(shopType, properties)
+	Shops[shopType] = nil
+
+	if properties then registerShopType(shopType, properties) end
+end

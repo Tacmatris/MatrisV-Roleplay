@@ -32,62 +32,45 @@ local function createCraftingBench(id, data)
 			AddTextEntry(blip.name, data.label or locale('crafting_bench'))
 		end
 
-		if shared.target then
-			data.points = nil
-            if data.zones then
-    			for i = 1, #data.zones do
-    				local zone = data.zones[i]
-    				zone.name = ("craftingbench_%s:%s"):format(id, i)
-    				zone.id = id
-    				zone.index = i
-    				zone.options = {
-    					{
-    						label = zone.label or locale('open_crafting_bench'),
-    						canInteract = data.groups and function()
-    							return client.hasGroup(data.groups)
-    						end or nil,
-    						onSelect = function()
-    							client.openInventory('crafting', { id = id, index = i })
-    						end,
-    						distance = zone.distance or 2.0,
-    						icon = zone.icon or 'fas fa-wrench',
-    					}
-    				}
-
-    				exports.ox_target:addBoxZone(zone)
-
-    				if blip then
-    					createBlip(blip, zone.coords)
-    				end
-    			end
-            end
-		elseif data.points then
-			data.zones = nil
-
-			---@param point CPoint
-			local function nearbyBench(point)
-				---@diagnostic disable-next-line: param-type-mismatch
-				DrawMarker(2, point.coords.x, point.coords.y, point.coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.2, 0.15, 150, 150, 30, 222, false, false, 0, true, false, false, false)
-
-				if point.isClosest and point.currentDistance < 1.2 and IsControlJustReleased(0, 38) then
-					client.openInventory('crafting', { id = point.benchid, index = point.index })
-				end
-			end
+		-- Einfache Koordinaten (points) werden zu ox_target-Zonen
+		if not data.zones and data.points then
+			data.zones = {}
 
 			for i = 1, #data.points do
-				local coords = data.points[i]
+				data.zones[i] = { coords = data.points[i], radius = 1.5 }
+			end
+		end
 
-				lib.points.new({
-					coords = coords,
-					distance = 16,
-					benchid = id,
-					index = i,
-					inv = 'crafting',
-					nearby = nearbyBench
-				})
+		data.points = nil
+
+		if data.zones then
+			for i = 1, #data.zones do
+				local zone = data.zones[i]
+				zone.name = ("craftingbench_%s:%s"):format(id, i)
+				zone.id = id
+				zone.index = i
+				zone.options = {
+					{
+						label = zone.label or locale('open_crafting_bench'),
+						canInteract = data.groups and function()
+							return client.hasGroup(data.groups) ~= nil
+						end or nil,
+						onSelect = function()
+							client.openInventory('crafting', { id = id, index = i })
+						end,
+						distance = zone.distance or 2.0,
+						icon = zone.icon or 'fas fa-wrench',
+					}
+				}
+
+				if zone.radius then
+					exports.ox_target:addSphereZone(zone)
+				else
+					exports.ox_target:addBoxZone(zone)
+				end
 
 				if blip then
-					createBlip(blip, coords)
+					createBlip(blip, zone.coords)
 				end
 			end
 		end

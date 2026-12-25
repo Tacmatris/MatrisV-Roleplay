@@ -50,6 +50,7 @@
   "component_invalid": "Diese Waffe ist nicht kompatibel mit einem %s",
   "component_slot_occupied" : "Der %s Slot dieser Waffe ist bereits belegt",
   "cannot_perform": "Du kannst diese Aktion nicht ausführen",
+  "drop_no_prop": "Das kannst du nicht auf den Boden legen. Wirf es in einen Mülleimer.",
   "cannot_carry": "Du kannst nicht so viel tragen",
   "cannot_carry_other": "Das Inventar hat nicht genügend Platz",
   "cannot_carry_limit": "Du kannst maximal %s %s tragen",

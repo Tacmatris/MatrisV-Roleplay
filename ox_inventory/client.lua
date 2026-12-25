@@ -5,6 +5,7 @@ require 'modules.interface.client'
 
 local Utils = require 'modules.utils.client'
 local Weapon = require 'modules.weapon.client'
+local Drops = require 'modules.drops.client'
 local currentWeapon
 
 exports('getCurrentWeapon', function()
@@ -383,6 +384,9 @@ lib.callback.register('ox_inventory:usingItem', function(data)
 		})) and not PlayerData.dead
 
 		if success then
+			-- Leerer Becher faellt zu Boden (data/drops.lua)
+			Drops.litterAfterUse(item.prop)
+
 			if item.notification then
 				lib.notify({ description = item.notification })
 			end
@@ -668,6 +672,8 @@ local currentInstance
 local playerCoords
 local Shops = require 'modules.shops.client'
 
+require 'modules.creator.client'
+
 ---@todo remove or replace when the bridge module gets restructured
 function OnPlayerData(key, val)
 	if key ~= 'groups' and key ~= 'ped' and key ~= 'dead' then return end
@@ -693,15 +699,19 @@ local invHotkeys = false
 local function registerCommands()
 	RegisterCommand('steal', openNearbyInventory, false)
 
-	local function openGlovebox(vehicle)
-		if not IsPedInAnyVehicle(playerPed, false) or not NetworkGetEntityIsNetworked(vehicle) then return end
+	local function hasGlovebox(vehicle)
+		if not IsPedInAnyVehicle(playerPed, false) or not NetworkGetEntityIsNetworked(vehicle) then return false end
 
 		local vehicleHash = GetEntityModel(vehicle)
 		local vehicleClass = GetVehicleClass(vehicle)
 		local checkVehicle = Vehicles.Storage[vehicleHash]
 
 		-- No storage or no glovebox
-		if (checkVehicle == 0 or checkVehicle == 2) or (not Vehicles.glovebox[vehicleClass] and not Vehicles.glovebox.models[vehicleHash]) then return end
+		return not ((checkVehicle == 0 or checkVehicle == 2) or (not Vehicles.glovebox[vehicleClass] and not Vehicles.glovebox.models[vehicleHash]))
+	end
+
+	local function openGlovebox(vehicle)
+		if not hasGlovebox(vehicle) then return end
 
 		local isOpen = client.openInventory('glovebox', { id = 'glove'..GetVehicleNumberPlateText(vehicle), netid = NetworkGetNetworkIdFromEntity(vehicle) })
 
@@ -719,18 +729,10 @@ local function registerCommands()
 				return client.closeInventory()
 			end
 
-			if cache.vehicle then
+			-- Ohne Handschuhfach (z.B. Motorrad) oeffnet sich das eigene Inventar,
+			-- damit man auch dort etwas wegwerfen kann
+			if cache.vehicle and hasGlovebox(cache.vehicle) then
 				return openGlovebox(cache.vehicle)
-			end
-
-			local closest = lib.points.getClosestPoint()
-
-			if closest and closest.currentDistance < 1.2 and (not closest.instance or closest.instance == currentInstance) then
-				if closest.inv == 'crafting' then
-					return client.openInventory('crafting', { id = closest.id, index = closest.index })
-				elseif closest.inv ~= 'license' and closest.inv ~= 'policeevidence' then
-					return client.openInventory(closest.inv or 'drop', { id = closest.invId, type = closest.type })
-				end
 			end
 
 			return client.openInventory()
@@ -765,14 +767,6 @@ local function registerCommands()
 			local entity, entityType = Utils.Raycast(2|16)
 
 			if not entity then return end
-
-			if not shared.target and entityType == 3 then
-				local model = GetEntityModel(entity)
-
-				if Inventory.Dumpsters[model] then
-					return Inventory.OpenDumpster(entity)
-				end
-			end
 
 			if entityType ~= 2 then return end
 
@@ -984,100 +978,16 @@ RegisterNetEvent('ox_inventory:inventoryConfiscated', function(message)
 end)
 
 
----@param point CPoint
-local function nearbyDrop(point)
-	if GetResourceState('oxlyn_itemdrops') == 'started' then return end -- OXLYN Item Drop Physics
-
-	if not point.instance or point.instance == currentInstance then
-		---@diagnostic disable-next-line: param-type-mismatch
-		DrawMarker(2, point.coords.x, point.coords.y, point.coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.2, 0.15, 150, 30, 30, 222, false, false, 0, true, false, false, false)
-	end
-end
-
----@param point CPoint
-local function onEnterDrop(point)
-	if GetResourceState('oxlyn_itemdrops') == 'started' then return end -- OXLYN Item Drop Physics
-
-	if not point.instance or point.instance == currentInstance and not point.entity then
-		local model = point.model or client.dropmodel
-
-		lib.requestModel(model)
-
-		local entity = CreateObject(model, point.coords.x, point.coords.y, point.coords.z, false, true, true)
-
-		SetModelAsNoLongerNeeded(model)
-		PlaceObjectOnGroundProperly(entity)
-		FreezeEntityPosition(entity, true)
-		SetEntityCollision(entity, false, true)
-
-		point.entity = entity
-	end
-end
-
-local function onExitDrop(point)
-	local entity = point.entity
-
-	if entity then
-		Utils.DeleteEntity(entity)
-		point.entity = nil
-	end
-end
-
-local function createDrop(dropId, data)
-	local point = lib.points.new({
-		coords = data.coords,
-		distance = 16,
-		invId = dropId,
-		instance = data.instance,
-		model = data.model
-	})
-
-	if point.model or client.dropprops then
-		point.distance = 30
-		point.onEnter = onEnterDrop
-		point.onExit = onExitDrop
-	else
-		point.nearby = nearbyDrop
-	end
-
-	client.drops[dropId] = point
-end
-
-RegisterNetEvent('ox_inventory:createDrop', function(dropId, data, owner, slot)
-	if client.drops then
-		createDrop(dropId, data)
-	end
-
-	if owner == cache.serverId then
+Drops.init({
+	disarm = function(slot)
 		if currentWeapon?.slot == slot then
-			currentWeapon = Weapon.Disarm(currentWeapon)
+			currentWeapon = Weapon.Disarm(currentWeapon, true)
 		end
+	end,
+	updateInventory = updateInventory,
+})
 
-		if invOpen and #(GetEntityCoords(playerPed) - data.coords) <= 1 then
-			if not cache.vehicle then
-				client.openInventory('drop', dropId)
-			else
-				SendNUIMessage({
-					action = 'setupInventory',
-					data = { rightInventory = currentInventory }
-				})
-			end
-		end
-	end
-end)
-
-RegisterNetEvent('ox_inventory:removeDrop', function(dropId)
-	if client.drops then
-		local point = client.drops[dropId]
-
-		if point then
-			client.drops[dropId] = nil
-			point:remove()
-
-			if point.entity then Utils.DeleteEntity(point.entity) end
-		end
-	end
-end)
+exports('dropItem', Drops.drop)
 
 local uiLoaded = false
 
@@ -1094,22 +1004,7 @@ local function setStateBagHandler(stateId)
 	AddStateBagChangeHandler('instance', stateId, function(_, _, value)
 		currentInstance = value
 
-		-- Iterate over known drops and remove any points in a different instance (ignoring no instance)
-		for dropId, point in pairs(client.drops) do
-			if point.instance then
-				if point.instance ~= value then
-					if point.entity then
-						Utils.DeleteEntity(point.entity)
-						point.entity = nil
-					end
-
-					point:remove()
-				else
-					-- Recreate the drop using data from the old point
-					createDrop(dropId, point)
-				end
-			end
-		end
+		Drops.setInstance(value)
 	end)
 
 	AddStateBagChangeHandler('dead', stateId, function(_, _, value)
@@ -1224,55 +1119,8 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 	uiLocales['$'] = locales['$']
 	uiLocales.ammo_type = locales.ammo_type
 
-	client.drops = currentDrops
-
-	for dropId, data in pairs(currentDrops) do
-		createDrop(dropId, data)
-	end
-
-	local hasTextUi = false
-	local uiOptions = { icon = 'fa-id-card' }
-
-	---@param point CPoint
-	local function nearbyLicense(point)
-		---@diagnostic disable-next-line: param-type-mismatch
-		DrawMarker(2, point.coords.x, point.coords.y, point.coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.3, 0.2, 0.15, 30, 150, 30, 222, false, false, 0, true, false, false, false)
-
-		if point.isClosest and point.currentDistance < 1.2 then
-			if not hasTextUi then
-				hasTextUi = true
-				lib.showTextUI(point.message, uiOptions)
-			end
-
-			if IsControlJustReleased(0, 38) then
-				lib.callback('ox_inventory:buyLicense', 1000, function(success, message)
-					if success ~= nil then
-						lib.notify({
-							id = message,
-							type = success == false and 'error' or 'success',
-							description = locale(message, locale('license', point.type:gsub("^%l", string.upper)))
-						})
-					end
-				end, point.invId)
-			end
-		elseif hasTextUi then
-			hasTextUi = false
-			lib.hideTextUI()
-		end
-	end
-
-	for id, data in pairs(data('licenses')) do
-		lib.points.new({
-			coords = data.coords,
-			distance = 16,
-			inv = 'license',
-			type = data.name,
-			price = data.price,
-			invId = id,
-			nearby = nearbyLicense,
-			message = ('**%s**  \n%s'):format(locale('purchase_license', data.name), locale('interact_prompt', GetControlInstructionalButton(0, 38, true):sub(3)))
-		})
-	end
+	Drops.load(currentDrops)
+	Inventory.Licenses()
 
 	while not uiLoaded do Wait(50) end
 
@@ -1709,46 +1557,17 @@ local swapActive = false
 RegisterNUICallback('swapItems', function(data, cb)
     if swapActive or not invOpen or invBusy then return end
 
-	--[[
-	swapActive = true
-
+	-- Auf den Boden gezogen: Die UI setzt das Item zurueck, danach uebernimmt der Wurf
 	if data.toType == 'newdrop' then
-		if cache.vehicle or IsPedFalling(playerPed) then return cb(false) end
+		cb(false)
 
-		local coords = GetEntityCoords(playerPed)
-
-		if IsEntityInWater(playerPed) then
-			local destination = vec3(coords.x, coords.y, -200)
-			local handle = StartShapeTestLosProbe(coords.x, coords.y, coords.z, destination.x, destination.y, destination.z, 511, cache.ped, 4)
-
-			while true do
-				Wait(0)
-				local retval, hit, endCoords = GetShapeTestResult(handle)
-
-				if retval ~= 1 then
-					if not hit then return end
-
-					data.coords = vec3(endCoords.x, endCoords.y, endCoords.z + 1.0)
-
-					break
-				end
-			end
-		else
-			data.coords = coords
+		if data.fromType == 'player' then
+			CreateThread(function() Drops.drop(data.fromSlot, data.count) end)
 		end
-    end]]
-		
-	if data.toType == 'newdrop' then
-		if cache.vehicle or IsPedFalling(playerPed) then 
-			return cb(false)
-		end
+
+		return
 	end
-	
-	if data.toType == 'newdrop' then
-		lib.notify({ type = 'error', description = ('Du musst zu einem Mülleimer') })
-		return cb(false)
-	end
-		
+
 	swapActive = true
 	
 	if currentInstance then
@@ -1780,6 +1599,15 @@ RegisterNUICallback('swapItems', function(data, cb)
 		else
 			lib.notify({ type = 'error', description = locale(response) })
 		end
+	end
+end)
+
+---Rechtsklick -> "Ablegen". Anzahl 0 = alles.
+RegisterNUICallback('dropItem', function(data, cb)
+	cb(1)
+
+	if invOpen and type(data) == 'table' and type(data.slot) == 'number' then
+		CreateThread(function() Drops.drop(data.slot, data.count) end)
 	end
 end)
 
