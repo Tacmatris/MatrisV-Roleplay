@@ -33,8 +33,8 @@ Speichern setzt den Laden sofort zurück und aktualisiert ihn bei allen Spielern
 
 1. Mit einer Waffe auf den Verkäufer zielen, bis der Balken voll ist. Die Polizei wird alarmiert, der Verkäufer wirft eine Geldtasche.
 2. Ab jetzt ist der Tresor 10 Minuten lang knackbar (`Config.Safe.window`).
-   - **Dietrich:** Maus dreht den Dietrich, linke Maustaste dreht das Schloss. Dreht es sich nicht weiter, loslassen, sonst bricht er ab.
-   - **Zahlenrad:** abwechselnd rechts und links drehen, bis es klackt. Nach der letzten Zahl den Griff ziehen.
+   - **Dietrich:** Maus seitlich wählt einen Stift, Maus hoch hebt ihn an. Sobald er zittert, klicken. Er wird grün und sitzt. Ein Klick auf falscher Höhe bricht den Dietrich ab.
+   - **Zahlenrad:** abwechselnd rechts und links drehen, bis es klackt. Bei der letzten Zahl kurz stehen bleiben, dann geht der Tresor auf.
 3. Passt nicht alles ins Inventar, bleibt der Rest im Tresor.
 
 Spieler mit einem Job aus `Config.PoliceJobs` können weder Kasse noch Tresor ausrauben. Zum Testen also den Polizeijob ablegen

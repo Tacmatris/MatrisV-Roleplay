@@ -32,12 +32,12 @@ Config.Safe = {
     },
 
     -- Schwierigkeitsgrade
-    -- lockpick: stages = Anzahl Stifte, tolerance = Trefferbereich in Grad, picks = Dietriche
+    -- lockpick: pins = Anzahl Stifte, tolerance = Trefferbereich (Hub ist 30 hoch), picks = Dietriche
     -- dial:     numbers = Anzahl Zahlen, tolerance = erlaubte Abweichung, mistakes = erlaubte Fehler
     difficulty = {
-        easy   = { lockpick = { stages = 2, tolerance = 14, picks = 5 }, dial = { numbers = 3, tolerance = 2, mistakes = 5 } },
-        medium = { lockpick = { stages = 3, tolerance = 9,  picks = 4 }, dial = { numbers = 3, tolerance = 1, mistakes = 4 } },
-        hard   = { lockpick = { stages = 4, tolerance = 6,  picks = 3 }, dial = { numbers = 4, tolerance = 1, mistakes = 3 } }
+        easy   = { lockpick = { pins = 5, tolerance = 3, picks = 5 }, dial = { numbers = 3, tolerance = 2, mistakes = 5 } },
+        medium = { lockpick = { pins = 5, tolerance = 2, picks = 4 }, dial = { numbers = 3, tolerance = 1, mistakes = 4 } },
+        hard   = { lockpick = { pins = 5, tolerance = 1.2, picks = 3 }, dial = { numbers = 4, tolerance = 1, mistakes = 3 } }
     }
 }
 
@@ -72,16 +72,10 @@ Translation = {
         ['safe_failed'] = 'Du bist am Tresor gescheitert.',
         ['safe_full'] = 'Du kannst nicht alles tragen. Der Rest liegt noch im Tresor.',
         ['black_money'] = 'Schwarzgeld',
-        ['ui_lockpick_title'] = 'Schloss knacken',
-        ['ui_lockpick_help'] = 'Maus bewegen, um den Dietrich zu drehen. Linke Maustaste halten, um das Schloss zu drehen.',
+        ['ui_lockpick_help'] = 'Stift mit der Maus anheben. Klicken, wenn er zittert.',
         ['ui_picks'] = 'Dietriche',
-        ['ui_pins'] = 'Stifte',
-        ['ui_dial_title'] = 'Zahlenkombination',
-        ['ui_dial_right'] = 'Rechts herum drehen, bis es klackt',
-        ['ui_dial_left'] = 'Links herum drehen, bis es klackt',
-        ['ui_dial_help'] = 'Rad mit der Maus ziehen oder Mausrad benutzen. Nach dem Klacken die Richtung wechseln.',
-        ['ui_dial_last'] = 'Nach dem letzten Klacken den Griff ziehen.',
-        ['ui_dial_handle'] = 'Griff ziehen',
+        ['ui_dial_right'] = 'Rechts drehen, bis es klackt',
+        ['ui_dial_left'] = 'Links drehen, bis es klackt',
         ['ui_mistakes'] = 'Versuche übrig',
         ['ui_cancel'] = 'Esc zum Abbrechen'
     },
@@ -108,16 +102,10 @@ Translation = {
         ['safe_failed'] = 'You failed to crack the safe.',
         ['safe_full'] = "You can't carry everything. The rest is still in the safe.",
         ['black_money'] = 'Dirty money',
-        ['ui_lockpick_title'] = 'Pick the lock',
-        ['ui_lockpick_help'] = 'Move the mouse to rotate the pick. Hold the left mouse button to turn the lock.',
+        ['ui_lockpick_help'] = 'Lift a pin with the mouse. Click when it trembles.',
         ['ui_picks'] = 'Picks',
-        ['ui_pins'] = 'Pins',
-        ['ui_dial_title'] = 'Combination',
         ['ui_dial_right'] = 'Turn right until it clunks',
         ['ui_dial_left'] = 'Turn left until it clunks',
-        ['ui_dial_help'] = 'Drag the dial or use the scroll wheel. Change direction after each clunk.',
-        ['ui_dial_last'] = 'After the last clunk, pull the handle.',
-        ['ui_dial_handle'] = 'Pull handle',
         ['ui_mistakes'] = 'Attempts left',
         ['ui_cancel'] = 'Esc to cancel'
     },

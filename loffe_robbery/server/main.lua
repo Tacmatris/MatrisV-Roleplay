@@ -285,7 +285,7 @@ ESX.RegisterServerCallback('loffe_robbery:safeStart', function(src, cb, id, meth
         src = src,
         method = method,
         startedAt = now,
-        minTime = 500 * (rules.stages or rules.numbers),
+        minTime = 300 * (rules.pins or rules.numbers),
         picks = rules.picks or 0
     }
     cb(true, rules)

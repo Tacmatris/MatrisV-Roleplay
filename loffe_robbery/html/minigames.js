@@ -41,9 +41,9 @@
         node.classList.add(className);
     }
 
-    function counters(entries) {
-        $('gameCounters').replaceChildren(...entries.map(([label, value]) =>
-            element('span', {}, label, element('b', { textContent: value }))));
+    function status(text, detail) {
+        $('gameText').textContent = text;
+        $('gameDetail').textContent = detail;
     }
 
     function finish(success) {
@@ -72,89 +72,103 @@
         replay($('minigame'), 'wrong');
     }
 
-    /* Dietrich: Maus dreht den Dietrich, gedrückte Maustaste dreht das Schloss.
-       Je näher am richtigen Winkel, desto weiter lässt es sich drehen. */
+    /* Dietrich: Maus seitlich wählt den Stift, Maus hoch hebt ihn an. Auf der richtigen Höhe zittert er,
+       ein Klick setzt ihn dann fest. Klick auf falscher Höhe bricht den Dietrich ab. */
     function lockpick(rules) {
-        let pickAngle = 0, turn = 0, stress = 0, stage = 0, picks = rules.picks;
-        let holding = false, mustRelease = false, last = performance.now(), frame;
-        let target = randomTarget();
+        const LEFT = 477, SPACING = 37.5, REST = 148, TRAVEL = 30, OUTLINE = { stroke: '#111', 'stroke-width': 2 };
+        const width = (rules.pins - 1) * SPACING + 38;
+        const right = LEFT - 19 + width;
+        let picks = rules.picks, tipX = LEFT, lift = 0, active = null, inside = false, last = performance.now(), frame;
 
-        function randomTarget() { return Math.random() * 150 - 75; }
+        const pins = Array.from({ length: rules.pins }, (_, i) => ({
+            x: LEFT + i * SPACING,
+            target: 9 + Math.random() * (TRAVEL - 12),
+            lift: 0,
+            set: false,
+            node: svg('rect', { x: LEFT + i * SPACING - 6, y: REST - 61, width: 12, height: 61, rx: 5, fill: '#c4c4c4', ...OUTLINE })
+        }));
 
-        const plug = svg('g', {},
-            svg('circle', { cx: 155, cy: 155, r: 74, fill: '#d6aa54' }),
-            svg('circle', { cx: 155, cy: 155, r: 66, fill: 'none', stroke: '#a37d35', 'stroke-width': 2 }),
-            svg('path', { d: 'M155 116a17 17 0 0 1 9 31l5 44h-28l5-44a17 17 0 0 1 9-31z', fill: '#171a19' }),
-            svg('path', { d: 'M151 186h8v40l34 34-6 6-36-37z', fill: '#a9bbb0' }));
-        const pick = svg('path', { d: 'M152.5 158l1-104-4-9 5-3 5 12-1 104z', fill: '#efe8d4' });
-        const root = svg('svg', { viewBox: '0 0 310 310' },
-            svg('circle', { cx: 155, cy: 155, r: 104, fill: '#171a19' }),
-            svg('path', { d: 'M37 155a118 118 0 0 1 236 0', fill: 'none', stroke: '#31493f', 'stroke-width': 3 }),
-            plug, pick);
+        const channels = pins.map((pin) => svg('path', {
+            d: `M${pin.x - 9} 126V24a9 9 0 0 1 18 0V126z`, fill: '#858585', ...OUTLINE
+        }));
+        const pick = svg('g', {},
+            svg('path', { d: 'M305 160L537 161Q549 160 550 149L555 147Q560 170 544 171L305 177z', fill: '#a9a9a9', ...OUTLINE }),
+            svg('rect', { x: 15, y: 154, width: 297, height: 28, rx: 12, fill: '#9a9a9a', ...OUTLINE }),
+            svg('circle', { cx: 31, cy: 168, r: 5, fill: '#333' }),
+            svg('circle', { cx: 294, cy: 168, r: 5, fill: '#333' }));
+        const root = svg('svg', { class: 'lock', viewBox: `-65 0 ${right + 95} 206` },
+            svg('rect', { x: LEFT - 19, y: 94, width: width + 4, height: 89, fill: '#565656', ...OUTLINE }),
+            svg('path', { d: `M${right + 4} 94h10l12 9v71l-12 9h-10z`, fill: '#8d8d8d', ...OUTLINE }),
+            svg('rect', { x: LEFT - 19, y: 2, width, height: 93, fill: '#b2b2b2', ...OUTLINE }),
+            svg('rect', { x: LEFT - 19, y: 95, width, height: 31, fill: '#3f3f3f', ...OUTLINE }),
+            ...channels,
+            pick,
+            ...pins.map((pin) => pin.node),
+            svg('rect', { x: LEFT - 19, y: 183, width, height: 20, fill: '#b2b2b2', ...OUTLINE }),
+            svg('path', { d: `M${LEFT - 41} 71l22-15v147l-22-15z`, fill: '#b2b2b2', ...OUTLINE }));
         $('stage').replaceChildren(root);
 
-        const show = () => counters([[texts.ui_pins, `${stage}/${rules.stages}`], [texts.ui_picks, picks]]);
-        $('gameStep').textContent = '';
-        $('gameHelp').textContent = texts.ui_lockpick_help;
+        const show = () => status(texts.ui_lockpick_help, `${texts.ui_picks}: ${picks}`);
         show();
 
+        const fits = (pin) => Math.abs(pin.lift - pin.target) <= rules.tolerance;
+
         const move = (event) => {
+            if (game.done) return;
             const box = root.getBoundingClientRect();
-            const x = event.clientX - (box.left + box.width / 2);
-            const y = box.top + box.height / 2 - event.clientY;
-            if (turn > 1) return; // unter Spannung sitzt der Dietrich fest
-            const angle = Math.atan2(x, Math.max(y, 0)) * 180 / Math.PI;
-            pickAngle = Math.max(-90, Math.min(90, angle || 0));
+            const scale = root.viewBox.baseVal.width / box.width;
+            const x = (event.clientX - box.left) * scale - 65;
+            const up = (box.top + REST / scale - event.clientY) * 0.25;
+
+            // Ein angehobener Stift hält den Dietrich fest, bis man ihn wieder senkt
+            if (!active || up < 3) {
+                tipX = Math.max(LEFT - 14, Math.min(pins[pins.length - 1].x, x));
+                active = pins.find((pin) => !pin.set && Math.abs(pin.x - tipX) <= 13) || null;
+            }
+            if (active) tipX = active.x;
+            lift = Math.max(0, Math.min(active ? TRAVEL : 0, up));
+            if (active) active.lift = lift;
+
+            const now = !!active && fits(active);
+            if (now && !inside) sound.tick();
+            inside = now;
         };
-        const down = (event) => { if (event.button === 0) holding = true; };
-        const up = (event) => { if (event.button === 0) { holding = false; mustRelease = false; } };
+
+        const down = (event) => {
+            if (event.button !== 0 || game.done || !active || lift < 3) return;
+            const pin = active;
+            active = null;
+            inside = false;
+            lift = 0;
+            if (fits(pin)) {
+                pin.set = true;
+                pin.lift = pin.target;
+                pin.node.setAttribute('fill', '#0c8a26');
+                sound.clunk();
+                if (pins.every((other) => other.set)) finish(true);
+            } else {
+                picks--;
+                sound.snap();
+                wrong();
+                show();
+                if (picks <= 0) finish(false);
+            }
+        };
 
         const loop = (now) => {
             const dt = Math.min(0.05, (now - last) / 1000);
             last = now;
-            if (!game.done) {
-                const off = Math.max(0, Math.abs(pickAngle - target) - rules.tolerance);
-                const limit = 90 * Math.max(0.04, 1 - off / 55);
-                let shake = 0;
-
-                if (holding && !mustRelease) {
-                    turn = Math.min(limit, turn + 190 * dt);
-                    if (turn >= 90) {
-                        stage++;
-                        target = randomTarget();
-                        mustRelease = true;
-                        stress = 0;
-                        sound.clunk();
-                        replay(plug, 'flash');
-                        show();
-                        if (stage >= rules.stages) finish(true);
-                    } else if (turn >= limit) {
-                        stress += dt;
-                        shake = Math.sin(now / 12) * 2.5;
-                        if (stress > 0.6) {
-                            stress = 0;
-                            picks--;
-                            mustRelease = true;
-                            sound.snap();
-                            wrong();
-                            show();
-                            if (picks <= 0) finish(false);
-                        }
-                    }
-                } else {
-                    turn = Math.max(0, turn - 420 * dt);
-                    stress = Math.max(0, stress - dt * 0.5);
-                }
-                plug.setAttribute('transform', `rotate(${turn + shake} 155 155)`);
-                pick.setAttribute('transform', `rotate(${pickAngle + shake} 155 155)`);
-                pick.style.opacity = mustRelease && stage < rules.stages ? 0.35 : 1;
+            for (const pin of pins) {
+                if (!pin.set && pin !== active) pin.lift = Math.max(0, pin.lift - 160 * dt);
+                const shake = pin === active && inside ? Math.sin(now / 14) * 1.1 : 0;
+                pin.node.setAttribute('transform', `translate(${shake} ${-pin.lift})`);
             }
+            pick.setAttribute('transform', `translate(${tipX - 553} ${-lift})`);
             frame = requestAnimationFrame(loop);
         };
 
         window.addEventListener('mousemove', move);
         window.addEventListener('mousedown', down);
-        window.addEventListener('mouseup', up);
         frame = requestAnimationFrame(loop);
 
         return {
@@ -162,12 +176,12 @@
                 cancelAnimationFrame(frame);
                 window.removeEventListener('mousemove', move);
                 window.removeEventListener('mousedown', down);
-                window.removeEventListener('mouseup', up);
             }
         };
     }
 
-    /* Zahlenrad: abwechselnd rechts und links bis zum Klacken drehen, Richtungswechsel bestätigt die Zahl.
+    /* Zahlenrad: abwechselnd rechts und links bis zum Klacken drehen. Der Richtungswechsel bestätigt die Zahl,
+       bei der letzten reicht es, kurz stehen zu bleiben.
        position zählt Skalenstriche im Uhrzeigersinn, oben steht dann die Zahl -position mod 100. */
     function dial(rules) {
         const REVERSE = 3;  // so viele Striche zurück gelten als Richtungswechsel
@@ -190,36 +204,36 @@
             const major = i % 10 === 0;
             const angle = `rotate(${i * 3.6} 155 155)`;
             marks.append(svg('line', {
-                x1: 155, x2: 155, y1: 30, y2: major ? 46 : i % 5 === 0 ? 41 : 37,
-                stroke: '#efe8d4', 'stroke-width': major ? 2.4 : 1.2, transform: angle
+                x1: 155, x2: 155, y1: 30, y2: major ? 42 : i % 5 === 0 ? 39 : 35,
+                stroke: '#1b1d1e', 'stroke-width': major ? 2.4 : 1.3, transform: angle
             }));
             if (major) {
-                const label = svg('text', { x: 155, y: 66, 'text-anchor': 'middle', 'font-size': 20, transform: angle });
+                const label = svg('text', { x: 155, y: 60, 'text-anchor': 'middle', 'font-size': 18, transform: angle });
                 label.textContent = i;
                 marks.append(label);
             }
         }
-        const grip = svg('g');
-        for (let i = 0; i < 24; i++) {
-            grip.append(svg('rect', { x: 151, y: 88, width: 8, height: 12, rx: 2, fill: '#a37d35', transform: `rotate(${i * 15} 155 155)` }));
-        }
-        const wheel = svg('g', { class: 'dialWheel' },
-            svg('circle', { cx: 155, cy: 155, r: 130, fill: '#171a19' }), marks, grip,
-            svg('circle', { cx: 155, cy: 155, r: 60, fill: '#d6aa54' }),
-            svg('circle', { cx: 155, cy: 155, r: 44, fill: 'none', stroke: '#a37d35', 'stroke-width': 2 }));
-        const marker = svg('path', { d: 'M155 27l-10-19h20z', fill: '#d6aa54' });
-        const root = svg('svg', { viewBox: '0 0 310 310' },
-            svg('circle', { cx: 155, cy: 155, r: 140, fill: '#31493f' }), wheel, marker);
+        const rim = svg('circle', { cx: 155, cy: 155, r: 73, fill: 'none', stroke: '#6d777b', 'stroke-width': 3, 'stroke-dasharray': '2 3.73' });
+        const wheel = svg('g', {}, marks, rim);
+        const marker = svg('line', { x1: 155, x2: 155, y1: 9, y2: 25, stroke: '#fff', 'stroke-width': 3 });
+        const gradient = (id, x2, stops) => svg('linearGradient', { id, x1: 0, y1: 0, x2, y2: 1 },
+            ...stops.map(([offset, color]) => svg('stop', { offset, 'stop-color': color })));
+        const root = svg('svg', { class: 'dial', viewBox: '0 0 310 310' },
+            svg('defs', {},
+                gradient('silver', 0.35, [[0, '#ffffff'], [0.4, '#dfe5e7'], [0.7, '#a9b4b8'], [1, '#e3e9eb']]),
+                gradient('hub', 0.3, [[0, '#4a4d4f'], [0.6, '#1a1b1c'], [1, '#0c0d0d']])),
+            svg('circle', { cx: 155, cy: 155, r: 153, fill: '#c9cfd1' }),
+            svg('circle', { cx: 155, cy: 155, r: 148, fill: '#17191a' }),
+            svg('circle', { cx: 155, cy: 155, r: 128, fill: 'url(#silver)' }),
+            wheel,
+            svg('circle', { cx: 155, cy: 155, r: 69, fill: 'url(#silver)', stroke: '#8b969a' }),
+            svg('circle', { cx: 155, cy: 155, r: 60, fill: 'url(#hub)' }),
+            marker);
         $('stage').replaceChildren(root);
 
-        $('gameHelp').textContent = `${texts.ui_dial_help} ${texts.ui_dial_last}`;
-        $('handle').textContent = texts.ui_dial_handle;
-        $('handle').hidden = false;
-
         function show() {
-            $('gameStep').textContent = direction() === 1 ? texts.ui_dial_right : texts.ui_dial_left;
             const solved = code.map((n, i) => (i < step ? n : '?')).join('  ');
-            counters([[texts.ui_dial_title, solved], [texts.ui_mistakes, attempts]]);
+            status(direction() === 1 ? texts.ui_dial_right : texts.ui_dial_left, `${solved}     ${texts.ui_mistakes}: ${attempts}`);
         }
 
         function fail() {
@@ -261,12 +275,24 @@
             sound.tick();
         }
 
+        // Nach jeder Bewegung neu starten: Steht das Rad auf der letzten Zahl still, geht der Tresor auf
+        let hold;
+        function checkLast() {
+            clearTimeout(hold);
+            const turned = direction() * (position - start) >= MIN_TRAVEL;
+            if (isLast() && turned && difference(numberAt(position), code[step]) <= rules.tolerance) {
+                hold = setTimeout(() => finish(true), 600);
+            }
+        }
+
         let shown = 0; // angezeigte, stufenlose Stellung des Rads
         function rotate(amount) {
             if (game.done) return;
             shown += amount;
+            const before = position;
             while (!game.done && Math.round(shown) !== position) notch(Math.sign(Math.round(shown) - position));
             wheel.setAttribute('transform', `rotate(${shown * 3.6} 155 155)`);
+            if (position !== before) checkLast();
         }
 
         let dragAngle = null;
@@ -285,17 +311,10 @@
         const up = () => { dragAngle = null; };
         const scroll = (event) => { if (event.deltaY) rotate(event.deltaY > 0 ? 1 : -1); };
 
-        const pull = () => {
-            if (game.done) return;
-            if (isLast() && difference(numberAt(position), code[step]) <= rules.tolerance) finish(true);
-            else fail();
-        };
-
-        wheel.addEventListener('mousedown', down);
+        root.addEventListener('mousedown', down);
         window.addEventListener('mousemove', move);
         window.addEventListener('mouseup', up);
         window.addEventListener('wheel', scroll);
-        $('handle').onclick = pull;
         show();
 
         return {
@@ -303,7 +322,7 @@
                 window.removeEventListener('mousemove', move);
                 window.removeEventListener('mouseup', up);
                 window.removeEventListener('wheel', scroll);
-                $('handle').hidden = true;
+                clearTimeout(hold);
             }
         };
     }
@@ -317,7 +336,6 @@
             close();
             texts = data.texts;
             mistakes = 0;
-            $('gameTitle').textContent = data.method === 'dial' ? texts.ui_dial_title : texts.ui_lockpick_title;
             $('gameCancel').textContent = texts.ui_cancel;
             $('minigame').hidden = false;
             game = data.method === 'dial' ? dial(data.rules) : lockpick(data.rules);
