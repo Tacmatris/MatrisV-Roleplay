@@ -38,6 +38,7 @@ return {
 		},
 		duration = 1000,
 		release = 450,        -- ms bis das Item die Hand verlaesst
+		distance = 1.0,       -- so viele Meter neben der Tuer erscheint das Prop
 		side = 3.5,
 		up = 1.2,
 		window = true,        -- Fenster runter und danach wieder hoch

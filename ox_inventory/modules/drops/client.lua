@@ -475,6 +475,12 @@ local function glideTo(entity, coords, rotation)
 	SetEntityRotation(entity, rotation.x, rotation.y, rotation.z, 2, true)
 end
 
+---Links wirft die linke Hand, rechts die rechte.
+---@param side number -1 links, 1 rechts
+local function handBone(side)
+	return side < 0 and 18905 or 57005
+end
+
 ---Zeigt das Item schon beim Ausholen in der Hand am Fenster.
 ---@param model number
 ---@param side number -1 links, 1 rechts
@@ -488,7 +494,7 @@ local function hold(model, side)
 	if not entity then return end
 
 	SetEntityCollision(entity, false, true)
-	AttachEntityToEntity(entity, ped, GetPedBoneIndex(ped, side < 0 and 18905 or 57005), 0.1, 0.03, side < 0 and 0.03 or -0.03, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
+	AttachEntityToEntity(entity, ped, GetPedBoneIndex(ped, handBone(side)), 0.1, 0.03, side < 0 and 0.03 or -0.03, 0.0, 0.0, 0.0, true, true, false, true, 1, true)
 
 	held = { entity = entity, model = model }
 end
@@ -824,14 +830,28 @@ function Drops.resolveMotion(motion)
 	return motion.coords, motion.velocity
 end
 
+---Startpunkt neben der Tuer des Werfers, auf der Hoehe seiner Hand.
 ---@param vehicle number
 ---@param ped number
 ---@param side number -1 links, 1 rechts
+---@return vector3 coords, vector3 velocity
 function Drops.windowMotion(vehicle, ped, side)
 	local min, max = GetModelDimensions(GetEntityModel(vehicle))
 	local seat = GetOffsetFromEntityGivenWorldCoords(vehicle, GetEntityCoords(ped))
 	local right = GetOffsetFromEntityInWorldCoords(vehicle, 1.0, 0.0, 0.0) - GetEntityCoords(vehicle)
-	local coords = GetOffsetFromEntityInWorldCoords(vehicle, side < 0 and min.x - 0.25 or max.x + 0.25, seat.y + 0.1, seat.z + 0.35)
+	local hand = GetOffsetFromEntityGivenWorldCoords(vehicle, GetWorldPositionOfEntityBone(ped, GetPedBoneIndex(ped, handBone(side))))
+
+	-- Manche Addon-Autos haben viel zu breite Modellmasse: Die Tuer ist nie weiter als 1.2 m vom Sitz weg
+	local door = math.min(side < 0 and -min.x or max.x, side * seat.x + 1.2)
+	local height = math.min(math.max(hand.z, seat.z + 0.2), seat.z + 0.8)
+	local coords = GetOffsetFromEntityInWorldCoords(vehicle, side * (door + cfg.vehicle.distance), seat.y + 0.1, height)
+
+	-- Parkt das Auto dicht an einer Wand, bleibt das Prop davor
+	local inside = GetOffsetFromEntityInWorldCoords(vehicle, seat.x, seat.y + 0.1, height)
+	local hit, wall = raycast(inside, coords, 1 | 16, vehicle)
+
+	if hit then coords = wall - right * (side * 0.15) end
+
 	local velocity = GetEntityVelocity(vehicle) * 0.92 + right * (side * cfg.vehicle.side) + vec3(0.0, 0.0, cfg.vehicle.up)
 
 	return coords, velocity
