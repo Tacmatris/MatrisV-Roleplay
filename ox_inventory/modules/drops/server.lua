@@ -24,7 +24,7 @@ local settling = {}
 local cooldowns = {}
 
 local MAX_SPEED = 95.0     -- m/s, schneller faehrt kein Auto
-local MAX_TRAVEL = 150.0   -- Meter zwischen Wurf und Endposition
+local MAX_TRAVEL = 250.0   -- Meter zwischen Wurf und Endposition
 local SETTLE_TIME = 30000
 
 ---@param source number

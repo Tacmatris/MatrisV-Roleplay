@@ -60,7 +60,7 @@ return {
     vault_keycard = 'prop_cs_swipe_card',                       -- Vault keycard
     ambulance_masterkey = 'prop_cs_keys_01',                    -- Dienstschlüssel Rettungsdienst
     bp_masterkey = 'prop_cs_keys_01',                           -- Dienstschlüssel Border Patrol
-    car_key = 'prop_cs_keys_01',                                -- Autoschlüssel
+    car_key = { 'm23_2_prop_m32_carkey_fob_01a', 'prop_cs_keys_01' }, -- Autoschlüssel (Funkschlüssel braucht Game Build 3095)
     fire_key = 'prop_cs_keys_01',                               -- Dienstschlüssel Fire Department
     keys_master_key = 'prop_cs_keys_01',                        -- Master Key
     keys_master_key_single_use = 'prop_cs_keys_01',             -- Master Key

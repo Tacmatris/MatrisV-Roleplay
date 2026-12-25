@@ -108,6 +108,16 @@ local function groundBelow(coords, ignore, depth)
 	if found and z <= coords.z then return vec3(coords.x, coords.y, z) end
 end
 
+---Ersatz, wenn unter einem Prop kein Boden mehr ist (Map noch nicht geladen oder durchgefallen).
+---@param coords vector3
+---@param origin vector3 Startpunkt des Wurfs
+---@param floor number Bodenhoehe am Startpunkt
+---@param ignore number?
+---@return vector3
+local function rescueGround(coords, origin, floor, ignore)
+	return groundBelow(vec3(coords.x, coords.y, origin.z + 0.5), ignore, 60.0) or vec3(coords.x, coords.y, floor)
+end
+
 ---Tiefster Punkt des Props in der Welt, unabhaengig von seiner Drehung.
 ---@param entity number
 local function lowestPoint(entity)
@@ -159,18 +169,32 @@ end
 -- ---------------------------------------------------------------------------
 -- Fallen lassen
 -- ---------------------------------------------------------------------------
----Eigene Flugbahn fuer Props, die in GTA keine Physik haben.
+---@param entity number
+---@param origin vector3
+---@return boolean
+local function fellThroughWorld(entity, origin)
+	local coords = GetEntityCoords(entity)
+
+	return coords.z < origin.z - 3.0 and not groundBelow(coords + vec3(0.0, 0.0, 0.2), entity, 1000.0)
+end
+
+---Eigene Flugbahn mit Aufprall und Ausrollen. Fuer Props, die in GTA keine Physik haben, und fuer alles,
+---was aus einem Fahrzeug fliegt: Bei Tempo verliert GTA kleine Props sonst oder sie fallen durch die Map.
 ---@param entity number
 ---@param velocity vector3
+---@param floor number
+---@param flags number
 ---@param isActive fun(): boolean
 ---@return boolean
-local function ballistic(entity, velocity, isActive)
+local function ballistic(entity, velocity, floor, flags, isActive)
 	SetEntityCollision(entity, false, false)
 	FreezeEntityPosition(entity, true)
 
 	local position = GetEntityCoords(entity)
 	local rotation = GetEntityRotation(entity, 2)
+	local origin = position
 	local started = GetGameTimer()
+	local checked = started
 
 	while GetGameTimer() - started < 8000 do
 		Wait(0)
@@ -182,7 +206,7 @@ local function ballistic(entity, velocity, isActive)
 		velocity -= vec3(0.0, 0.0, 9.81 * dt)
 
 		local step = velocity * dt
-		local hit, coords, normal = raycast(position, position + step, 1 | 2 | 16, entity)
+		local hit, coords, normal = raycast(position, position + step, flags, entity)
 
 		if hit then
 			local impact = velocity.x * normal.x + velocity.y * normal.y + velocity.z * normal.z
@@ -198,28 +222,26 @@ local function ballistic(entity, velocity, isActive)
 
 		SetEntityCoordsNoOffset(entity, position.x, position.y, position.z, false, false, false)
 		SetEntityRotation(entity, rotation.x, rotation.y, rotation.z, 2, true)
+
+		if GetGameTimer() - checked > 300 then
+			checked = GetGameTimer()
+
+			if fellThroughWorld(entity, origin) then break end
+		end
 	end
 
-	layFlat(entity, groundBelow(position + vec3(0.0, 0.0, 0.3), entity) or position)
+	layFlat(entity, groundBelow(position + vec3(0.0, 0.0, 0.3), entity) or rescueGround(position, origin, floor, entity))
 
 	return true
-end
-
----@param entity number
----@param origin vector3
----@return boolean
-local function fellThroughWorld(entity, origin)
-	local coords = GetEntityCoords(entity)
-
-	return coords.z < origin.z - 3.0 and not groundBelow(coords + vec3(0.0, 0.0, 0.2), entity, 1000.0)
 end
 
 ---Wartet, bis das Prop liegen bleibt.
 ---@param entity number
 ---@param velocity vector3
+---@param floor number Bodenhoehe am Startpunkt
 ---@param isActive fun(): boolean false, sobald das Prop geloescht oder vom Server platziert wurde
 ---@return boolean
-local function waitForRest(entity, velocity, isActive)
+local function waitForRest(entity, velocity, floor, isActive)
 	local origin = GetEntityCoords(entity)
 	local started = GetGameTimer()
 	local calm, checked = 0, false
@@ -240,15 +262,13 @@ local function waitForRest(entity, velocity, isActive)
 				local ground = groundBelow(coords, entity)
 
 				if ground and lowestPoint(entity) - ground.z > 0.1 then
-					return ballistic(entity, velocity, isActive)
+					return ballistic(entity, velocity, floor, 1 | 2 | 16, isActive)
 				end
 			end
 		end
 
 		if fellThroughWorld(entity, origin) then
-			local top = vec3(coords.x, coords.y, origin.z + 0.5)
-
-			layFlat(entity, groundBelow(top, entity, 1000.0) or vec3(coords.x, coords.y, math.min(origin.z, GetHeightmapTopZForPosition(coords.x, coords.y))))
+			layFlat(entity, rescueGround(coords, origin, floor, entity))
 			return true
 		end
 
@@ -296,6 +316,8 @@ local function createProp(model, coords, rotation)
 	if not entity or entity == 0 then return end
 
 	SetEntityAsMissionEntity(entity, true, true)
+	-- Kleine Props blendet GTA sonst schon nach wenigen Metern aus
+	SetEntityLodDist(entity, math.floor(cfg.renderDistance) + 30)
 
 	if rotation then
 		SetEntityRotation(entity, rotation.x, rotation.y, rotation.z, 2, true)
@@ -468,26 +490,27 @@ local function spawn(dropId, motion)
 	end
 
 	local isOwner = motion and motion.owner == cache.serverId
+	local thrown = motion and motion.vehicle ~= nil
+	local ground = groundBelow(origin + vec3(0.0, 0.0, 0.3), entity, 30.0)
+	local floor = ground and ground.z or origin.z - 1.0
 
 	drop.moving = true
 
-	SetEntityDynamic(entity, true)
-	SetEntityHasGravity(entity, true)
-	SetEntityCollision(entity, true, true)
-	FreezeEntityPosition(entity, false)
-	ActivatePhysics(entity)
+	if not thrown then
+		SetEntityDynamic(entity, true)
+		SetEntityHasGravity(entity, true)
+		SetEntityCollision(entity, true, true)
+		FreezeEntityPosition(entity, false)
+		ActivatePhysics(entity)
 
-	if motion then
-		local ped = GetPlayerPed(GetPlayerFromServerId(motion.owner))
+		if motion then
+			local ped = GetPlayerPed(GetPlayerFromServerId(motion.owner))
 
-		if ped ~= 0 then SetEntityNoCollisionEntity(entity, ped, false) end
+			if ped ~= 0 then SetEntityNoCollisionEntity(entity, ped, false) end
 
-		local vehicle = motion.vehicle and NetworkDoesNetworkIdExist(motion.vehicle) and NetworkGetEntityFromNetworkId(motion.vehicle) or 0
-
-		if vehicle ~= 0 then SetEntityNoCollisionEntity(entity, vehicle, false) end
-
-		SetEntityVelocity(entity, velocity.x, velocity.y, velocity.z)
-		SetEntityAngularVelocity(entity, math.random(-40, 40) / 10, math.random(-40, 40) / 10, math.random(-20, 20) / 10)
+			SetEntityVelocity(entity, velocity.x, velocity.y, velocity.z)
+			SetEntityAngularVelocity(entity, math.random(-40, 40) / 10, math.random(-40, 40) / 10, math.random(-20, 20) / 10)
+		end
 	end
 
 	-- Nicht mehr aktiv, sobald der Server die Endposition geschickt hat oder das Prop weg ist
@@ -496,7 +519,15 @@ local function spawn(dropId, motion)
 	end
 
 	CreateThread(function()
-		if not waitForRest(entity, velocity, isActive) then
+		local landed
+
+		if thrown then
+			landed = ballistic(entity, velocity, floor, 1 | 16, isActive)
+		else
+			landed = waitForRest(entity, velocity, floor, isActive)
+		end
+
+		if not landed then
 			if drop.entity == entity then drop.moving = nil end
 			return
 		end
@@ -838,6 +869,15 @@ function Drops.drop(slot, count)
 
 	-- Bei einem Fehler darf das Ablegen nicht dauerhaft gesperrt bleiben
 	local ok, err = pcall(function()
+		-- Im Auto erst das Inventar schliessen, dann sieht man den Wurf
+		if cache.vehicle and LocalPlayer.state.invOpen then
+			client.closeInventory()
+
+			local current = PlayerData.inventory[slot]
+
+			if current?.name ~= item.name or current.count < count then return end
+		end
+
 		if count == item.count then hooks.disarm(slot) end
 
 		pcall(lib.requestModel, model, 5000)

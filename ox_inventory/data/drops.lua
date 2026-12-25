@@ -27,6 +27,7 @@ return {
 	},
 
 	-- Wurf aus dem Fahrzeug. Die Geschwindigkeit des Autos kommt automatisch dazu.
+	-- Das Inventar schliesst sich vorher von selbst.
 	vehicle = {
 		-- Fahrer / Beifahrer / hinten links / hinten rechts
 		anims = {
