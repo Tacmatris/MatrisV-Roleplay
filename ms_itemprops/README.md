@@ -11,13 +11,19 @@
    ensure ms_itemprops
    ensure ox_inventory
    ```
-3. `ox_inventory/data/itemprops.lua` durch die Datei aus diesem Branch ersetzen.
+3. In ox_inventory diese Dateien aus diesem Branch ersetzen bzw. neu dazulegen:
+   - `data/itemprops.lua`, `data/drops.lua`, `data/itemphysics.lua` (neu)
+   - `modules/drops/client.lua`, `server.lua`, `shared.lua`
+   - `modules/dropphysics/shared.lua` (neu)
 4. Server neu starten (nicht nur die Resource, damit alle Clients die Modelle laden).
 
 ## Gut zu wissen
 
 - Hinter jedem eigenen Modell steht in der `itemprops.lua` ein GTA-Prop als Ersatz.
   Startet die Resource nicht, liegt eben der Ersatz auf dem Boden.
-- Die Modelle haben keine Kollision. Das Wurf-Skript in ox_inventory rechnet die Flugbahn dann selbst.
+- Die Modelle haben keine Kollision. Fallen, Abprallen, Rollen und Rutschen rechnet `modules/dropphysics` selbst.
+- Wie sich ein Item verhaelt: Klasse in `data/itemphysics.lua`, Werte der Klassen in `data/drops.lua` unter `physics`.
+- Im Fahrzeug fliegt das Item aus der Hand, die am eigenen Fenster draussen ist (links sitzen = links, rechts sitzen = rechts).
+- Probleme beim Werfen: `/dropdebug` (Admin) eingeben, werfen, dann F8 oeffnen.
 - Gefaellt ein Modell nicht: `ms_prop_...` im Eintrag loeschen, dann gilt das naechste Prop.
 - Rueckseiten sind geschaetzt, denn auf dem Bild sieht man nur die Vorderseite.
