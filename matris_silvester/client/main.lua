@@ -45,7 +45,7 @@ local function status()
     return s.an, s.proSekunde + 0.0
 end
 
-local function spieleTon(art, x, y, z)
+local function spieleKnall(x, y, z)
     if lautstaerke <= 0.0 or IsPauseMenuActive() then return end
     local kamera = GetFinalRenderedCamCoord()
     local dx, dy, dz = x - kamera.x, y - kamera.y, z - kamera.z
@@ -56,7 +56,7 @@ local function spieleTon(art, x, y, z)
         seite = (dx * math.cos(blick) + dy * math.sin(blick)) / flach
     end
     SendNUIMessage({
-        ton = art,
+        ton = 'knall',
         distanz = math.sqrt(flach * flach + dz * dz),
         seite = seite,
         lautstaerke = lautstaerke,
@@ -77,7 +77,7 @@ local function explodiere(rakete, jetzt)
     local farbe = Config.Farben[rakete.farbe]
     local x, y, z = rakete.x + rakete.driftX, rakete.y + rakete.driftY, rakete.boden + rakete.hoehe
     zuendeEffekt(Config.Effekte[rakete.effekt], farbe, x, y, z, rakete.groesse)
-    spieleTon('knall', x, y, z)
+    spieleKnall(x, y, z)
     if Config.Lichtblitz then
         blitze[#blitze + 1] = { x = x, y = y, z = z, farbe = farbe, start = jetzt }
     end
@@ -111,10 +111,6 @@ local function aktualisiereRaketen(jetzt)
             -- Nach einem Ruckler (Laden, Alt-Tab) nicht alles auf einmal zünden.
             if alter < Config.Flugzeit + 1000 then explodiere(rakete, jetzt) end
         elseif alter >= 0 then
-            if not rakete.gestartet then
-                rakete.gestartet = true
-                spieleTon('pfeifen', rakete.x, rakete.y, rakete.boden)
-            end
             if Config.Leuchtspur then zeichneSpur(rakete, alter / Config.Flugzeit) end
         end
     end
@@ -195,7 +191,7 @@ RegisterNetEvent('matris_silvester:test', function()
         chat(('%d/%d: %s / %s%s'):format(i, #Config.Effekte, effekt.asset, effekt.name,
             geladen[effekt.asset] and '' or ' (Asset nicht geladen!)'))
         zuendeEffekt(effekt, Config.Farben[1], ort.x, ort.y, ort.z, Config.GroesseMin)
-        spieleTon('knall', ort.x, ort.y, ort.z)
+        spieleKnall(ort.x, ort.y, ort.z)
         Wait(4000)
     end
     testLaeuft = false

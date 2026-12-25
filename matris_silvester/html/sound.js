@@ -39,32 +39,16 @@ function knall(knistern) {
     });
 }
 
-function pfeifen() {
-    return erzeuge(1.5, (daten, rate) => {
-        const basis = 900 + Math.random() * 500;
-        let phase = 0;
-        for (let i = 0; i < daten.length; i++) {
-            const t = i / daten.length;
-            phase += 2 * Math.PI * basis * (1 + 1.2 * t) / rate;
-            daten[i] = (Math.sin(phase) * 0.6 + (Math.random() * 2 - 1) * 0.4) * Math.sin(Math.PI * t);
-        }
-    });
-}
-
-const klaenge = {
-    knall: [knall(false), knall(false), knall(true), knall(true)],
-    pfeifen: [pfeifen(), pfeifen(), pfeifen()],
-};
+const varianten = [knall(false), knall(false), knall(true), knall(true)];
 
 let stimmen = 0;
 
 window.addEventListener('message', ({ data }) => {
-    const auswahl = klaenge[data.ton];
-    if (!auswahl || stimmen >= MAX_STIMMEN) return;
+    if (data.ton !== 'knall' || stimmen >= MAX_STIMMEN) return;
     if (ctx.state === 'suspended') ctx.resume();
 
     const quelle = ctx.createBufferSource();
-    quelle.buffer = auswahl[Math.floor(Math.random() * auswahl.length)];
+    quelle.buffer = varianten[Math.floor(Math.random() * varianten.length)];
     quelle.playbackRate.value = 0.85 + Math.random() * 0.3;
 
     const filter = ctx.createBiquadFilter();
@@ -72,8 +56,7 @@ window.addEventListener('message', ({ data }) => {
     filter.frequency.value = data.drinnen ? 350 : 800 + 9000 * Math.exp(-data.distanz / 120);
 
     const laut = ctx.createGain();
-    laut.gain.value = data.lautstaerke * (data.ton === 'pfeifen' ? 0.12 : 1)
-        * (data.drinnen ? 0.4 : 1) / (1 + data.distanz / 120);
+    laut.gain.value = data.lautstaerke * (data.drinnen ? 0.4 : 1) / (1 + data.distanz / 120);
 
     const seite = ctx.createStereoPanner();
     seite.pan.value = Math.max(-1, Math.min(1, data.seite)) * 0.8;
