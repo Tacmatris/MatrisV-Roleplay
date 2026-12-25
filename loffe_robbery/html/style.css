@@ -1,0 +1,198 @@
+@font-face { font-family: 'Barlow'; font-weight: 400; src: url('fonts/barlow-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow'; font-weight: 500; src: url('fonts/barlow-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 500; src: url('fonts/barlow-condensed-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Barlow Condensed'; font-weight: 600; src: url('fonts/barlow-condensed-latin-600-normal.woff2') format('woff2'); }
+
+/* Farben eines alten Tresors: grüner Lack, Messing, Elfenbein, Bakelit */
+:root {
+    --enamel: #22362f;
+    --enamel-deep: #192924;
+    --enamel-light: #31493f;
+    --ivory: #efe8d4;
+    --sage: #a9bbb0;
+    --brass: #d6aa54;
+    --bakelite: #171a19;
+    --alarm: #ec8370;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+    margin: 0;
+    overflow: hidden;
+    color: var(--ivory);
+    font: 400 16px/1.4 'Barlow', sans-serif;
+    user-select: none;
+}
+
+h1, h2, h3, h4 { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; line-height: 1.1; }
+h1 { font-size: 24px; }
+h2 { font-size: 32px; }
+h3 { font-size: 24px; }
+h4 { font-size: 20px; margin-top: 8px; }
+p { margin: 0; }
+
+button, input, select { font: inherit; color: inherit; }
+button {
+    padding: 7px 14px;
+    border: 1px solid var(--enamel-light);
+    border-radius: 3px;
+    background: var(--enamel-light);
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+}
+button:hover { border-color: var(--sage); }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+
+input[type=text], input[type=number], select {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--enamel-light);
+    border-radius: 3px;
+    background: var(--enamel-deep);
+    user-select: text;
+}
+input::placeholder { color: var(--sage); opacity: .7; }
+input[type=number]::-webkit-inner-spin-button { display: none; }
+input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--brass); }
+
+/* Creator */
+#creator {
+    position: fixed;
+    inset: 0 auto 0 0;
+    display: grid;
+    grid-template-columns: 210px 600px;
+    background: var(--enamel);
+}
+
+nav { display: flex; flex-direction: column; gap: 14px; min-height: 0; padding: 24px 14px; background: var(--enamel-deep); }
+nav h1 { padding: 0 10px; }
+#storeList { flex: 1; min-height: 0; overflow-y: auto; }
+#storeList button {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+    padding: 8px 10px;
+    border-color: transparent;
+    background: none;
+    text-align: left;
+    text-overflow: ellipsis;
+}
+#storeList button:hover { background: var(--enamel); }
+#storeList button[aria-current=true] { background: var(--enamel); color: var(--brass); }
+#storeList p { padding: 0 10px; color: var(--sage); }
+
+#form { display: flex; flex-direction: column; min-height: 0; }
+#form header, #form footer { display: flex; align-items: center; gap: 10px; padding: 20px 28px; }
+#form header h2 { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#form footer { border-top: 1px solid var(--enamel-light); }
+
+#fields { flex: 1; min-height: 0; overflow-y: auto; padding: 0 28px 28px; }
+#fields section { display: grid; gap: 14px; }
+#fields section + section { margin-top: 32px; }
+
+.field { display: grid; gap: 5px; color: var(--sage); }
+.field input, .field select, .field button { color: var(--ivory); }
+.check { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+.spot { display: flex; align-items: center; gap: 10px; }
+.spot strong { width: 84px; font-weight: 500; }
+.spot span { flex: 1; color: var(--sage); font-variant-numeric: tabular-nums; }
+.spot.missing span { color: var(--brass); }
+
+#safeFields { display: grid; gap: 14px; }
+.segments { display: flex; }
+.segments button { flex: 1; border-radius: 0; background: var(--enamel-deep); }
+.segments button:first-child { border-radius: 3px 0 0 3px; }
+.segments button:last-child { border-radius: 0 3px 3px 0; }
+.segments button[aria-checked=true] { border-color: var(--brass); background: var(--brass); color: var(--bakelite); }
+
+.loot { display: grid; grid-template-columns: 124px 1fr 76px 76px 72px 34px; gap: 6px; align-items: start; }
+.loot.head { margin-bottom: -8px; color: var(--sage); font-size: 14px; }
+#loot { display: grid; gap: 6px; }
+#loot:empty::before { content: 'Noch leer. Füge hinzu, was der Tresor hergibt.'; color: var(--sage); }
+.loot input, .loot select { padding: 7px 8px; }
+.loot button.remove { padding: 7px 0; }
+.nameCell { position: relative; }
+.nameCell .none { display: block; padding: 8px 0; color: var(--sage); }
+.suggestions {
+    position: absolute;
+    z-index: 5;
+    top: 100%;
+    left: 0;
+    width: 260px;
+    max-height: 210px;
+    overflow-y: auto;
+    border: 1px solid var(--sage);
+    border-radius: 3px;
+    background: var(--enamel-deep);
+}
+.suggestions button { display: block; width: 100%; border: 0; border-radius: 0; background: none; text-align: left; font-weight: 400; }
+.suggestions button:hover, .suggestions button.active { background: var(--enamel-light); }
+.suggestions small { display: block; color: var(--sage); font-size: 13px; }
+#weaponNote { color: var(--sage); font-size: 15px; }
+#addLoot { justify-self: start; }
+
+#status { flex: 1; font-size: 15px; line-height: 1.25; }
+#status.error { color: var(--alarm); }
+#delete { background: none; }
+#delete.armed { border-color: var(--alarm); color: var(--alarm); }
+#save { border-color: var(--brass); background: var(--brass); color: var(--bakelite); }
+#save:hover { border-color: var(--ivory); }
+
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-thumb { border-radius: 4px; background: var(--enamel-light); }
+
+/* Hinweisleiste beim Platzieren */
+#hint {
+    position: fixed;
+    bottom: 48px;
+    left: 50%;
+    display: flex;
+    gap: 24px;
+    align-items: baseline;
+    padding: 12px 22px;
+    border-radius: 3px;
+    background: var(--enamel);
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+#hint strong { font: 600 22px 'Barlow Condensed', sans-serif; color: var(--brass); }
+
+/* Minispiele */
+#minigame {
+    position: fixed;
+    top: 50%;
+    right: 7vw;
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    width: 380px;
+    padding: 24px 28px;
+    border-radius: 6px;
+    background: var(--enamel);
+    text-align: center;
+    transform: translateY(-50%);
+}
+#stage svg { display: block; width: 310px; height: 310px; touch-action: none; }
+#stage text { font-family: 'Barlow Condensed', sans-serif; font-weight: 600; fill: var(--ivory); }
+#gameStep { min-height: 28px; font: 500 20px/1.4 'Barlow Condensed', sans-serif; color: var(--brass); }
+#gameStep:empty { display: none; }
+#gameCounters { display: flex; gap: 24px; font-variant-numeric: tabular-nums; }
+#gameCounters b { margin-left: 6px; font-weight: 500; }
+#handle { padding: 10px 28px; border-color: var(--brass); background: var(--brass); color: var(--bakelite); }
+#gameHelp { font-size: 15px; }
+#gameCancel { color: var(--sage); font-size: 14px; }
+.dialWheel { cursor: grab; }
+.dialWheel:active { cursor: grabbing; }
+
+.flash { animation: flash .35s; }
+@keyframes flash { 0% { filter: brightness(2); } 100% { filter: none; } }
+#minigame.wrong { animation: shake .3s; }
+@keyframes shake { 25% { translate: -6px; } 75% { translate: 6px; } }
+#minigame.open #stage { opacity: .35; transition: opacity .5s; }
+@media (prefers-reduced-motion: reduce) { .flash, #minigame.wrong { animation: none; } }

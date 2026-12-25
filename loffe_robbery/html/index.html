@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>loffe_robbery</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main id="creator" hidden>
+        <nav aria-label="Läden">
+            <h1>Läden</h1>
+            <div id="storeList"></div>
+            <button type="button" id="newStore">Neuer Laden</button>
+        </nav>
+
+        <form id="form" autocomplete="off" novalidate>
+            <header>
+                <h2 id="formTitle"></h2>
+                <button type="button" id="close" aria-label="Creator schließen">Schließen</button>
+            </header>
+
+            <div id="fields">
+                <section>
+                    <label class="field wide">Name des Ladens
+                        <input type="text" id="name" maxlength="50" placeholder="z. B. 24/7 Innocence Blvd">
+                    </label>
+                    <label class="check"><input type="checkbox" id="blip"> Auf der Karte anzeigen</label>
+                </section>
+
+                <section>
+                    <h3>Überfall</h3>
+                    <div class="spot" id="spot-ped">
+                        <strong>Verkäufer</strong><span></span>
+                        <button type="button" id="teleport">Hinteleportieren</button>
+                        <button type="button" data-place="ped"></button>
+                    </div>
+                    <div class="spot" id="spot-register">
+                        <strong>Kasse</strong><span></span>
+                        <button type="button" data-place="register"></button>
+                    </div>
+                    <div class="grid">
+                        <label class="field">Geld von ($)<input type="number" id="moneyMin" min="0"></label>
+                        <label class="field">Geld bis ($)<input type="number" id="moneyMax" min="0"></label>
+                        <label class="field">Polizisten im Dienst<input type="number" id="cops" min="0" max="100"></label>
+                        <label class="field">Abklingzeit (Minuten)<input type="number" id="cooldown" min="1" max="1440"></label>
+                    </div>
+                </section>
+
+                <section>
+                    <h3>Tresor</h3>
+                    <label class="check"><input type="checkbox" id="safeOn"> Im Laden steht ein Tresor</label>
+
+                    <div id="safeFields">
+                        <label class="field">Modell<select id="safeModel"></select></label>
+                        <div class="spot" id="spot-safe">
+                            <strong>Standort</strong><span></span>
+                            <button type="button" data-place="safe"></button>
+                        </div>
+                        <div class="field">So wird er geknackt
+                            <div class="segments" id="method" role="radiogroup">
+                                <button type="button" role="radio" data-value="lockpick">Dietrich</button>
+                                <button type="button" role="radio" data-value="dial">Zahlenrad</button>
+                                <button type="button" role="radio" data-value="choice">Spieler wählt</button>
+                            </div>
+                        </div>
+                        <div class="field">Schwierigkeit
+                            <div class="segments" id="difficulty" role="radiogroup">
+                                <button type="button" role="radio" data-value="easy">Leicht</button>
+                                <button type="button" role="radio" data-value="medium">Mittel</button>
+                                <button type="button" role="radio" data-value="hard">Schwer</button>
+                            </div>
+                        </div>
+
+                        <h4>Beute im Tresor</h4>
+                        <div class="loot head" aria-hidden="true">
+                            <span>Art</span><span>Name</span><span>Von</span><span>Bis</span><span>Chance %</span><span></span>
+                        </div>
+                        <div id="loot"></div>
+                        <p id="weaponNote">Bei Waffen geben „Von“ und „Bis“ die Munition an.</p>
+                        <button type="button" id="addLoot">Beute hinzufügen</button>
+                    </div>
+                </section>
+            </div>
+
+            <footer>
+                <p id="status" role="status"></p>
+                <button type="button" id="delete">Laden löschen</button>
+                <button type="submit" id="save">Laden speichern</button>
+            </footer>
+        </form>
+    </main>
+
+    <div id="hint" hidden></div>
+
+    <section id="minigame" hidden aria-live="polite">
+        <h2 id="gameTitle"></h2>
+        <div id="stage"></div>
+        <p id="gameStep"></p>
+        <div id="gameCounters"></div>
+        <button type="button" id="handle" hidden></button>
+        <p id="gameHelp"></p>
+        <p id="gameCancel"></p>
+    </section>
+
+    <script src="creator.js"></script>
+    <script src="minigames.js"></script>
+</body>
+</html>
