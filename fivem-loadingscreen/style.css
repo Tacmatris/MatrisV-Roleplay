@@ -1,0 +1,239 @@
+/* =========================================================
+   GLOBAL / RESET
+========================================================= */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: #000;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    user-select: none;
+}
+
+/* =========================================================
+   HINTERGRUND-DIASHOW
+   Die einzelnen Bild-Divs werden per JS eingefügt (.slide)
+   und per Fade-In/Fade-Out ein- und ausgeblendet.
+========================================================= */
+#slideshow {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 1;
+}
+
+.slide {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background-size: cover;      /* entspricht object-fit: cover */
+    background-position: center;
+    background-repeat: no-repeat;
+    opacity: 0;
+    transition: opacity 1.5s ease-in-out; /* sanfter Fade */
+}
+
+.slide.active {
+    opacity: 1;
+}
+
+/* Leichtes Abdunkeln über der Diashow, damit UI-Elemente lesbar bleiben */
+#overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 2;
+}
+
+/* =========================================================
+   INTRO-VIDEO
+   Läuft als Allererstes: mittig im Bildschirm, bewusst nicht
+   bildschirmfüllend. Größe unten über --video-width anpassbar.
+========================================================= */
+#video-screen {
+    --video-width: min(52vw, 62vh * 1.5);   /* max. 52% Breite / 62% Höhe (3:2) */
+
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+    z-index: 200;              /* über Disclaimer, Diashow, Ladebalken */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    transition: opacity 0.6s ease-in-out;
+}
+
+#video-screen.fade-out {
+    opacity: 0;
+    pointer-events: none;
+}
+
+#intro-video {
+    width: var(--video-width);
+    max-width: 90vw;
+    max-height: 90vh;
+    aspect-ratio: 3 / 2;
+    object-fit: contain;       /* Seitenverhältnis bleibt immer erhalten */
+    background: #000;
+}
+
+/* =========================================================
+   INTRO / DISCLAIMER-SCREEN
+   Liegt nach dem Video für einige Sekunden deckend über allem
+   (schwarzer Hintergrund), damit Diashow + Musik + Ladebalken
+   erst danach sichtbar in Erscheinung treten.
+========================================================= */
+#intro-screen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: #000;
+    z-index: 100;              /* über Diashow, Overlay & Ladebalken */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    transition: opacity 1s ease-in-out;
+}
+
+/* Wird per JS gesetzt, sobald die Anzeigezeit abgelaufen ist */
+#intro-screen.fade-out {
+    opacity: 0;
+    pointer-events: none;
+}
+
+#intro-content {
+    max-width: 900px;
+    padding: 0 40px;
+    text-align: center;
+}
+
+.intro-title {
+    color: #e62df0;             /* Magenta/Pink wie im Referenzbild */
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    margin-bottom: 28px;
+    text-shadow: 0 0 14px rgba(230, 45, 240, 0.35);
+}
+
+.intro-heading {
+    color: #e62df0;             /* gleiche Akzentfarbe für Unterüberschriften */
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    margin-top: 22px;
+    margin-bottom: 10px;
+}
+
+.intro-text {
+    color: #d8d8d8;             /* heller, gut lesbarer Fließtext */
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* =========================================================
+   MUSIK-HINWEIS (oben rechts)
+========================================================= */
+#music-hint {
+    position: fixed;
+    top: 20px;
+    right: 25px;
+    z-index: 5;
+    color: rgba(255, 255, 255, 0.65);
+    font-size: 13px;
+    letter-spacing: 0.3px;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+
+/* =========================================================
+   LADEBALKEN (unten mittig)
+========================================================= */
+#loading-container {
+    position: fixed;
+    bottom: 50px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5;
+    width: 420px;
+    max-width: 80vw;
+    text-align: center;
+}
+
+#loading-status {
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 14px;
+    margin-bottom: 10px;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* Nicht-geladener Teil: dunkler, halbtransparenter Hintergrund */
+#progress-bar-bg {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Geladener Teil: exakte Farbe #3211ef */
+#progress-bar-fill {
+    width: 0%;
+    height: 100%;
+    background: #3211ef;
+    border-radius: 4px;
+    transition: width 0.3s ease-out;
+}
+
+#loading-percent {
+    margin-top: 8px;
+    color: rgba(255, 255, 255, 0.7);
+    font-size: 12px;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* =========================================================
+   DEBUG-ANZEIGE (Taste "D")
+========================================================= */
+#debug-log {
+    display: none;
+    position: fixed;
+    left: 10px;
+    bottom: 10px;
+    width: 560px;
+    max-width: 90vw;
+    max-height: 40vh;
+    overflow: auto;
+    z-index: 1000;
+    padding: 8px 10px;
+    background: rgba(0, 0, 0, 0.85);
+    color: #9dff9d;
+    font: 11px/1.4 Consolas, monospace;
+    white-space: pre-wrap;
+    user-select: text;
+}
+
+#debug-log.visible {
+    display: block;
+}

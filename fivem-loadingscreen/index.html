@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Loadingscreen</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- ===========================================
+         HINTERGRUND-DIASHOW
+         Wird per JS aus dem IMAGES-Array (script.js) befüllt und
+         erst gestartet, nachdem der Sicherheitshinweis ausblendet.
+    =========================================== -->
+    <div id="slideshow"></div>
+
+    <!-- Abdunkelndes Overlay, damit Text/Ladebalken immer lesbar bleiben -->
+    <div id="overlay"></div>
+
+    <!-- ===========================================
+         INTRO-VIDEO
+         Läuft als Allererstes mit Ton ab, mittig und nicht
+         bildschirmfüllend (Größe: --video-width in style.css).
+         Danach folgen automatisch die Sicherheitshinweise.
+    =========================================== -->
+    <div id="video-screen">
+        <!-- Quelle wird per script.js gesetzt (VIDEO_SOURCES): die Datei wird
+             erst komplett geladen und dann abgespielt, weil FiveMs Browser
+             Streaming von Videodateien oft nicht zuverlässig kann. -->
+        <video id="intro-video" playsinline preload="auto"></video>
+    </div>
+
+    <!-- ===========================================
+         INTRO / DISCLAIMER-SCREEN (Sicherheitshinweise)
+         Wird nach dem Video für DISCLAIMER_DURATION (script.js,
+         aktuell 2 Sekunden) angezeigt. Sobald er ausblendet,
+         starten Musik und Diashow.
+         Text & Überschriften hier direkt anpassbar.
+    =========================================== -->
+    <div id="intro-screen">
+        <div id="intro-content">
+            <h1 class="intro-title">WICHTIGE INFORMATIONEN</h1>
+
+            <h2 class="intro-heading">RECHTLICHER HINWEIS &amp; HAFTUNGSAUSSCHLUSS</h2>
+            <p class="intro-text">
+                Dieses Projekt steht in keiner Weise in Verbindung mit Take-Two Interactive Software, Inc.,
+                Rockstar Games oder deren Tochtergesellschaften. Alle Marken, Logos und Handelsmarken sind
+                Eigentum ihrer jeweiligen Inhaber.
+            </p>
+
+            <h2 class="intro-heading">GESUNDHEITS- &amp; EPILEPSIEWARNUNG</h2>
+            <p class="intro-text">
+                Bei einem sehr geringen Prozentsatz von Personen können Anfälle auftreten, wenn sie bestimmten
+                visuellen Bildern ausgesetzt sind, einschließlich blinkender Lichter oder Muster, die in
+                Videospielen auftreten können. Wenn Sie oder jemand in Ihrer Familie an einer epileptischen
+                Erkrankung leiden, konsultieren Sie bitte Ihren Arzt vor dem Spielen. Beenden Sie das Spiel
+                sofort, wenn Schwindel, Sehstörungen, Augen- oder Muskelzuckungen oder Orientierungsverlust
+                auftreten.
+            </p>
+
+            <h2 class="intro-heading">HAFTUNGSAUSSCHLUSS FÜR HARDWARE &amp; SOFTWARE</h2>
+            <p class="intro-text">
+                Die Nutzung des Servers MatrisV Roleplay sowie der dazugehörigen Software (z. B. Mods, Plugins,
+                Launcher) erfolgt auf eigene Gefahr. Wir übernehmen keinerlei Haftung für Schäden an Hardware,
+                Software, Datenverluste oder sonstige Systemfehler, die durch den Zugriff auf den Server oder
+                das Herunterladen von spieldateibezogenen Inhalten entstehen.
+            </p>
+
+            <h2 class="intro-heading">HINWEIS ZU AUFNAHMEN &amp; LIVESTREAMS</h2>
+            <p class="intro-text">
+                Auf dem Server MatrisV Roleplay finden regelmäßig Audio- und Videoaufzeichnungen sowie
+                Live-Übertragungen (Streams auf Plattformen wie Twitch, YouTube etc.) durch andere Nutzer statt.
+                Mit dem Betreten des Servers erklären Sie sich damit einverstanden, dass Ihre Stimme, Ihr
+                Spielername sowie Ihr Spiel-Avatar in solchen Medieninhalten erfasst, übertragen und öffentlich
+                zugänglich gemacht werden können.
+            </p>
+        </div>
+    </div>
+
+    <!-- ===========================================
+         MUSIK-PLAYER
+         Pfad zur Audiodatei: MUSIC_URL in script.js.
+    =========================================== -->
+    <!-- Quelle (audio/music.mp3) wird per script.js gesetzt (MUSIC_URL) -->
+    <audio id="bg-music" loop preload="auto"></audio>
+
+    <!-- Hinweistext zur Musiksteuerung -->
+    <div id="music-hint">Press SPACE to pause/play music</div>
+
+    <!-- ===========================================
+         LADEBALKEN (unten mittig)
+    =========================================== -->
+    <div id="loading-container">
+        <div id="loading-status">Loading...</div>
+        <div id="progress-bar-bg">
+            <div id="progress-bar-fill"></div>
+        </div>
+        <div id="loading-percent">0%</div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
