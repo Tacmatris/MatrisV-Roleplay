@@ -19,6 +19,7 @@ function Inventory.OpenDumpster(entity)
 end
 
 local Utils = require 'modules.utils.client'
+local Spots = require 'modules.spots.client'
 local Vehicles = data 'vehicles'
 local backDoorIds = { 2, 3 }
 
@@ -312,6 +313,12 @@ end
 
 ---@param stash OxStash
 local function removeStashZones(stash)
+	if stash.handles then
+		for i = 1, #stash.handles do stash.handles[i].remove() end
+
+		stash.handles = nil
+	end
+
 	if not stash.zones then return end
 
 	for i = 1, #stash.zones do
@@ -328,7 +335,25 @@ Inventory.Stashes = setmetatable(data('stashes'), {
 
 			removeStashZones(stash)
 
-			if not stash.groups or client.hasGroup(stash.groups) then
+			local access = not stash.groups or client.hasGroup(stash.groups) ~= nil
+
+			if stash.spots then
+				-- Standorte aus dem Creator, siehe modules/spots/client.lua
+				stash.handles = {}
+
+				for i = 1, #stash.spots do
+					stash.handles[i] = Spots.create(stash.spots[i], {
+						icon = 'fas fa-box-open',
+						label = stash.label,
+						canInteract = stash.groups and function()
+							return client.hasGroup(stash.groups) ~= nil
+						end or nil,
+						onSelect = function()
+							client.openInventory('stash', stash.name)
+						end,
+					}, access)
+				end
+			elseif access then
 				local coords = getStashCoords(stash)
 
 				stash.zones = {}

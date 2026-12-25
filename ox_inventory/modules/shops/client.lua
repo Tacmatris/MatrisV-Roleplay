@@ -3,6 +3,7 @@ if not lib then return end
 local shopTypes = {}
 local shops = {}
 local createBlip = require 'modules.utils.client'.CreateBlip
+local Spots = require 'modules.spots.client'
 
 ---@param shopType string
 ---@param shopData OxShop
@@ -15,10 +16,13 @@ local function addShopType(shopType, shopData, creator)
 		label = shopData.label,
 		icon = shopData.icon,
 		creator = creator,
+		spots = shopData.spots,
 	}
 
 	-- Muss zur Reihenfolge in modules/shops/server.lua passen (locations vor targets)
-	if shopData.peds then
+	if shop.spots then
+		-- Standorte aus dem Creator, siehe modules/spots/client.lua
+	elseif shopData.peds then
 		shop.targets = shopData.peds
 	elseif shopData.locations then
 		shop.locations = shopData.locations
@@ -116,6 +120,17 @@ local function wipeShops()
 	table.wipe(shops)
 end
 
+---Stehen Theke und Verkaeufer nebeneinander, reicht ein Blip.
+local function hasBlipNearby(spots, index)
+	local spot = spots[index]
+
+	for i = 1, index - 1 do
+		if #(vec3(spot.x, spot.y, spot.z) - vec3(spots[i].x, spots[i].y, spots[i].z)) < 15 then return true end
+	end
+
+	return false
+end
+
 local function refreshShops()
 	wipeShops()
 
@@ -125,7 +140,28 @@ local function refreshShops()
 		local blip = shop.blip
 		local label = shop.label or locale('open_label', shop.name)
 
-		if shop.model then
+		if shop.spots then
+			local access = hasShopAccess(shop) and true or false
+
+			for i = 1, #shop.spots do
+				local spot = shop.spots[i]
+				id += 1
+
+				shops[id] = Spots.create(spot, {
+					name = ('%s-%s'):format(type, i),
+					icon = shop.icon or 'fas fa-shopping-basket',
+					label = label,
+					canInteract = shop.groups and function()
+						return client.hasGroup(shop.groups) ~= nil
+					end or nil,
+					onSelect = function()
+						client.openInventory('shop', { id = i, type = type })
+					end,
+				}, access)
+
+				shops[id].blip = blip and access and not hasBlipNearby(shop.spots, i) and createBlip(blip, vec3(spot.x, spot.y, spot.z)) or nil
+			end
+		elseif shop.model then
 			if not hasShopAccess(shop) then goto skipLoop end
 
 			exports.ox_target:removeModel(shop.model, shop.name)

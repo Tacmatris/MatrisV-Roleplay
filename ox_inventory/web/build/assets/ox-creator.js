@@ -5,9 +5,10 @@
 
    Nachrichten vom Spiel   { action: 'oxCreator', data: { open, items, entries, jobs, licenses } }
                            { action: 'oxCreator', data: { visible: true | false } }
-                           { action: 'oxCreator', data: { placed: { x, y, z, h } | false } }
+                           { action: 'oxCreator', data: { placed: { type, model, x, y, z, h, r } | false } }
    Rückmeldungen ans Spiel POST creatorSave { id, kind, data }   creatorDelete { id }
-                           POST creatorPlace { ped }   creatorTeleport { x, y, z }   creatorClose {}
+                           POST creatorPlace { type, models, index, heading }   creatorModels { props, peds }
+                           POST creatorTeleport { x, y, z }   creatorClose {}
    Geprüft wird alles noch einmal auf dem Server (modules/creator/server.lua).
    ========================================================================== */
 (function () {
@@ -24,6 +25,36 @@
     ['s_m_m_doctor_01', 'Arzt'], ['s_f_y_scrubs_01', 'Pflegerin'], ['s_m_y_cop_01', 'Polizist'],
     ['s_m_y_dealer_01', 'Dealer'], ['g_m_y_lost_01', 'Biker']
   ];
+  var PROPS = [
+    ['Theken und Kassen', [
+      ['prop_till_01', 'Kasse'], ['prop_till_02', 'Kasse, alt'], ['prop_till_03', 'Kasse, flach'],
+      ['prop_ff_counter_01', 'Imbiss-Theke'], ['prop_ff_counter_02', 'Imbiss-Theke 2'], ['prop_ff_counter_03', 'Imbiss-Theke 3'],
+      ['prop_fib_counter', 'Empfangstheke'], ['prop_disp_cabinet_01', 'Vitrine'], ['prop_disp_cabinet_002', 'Vitrine 2']
+    ]],
+    ['Automaten', [
+      ['prop_vend_soda_01', 'Getränkeautomat eCola'], ['prop_vend_soda_02', 'Getränkeautomat Sprunk'], ['prop_vend_water_01', 'Wasserautomat'],
+      ['prop_vend_coffe_01', 'Kaffeeautomat'], ['prop_vend_snak_01', 'Snackautomat'], ['prop_vend_fags_01', 'Zigarettenautomat'],
+      ['prop_vend_condom_01', 'Kondomautomat'], ['prop_atm_01', 'Geldautomat'], ['prop_fleeca_atm', 'Fleeca-Automat']
+    ]],
+    ['Stände', [
+      ['prop_hotdogstand_01', 'Hotdog-Stand'], ['prop_burgerstand_01', 'Burger-Stand'], ['prop_food_van_01', 'Imbisswagen'],
+      ['prop_food_van_02', 'Imbisswagen 2'], ['prop_fruit_stand_01', 'Obststand'], ['prop_fruit_stand_02', 'Obststand 2'],
+      ['prop_fruit_stand_03', 'Obststand 3']
+    ]],
+    ['Lager und Tresore', [
+      ['prop_ld_int_safe_01', 'Tresor'], ['h4_prop_h4_safe_01a', 'Tresor, groß'], ['bkr_prop_gunlocker_01a', 'Waffenschrank'],
+      ['p_cs_locker_01', 'Spind'], ['prop_toolchest_01', 'Werkzeugwagen'], ['prop_toolchest_04', 'Werkzeugschrank'],
+      ['prop_toolchest_05', 'Werkzeugbank'], ['prop_cabinet_01', 'Aktenschrank'], ['prop_box_wood01a', 'Holzkiste'],
+      ['prop_mil_crate_01', 'Militärkiste'], ['prop_mil_crate_02', 'Militärkiste 2'], ['prop_gun_case_01', 'Waffenkoffer'],
+      ['prop_container_01a', 'Container'], ['prop_fridge_01', 'Kühlschrank']
+    ]],
+    ['Tische und Geräte', [
+      ['prop_table_03', 'Tisch'], ['prop_table_04', 'Tisch 2'], ['prop_tool_bench02', 'Werkbank'],
+      ['prop_laptop_01a', 'Laptop'], ['prop_barrel_02a', 'Fass'], ['prop_barrel_01a', 'Fass 2'],
+      ['prop_bbq_1', 'Grill']
+    ]]
+  ];
+  var TYPES = { ped: 'NPC', prop: 'Prop', world: 'Prop auf der Map', point: 'Punkt' };
   var SCENARIOS = [
     ['', 'Steht einfach da'], ['WORLD_HUMAN_STAND_IMPATIENT', 'Wartet ungeduldig'], ['WORLD_HUMAN_CLIPBOARD', 'Klemmbrett'],
     ['WORLD_HUMAN_STAND_MOBILE', 'Am Handy'], ['WORLD_HUMAN_SMOKING', 'Raucht'], ['WORLD_HUMAN_LEANING', 'Lehnt an'],
@@ -31,9 +62,11 @@
   ];
 
   var root, listEl, tabsEl, formEl, footEl, msgEl, picker, grid, pickSearch, pickCount;
+  var modelPicker, modelGrid, modelSearch, modelTitle;
   var state = {
     open: false, kind: 'shop', items: [], byName: {}, entries: [], jobs: [], licenses: [],
-    draft: null, id: null, dirty: false, busy: false, filter: '', pickFilter: 'all', shown: 0, matches: [], discard: null
+    draft: null, id: null, dirty: false, busy: false, filter: '', pickFilter: 'all', shown: 0, matches: [], discard: null,
+    modelKind: 'prop', modelMatches: [], modelShown: 0, moving: null, models: null
   };
 
   /* ------------------------------------------------------------------------
@@ -138,7 +171,7 @@
      ------------------------------------------------------------------------ */
   function blank(kind) {
     return kind === 'shop'
-      ? { label: '', items: [], locations: [], groups: {}, blip: { enabled: false, id: 59, colour: 69, scale: 0.6 }, ped: '', scenario: '' }
+      ? { label: '', items: [], locations: [], groups: {}, blip: { enabled: false, id: 59, colour: 69, scale: 0.6 } }
       : { label: '', slots: 50, weight: 100000, personal: false, perJob: false, locations: [], groups: {} };
   }
 
@@ -159,7 +192,7 @@
     var d = state.draft;
     if (!d.label.trim()) return 'Bitte einen Namen eintragen.';
     if (d.restricted && !Object.keys(d.groups).length) return 'Bitte mindestens einen Job auswählen.';
-    if (!d.locations.length) return 'Es fehlt noch ein Standort.';
+    if (!d.locations.length) return 'Es fehlt noch ein Standort. Stell zum Beispiel einen NPC oder ein Prop hin.';
     if (state.kind === 'shop') {
       if (!d.items.length) return 'Der Shop hat noch keine Items.';
       var bad = d.items.filter(function (i) { return !(i.price >= 0) || i.price === null; })[0];
@@ -221,7 +254,6 @@
     message('Wird gespeichert …');
 
     var data = clone(state.draft);
-    if (state.kind === 'shop' && !data.ped) data.scenario = '';
     if (!data.restricted) data.groups = {};
 
     post('creatorSave', { id: state.id, kind: state.kind, data: data }).then(function (res) {
@@ -264,6 +296,7 @@
     state.open = false;
     root.classList.remove('is-open');
     picker.classList.remove('is-open');
+    modelPicker.classList.remove('is-open');
     post('creatorClose').catch(function () {});
   }
 
@@ -320,21 +353,6 @@
       return s;
     }
 
-    var options = [['', 'Kein Verkäufer']].concat(PEDS);
-    if (d.ped && !options.some(function (o) { return o[0] === d.ped; })) options.push([d.ped, d.ped]);
-    options.push(['__custom', 'Anderes Ped-Model …']);
-
-    var row = el('div', 'oxc-row');
-    row.appendChild(field('Verkäufer', select(options, d.ped, function (v) {
-      d.ped = v === '__custom' ? ' ' : v;
-      renderForm();
-    })));
-    if (d.ped && !PEDS.some(function (p) { return p[0] === d.ped; })) {
-      row.appendChild(field('Ped-Model', input('text', d.ped.trim(), function (v) { d.ped = v.trim() || ' '; }, { placeholder: 'z. B. s_m_y_cop_01', maxlength: 60 })));
-    }
-    if (d.ped) row.appendChild(field('Verhalten', select(SCENARIOS, d.scenario, function (v) { d.scenario = v; })));
-    s.appendChild(row);
-
     s.appendChild(check('Auf der Karte anzeigen', d.blip.enabled, function (v) { d.blip.enabled = v; renderForm(); }));
     if (d.blip.enabled) {
       var blip = el('div', 'oxc-row', [
@@ -349,21 +367,38 @@
   }
 
   function places(d) {
-    var s = section('Standorte', button('Standort setzen', 'oxc-btn is-small', function () {
-      if (state.busy) return;
-      post('creatorPlace', { ped: (d.ped || '').trim() }).catch(function () {});
-    }));
-    if (!d.locations.length) {
-      s.appendChild(el('p', 'oxc-hint', 'Noch kein Standort. Beim Setzen zielst du mit der Kamera auf die Stelle, an der Spieler mit ox_target interagieren.'));
-      return s;
-    }
+    var shop = state.kind === 'shop';
+    var s = section('Standorte');
+    s.appendChild(el('p', 'oxc-hint', (shop ? 'Der Shop öffnet sich' : 'Das Lager öffnet sich')
+      + ', wenn man den NPC oder das Prop mit ox_target anschaut. Du kannst mehrere kombinieren, zum Beispiel eine Theke und einen Verkäufer.'));
+    s.appendChild(el('div', 'oxc-row', [
+      button('NPC hinstellen', 'oxc-btn', function () { openModels('ped'); }),
+      button('Prop hinstellen', 'oxc-btn', function () { openModels('prop'); }),
+      button('Prop auf der Map wählen', 'oxc-btn', function () { place('world'); }),
+      button('Nur einen Punkt setzen', 'oxc-btn', function () { place('point'); })
+    ]));
+    if (!d.locations.length) return s;
+
     var lines = el('div', 'oxc-lines');
     d.locations.forEach(function (loc, i) {
-      lines.appendChild(el('div', 'oxc-line', [
-        el('span', null, [loc.x, loc.y, loc.z].map(function (n) { return Number(n).toFixed(1); }).join(' · ')),
-        button('Hinteleportieren', 'oxc-btn is-small', function () { post('creatorTeleport', loc).catch(function () {}); }),
-        iconButton('×', 'Standort entfernen', function () { d.locations.splice(i, 1); touch(); renderForm(); })
-      ]));
+      var type = loc.type || 'point';
+      var name = loc.model ? modelLabel(type, loc.model) : null;
+      var coords = [loc.x, loc.y, loc.z].map(function (n) { return Number(n).toFixed(1); }).join(' · ');
+      var line = el('div', 'oxc-line', [
+        el('div', 'oxc-spot', [
+          el('b', null, TYPES[type] + (name || loc.model ? ': ' + (name || loc.model) : '')),
+          el('small', null, (name ? loc.model + '  |  ' : '') + coords)
+        ])
+      ]);
+      if (type === 'ped') {
+        var behaviour = select(SCENARIOS, loc.scenario, function (v) { loc.scenario = v; });
+        behaviour.setAttribute('aria-label', 'Verhalten');
+        line.appendChild(behaviour);
+      }
+      line.appendChild(button(type === 'world' ? 'Anderes wählen' : 'Versetzen', 'oxc-btn is-small', function () { move(loc, i); }));
+      line.appendChild(button('Hinteleportieren', 'oxc-btn is-small', function () { post('creatorTeleport', loc).catch(function () {}); }));
+      line.appendChild(iconButton('×', 'Standort entfernen', function () { d.locations.splice(i, 1); touch(); renderForm(); }));
+      lines.appendChild(line);
     });
     s.appendChild(lines);
     return s;
@@ -402,8 +437,8 @@
     if (!d.restricted) return s;
 
     s.appendChild(el('p', 'oxc-hint', state.kind === 'shop'
-      ? 'Andere Spieler können den Shop nicht öffnen und sehen ihn auch nicht auf der Karte.'
-      : 'Andere Spieler sehen das Lager nicht und können es nicht öffnen.'));
+      ? 'Andere Spieler können den Shop nicht öffnen und sehen ihn auch nicht auf der Karte. Hingestellte NPCs und Props sehen alle.'
+      : 'Andere Spieler können das Lager nicht öffnen. Hingestellte NPCs und Props sehen alle.'));
 
     if (names.length) {
       var lines = el('div', 'oxc-lines');
@@ -597,6 +632,116 @@
   }
 
   /* ------------------------------------------------------------------------
+     NPC- und Prop-Auswahl
+     ------------------------------------------------------------------------ */
+  function curated(kind) {
+    return kind === 'ped' ? [['Vorschläge', PEDS]] : PROPS;
+  }
+
+  function modelLabel(kind, model) {
+    var found = null;
+    curated(kind === 'ped' ? 'ped' : 'prop').forEach(function (g) {
+      g[1].forEach(function (m) { if (m[0] === model) found = m[1]; });
+    });
+    return found;
+  }
+
+  // Nur Models anbieten, die es im Spiel wirklich gibt. Einmal pro Sitzung geprüft.
+  function loadModels() {
+    if (state.models) return;
+    var all = window.oxCreatorModels || { props: [], peds: [] };
+    state.models = { prop: all.props, ped: all.peds, missing: {} };
+    post('creatorModels', { props: all.props, peds: all.peds }).then(function (missing) {
+      if (!Array.isArray(missing) || !missing.length) return;
+      var gone = state.models.missing;
+      missing.forEach(function (name) { gone[name] = true; });
+      ['prop', 'ped'].forEach(function (k) { state.models[k] = state.models[k].filter(function (n) { return !gone[n]; }); });
+      if (modelPicker.classList.contains('is-open')) updateModels();
+    }).catch(function () {});
+  }
+
+  function openModels(kind) {
+    state.modelKind = kind;
+    modelTitle.textContent = kind === 'ped' ? 'NPC auswählen' : 'Prop auswählen';
+    modelSearch.placeholder = kind === 'ped' ? 'Suchen, z. B. shop, cop oder ein eigenes Model' : 'Suchen, z. B. counter, vend, safe oder ein eigenes Model';
+    modelSearch.value = '';
+    modelPicker.classList.add('is-open');
+    loadModels();
+    updateModels();
+    modelSearch.focus();
+  }
+
+  function closeModels() { modelPicker.classList.remove('is-open'); }
+
+  function updateModels() {
+    var kind = state.modelKind;
+    var q = norm(modelSearch.value).trim();
+    var words = q.split(/\s+/);
+    var list = [];
+    var used = {};
+    var hit = function (text) { return words.every(function (w) { return norm(text).indexOf(w) !== -1; }); };
+
+    curated(kind).forEach(function (g) {
+      g[1].forEach(function (m) {
+        if (state.models.missing[m[0]] || !hit(m[0] + ' ' + m[1] + ' ' + g[0])) return;
+        used[m[0]] = true;
+        list.push({ model: m[0], label: m[1], group: g[0] });
+      });
+    });
+    state.models[kind].forEach(function (name) {
+      if (!used[name] && hit(name)) list.push({ model: name, group: kind === 'ped' ? 'Alle NPCs' : 'Alle Props' });
+    });
+    // Addon-Models stehen in keiner Liste
+    if (q.length > 2 && /^[\w-]+$/.test(q) && !list.some(function (m) { return m.model === q; })) {
+      list.push({ model: q, label: 'Eigenes Model', group: 'Eigenes Model' });
+    }
+
+    state.modelMatches = list;
+    state.modelShown = 0;
+    clear(modelGrid);
+    modelGrid.scrollTop = 0;
+    if (!list.length) modelGrid.appendChild(el('p', 'oxc-hint', 'Kein Model gefunden.'));
+    appendModels();
+  }
+
+  function appendModels() {
+    var list = state.modelMatches;
+    var end = Math.min(state.modelShown + CHUNK * 2, list.length);
+    for (var i = state.modelShown; i < end; i++) {
+      if (!i || list[i].group !== list[i - 1].group) modelGrid.appendChild(el('h4', null, list[i].group));
+      modelGrid.appendChild(modelCard(i));
+    }
+    state.modelShown = end;
+  }
+
+  function modelCard(i) {
+    var m = state.modelMatches[i];
+    var b = button(null, 'oxc-pick', function () {
+      var start = Math.max(0, i - 200);
+      var models = state.modelMatches.slice(start, i + 200).map(function (x) { return x.model; });
+      closeModels();
+      place(state.modelKind, models, i - start + 1);
+    });
+    b.appendChild(el('b', null, m.label || m.model));
+    if (m.label) b.appendChild(el('small', null, m.model));
+    return b;
+  }
+
+  function place(type, models, index, moving, heading) {
+    if (state.busy) return;
+    state.moving = moving === undefined ? null : moving;
+    post('creatorPlace', { type: type, models: models || [], index: index || 1, heading: heading }).catch(function () {});
+  }
+
+  // Beim Versetzen stehen dieselben Vorschläge zum Durchblättern bereit
+  function move(loc, i) {
+    if (loc.type !== 'ped' && loc.type !== 'prop') return place(loc.type || 'point', [], 1, i);
+    var models = [loc.model];
+    curated(loc.type).forEach(function (g) { g[1].forEach(function (m) { if (m[0] !== loc.model) models.push(m[0]); }); });
+    place(loc.type, models, 1, i, loc.h);
+  }
+
+  /* ------------------------------------------------------------------------
      Aufbau
      ------------------------------------------------------------------------ */
   function build() {
@@ -645,10 +790,24 @@
       grid
     ]);
 
+    modelSearch = el('input');
+    modelSearch.type = 'text';
+    modelSearch.addEventListener('input', updateModels);
+    modelTitle = el('h3');
+    modelGrid = el('div', 'oxc-grid oxc-models');
+    modelGrid.addEventListener('scroll', function () {
+      if (state.modelShown < state.modelMatches.length && modelGrid.scrollTop + modelGrid.clientHeight > modelGrid.scrollHeight - 400) appendModels();
+    });
+    modelPicker = el('div', 'oxc-picker', [
+      el('header', null, [modelTitle, modelSearch, button('Abbrechen', 'oxc-btn', closeModels)]),
+      el('p', 'oxc-hint oxc-picker-hint', 'Klick auf einen Namen, dann siehst du das Model direkt im Spiel. Mit den Pfeiltasten ← → blätterst du dort durch die Liste weiter.'),
+      modelGrid
+    ]);
+
     var datalist = el('datalist');
     datalist.id = 'oxc-items';
 
-    root.appendChild(el('div', 'oxc-panel', [side, el('main', 'oxc-main', [formEl, footEl]), picker, datalist]));
+    root.appendChild(el('div', 'oxc-panel', [side, el('main', 'oxc-main', [formEl, footEl]), picker, modelPicker, datalist]));
     document.body.appendChild(root);
   }
 
@@ -686,10 +845,16 @@
     if (!root || !state.open) return;
     if (d.visible !== undefined) root.classList.toggle('is-open', d.visible);
     if (d.placed && state.draft) {
-      state.draft.locations.push(d.placed);
+      var moved = state.draft.locations[state.moving];
+      if (moved) {
+        if (d.placed.type === 'ped') d.placed.scenario = moved.scenario;
+        state.draft.locations[state.moving] = d.placed;
+      } else {
+        state.draft.locations.push(d.placed);
+      }
       touch();
       renderForm();
-      message('Standort hinzugefügt. Speichern nicht vergessen.');
+      message(moved ? 'Standort geändert. Speichern nicht vergessen.' : 'Standort hinzugefügt. Speichern nicht vergessen.');
     }
   });
 
@@ -697,7 +862,8 @@
     if (!state.open || !root.classList.contains('is-open') || e.key !== 'Escape') return;
     e.preventDefault();
     e.stopPropagation();
-    if (picker.classList.contains('is-open')) closePicker();
+    if (modelPicker.classList.contains('is-open')) closeModels();
+    else if (picker.classList.contains('is-open')) closePicker();
     else guard('close', close);
   }, true);
 })();

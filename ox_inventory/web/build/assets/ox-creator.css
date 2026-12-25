@@ -156,6 +156,10 @@
 .oxc-line label { display: flex; align-items: center; gap: 0.8vh; color: var(--c-dim); }
 .oxc-line input[type="number"] { width: 8vh; height: 3.2vh; }
 .oxc-line select { width: 26vh; height: 3.2vh; }
+.oxc-spot { flex: 1; min-width: 0; }
+.oxc-spot b, .oxc-spot small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oxc-spot b { font-weight: 600; }
+.oxc-spot small { color: var(--c-dim); font-variant-numeric: tabular-nums; }
 
 /* ------------------------------ Item-Karten ------------------------------ */
 .oxc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(30vh, 1fr)); align-items: start; gap: 1vh; }
@@ -261,6 +265,11 @@
 .oxc-pick.is-active::after { content: "✓ ausgewählt"; color: rgb(var(--c-accent2)); font-size: 0.82em; font-weight: 600; }
 .oxc-pick b { font-weight: 600; font-size: 0.95em; line-height: 1.2; overflow-wrap: anywhere; }
 .oxc-pick small { color: var(--c-dim); font-size: 0.8em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.oxc-picker-hint { margin: 1.6vh 2.4vh 0; }
+.oxc-models { grid-template-columns: repeat(auto-fill, minmax(24vh, 1fr)); }
+.oxc-models h4 { grid-column: 1 / -1; margin: 1vh 0 0; font-size: 1.6vh; font-weight: 700; }
+.oxc-models .oxc-pick { justify-content: center; min-height: 6vh; }
 
 .oxc ::-webkit-scrollbar { width: 0.7vh; }
 .oxc ::-webkit-scrollbar-track { background: transparent; }

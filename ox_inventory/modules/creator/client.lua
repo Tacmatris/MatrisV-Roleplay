@@ -4,7 +4,7 @@ if not lib then return end
 local Items = require 'modules.items.client'
 local Inventory = require 'modules.inventory.client'
 local Shops = require 'modules.shops.client'
-local Utils = require 'modules.utils.client'
+local Spots = require 'modules.spots.client'
 
 local isOpen = false
 local placing = false
@@ -18,48 +18,23 @@ RegisterNetEvent('ox_inventory:creatorSync', function(shops, stashes)
 	local shopList, stashList = {}, {}
 
 	for name, shop in pairs(shops) do
-		local peds
-
-		if shop.ped then
-			peds = {}
-
-			for i = 1, #shop.locations do
-				local v = shop.locations[i]
-
-				peds[i] = {
-					loc = vec3(v.x, v.y, v.z),
-					heading = v.h,
-					ped = shop.ped,
-					scenario = shop.scenario,
-					distance = 2.5,
-				}
-			end
-		end
-
 		shopList[name] = {
 			name = shop.label,
 			label = shop.label,
 			groups = shop.groups,
 			blip = shop.blip,
-			locations = shop.locations,
-			peds = peds,
+			spots = shop.locations,
 		}
 	end
 
 	for i = 1, #stashes do
 		local stash = stashes[i]
-		local coords = {}
-
-		for j = 1, #stash.locations do
-			local v = stash.locations[j]
-			coords[j] = vec3(v.x, v.y, v.z)
-		end
 
 		stashList[i] = {
 			name = stash.name,
 			label = stash.label,
 			groups = stash.groups,
-			coords = coords,
+			spots = stash.locations,
 		}
 	end
 
@@ -175,7 +150,7 @@ end)
 -- Standort in der Welt setzen
 -- ---------------------------------------------------------------------------
 ---@param distance number
----@return boolean hit, vector3 coords
+---@return boolean hit, vector3 coords, number entity
 local function cameraRaycast(distance)
 	local origin = GetFinalRenderedCamCoord()
 	local rotation = math.rad(1) * GetFinalRenderedCamRot(2)
@@ -186,85 +161,180 @@ local function cameraRaycast(distance)
 	)
 	local target = origin + direction * distance
 	local handle = StartExpensiveSynchronousShapeTestLosProbe(origin.x, origin.y, origin.z, target.x, target.y, target.z, 1 | 16, cache.ped, 4)
-	local _, hit, coords = GetShapeTestResult(handle)
+	local _, hit, coords, _, entity = GetShapeTestResult(handle)
 
-	return hit == true or hit == 1, coords
+	return hit == true or hit == 1, coords, entity or 0
 end
 
-local CONTROLS = { 14, 15, 16, 17, 24, 25, 37, 38, 47, 140, 141, 142, 177, 200, 257 }
+local CONTROLS = { 14, 15, 16, 17, 21, 24, 25, 27, 37, 38, 47, 140, 141, 142, 172, 173, 174, 175, 177, 200, 257 }
+local MAX_MODELS = 500
+local ghost
 
----@param pedModel string?
+local function cancelled()
+	for i = 1, #CONTROLS do DisableControlAction(0, CONTROLS[i], true) end
+
+	return PlayerData.dead or IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200)
+end
+
+---NPC, Prop oder Punkt hinstellen. Bei NPCs und Props laesst sich hier durch die Models blaettern.
+---@param kind 'ped' | 'prop' | 'point'
+---@param models string[]
+---@param index number
+---@param heading number?
 ---@return table? location
-local function place(pedModel)
-	local ghost
-	local heading = (GetEntityHeading(cache.ped) + 180.0) % 360.0
+local function place(kind, models, index, heading)
+	local model
+	local lift = 0.0
 
-	if pedModel then
-		local hash = joaat(pedModel)
+	heading = heading or (GetEntityHeading(cache.ped) + 180.0) % 360.0
 
-		if IsModelInCdimage(hash) and IsModelAPed(hash) and pcall(lib.requestModel, hash, 5000) then
-			local coords = GetEntityCoords(cache.ped)
+	local function setModel(step)
+		Spots.delete(ghost)
+		ghost, model = nil, nil
 
-			ghost = CreatePed(0, hash, coords.x, coords.y, coords.z, heading, false, true)
-			SetModelAsNoLongerNeeded(hash)
-			SetEntityAlpha(ghost, 170, false)
-			SetEntityCollision(ghost, false, false)
-			FreezeEntityPosition(ghost, true)
-			SetEntityInvincible(ghost, true)
-			SetBlockingOfNonTemporaryEvents(ghost, true)
-		else
-			lib.notify({ type = 'error', description = ('Ped "%s" gibt es nicht.'):format(pedModel) })
+		for _ = 1, #models do
+			local name = models[index]
+
+			ghost = Spots.spawn(kind, name, GetEntityCoords(cache.ped), heading)
+
+			if ghost then
+				model = name
+				SetEntityAlpha(ghost, 200, false)
+				SetEntityCollision(ghost, false, false)
+				break
+			end
+
+			index = (index - 1 + step) % #models + 1
+		end
+
+		local browse = #models > 1 and ('  \n[←] [→] Anderes Model (%s/%s)'):format(index, #models) or ''
+
+		lib.showTextUI(('**%s**  \n[E] Hier hinstellen  \n[G] Auf meine Position  \n[Mausrad] Drehen, mit [Shift] fein  \n[↑] [↓] Höhe%s  \n[Rücktaste] Abbrechen'):format(model or '', browse), { position = 'right-center' })
+	end
+
+	if kind == 'point' then
+		lib.showTextUI('**Standort setzen**  \n[E] Hier setzen  \n[G] Meine Position nehmen  \n[Rücktaste] Abbrechen', { position = 'right-center' })
+	else
+		setModel(1)
+
+		if not ghost then
+			lib.notify({ type = 'error', description = ('Das Model "%s" gibt es nicht.'):format(models[1] or '?') })
+			return
 		end
 	end
 
-	lib.showTextUI(('**Standort setzen**  \n[E] Hier setzen  \n[G] Meine Position nehmen%s  \n[Rücktaste] Abbrechen'):format(ghost and '  \n[Mausrad] Drehen' or ''), { position = 'right-center' })
+	local function finish(coords, h)
+		Spots.delete(ghost)
+		ghost = nil
 
-	local result
+		return { type = kind, model = model, x = coords.x, y = coords.y, z = coords.z, h = h }
+	end
 
 	while true do
 		Wait(0)
 
-		for i = 1, #CONTROLS do DisableControlAction(0, CONTROLS[i], true) end
+		if cancelled() then break end
 
-		if PlayerData.dead or IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then break end
+		local step = IsDisabledControlPressed(0, 21) and 1.0 or 10.0
 
-		if IsDisabledControlJustPressed(0, 14) or IsDisabledControlJustPressed(0, 16) then heading = (heading + 10.0) % 360.0 end
-		if IsDisabledControlJustPressed(0, 15) or IsDisabledControlJustPressed(0, 17) then heading = (heading - 10.0) % 360.0 end
+		if IsDisabledControlJustPressed(0, 14) or IsDisabledControlJustPressed(0, 16) then heading = (heading + step) % 360.0 end
+		if IsDisabledControlJustPressed(0, 15) or IsDisabledControlJustPressed(0, 17) then heading = (heading - step) % 360.0 end
+
+		if ghost then
+			if IsDisabledControlPressed(0, 172) then lift = math.min(lift + 0.01, 3.0) end
+			if IsDisabledControlPressed(0, 173) then lift = math.max(lift - 0.01, -3.0) end
+
+			if #models > 1 then
+				local direction = IsDisabledControlJustPressed(0, 175) and 1 or IsDisabledControlJustPressed(0, 174) and -1
+
+				if direction then
+					index = (index - 1 + direction) % #models + 1
+					setModel(direction)
+
+					if not ghost then return end
+				end
+			end
+		end
 
 		if IsDisabledControlJustPressed(0, 47) then
 			local coords = GetEntityCoords(cache.ped)
 
-			result = { x = coords.x, y = coords.y, z = coords.z - 1.0, h = GetEntityHeading(cache.ped) }
-			break
+			return finish(vec3(coords.x, coords.y, coords.z - 1.0 + lift), GetEntityHeading(cache.ped))
 		end
 
 		local hit, coords = cameraRaycast(25.0)
 
 		if hit then
+			coords = vec3(coords.x, coords.y, coords.z + lift)
+
 			if ghost then
-				SetEntityCoordsNoOffset(ghost, coords.x, coords.y, coords.z + 1.0, false, false, false)
-				SetEntityHeading(ghost, heading)
+				Spots.move(ghost, kind, coords, heading)
 			else
 				-- Nur eine Hilfe beim Setzen, spaeter ist hier nichts zu sehen
 				DrawMarker(28, coords.x, coords.y, coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.12, 0.12, 0.12, 248, 106, 102, 160, false, false, 0, false, false, false, false)
 			end
 
-			if IsDisabledControlJustPressed(0, 38) then
-				result = { x = coords.x, y = coords.y, z = coords.z, h = heading }
-				break
-			end
+			if IsDisabledControlJustPressed(0, 38) then return finish(coords, heading) end
 		end
 	end
 
-	lib.hideTextUI()
+	Spots.delete(ghost)
+	ghost = nil
+end
 
-	if ghost then Utils.DeleteEntity(ghost) end
+---Ein Prop auswaehlen, das schon auf der Map steht.
+---@return table? location
+local function pickWorldProp()
+	local outlined
 
-	if result then
-		for key, value in pairs(result) do result[key] = math.floor(value * 1000 + 0.5) / 1000 end
+	local function outline(entity)
+		if outlined == entity then return end
+		if outlined and DoesEntityExist(outlined) then SetEntityDrawOutline(outlined, false) end
+
+		outlined = entity
+
+		if entity then
+			SetEntityDrawOutlineColor(248, 106, 102, 255)
+			SetEntityDrawOutline(entity, true)
+		end
+
+		lib.showTextUI(('**%s**%s  \n[Rücktaste] Abbrechen'):format(
+			entity and 'Prop gefunden' or 'Schau ein Prop an',
+			entity and '  \n[E] Dieses Prop nehmen' or ''
+		), { position = 'right-center' })
 	end
 
-	return result
+	outline(false)
+
+	while true do
+		Wait(0)
+
+		if cancelled() then return outline(false) end
+
+		local hit, _, entity = cameraRaycast(15.0)
+
+		-- Nur feste Objekte, nichts was ein Spieler gerade in der Hand hat
+		if not hit or entity == 0 or GetEntityType(entity) ~= 3 or IsEntityAttached(entity) or Spots.isOwn(entity) then entity = false end
+
+		outline(entity)
+
+		if entity and IsDisabledControlJustPressed(0, 38) then
+			outline(false)
+
+			local hash = GetEntityModel(entity)
+			local min, max = GetModelDimensions(hash)
+			local center = GetOffsetFromEntityInWorldCoords(entity, (min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2)
+			local ok, name = pcall(GetEntityArchetypeName, entity)
+
+			return {
+				type = 'world',
+				model = ok and type(name) == 'string' and name ~= '' and name or tostring(hash),
+				x = center.x, y = center.y, z = center.z,
+				h = GetEntityHeading(entity),
+				r = math.min(math.max(#(max - min) / 2, 0.4), 3.0),
+			}
+		end
+	end
 end
 
 RegisterNUICallback('creatorPlace', function(payload, cb)
@@ -272,15 +342,36 @@ RegisterNUICallback('creatorPlace', function(payload, cb)
 
 	if not isOpen or placing then return end
 
+	local models = type(payload.models) == 'table' and payload.models or {}
+
+	if #models > MAX_MODELS then return end
+
 	placing = true
 	show(false)
 
-	local ok, location = pcall(place, type(payload.ped) == 'string' and payload.ped ~= '' and payload.ped or nil)
+	local ok, location
+
+	if payload.type == 'world' then
+		ok, location = pcall(pickWorldProp)
+	else
+		local kind = (payload.type == 'ped' or payload.type == 'prop') and payload.type or 'point'
+		local index = math.min(math.max(math.floor(tonumber(payload.index) or 1), 1), math.max(#models, 1))
+
+		ok, location = pcall(place, kind, models, index, tonumber(payload.heading) and payload.heading + 0.0)
+	end
+
+	lib.hideTextUI()
 
 	if not ok then
 		warn(location)
-		location = nil
-		lib.hideTextUI()
+		Spots.delete(ghost)
+		ghost, location = nil, nil
+	end
+
+	if location then
+		for key, value in pairs(location) do
+			if type(value) == 'number' then location[key] = math.floor(value * 1000 + 0.5) / 1000 end
+		end
 	end
 
 	-- Sonst oeffnet die Ruecktaste direkt das Pausenmenue
@@ -289,6 +380,19 @@ RegisterNUICallback('creatorPlace', function(payload, cb)
 	placing = false
 	show(true)
 	SendNUIMessage({ action = 'oxCreator', data = { placed = location or false } })
+end)
+
+---Die Oberflaeche kennt alle Modelnamen, aber nicht jeder Server laeuft auf dem neuesten Game Build.
+RegisterNUICallback('creatorModels', function(payload, cb)
+	local missing = {}
+
+	for kind, list in pairs({ ped = payload.peds, prop = payload.props }) do
+		for i = 1, #list do
+			if not Spots.isValid(kind, list[i]) then missing[#missing + 1] = list[i] end
+		end
+	end
+
+	cb(missing)
 end)
 
 AddEventHandler('onResourceStop', function(resource)

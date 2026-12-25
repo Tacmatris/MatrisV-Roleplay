@@ -11,6 +11,8 @@ local TABLE = 'ox_inventory_creator'
 local MAX_LOCATIONS = 100
 local MAX_ITEMS = 300
 
+local SPOT_TYPES = { point = true, ped = true, prop = true, world = true }
+
 ---@type table<number, { id: number, kind: 'shop' | 'stash', data: table }>
 local entries = {}
 local loaded = false
@@ -60,9 +62,12 @@ local function number(value, min, max)
 	return value + 0.0
 end
 
+---Jeder Standort sagt selbst, was dort steht (siehe modules/spots/client.lua).
 ---@param list any
+---@param ped? string Aeltere Eintraege haben einen Verkaeufer fuer alle Standorte
+---@param scenario? string
 ---@return table[]?, string?
-local function checkLocations(list)
+local function checkLocations(list, ped, scenario)
 	if type(list) ~= 'table' or #list == 0 then return nil, 'Es fehlt mindestens ein Standort.' end
 	if #list > MAX_LOCATIONS then return nil, ('Höchstens %s Standorte pro Eintrag.'):format(MAX_LOCATIONS) end
 
@@ -74,7 +79,21 @@ local function checkLocations(list)
 
 		if not x or not y or not z then return nil, ('Standort %s ist ungültig.'):format(i) end
 
-		result[i] = { x = x, y = y, z = z, h = number(v.h, -360, 360) or 0.0 }
+		local kind = v.type or (ped and 'ped' or 'point')
+		local model = kind ~= 'point' and text(v.model or ped, 80) or nil
+
+		if not SPOT_TYPES[kind] or (kind ~= 'point' and not (model and model:match('^[%w_%-]+$'))) then
+			return nil, ('Das Model von Standort %s ist ungültig.'):format(i)
+		end
+
+		result[i] = {
+			type = kind,
+			model = model,
+			x = x, y = y, z = z,
+			h = number(v.h, -360, 360) or 0.0,
+			r = kind == 'world' and (number(v.r, 0.3, 3.0) or 1.5) or nil,
+			scenario = kind == 'ped' and text(v.scenario or scenario, 80) or nil,
+		}
 	end
 
 	return result
@@ -109,7 +128,7 @@ local function checkShop(data)
 
 	if not label then return nil, 'Bitte einen Namen eintragen (höchstens 60 Zeichen).' end
 
-	local locations, err = checkLocations(data.locations)
+	local locations, err = checkLocations(data.locations, text(data.ped, 60), data.scenario)
 
 	if not locations then return nil, err end
 
@@ -160,18 +179,12 @@ local function checkShop(data)
 		}
 	end
 
-	local ped = text(data.ped, 60)
-
-	if ped and not ped:match('^[%w_%-]+$') then return nil, 'Der Name des Peds ist ungültig.' end
-
 	return {
 		label = label,
 		locations = locations,
 		items = items,
 		groups = groups,
 		blip = blip,
-		ped = ped,
-		scenario = ped and text(data.scenario, 80) or nil,
 	}
 end
 
@@ -272,8 +285,6 @@ local function publicEntries()
 				label = data.label,
 				groups = data.groups,
 				blip = data.blip,
-				ped = data.ped,
-				scenario = data.scenario,
 				locations = data.locations,
 			}
 		else
