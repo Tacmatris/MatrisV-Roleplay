@@ -54,7 +54,7 @@
       ['prop_bbq_1', 'Grill']
     ]]
   ];
-  var TYPES = { ped: 'NPC', prop: 'Prop', world: 'Prop auf der Map', point: 'Punkt' };
+  var TYPES = { ped: 'NPC', prop: 'Prop', world: 'Vorhandenes Prop', point: 'Punkt' };
   var SCENARIOS = [
     ['', 'Steht einfach da'], ['WORLD_HUMAN_STAND_IMPATIENT', 'Wartet ungeduldig'], ['WORLD_HUMAN_CLIPBOARD', 'Klemmbrett'],
     ['WORLD_HUMAN_STAND_MOBILE', 'Am Handy'], ['WORLD_HUMAN_SMOKING', 'Raucht'], ['WORLD_HUMAN_LEANING', 'Lehnt an'],
@@ -373,8 +373,8 @@
       + ', wenn man den NPC oder das Prop mit ox_target anschaut. Du kannst mehrere kombinieren, zum Beispiel eine Theke und einen Verkäufer.'));
     s.appendChild(el('div', 'oxc-row', [
       button('NPC hinstellen', 'oxc-btn', function () { openModels('ped'); }),
-      button('Prop hinstellen', 'oxc-btn', function () { openModels('prop'); }),
-      button('Prop auf der Map wählen', 'oxc-btn', function () { place('world'); }),
+      button('Neues Prop hinstellen', 'oxc-btn', function () { openModels('prop'); }),
+      button('Prop in der Umgebung wählen', 'oxc-btn', function () { place('world'); }),
       button('Nur einen Punkt setzen', 'oxc-btn', function () { place('point'); })
     ]));
     if (!d.locations.length) return s;

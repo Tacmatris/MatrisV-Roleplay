@@ -6,6 +6,8 @@ local Inventory = require 'modules.inventory.client'
 local Shops = require 'modules.shops.client'
 local Spots = require 'modules.spots.client'
 
+local PICK_DISTANCE = lib.load('data.creator').pickDistance or 15.0
+
 local isOpen = false
 local placing = false
 
@@ -282,56 +284,134 @@ local function place(kind, models, index, heading)
 	ghost = nil
 end
 
----Ein Prop auswaehlen, das schon auf der Map steht.
----@return table? location
-local function pickWorldProp()
-	local outlined
+---Nur Objekte der Map, nichts was ein Spieler in der Hand hat oder der Creator selbst hingestellt hat.
+---@param entity number
+local function isWorldProp(entity)
+	return entity ~= 0 and DoesEntityExist(entity) and GetEntityType(entity) == 3 and not IsEntityAttached(entity) and not Spots.isOwn(entity)
+end
 
-	local function outline(entity)
-		if outlined == entity then return end
-		if outlined and DoesEntityExist(outlined) then SetEntityDrawOutline(outlined, false) end
+---@param entity number
+---@return vector3 center, number radius
+local function getBounds(entity)
+	local min, max = GetModelDimensions(GetEntityModel(entity))
+	local center = GetOffsetFromEntityInWorldCoords(entity, (min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2)
 
-		outlined = entity
+	return center, #(max - min) / 2
+end
 
-		if entity then
-			SetEntityDrawOutlineColor(248, 106, 102, 255)
-			SetEntityDrawOutline(entity, true)
+---@param entity number
+---@return string
+local function getModelName(entity)
+	local ok, name = pcall(GetEntityArchetypeName, entity)
+
+	return ok and type(name) == 'string' and name ~= '' and name or tostring(GetEntityModel(entity))
+end
+
+---Sichtbare Props in der Umgebung, das naechste zuerst.
+---@return number[]
+local function getNearbyProps()
+	local origin = GetEntityCoords(cache.ped)
+	local objects = GetGamePool('CObject')
+	local list = {}
+
+	for i = 1, #objects do
+		local entity = objects[i]
+
+		if isWorldProp(entity) and IsEntityVisible(entity) then
+			local center, radius = getBounds(entity)
+			local distance = #(origin - center)
+
+			-- Kleinkram wie Zigarettenstummel ueberspringen
+			if distance <= PICK_DISTANCE and radius > 0.12 then
+				list[#list + 1] = { entity = entity, distance = distance }
+			end
 		end
-
-		lib.showTextUI(('**%s**%s  \n[Rücktaste] Abbrechen'):format(
-			entity and 'Prop gefunden' or 'Schau ein Prop an',
-			entity and '  \n[E] Dieses Prop nehmen' or ''
-		), { position = 'right-center' })
 	end
 
-	outline(false)
+	table.sort(list, function(a, b) return a.distance < b.distance end)
+
+	for i = 1, #list do list[i] = list[i].entity end
+
+	return list
+end
+
+local outlined
+
+---@param entity number | false
+local function outline(entity)
+	if outlined and outlined ~= entity and DoesEntityExist(outlined) then SetEntityDrawOutline(outlined, false) end
+
+	if entity and outlined ~= entity then
+		SetEntityDrawOutlineColor(248, 106, 102, 255)
+		SetEntityDrawOutline(entity, true)
+	end
+
+	outlined = entity
+end
+
+---Ein Prop auswaehlen, das schon in der Umgebung steht: anschauen oder mit den Pfeiltasten durchschalten.
+---@return table? location
+local function pickWorldProp()
+	local selected, lastSeen, shown = false, false, nil
 
 	while true do
 		Wait(0)
 
 		if cancelled() then return outline(false) end
 
-		local hit, _, entity = cameraRaycast(15.0)
+		local hit, _, seen = cameraRaycast(PICK_DISTANCE)
 
-		-- Nur feste Objekte, nichts was ein Spieler gerade in der Hand hat
-		if not hit or entity == 0 or GetEntityType(entity) ~= 3 or IsEntityAttached(entity) or Spots.isOwn(entity) then entity = false end
+		if not hit or not isWorldProp(seen) then seen = false end
 
-		outline(entity)
+		-- Die Auswahl per Pfeiltaste bleibt, bis man ein anderes Prop anschaut
+		if seen ~= lastSeen then
+			lastSeen = seen
+			if seen then selected = seen end
+		end
 
-		if entity and IsDisabledControlJustPressed(0, 38) then
+		local direction = IsDisabledControlJustPressed(0, 175) and 1 or IsDisabledControlJustPressed(0, 174) and -1
+
+		if direction then
+			local nearby = getNearbyProps()
+			local index = direction == 1 and 0 or 1
+
+			for i = 1, #nearby do
+				if nearby[i] == selected then index = i end
+			end
+
+			if #nearby > 0 then
+				selected = nearby[(index - 1 + direction) % #nearby + 1]
+			else
+				lib.notify({ type = 'error', description = 'In deiner Nähe gibt es kein passendes Prop.' })
+			end
+		end
+
+		if selected and not (isWorldProp(selected) and #(GetEntityCoords(cache.ped) - getBounds(selected)) <= PICK_DISTANCE + 5.0) then
+			selected = false
+		end
+
+		outline(selected)
+
+		if shown ~= selected then
+			shown = selected
+
+			lib.showTextUI(('**%s**%s  \n[←] [→] Props in der Nähe durchschalten  \n[Rücktaste] Abbrechen'):format(
+				selected and getModelName(selected) or 'Schau ein Prop an',
+				selected and '  \n[E] Dieses Prop nehmen' or ''
+			), { position = 'right-center' })
+		end
+
+		if selected and IsDisabledControlJustPressed(0, 38) then
 			outline(false)
 
-			local hash = GetEntityModel(entity)
-			local min, max = GetModelDimensions(hash)
-			local center = GetOffsetFromEntityInWorldCoords(entity, (min.x + max.x) / 2, (min.y + max.y) / 2, (min.z + max.z) / 2)
-			local ok, name = pcall(GetEntityArchetypeName, entity)
+			local center, radius = getBounds(selected)
 
 			return {
 				type = 'world',
-				model = ok and type(name) == 'string' and name ~= '' and name or tostring(hash),
+				model = getModelName(selected),
 				x = center.x, y = center.y, z = center.z,
-				h = GetEntityHeading(entity),
-				r = math.min(math.max(#(max - min) / 2, 0.4), 3.0),
+				h = GetEntityHeading(selected),
+				r = math.min(math.max(radius, 0.4), 3.0),
 			}
 		end
 	end
@@ -347,6 +427,13 @@ RegisterNUICallback('creatorPlace', function(payload, cb)
 	if #models > MAX_MODELS then return end
 
 	placing = true
+
+	if not lib.callback.await('ox_inventory:creatorAllowed', false) then
+		placing = false
+
+		return lib.notify({ type = 'error', description = 'Dafür brauchst du Adminrechte.' })
+	end
+
 	show(false)
 
 	local ok, location
@@ -365,6 +452,7 @@ RegisterNUICallback('creatorPlace', function(payload, cb)
 	if not ok then
 		warn(location)
 		Spots.delete(ghost)
+		outline(false)
 		ghost, location = nil, nil
 	end
 

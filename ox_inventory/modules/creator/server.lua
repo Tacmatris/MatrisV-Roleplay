@@ -6,6 +6,10 @@ local Items = require 'modules.items.server'
 local Inventory = require 'modules.inventory.server'
 
 local COMMAND = 'invcreator'
+local ADMIN_GROUPS = {}
+
+for i, group in ipairs(lib.load('data.creator').groups) do ADMIN_GROUPS[i] = ('group.%s'):format(group) end
+
 local TABLE = 'ox_inventory_creator'
 
 local MAX_LOCATIONS = 100
@@ -17,9 +21,16 @@ local SPOT_TYPES = { point = true, ped = true, prop = true, world = true }
 local entries = {}
 local loaded = false
 
+---Das Recht bekommen beim Start nur die Gruppen aus data/creator.lua.
 ---@param source number
-local function isAllowed(source)
-	return IsPlayerAceAllowed(source, ('command.%s'):format(COMMAND))
+---@param action? string Abgelehnte Versuche stehen in der Konsole, normal kommt niemand ohne Recht hierher
+---@return boolean
+local function isAllowed(source, action)
+	if IsPlayerAceAllowed(source, ('command.%s'):format(COMMAND)) then return true end
+
+	warn(('%s (ID %s) hat ohne Adminrechte den Creator angesprochen: %s'):format(GetPlayerName(source), source, action or '?'))
+
+	return false
 end
 
 -- ---------------------------------------------------------------------------
@@ -373,9 +384,10 @@ end)
 -- ---------------------------------------------------------------------------
 lib.addCommand(COMMAND, {
 	help = 'Shops und Lager erstellen und bearbeiten',
-	restricted = 'group.admin',
+	restricted = ADMIN_GROUPS,
 }, function(source)
 	if source == 0 then return print('Dieser Befehl geht nur im Spiel.') end
+	if not isAllowed(source, 'Befehl') then return end
 
 	TriggerClientEvent('ox_inventory:creatorOpen', source)
 end)
@@ -411,7 +423,7 @@ local function jobList()
 end
 
 lib.callback.register('ox_inventory:creatorData', function(source)
-	if not isAllowed(source) or not loaded then return false end
+	if not isAllowed(source, 'Öffnen') or not loaded then return false end
 
 	return {
 		entries = allEntries(),
@@ -433,7 +445,8 @@ end
 ---@param payload { id?: number, kind: string, data: table }
 ---@return table? entries, string? error
 lib.callback.register('ox_inventory:creatorSave', function(source, payload)
-	if not isAllowed(source) or not loaded then return false, 'Keine Berechtigung.' end
+	if not isAllowed(source, 'Speichern') then return false, 'Keine Berechtigung.' end
+	if not loaded then return false, 'Der Creator lädt noch.' end
 	if type(payload) ~= 'table' or type(payload.data) ~= 'table' then return false, 'Ungültige Daten.' end
 
 	local kind = payload.kind
@@ -477,7 +490,7 @@ lib.callback.register('ox_inventory:creatorSave', function(source, payload)
 end)
 
 lib.callback.register('ox_inventory:creatorDelete', function(source, id)
-	if not isAllowed(source) then return false, 'Keine Berechtigung.' end
+	if not isAllowed(source, 'Löschen') then return false, 'Keine Berechtigung.' end
 
 	local entry = entries[id]
 
@@ -501,5 +514,9 @@ end)
 
 ---@param coords table
 lib.callback.register('ox_inventory:creatorTeleport', function(source, coords)
-	return isAllowed(source) and checkLocations({ coords }) ~= nil
+	return isAllowed(source, 'Teleportieren') and checkLocations({ coords }) ~= nil
+end)
+
+lib.callback.register('ox_inventory:creatorAllowed', function(source)
+	return isAllowed(source, 'Hinstellen')
 end)
