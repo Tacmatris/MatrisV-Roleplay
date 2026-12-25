@@ -145,6 +145,7 @@ CreateThread(function()
             if takt ~= letzterTakt then
                 letzterTakt = takt
                 an, proSekunde = status()
+                if not an then raketen = {} end -- ausgeschaltet: auch fliegende Raketen weg
                 if an and not testLaeuft then
                     local kamera = GetFinalRenderedCamCoord()
                     -- Einen Takt voraus planen, damit jede Rakete pünktlich startet.

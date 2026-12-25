@@ -17,9 +17,10 @@ add_ace group.admin command.feuerwerk allow
 
 | Befehl | Wer | Wirkung |
 | --- | --- | --- |
-| `/feuerwerk an` / `aus` | Admin, Konsole | Feuerwerk starten oder stoppen |
-| `/feuerwerk 6` | Admin, Konsole | Raketen pro Sekunde (0.1 bis 10) |
+| `/feuerwerk an` / `aus` | Admin, Konsole | Feuerwerk für alle starten oder stoppen, wird gespeichert |
+| `/feuerwerk 6` | Admin, Konsole | Raketen pro Sekunde (0.1 bis 10), schaltet es auch an |
 | `/feuerwerk test` | Admin | Zeigt jeden Effekt einzeln mit Namen, nur für dich sichtbar |
 | `/feuerwerkton 0-100` | Jeder | Eigene Lautstärke, wird gespeichert |
 
-Nach einem Neustart der Ressource gelten wieder die Werte aus der `config.lua`.
+An oder aus bleibt auch nach einem Neustart so, wie es zuletzt gesetzt wurde. Die Raketen pro
+Sekunde kommen nach einem Neustart wieder aus der `config.lua`.

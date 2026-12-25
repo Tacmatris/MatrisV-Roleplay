@@ -1,9 +1,21 @@
+local KVP_STATUS = 'status'
+
+-- Der zuletzt per Befehl gesetzte Status bleibt über Neustarts erhalten.
+-- Config.StartAktiv zählt nur, solange noch nie ein Befehl benutzt wurde.
+local gespeichert = GetResourceKvpString(KVP_STATUS)
 local an = Config.StartAktiv
+if gespeichert then an = gespeichert == 'an' end
 local proSekunde = Config.RaketenProSekunde
 
 -- GlobalState wird automatisch an alle Spieler verteilt, auch an später beitretende.
 local function veroeffentliche()
     GlobalState.matris_silvester = { an = an, proSekunde = proSekunde }
+end
+
+local function setzeStatus(neu)
+    an = neu
+    SetResourceKvp(KVP_STATUS, an and 'an' or 'aus')
+    veroeffentliche()
 end
 
 local function antworte(quelle, text)
@@ -19,12 +31,12 @@ RegisterCommand(Config.AdminBefehl, function(quelle, args)
     local wert = tonumber(aktion)
 
     if aktion == 'an' or aktion == 'aus' then
-        an = aktion == 'an'
-        veroeffentliche()
-        antworte(quelle, an and 'Feuerwerk läuft.' or 'Feuerwerk gestoppt.')
+        setzeStatus(aktion == 'an')
+        antworte(quelle, an and 'Feuerwerk läuft für alle.'
+            or 'Feuerwerk ist für alle aus und bleibt aus, bis du es wieder anmachst.')
     elseif wert and wert >= 0.1 and wert <= 10 then
-        an, proSekunde = true, wert
-        veroeffentliche()
+        proSekunde = wert
+        setzeStatus(true)
         antworte(quelle, ('Feuerwerk läuft mit %.1f Raketen pro Sekunde.'):format(wert))
     elseif aktion == 'test' and quelle ~= 0 then
         TriggerClientEvent('matris_silvester:test', quelle)

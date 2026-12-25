@@ -1,6 +1,7 @@
 Config = {}
 
--- Läuft das Feuerwerk direkt nach dem Start der Ressource? (dauerhaft, bis /feuerwerk aus)
+-- Läuft das Feuerwerk beim allerersten Start? Danach gilt immer der zuletzt gesetzte
+-- Status: Nach "/feuerwerk aus" bleibt es auch über Neustarts aus, bis "/feuerwerk an".
 Config.StartAktiv = true
 
 -- Wie viele Raketen pro Sekunde rund um jeden Spieler explodieren (Durchschnitt).
