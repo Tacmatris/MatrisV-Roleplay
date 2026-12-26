@@ -97,6 +97,35 @@ local function modelFor(data)
 	return isUsable(model) and model or `prop_med_bag_01b`
 end
 
+---@param model number
+---@return boolean
+local function loadModel(model)
+	return pcall(lib.requestModel, model, 5000) and HasModelLoaded(model)
+end
+
+---Laedt das Prop eines Drops. Klappt das nicht, kommt der naechste Eintrag aus data/itemprops.lua dran.
+---@param data table
+---@return number model
+local function loadModelFor(data)
+	local first = modelFor(data)
+
+	if loadModel(first) then return first end
+
+	local candidates = data.item and not data.model and Shared.candidates(data.item)
+
+	for i = 1, candidates and #candidates or 0 do
+		local model = Shared.hash(candidates[i])
+
+		if model ~= first and isUsable(model) and loadModel(model) then
+			-- Merken, damit das Item in der Hand und auf dem Boden dasselbe Prop hat
+			modelCache[data.item] = model
+			return model
+		end
+	end
+
+	return first
+end
+
 -- ---------------------------------------------------------------------------
 -- Boden und Lage
 -- ---------------------------------------------------------------------------
@@ -610,10 +639,8 @@ local function spawn(dropId, motion)
 	drop.loading = true
 
 	local rest = data.settled and data or drop.localRest
-	local model = modelFor(data)
-
 	-- Model zuerst laden: Bei Tempo 200 machen ein paar Millisekunden viele Meter aus
-	pcall(lib.requestModel, model, 5000)
+	local model = loadModelFor(data)
 
 	local origin, velocity = data.coords, vec3(0.0, 0.0, 0.0)
 
@@ -1244,7 +1271,7 @@ function Drops.drop(slot, count)
 
 		if count == item.count then hooks.disarm(slot) end
 
-		pcall(lib.requestModel, model, 5000)
+		model = loadModelFor({ item = item.name })
 
 		local material = Shared.material({ item = item.name })
 		local hand

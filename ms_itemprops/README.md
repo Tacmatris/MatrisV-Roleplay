@@ -19,7 +19,9 @@
 
 ## Gut zu wissen
 
-- Hinter jedem eigenen Modell steht in der `itemprops.lua` ein GTA-Prop als Ersatz.
+- Gibt es den Gegenstand in GTA, steht in der `itemprops.lua` das GTA-Prop vorn und das eigene Modell dahinter.
+  Gefällt dir bei einem Item das eigene besser, stell es dort an die erste Stelle.
+- Hinter jedem eigenen Modell steht ein GTA-Prop als Ersatz.
   Startet die Resource nicht, liegt eben der Ersatz auf dem Boden.
 - Die Modelle haben keine Kollision. Fallen, Abprallen, Rollen und Rutschen rechnet `modules/dropphysics` selbst.
 - Wie sich ein Item verhaelt: Klasse in `data/itemphysics.lua`, Werte der Klassen in `data/drops.lua` unter `physics`.
