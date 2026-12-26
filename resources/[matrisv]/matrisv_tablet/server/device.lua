@@ -23,6 +23,27 @@ function Device.forOwner(owner)
     return d
 end
 
+function Device.ox() return Config.Item and GetResourceState('ox_inventory') == 'started' end
+
+-- Hat der Spieler sein eigenes Tablet dabei? Nur dann erreichen ihn Mitteilungen.
+local serials = {}
+function Device.carried(source)
+    local x = ESX.GetPlayerFromId(source)
+    if not x then return false end
+    if not Config.Item then return true end
+    if not Device.ox() then
+        local item = x.getInventoryItem(Config.Item)
+        return item ~= nil and (item.count or 0) > 0
+    end
+    local own = serials[x.identifier]
+    if not own then own = Device.forOwner(x.identifier).serial serials[x.identifier] = own end
+    for _, s in pairs(exports.ox_inventory:GetSlotsWithItem(source, Config.Item) or {}) do
+        local serial = s.metadata and s.metadata.serial
+        if not serial or serial == own then return true end
+    end
+    return false
+end
+
 -- Daten verlassen den Server erst nach dem Entsperren, nicht schon beim Öffnen
 function Device.open(source, serial)
     local xPlayer = ESX.GetPlayerFromId(source)
@@ -30,11 +51,15 @@ function Device.open(source, serial)
     if not xPlayer or cur and cur.active then return false end
     local d = serial and Device.bySerial(serial) or not serial and Device.forOwner(xPlayer.identifier)
     if not d then return false end
+    local isOwner = d.owner == xPlayer.identifier
+    -- gesperrt oder gelöscht über "Wo ist?": gilt für jeden außer dem Besitzer
+    local lost = not isOwner and Tracking.state(d.serial) or 'ok'
+    Tracking.opened(source, d.serial, isOwner)
     Device.sessions[source] = { serial = d.serial, owner = d.owner, unlocked = false, active = true }
     TriggerClientEvent('matrisv_tablet:open', source, {
-        device = { serial = d.serial, owner = d.owner == xPlayer.identifier, hasPin = d.pin ~= nil, battery = d.battery },
-        settings = Util.decode(d.settings),
-        config = { demo = Config.DemoData },
+        device = { serial = d.serial, owner = isOwner, hasPin = d.pin ~= nil, battery = d.battery, lost = (lost == 'locked' or lost == 'wiped') and lost or nil },
+        settings = lost ~= 'wiped' and Util.decode(d.settings) or nil,
+        config = { demo = false },
     })
     return true
 end
@@ -43,6 +68,10 @@ Router.register('device:unlock', { locked = true }, function(ctx, p)
     local ses = ctx.session
     local d = Device.bySerial(ses.serial)
     if not d then return Util.fail('Dieses Tablet ist nicht mehr registriert.') end
+    if ses.owner ~= ctx.xPlayer.identifier then
+        local state = Tracking.state(ses.serial)
+        if state == 'locked' or state == 'wiped' then return Util.fail('Der Besitzer hat dieses Tablet gesperrt.') end
+    end
 
     if d.pin and p.face then
         local s = Util.decode(d.settings) or {}

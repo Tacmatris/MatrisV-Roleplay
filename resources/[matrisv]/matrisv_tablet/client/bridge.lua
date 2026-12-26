@@ -48,6 +48,11 @@ local_.waypoint = function(p)
     if tonumber(p.x) and tonumber(p.y) then SetNewWaypoint(p.x + 0.0, p.y + 0.0) end
 end
 
+local_.cam = function(p) Cam.start(p) end
+local_.camTurn = function(p) Cam.turn(p) end
+local_.camMove = function(p) Cam.move(p) end
+local_.camStop = function() Cam.stop() end
+
 function Bridge.torch(on)
     if on == torchOn then return end
     torchOn = on
@@ -65,8 +70,36 @@ end
 -- Server -> Oberfläche --------------------------------------------------------
 RegisterNetEvent('matrisv_tablet:data', function(data) SendNUIMessage({ type = 'data', data = complete(data) }) end)
 
-local function notify(n) if type(n) == 'table' then SendNUIMessage({ type = 'notify', data = n }) end end
+-- Steckt das Tablet in der Tasche, erscheint die Mitteilung als normale ESX-Meldung.
+-- quiet = der Spieler hat sie schon auf anderem Weg bekommen
+local function clean(s, max)
+    s = tostring(s or ''):gsub('[~<>]', '')
+    if #s <= max then return s end
+    return (s:sub(1, max):gsub('[\xC0-\xFF][\x80-\xBF]*$', '')) .. '...' -- keinen Umlaut zerschneiden
+end
+local function notify(n)
+    if type(n) ~= 'table' then return end
+    if not Tablet.open then
+        n.silent = true
+        if not n.quiet then
+            local text = clean(n.text, 180)
+            ESX.ShowNotification(('~h~%s~h~%s%s'):format(clean(n.title, 80), text ~= '' and '~n~' or '', text))
+            PlaySoundFrontend(-1, 'Text_Arrive_Tone', 'Phone_SoundSet_Default', true)
+        end
+    end
+    SendNUIMessage({ type = 'notify', data = n })
+end
 RegisterNetEvent('matrisv_tablet:notify', notify)
+
+RegisterNetEvent('matrisv_tablet:close', function() Tablet.close() end)
+
+-- Wo ist?: Das Tablet klingelt, auch Leute in der Nähe hören es
+RegisterNetEvent('matrisv_tablet:ping', function()
+    for _ = 1, 6 do
+        PlaySoundFromEntity(-1, 'TIMER_STOP', PlayerPedId(), 'HUD_MINI_GAME_SOUNDSET', true, 0)
+        Wait(900)
+    end
+end)
 
 -- Native Meldung über der Minimap, mit Tablet-Bild. Sieht jeder, auch ohne Tablet.
 local PIC = 'matrisv_tablet'

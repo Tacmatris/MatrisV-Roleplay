@@ -19,19 +19,20 @@ Router.provide('profile', function(owner)
     if x then
         for _, a in pairs(x.getAccounts()) do acc[a.name] = a.money end
         local j = x.getJob()
-        job = { name = j.name, label = j.label, grade = j.grade, gradeLabel = j.grade_label, boss = j.grade_name == 'boss' }
+        job = { name = j.name, label = j.label, grade = j.grade, gradeLabel = j.grade_label, boss = Lib.isBoss(j) }
     else
         local j = MySQL.single.await('SELECT j.label, g.label AS grade_label, g.name AS grade_name FROM jobs j LEFT JOIN job_grades g ON g.job_name = j.name AND g.grade = ? WHERE j.name = ?', { u.job_grade, u.job }) or {}
-        job = { name = u.job, label = j.label or u.job, grade = u.job_grade, gradeLabel = j.grade_label or '', boss = j.grade_name == 'boss' }
+        job = { name = u.job, label = j.label or u.job, grade = u.job_grade, gradeLabel = j.grade_label or '', boss = Lib.isBoss(j) }
     end
+    job.kind = Lib.kind(job.name)
     local first, last = u.firstname or '', u.lastname or ''
     local sex = tostring(u.sex or ''):lower()
     return {
         name = Util.trim(first .. ' ' .. last), firstname = first, lastname = last,
         dob = Util.date(u.dateofbirth), height = tonumber(u.height) or 0,
         sex = (sex == 'f' or sex == '1') and 'weiblich' or (sex == 'm' or sex == '0') and 'männlich' or 'divers',
-        nationality = Config.Nationality, id = u.ssn and tostring(u.ssn) or 'SA-' .. serial:sub(4):gsub('%-', ''),
-        phone = u.phone_number and tostring(u.phone_number) or 'Nicht hinterlegt', mail = 'Nicht eingerichtet',
+        nationality = Config.Nationality, id = Persons.number(u, serial),
+        phone = u.phone_number and tostring(u.phone_number) or 'Nicht hinterlegt', mail = Mail.address(owner),
         job = job, accounts = { bank = acc.bank or 0, money = acc.money or 0, black = acc.black_money or 0 },
         licenses = licenses(owner),
     }
@@ -53,6 +54,6 @@ Router.register('id:show', { ownerOnly = true }, function(ctx, p)
         if not text then return Util.fail('Dieses Dokument hast du nicht.') end
     end
     local title = ('%s: %s'):format(p.doc, me.name)
-    TriggerClientEvent('matrisv_tablet:notify', target, { app = 'profile', icon = 'identification-card', color = '#1f5078', title = title, text = text })
+    TriggerClientEvent('matrisv_tablet:notify', target, { app = 'profile', icon = 'identification-card', color = '#1f5078', title = title, text = text, quiet = true })
     xTarget.showNotification(('%s. %s'):format(title, text))
 end)

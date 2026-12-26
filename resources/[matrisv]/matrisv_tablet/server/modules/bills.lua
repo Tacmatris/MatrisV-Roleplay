@@ -1,13 +1,14 @@
 -- Rechnungen aus esx_billing (Tabelle billing), dazu ein eigener Verlauf der bezahlten
-local paying = {}
+local cfg = Lib.config('Billing', { max = 100000, exclude = { 'unemployed' } })
+Bills = {}
 
 local function senderName(b)
     if b.target_type == 'society' then
         local job = tostring(b.target):gsub('^society_', '')
         return MySQL.scalar.await('SELECT label FROM jobs WHERE name = ?', { job }) or job
     end
-    local u = MySQL.single.await('SELECT firstname, lastname FROM users WHERE identifier = ?', { b.target })
-    return u and Util.trim(('%s %s'):format(u.firstname or '', u.lastname or '')) or 'Privatperson'
+    local name = Lib.name(b.target)
+    return name ~= 'Unbekannt' and name or 'Privatperson'
 end
 
 Router.provide('bills', function(owner)
@@ -22,12 +23,6 @@ Router.provide('bills', function(owner)
     return out
 end)
 
-local function societyAccount(name)
-    local account
-    TriggerEvent('esx_addonaccount:getSharedAccount', name, function(a) account = a end)
-    return account
-end
-
 local function pay(ctx, id)
     local x = ctx.xPlayer
     local b = MySQL.single.await('SELECT * FROM billing WHERE id = ? AND identifier = ?', { id, ctx.owner })
@@ -38,13 +33,12 @@ local function pay(ctx, id)
     -- Empfänger prüfen, bevor Geld bewegt wird
     local credit
     if b.target_type == 'society' then
-        local account = societyAccount(b.target)
+        local account = Lib.society((tostring(b.target):gsub('^society_', '')))
         if not account then return Util.fail('Der Empfänger hat kein Konto. Melde dich beim Support.') end
         credit = function() account.addMoney(b.amount) end
     else
-        local xTarget = ESX.GetPlayerFromIdentifier(b.target)
-        if not xTarget then return Util.fail('Der Empfänger ist gerade nicht erreichbar.') end
-        credit = function() xTarget.addAccountMoney('bank', b.amount, 'Rechnung bezahlt') end
+        if not MySQL.scalar.await('SELECT 1 FROM users WHERE identifier = ?', { b.target }) then return Util.fail('Den Empfänger gibt es nicht mehr.') end
+        credit = function() Lib.give(b.target, b.amount, 'Rechnung bezahlt') end
     end
     local sender = senderName(b)
 
@@ -61,10 +55,37 @@ end
 Router.register('bills:pay', { ownerOnly = true }, function(ctx, p)
     local id = math.tointeger(tonumber(p.id))
     if not id then return Util.fail('Diese Rechnung gibt es nicht.') end
-    if paying[ctx.owner] then return Util.fail('Es läuft noch eine Zahlung. Warte einen Moment.') end
-    paying[ctx.owner] = true
-    local ok, r = pcall(pay, ctx, id)
-    paying[ctx.owner] = nil
-    if not ok then error(r, 0) end
-    return r
+    return Lib.once(ctx.owner, pay, ctx, id)
+end)
+
+-- Neue Rechnung. job = Firma, deren Kasse das Geld bekommt, sonst geht es an from (Identifier).
+function Bills.create(owner, from, job, label, amount)
+    MySQL.insert.await('INSERT INTO billing (identifier, sender, target_type, target, label, amount) VALUES (?, ?, ?, ?, ?, ?)',
+        { owner, from, job and 'society' or 'player', job and 'society_' .. job or from, Util.text(label, 200), amount })
+    Lib.pushOwner(owner, 'bills')
+    Lib.notifyOwner(owner, { app = 'billing', icon = 'receipt', color = '#1d6b40', title = ('Neue Rechnung: %d $'):format(amount), text = label })
+end
+
+-- Wer darf für seine Firma abrechnen? Jeder Job mit Firmenkasse.
+function Bills.company(x)
+    local job = x.getJob()
+    return not Lib.has(cfg.exclude, job.name) and Lib.society(job.name) and job or nil
+end
+
+Router.provide('invoicing', function(_, ctx)
+    if ctx.owner ~= ctx.xPlayer.identifier then return nil end
+    local job = Bills.company(ctx.xPlayer)
+    return { company = job and job.label or nil, max = cfg.max }
+end)
+
+Router.register('bills:write', { ownerOnly = true }, function(ctx, p)
+    local label, amount = Lib.line(p.label, 120), Lib.int(p.amount, 1, cfg.max)
+    if label == '' then return Util.fail('Der Grund fehlt.') end
+    if not amount then return Util.fail(('Möglich sind 1 bis %d $.'):format(cfg.max)) end
+    local x, err = Lib.nearby(ctx, p.target)
+    if not x then return Util.fail(err) end
+    if Util.limited(ctx.source, 'bill', 5, 60) then return Util.fail('Zu viele Rechnungen in kurzer Zeit. Warte einen Moment.') end
+    local job = p.company and Bills.company(ctx.xPlayer)
+    if p.company and not job then return Util.fail('Deine Fraktion hat keine Firmenkasse.') end
+    Bills.create(x.identifier, ctx.owner, job and job.name, label, amount)
 end)

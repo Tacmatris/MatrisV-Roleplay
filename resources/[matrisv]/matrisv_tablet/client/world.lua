@@ -6,6 +6,8 @@ for _, w in ipairs({ 'EXTRASUNNY', 'CLEAR', 'CLEARING', 'CLOUDS', 'OVERCAST', 'S
     WEATHER[GetHashKey(w) & 0xFFFFFFFF] = w
 end
 
+local function name(hash) return WEATHER[hash & 0xFFFFFFFF] end
+
 local function isCharging()
     local ped = PlayerPedId()
     local veh = GetVehiclePedIsIn(ped, false)
@@ -58,7 +60,7 @@ function World.start()
             if IsEntityDead(ped) then Tablet.close() break end
             local pos = GetEntityCoords(ped)
             SendNUIMessage({ type = 'world', data = {
-                weather = WEATHER[GetPrevWeatherTypeHashName() & 0xFFFFFFFF],
+                weather = name(GetPrevWeatherTypeHashName()), nextWeather = name(GetNextWeatherTypeHashName()), wind = math.floor(GetWindSpeed() * 3.6 + 0.5),
                 clock = Config.GameTime and { GetClockHours(), GetClockMinutes() } or nil,
                 pos = { math.floor(pos.x + 0.5), math.floor(pos.y + 0.5) },
                 inVehicle = IsPedInAnyVehicle(ped, false),

@@ -3,10 +3,6 @@
 local cfg = { maxPerJob = 5, grades = { 'boss' }, exclude = { 'unemployed' }, blocked = {}, adminGroups = { 'admin', 'superadmin' } }
 for k, v in pairs(Config.Links or {}) do cfg[k] = v end
 
-MySQL.ready(function()
-    MySQL.query.await(LoadResourceFile(GetCurrentResourceName(), 'sql/links.sql'))
-end)
-
 local function has(list, v)
     for _, x in ipairs(list) do if x == v then return true end end
     return false

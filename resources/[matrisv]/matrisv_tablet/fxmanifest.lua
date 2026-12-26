@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'matrisv_tablet'
 description 'MatrisV Tablet: zentrales Tablet für Alltag, Fraktionen und Business'
-version '0.3.0'
+version '1.0.0'
 
 dependencies { 'es_extended', 'oxmysql' }
 
@@ -17,15 +17,20 @@ client_scripts {
     'client/world.lua',
     'client/main.lua',
     'client/bridge.lua',
+    'client/camera.lua',
+    'client/street.lua',
 }
 
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/util.lua',
     'server/router.lua',
+    'server/schema.lua',
     'server/device.lua',
-    'server/main.lua',
+    'server/lib.lua',
+    'server/persons.lua',
     'server/modules/*.lua',
+    'server/main.lua',
 }
 
 -- Webseiten im Browser des Tablets dürfen keine Funktionen des Tablets aufrufen

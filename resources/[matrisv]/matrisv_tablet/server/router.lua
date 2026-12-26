@@ -4,11 +4,12 @@
          ctx.source   Spieler, der das Tablet in der Hand hat
          ctx.xPlayer  sein ESX-Objekt
          ctx.owner    Identifier, dem das Tablet gehört (kann jemand anderes sein)
-         Optionen: ownerOnly = nur der Besitzer, locked = auch im Sperrbildschirm erlaubt
+         Optionen: ownerOnly = nur der Besitzer, locked = auch im Sperrbildschirm erlaubt,
+                   limit = eigene Obergrenze je zehn Sekunden statt der gemeinsamen
          Rückgabe nil gilt als Erfolg, Fehler mit Util.fail('Text für den Spieler')
 
      Router.provide('bereich', function(owner, ctx) return daten end)
-         Liefert T.data.<bereich> beim Entsperren. Die App gilt damit als angebunden. ]]
+         Liefert T.data.<bereich> beim Entsperren. nil heißt: Dieser Spieler sieht den Bereich nicht. ]]
 Router = { actions = {}, providers = {} }
 
 function Router.register(name, opts, handler)
@@ -17,23 +18,24 @@ end
 
 function Router.provide(key, fn) Router.providers[key] = fn end
 
--- keys = nil liefert alle Bereiche
+-- keys = nil liefert alle Bereiche. Ein verborgener Bereich kommt als false an, damit alte Daten verschwinden.
 function Router.collect(ctx, keys)
     local data = {}
     for key, fn in pairs(Router.providers) do
         if not keys or keys[key] then
             local ok, r = pcall(fn, ctx.owner, ctx)
-            if ok then data[key] = r else print(('^1[matrisv_tablet] Daten "%s": %s^0'):format(key, r)) end
+            if ok then if r == nil then r = false end data[key] = r else print(('^1[matrisv_tablet] Daten "%s": %s^0'):format(key, r)) end
         end
     end
     return data
 end
 
 function Router.handle(source, name, payload)
-    if Util.limited(source, 'request', 60, 10) then return Util.fail('Das ging zu schnell. Warte kurz und versuch es noch einmal.') end
+    local action = type(name) == 'string' and Router.actions[name]
+    local own = action and action.opts.limit
+    if Util.limited(source, own and name or 'request', own or 60, 10) then return Util.fail('Das ging zu schnell. Warte kurz und versuch es noch einmal.') end
     local ses, xPlayer = Device.sessions[source], ESX.GetPlayerFromId(source)
     if not ses or not xPlayer then return Util.fail('Das Tablet ist nicht geöffnet.') end
-    local action = type(name) == 'string' and Router.actions[name]
     if not action then return { ok = false, code = 'not_connected' } end
     if not action.opts.locked and not ses.unlocked then return Util.fail('Das Tablet ist gesperrt.') end
     if action.opts.ownerOnly and ses.owner ~= xPlayer.identifier then return Util.fail('Das kann nur der Besitzer des Tablets.') end

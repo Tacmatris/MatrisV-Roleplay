@@ -7,8 +7,6 @@ end)
 
 -- Mit ox_inventory merkt sich jedes Tablet-Item seine Seriennummer.
 -- Ein abgenommenes Tablet öffnet dadurch das Gerät des Besitzers und verlangt dessen PIN.
-local function hasOx() return GetResourceState('ox_inventory') == 'started' end
-
 local function serialOf(source, xPlayer, slot)
     local meta = slot.metadata or {}
     if meta.serial then return meta.serial end
@@ -35,7 +33,7 @@ local function tryOpen(source, slot)
     local xPlayer = ESX.GetPlayerFromId(source)
     if not xPlayer then return end
     if not ITEM then return Device.open(source) end
-    if hasOx() then
+    if Device.ox() then
         slot = slot or pickSlot(source, xPlayer)
         if not slot then return xPlayer.showNotification('Du hast kein Tablet dabei.') end
         return Device.open(source, serialOf(source, xPlayer, slot))
@@ -57,16 +55,11 @@ if ITEM then
     end)
 end
 
--- Geänderte Bereiche an ein offenes, entsperrtes Tablet des Besitzers schicken
-local function push(source, key)
-    local ses, xPlayer = Device.sessions[source], ESX.GetPlayerFromId(source)
-    if not ses or not ses.unlocked or not xPlayer or ses.owner ~= xPlayer.identifier then return end
-    TriggerClientEvent('matrisv_tablet:data', source, Router.collect({ source = source, xPlayer = xPlayer, owner = ses.owner, session = ses }, { [key] = true }))
+for _, event in ipairs({ 'esx:setAccountMoney', 'esx:addAccountMoney', 'esx:removeAccountMoney' }) do
+    AddEventHandler(event, function(player) Lib.push(player, 'profile') end)
 end
-AddEventHandler('esx:setAccountMoney', function(player) push(player, 'profile') end)
-AddEventHandler('esx:addAccountMoney', function(player) push(player, 'profile') end)
-AddEventHandler('esx:removeAccountMoney', function(player) push(player, 'profile') end)
-AddEventHandler('esx:setJob', function(player) push(player, 'profile') push(player, 'links') end)
+-- Ein neuer Job ändert, was der Spieler sehen darf: alles neu laden
+AddEventHandler('esx:setJob', function(player) Lib.push(player) end)
 
 AddEventHandler('playerDropped', function()
     Device.sessions[source] = nil
@@ -78,10 +71,10 @@ AddEventHandler('esx:playerLogout', function(player) Device.sessions[player] = n
 -- exports.matrisv_tablet:openDevice(source, serial)   fremdes Tablet öffnen, ohne serial das eigene
 exports('openDevice', function(source, serial) return Device.open(source, serial) end)
 -- exports.matrisv_tablet:Notify(source, { app, title, text, icon, color, critical, actions })
-exports('Notify', function(source, data) TriggerClientEvent('matrisv_tablet:notify', source, data) end)
+exports('Notify', Lib.notify)
 -- exports.matrisv_tablet:NotifyJob('police', { ... })
 exports('NotifyJob', function(job, data)
-    for _, xPlayer in pairs(ESX.GetExtendedPlayers('job', job)) do TriggerClientEvent('matrisv_tablet:notify', xPlayer.source, data) end
+    for _, xPlayer in pairs(ESX.GetExtendedPlayers('job', job)) do Lib.notify(xPlayer.source, data) end
 end)
 -- exports.matrisv_tablet:Refresh(source, 'cars')      Bereich neu laden, zum Beispiel nach einem Autokauf
-exports('Refresh', push)
+exports('Refresh', Lib.push)

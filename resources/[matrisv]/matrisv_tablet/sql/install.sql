@@ -1,4 +1,4 @@
--- MatrisV Tablet. Einmal in die ESX-Datenbank einspielen.
+-- MatrisV Tablet, Grundtabellen. server/schema.lua legt sie beim Start selbst an.
 -- Rechnungen, Fahrzeuge, Lizenzen und Charakterdaten kommen aus den vorhandenen ESX-Tabellen.
 
 CREATE TABLE IF NOT EXISTS `matrisv_tablets` (
@@ -35,4 +35,4 @@ CREATE TABLE IF NOT EXISTS `matrisv_tablet_bills_paid` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Nur für das ESX-Standardinventar. Bei ox_inventory gehört das Item in data/items.lua (siehe README).
-INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES ('tablet', 'Tablet', 1);
+INSERT IGNORE INTO `items` (`name`, `label`, `weight`) VALUES ('tablet', 'Tablet', 1), ('tablet_hack', 'Hacker-Tool', 1);

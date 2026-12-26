@@ -48,6 +48,7 @@ function Tablet.close(fromUi)
     Tablet.open, Tablet.walking = false, false
     SetNuiFocus(false, false)
     putAway()
+    Cam.stop()
     Bridge.torch(false)
     World.saveBattery()
     TriggerServerEvent('matrisv_tablet:closed')

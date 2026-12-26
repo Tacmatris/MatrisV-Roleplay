@@ -6,11 +6,6 @@ Config.Events = Config.Events or {}
 for k, v in pairs(Config.Events) do cfg[k] = v end
 local last = {} -- letzter Zeitpunkt je Charakter, gilt auch nach dem Absagen weiter
 
--- Legt die Tabelle beim Start an, ein Update braucht damit kein SQL von Hand
-MySQL.ready(function()
-    MySQL.query.await(LoadResourceFile(GetCurrentResourceName(), 'sql/events.sql'))
-end)
-
 local function cutoff() return Util.now() - cfg.keepHours * 3600000 end
 
 local function isAdmin(xPlayer)
