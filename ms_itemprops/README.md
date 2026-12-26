@@ -29,3 +29,6 @@
 - Probleme beim Werfen: `/dropdebug` (Admin) eingeben, werfen, dann F8 oeffnen.
 - Gefaellt ein Modell nicht: `ms_prop_...` im Eintrag loeschen, dann gilt das naechste Prop.
 - Rueckseiten sind geschaetzt, denn auf dem Bild sieht man nur die Vorderseite.
+- `bzzz_*` in der `itemprops.lua` sind kostenlose Props von BzZz (https://bzzz.tebex.io). Sie gehören BzZz und liegen
+  deshalb nicht in diesem Repo. Auf dem Server gehören sie nach `ms_itemprops/stream/bzzz_free`, die `fxmanifest.lua`
+  lädt sie dort von selbst. Fehlt der Ordner, nimmt das Skript das nächste Prop.

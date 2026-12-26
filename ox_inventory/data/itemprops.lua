@@ -8,6 +8,7 @@
 --  Reihenfolge: Gibt es den Gegenstand in GTA, steht das GTA-Prop vorn. Sonst das eigene Modell.
 --  ms_prop_*  = eigene, aus den Item-Bildern gebaute Modelle (Resource 'ms_itemprops').
 --               Gefaellt dir bei einem Item das eigene besser, stell es einfach an die erste Stelle.
+--  bzzz_* / prop_bzzz_* = kostenlose Props von BzZz (Ordner ms_itemprops/stream/bzzz_free, nur im ZIP).
 --  Kennt der Client ein Modell nicht (Resource aus, aelterer Game-Build), nimmt er das naechste.
 --
 --  Steht ein Item hier NICHT drin, kann es nicht auf den Boden gelegt werden:
@@ -86,7 +87,7 @@ return {
     colombiangold_joint = { 'p_cs_joint_01', 'ms_prop_acapulcogold_joint', 'prop_sh_joint_01' }, -- Colombian Gold Joint
     granddaddypurple_joint = { 'ms_prop_granddaddypurple_joint', 'prop_sh_joint_01' }, -- Granddaddy Purple Joint
     greengelato_joint = { 'p_cs_joint_01', 'ms_prop_acapulcogold_joint', 'prop_sh_joint_01' }, -- Green Gelato Joint
-    joint = { 'p_cs_joint_01', 'ms_prop_joint', 'prop_sh_joint_01' },       -- Joint
+    joint = { 'bzzz_cigarpack_cig003', 'p_cs_joint_01', 'ms_prop_joint', 'prop_sh_joint_01' }, -- Joint
     joint_amnesia_haze = { 'p_cs_joint_01', 'ms_prop_joint_og_kush', 'prop_sh_joint_01' }, -- Amnesia Haze Joint
     joint_og_kush = { 'p_cs_joint_01', 'ms_prop_joint_og_kush', 'prop_sh_joint_01' }, -- OG Kush Joint
     joint_purple_haze = { 'ms_prop_joint_og_kush', 'prop_sh_joint_01' },    -- Purple Haze Joint
@@ -101,8 +102,8 @@ return {
     stinger_joint = { 'ms_prop_acapulcogold_joint', 'prop_sh_joint_01' },   -- Stinger Joint
     weed_joint = { 'p_cs_joint_01', 'ms_prop_weed_joint', 'prop_sh_joint_01' }, -- Weed joint
     whitewidow_joint = { 'p_cs_joint_01', 'ms_prop_whitewidow_joint', 'prop_sh_joint_01' }, -- White Widow Joint
-    cigarett = 'prop_cs_ciggy_01',                                          -- Zigarette
-    cigarette = 'prop_cs_ciggy_01',                                         -- Cigarette
+    cigarett = { 'bzzz_cigarpack_cig002', 'prop_cs_ciggy_01' },             -- Zigarette
+    cigarette = { 'bzzz_cigarpack_cig002', 'prop_cs_ciggy_01' },            -- Cigarette
     cigarette_debonair = 'prop_cs_ciggy_01',                                -- Debonair Cigarette
     cigarette_redwood = 'prop_cs_ciggy_01',                                 -- Redwood Cigarette
     veloro_cigarette = 'prop_cs_ciggy_01',                                  -- Veloro Zigarette
@@ -114,7 +115,7 @@ return {
     cigarette_redwood_pack = { 'prop_fag_packet_01', 'ms_prop_cigarette_redwood_pack' }, -- Redwood Pack
     veloro_pack = { 'ms_prop_veloro_pack', 'prop_fag_packet_01' },          -- Veloro Zigaretten
     cigar_estancia_pack = { 'prop_cigar_pack_01', 'ms_prop_cigar_estancia_pack' }, -- Estancia Pack
-    cigar = { 'ex_prop_exec_cigar_01', 'prop_cigar_02', 'ms_prop_cigar', 'bzzz_cigarpack_cig001' }, -- Cigar
+    cigar = { 'bzzz_cigarpack_cig001', 'ex_prop_exec_cigar_01', 'prop_cigar_02', 'ms_prop_cigar' }, -- Cigar
     cigar_estancia = { 'prop_cigar_02', 'ms_prop_cigar_estancia' },         -- Estancia Cigar
     shisha_tobacco_apple = { 'rtx_sempre_smoking_shisha_tobacco_apple', 'v_res_tt_cigs01' }, -- Apple Shisha Tobacco
     shisha_tobacco_blueberry = { 'rtx_sempre_smoking_shisha_tobacco_blueberry', 'v_res_tt_cigs01' }, -- Blueberry Shisha Tobacco
@@ -188,7 +189,7 @@ return {
     schirmtisch = { 'prop_table_para_comb_01', 'ms_prop_schirmtisch' },     -- Tisch mit Schirm
     sealed_bottle_pack = 'prop_cs_cardbox_01',                              -- Sealed bottle pack
     shisha_charcoal_box = { 'rtx_sempre_smoking_shisha_charcoal_box', 'prop_cs_cardbox_01' }, -- Shisha Charcoal
-    small_grow_lamp = { 'bkr_prop_grow_lamp_02a', 'prop_cs_cardbox_01' },   -- Small grow lamp
+    small_grow_lamp = { 'prop_bzzz_drugs_light001', 'bkr_prop_grow_lamp_02a', 'prop_cs_cardbox_01' }, -- Small grow lamp
     tent_1 = { 'prop_skid_tent_01', 'ms_prop_tent_1' },                     -- Zelt
     tent_2 = { 'prop_skid_tent_03', 'ms_prop_tent_2' },                     -- Zelt
     trimming_table = { 'bkr_prop_weed_table_01a', 'prop_cs_cardbox_01' },   -- Trimming table
@@ -368,7 +369,7 @@ return {
     lsd_tab = { 'ms_prop_lsd_tab', 'prop_postit_it' },                      -- LSD-Blotter
     lsd_tab_unpacked = { 'ms_prop_lsd_tab_unpacked', 'prop_postit_it' },    -- Unpacked tab
     lsd_tabs = { 'ms_prop_lsd_tabs', 'prop_postit_it' },                    -- LSD tabs
-    baggies = { 'ms_prop_baggies', 'prop_poly_bag_01' },                    -- Baggies
+    baggies = { 'prop_bzzz_drugs_coke001', 'ms_prop_baggies', 'prop_poly_bag_01' }, -- Baggies
     drug_packaging = { 'ms_prop_baggies', 'prop_poly_bag_01' },             -- Packaging material
     empty_baggy = { 'ms_prop_empty_baggy', 'prop_poly_bag_01' },            -- Empty baggy
     evidence_bag = { 'ms_prop_evidence_bag', 'prop_poly_bag_01' },          -- Beweismittelbeutel
@@ -499,7 +500,7 @@ return {
     scissors = { 'prop_cs_scissors', 'ms_prop_scissors' },                  -- Schere
     stash_can = { 'prop_ecola_can', 'ms_prop_cola' },                       -- Präparierte Cola-Dose
     plant_pot = { 'ms_prop_plant_pot', 'v_res_tt_pot01' },                  -- Blumentopf
-    weed_pot = { 'ms_prop_weed_pot', 'v_res_tt_pot01' },                    -- Flower Pot
+    weed_pot = { 'bzzz_growing_freepot_b', 'ms_prop_weed_pot', 'v_res_tt_pot01' }, -- Flower Pot
     desert_ephedra = 'prop_peyote_chunk_01',                                -- Desert Ephedra
     desert_root = 'prop_peyote_chunk_01',                                   -- Desert root
     dried_mushroom = { 'ms_prop_mushrooms', 'prop_peyote_chunk_01' },       -- Dried mushrooms
@@ -623,7 +624,7 @@ return {
     ww_ecola = { 'ms_prop_cup_ecola', 'prop_food_bs_juice02' },             -- eCola
     ww_orange = { 'ms_prop_cup_orangotang', 'prop_food_bs_juice02' },       -- Orang-O-Tang
     ww_sprunk = { 'ms_prop_cb_sprunk', 'prop_food_bs_juice02' },            -- Sprunk
-    amaretto_punch = { 'ms_prop_kinderpunsch', 'p_amb_coffeecup_01' },      -- Amaretto-Punsch
+    amaretto_punch = { 'bzzz_food_xmas_mug_a', 'ms_prop_kinderpunsch', 'p_amb_coffeecup_01' }, -- Amaretto-Punsch
     americano = { 'ms_prop_americano', 'p_amb_coffeecup_01' },              -- Americano
     baileys_coffee = { 'ms_prop_eggnog', 'p_amb_coffeecup_01' },            -- Baileys Coffee
     bm_cappuccino = { 'ms_prop_bm_cappuccino', 'p_amb_coffeecup_01' },      -- Cappuccino
@@ -650,14 +651,14 @@ return {
     eggnog = { 'ms_prop_eggnog', 'p_amb_coffeecup_01' },                    -- Eierpunsch (Eggnog)
     espresso = { 'ms_prop_espresso', 'p_amb_coffeecup_01' },                -- Espresso
     feuerzangenbowle = { 'ms_prop_gluehwein', 'p_amb_coffeecup_01' },       -- Feuerzangenbowle
-    gluehwein = { 'ms_prop_gluehwein', 'p_amb_coffeecup_01' },              -- Glühwein
+    gluehwein = { 'bzzz_food_xmas_mulled_wine_a', 'ms_prop_gluehwein', 'p_amb_coffeecup_01' }, -- Glühwein
     hot_chocolate = { 'ms_prop_hot_chocolate', 'p_amb_coffeecup_01' },      -- Heiße Schokolade
     hot_toddy = { 'ms_prop_kinderpunsch', 'p_amb_coffeecup_01' },           -- Hot Toddy
     hotchoc = { 'ms_prop_hotchoc', 'p_amb_coffeecup_01' },                  -- Hot Choclate
     irish_coffee = { 'ms_prop_irish_coffee', 'p_amb_coffeecup_01' },        -- Irish Coffee
-    jagertee = { 'ms_prop_kinderpunsch', 'p_amb_coffeecup_01' },            -- Jägertee
+    jagertee = { 'bzzz_food_xmas_mug_a', 'ms_prop_kinderpunsch', 'p_amb_coffeecup_01' }, -- Jägertee
     kahva = { 'ms_prop_kahva', 'p_amb_coffeecup_01' },                      -- Kahva
-    kinderpunsch = { 'ms_prop_kinderpunsch', 'p_amb_coffeecup_01' },        -- Kinderpunsch
+    kinderpunsch = { 'bzzz_food_xmas_mulled_wine_a', 'ms_prop_kinderpunsch', 'p_amb_coffeecup_01' }, -- Kinderpunsch
     latte = { 'ms_prop_latte', 'p_amb_coffeecup_01' },                      -- Latte
     lumumba = { 'ms_prop_hotchoc', 'p_amb_coffeecup_01' },                  -- Lumumba
     macchiato = { 'ms_prop_macchiato', 'p_amb_coffeecup_01' },              -- Macchiato
@@ -679,7 +680,7 @@ return {
     xrade3 = { 'ms_prop_xrade3', 'prop_ld_flow_bottle' },                   -- Xrade Pink
     casino_coke = { 'prop_ecola_can', 'ms_prop_casino_coke' },              -- Casino kofola
     cockta = { 'ms_prop_cockta', 'prop_ecola_can' },                        -- Cockta
-    cola = { 'prop_ecola_can', 'ms_prop_cola' },                            -- Cakto Cola
+    cola = { 'bzzz_prop_shop_can_cola', 'prop_ecola_can', 'ms_prop_cola' }, -- Cakto Cola
     drpepper = { 'ms_prop_drpepper', 'prop_ecola_can' },                    -- Dr Pepps
     ecola = 'prop_ecola_can',                                               -- eCola
     kurkakola = { 'ms_prop_kurkakola', 'prop_ecola_can' },                  -- Cola
@@ -691,10 +692,10 @@ return {
     lemon_lime_soda = { 'ms_prop_lemon_lime_soda', 'ng_proc_sodacan_01b' }, -- Lemon-Lime Soda
     sprite = { 'ms_prop_sprite', 'ng_proc_sodacan_01b' },                   -- Sprite
     sprunk = 'ng_proc_sodacan_01b',                                         -- Sprunk
-    ejunk = { 'prop_energy_drink', 'ms_prop_ejunk' },                       -- Junk Energy
+    ejunk = { 'bzzz_new_snacks_energy_a', 'prop_energy_drink', 'ms_prop_ejunk' }, -- Junk Energy
     pulsar = { 'ms_prop_reddoge', 'prop_energy_drink' },                    -- Pulsar Energy
     reddoge = { 'ms_prop_reddoge', 'prop_energy_drink' },                   -- Red Skull
-    xeon = { 'prop_energy_drink', 'ms_prop_ejunk' },                        -- Xeon Energy
+    xeon = { 'bzzz_new_snacks_energy_a', 'prop_energy_drink', 'ms_prop_ejunk' }, -- Xeon Energy
     bull_milk = { 'prop_cs_milk_01', 'ms_prop_milk' },                      -- Bullen Milch
     cream = { 'prop_cs_milk_01', 'ms_prop_milk' },                          -- Cream
     jogurt = { 'ms_prop_jogurt', 'prop_cs_milk_01' },                       -- Jogurt
@@ -962,11 +963,11 @@ return {
     nudeln = { 'ms_prop_nudeln', 'v_ret_fh_noodle' },                       -- Nudeln
     pasta = { 'ms_prop_pasta', 'v_ret_fh_noodle' },                         -- Pasta
     casino_donut = { 'prop_donut_01', 'ms_prop_casino_donut' },             -- Casino donut
-    donut = { 'prop_donut_02', 'ms_prop_donut', 'prop_donut_01' },          -- Donut
+    donut = { 'bzzz_new_snacks_donut_b', 'prop_donut_02', 'ms_prop_donut', 'prop_donut_01' }, -- Donut
     pancake = { 'ms_prop_pancake', 'prop_donut_01' },                       -- Rex Pancake
-    rexdonut = { 'prop_donut_02b', 'ms_prop_rexdonut', 'prop_donut_01' },   -- Rex Donut
-    donut_chc = { 'bzzz_foodpack_donut002', 'prop_donut_02', 'prop_donut_01' }, -- Chocolate Donut
-    donut_sby = { 'bzzz_foodpack_donut001', 'prop_donut_02b', 'prop_donut_01' }, -- Strawberry Donut
+    rexdonut = { 'bzzz_new_snacks_donut_a', 'prop_donut_02b', 'ms_prop_rexdonut', 'prop_donut_01' }, -- Rex Donut
+    donut_chc = { 'bzzz_new_snacks_donut_b', 'bzzz_foodpack_donut002', 'prop_donut_02', 'prop_donut_01' }, -- Chocolate Donut
+    donut_sby = { 'bzzz_new_snacks_donut_a', 'bzzz_foodpack_donut001', 'prop_donut_02b', 'prop_donut_01' }, -- Strawberry Donut
     candyghosts = { 'ms_prop_candyghosts', 'prop_choc_ego' },               -- Schokogeister
     candygreen = { 'ms_prop_candygreen', 'prop_choc_ego' },                 -- Grüne Schokolade
     casino_ego_chaser = { 'prop_choc_ego', 'ms_prop_casino_ego_chaser' },   -- Casino ego chaser
@@ -978,24 +979,24 @@ return {
     schoko_fruchte = 'prop_choc_ego',                                       -- Schoko-Erdbeerspieß
     schokoweihnachtsmann = 'prop_choc_ego',                                 -- Schokoweihnachtsmann
     sportlunch = { 'ms_prop_sportlunch', 'prop_choc_ego' },                 -- Proteinriegel
-    smore = { 'ms_prop_smore', 'bzzz_food_dessert_a', 'prop_choc_meto' },   -- Smore
+    smore = { 'bzzz_food_dessert_a', 'ms_prop_smore', 'prop_choc_meto' },   -- Smore
     caramel = { 'ms_prop_tb_flan', 'prop_choc_meto' },                      -- Caramel
     chocolate_chips = { 'ms_prop_chocolate_chips', 'prop_choc_meto' },      -- Chocolate chips
     pralinen_box = 'prop_choc_meto',                                        -- Festtags-Pralinen
     snikkel_candy = { 'ms_prop_snikkel_candy', 'prop_choc_meto' },          -- Snikkel
     twerks_candy = { 'ms_prop_twerks_candy', 'prop_choc_pq' },              -- Twerks
     bt_chips = { 'ms_prop_bt_chips', 'v_ret_ml_chips4' },                   -- Kartoffelchips
-    chips = { 'v_ret_ml_chips4', 'ms_prop_chips' },                         -- Chips
+    chips = { 'bzzz_prop_shop_chips_classic', 'v_ret_ml_chips4', 'ms_prop_chips' }, -- Chips
     phatc_rib = { 'ng_proc_food_chips01b', 'ms_prop_phatc_rib' },           -- Phat Chips: Ribs
     phatc_bch = { 'ng_proc_food_chips01a', 'ms_prop_phatc_bch' },           -- Phat Chips: Big Cheese
-    bm_croissant = { 'ms_prop_bm_croissant', 'p_amb_bagel_01' },            -- Butter-Croissant
+    bm_croissant = { 'bzzz_new_snacks_croissant_a', 'ms_prop_bm_croissant', 'p_amb_bagel_01' }, -- Butter-Croissant
     brezel = { 'ms_prop_brezel', 'p_amb_bagel_01' },                        -- Brezel
     bun = { 'ms_prop_bun', 'p_amb_bagel_01' },                              -- Buns
     burger_bun = { 'ms_prop_burger_bun', 'p_amb_bagel_01' },                -- Burgerbrötchen
     ch_pretzel = { 'ms_prop_ch_pretzel', 'p_amb_bagel_01' },                -- Softpretzel
     churro = { 'ms_prop_churro', 'p_amb_bagel_01' },                        -- Churro
     churros_sugar = { 'ms_prop_churros_sugar', 'p_amb_bagel_01' },          -- Churros mit Zimtzucker
-    croissant = { 'ms_prop_croissant', 'p_amb_bagel_01' },                  -- Croissant
+    croissant = { 'bzzz_new_snacks_croissant_a', 'ms_prop_croissant', 'p_amb_bagel_01' }, -- Croissant
     hdbun = { 'ms_prop_hdbun', 'p_amb_bagel_01' },                          -- Hot Dog Bun
     hotdog_bun = { 'ms_prop_hotdog_bun', 'p_amb_bagel_01' },                -- Hotdog-Brötchen
     lp_biscuit = { 'ms_prop_lp_biscuit', 'p_amb_bagel_01' },                -- Butter-Biscuit
@@ -1014,7 +1015,7 @@ return {
     cookie_dough = { 'ms_prop_cookie_dough', 'prop_paper_bag_small' },      -- Cookie dough
     cookies = { 'ms_prop_cookies', 'prop_paper_bag_small' },                -- Keks
     cupcake = { 'ms_prop_cupcake', 'prop_paper_bag_small' },                -- Muffin
-    gingerbread = { 'ms_prop_xmascookie2', 'prop_paper_bag_small' },        -- Lebkuchen
+    gingerbread = { 'bzzz_food_xmas_gingerbread_a', 'ms_prop_xmascookie2', 'prop_paper_bag_small' }, -- Lebkuchen
     gluehwein_spice = 'prop_paper_bag_small',                               -- Glühweingewürz
     hefe = { 'ms_prop_hefe', 'prop_paper_bag_small' },                      -- Hefe
     lp_pie = { 'ms_prop_lp_pie', 'prop_paper_bag_small' },                  -- Apfeltasche
@@ -1027,7 +1028,7 @@ return {
     weed_cookie = { 'ms_prop_weed_cookie', 'prop_paper_bag_small' },        -- Weed cookie
     ww_pie = { 'ms_prop_ww_pie', 'prop_paper_bag_small' },                  -- Apple Pie
     xmascookie = { 'ms_prop_xmascookie', 'prop_paper_bag_small' },          -- Christmas Cookie
-    xmascookie2 = { 'ms_prop_xmascookie2', 'prop_paper_bag_small' },        -- Christmas Cookie
+    xmascookie2 = { 'bzzz_food_xmas_gingerbread_a', 'ms_prop_xmascookie2', 'prop_paper_bag_small' }, -- Christmas Cookie
     xmascookie3 = { 'ms_prop_xmascookie3', 'prop_paper_bag_small' },        -- Christmas Cookie
     zimtstern = { 'ms_prop_zimtstern', 'prop_paper_bag_small' },            -- Zimtstern
     zucker = { 'ms_prop_zucker', 'prop_paper_bag_small' },                  -- Zucker
@@ -1047,9 +1048,9 @@ return {
     cb_sundae = { 'ms_prop_cb_sundae', 'prop_plastic_cup_02' },             -- Sundae
     ch_softice = { 'ms_prop_bs_softice', 'prop_plastic_cup_02' },           -- Softeis
     eis = { 'ms_prop_eis', 'prop_plastic_cup_02' },                         -- Eis
-    eiserdbeer = { 'ms_prop_eiserdbeer', 'prop_plastic_cup_02' },           -- Erdbeer Gelato
-    eisschoko = { 'ms_prop_eisschoko', 'prop_plastic_cup_02' },             -- Schoko Gelato
-    eisvan = { 'ms_prop_eisvan', 'prop_plastic_cup_02' },                   -- Vanille Gelato
+    eiserdbeer = { 'bzzz_icecream_cherry', 'ms_prop_eiserdbeer', 'prop_plastic_cup_02' }, -- Erdbeer Gelato
+    eisschoko = { 'bzzz_icecream_chocolate', 'ms_prop_eisschoko', 'prop_plastic_cup_02' }, -- Schoko Gelato
+    eisvan = { 'bzzz_icecream_walnut', 'ms_prop_eisvan', 'prop_plastic_cup_02' }, -- Vanille Gelato
     ice_cream_mix = { 'ms_prop_ice_cream_mix', 'prop_plastic_cup_02' },     -- Eismasse
     lp_softice = { 'ms_prop_bs_softice', 'prop_plastic_cup_02' },           -- Softeis
     tb_flan = { 'ms_prop_tb_flan', 'prop_plastic_cup_02' },                 -- Flan
@@ -1085,7 +1086,7 @@ return {
     mre_chilimac = { 'ms_prop_mre_chknking', 'v_res_fa_tincorn' },          -- MRE - Chili Mac
     mre_chkenchilada = { 'ms_prop_mre_chknking', 'v_res_fa_tincorn' },      -- MRE - Chkn Enchiladas
     mre_chknking = { 'ms_prop_mre_chknking', 'v_res_fa_tincorn' },          -- MRE - Chicken-a-la-king
-    mre_corn = { 'v_res_fa_tincorn', 'ms_prop_mre_corn' },                  -- MRE Canned Corn
+    mre_corn = { 'bzzz_prop_shop_corn', 'v_res_fa_tincorn', 'ms_prop_mre_corn' }, -- MRE Canned Corn
     mre_veggieomelet = { 'ms_prop_mre_chknking', 'v_res_fa_tincorn' },      -- MRE - Veggie Omelet
     maismehl = { 'ms_prop_maismehl', 'v_ret_247_flour' },                   -- Maismehl
     weizenmehl = { 'ms_prop_weizenmehl', 'v_ret_247_flour' },               -- Weizenmehl
@@ -1138,7 +1139,7 @@ return {
     salmon = { 'ms_prop_salmon', 'v_med_p_figfish' },                       -- Lachs
     shark = { 'ms_prop_shark', 'v_med_p_figfish' },                         -- Shark
     shrimp = { 'ms_prop_shrimp', 'v_med_p_figfish' },                       -- Shrimp
-    tuna = { 'ms_prop_tuna', 'v_med_p_figfish' },                           -- Thunfisch
+    tuna = { 'bzzz_animal_fish002', 'ms_prop_tuna', 'v_med_p_figfish' },    -- Thunfisch
     turtle = { 'ms_prop_turtle', 'v_med_p_figfish' },                       -- Turtle
     alive_chicken = { 'ms_prop_alive_chicken', 'prop_int_cf_chick_01' },    -- Lebendes Huhn
     basic_rod = 'prop_fishing_rod_01',                                      -- Fishing rod
@@ -1267,7 +1268,7 @@ return {
     armor_plating = { 'ms_prop_armor_plating', 'prop_ld_scrap' },           -- Armor Plating
     jail_elektroschrott = { 'ms_prop_jail_elektroschrott', 'prop_ld_scrap' }, -- Elektroschrott
     salvaged_cargo = { 'ms_prop_salvaged_cargo', 'prop_ld_scrap' },         -- Bergungsgut
-    scrap = { 'ms_prop_scrap', 'prop_ld_scrap' },                           -- Schrott
+    scrap = { 'bzzz_scrap_nut_c', 'ms_prop_scrap', 'prop_ld_scrap' },       -- Schrott
     aluminium = { 'ms_prop_aluminium', 'prop_cs_bar' },                     -- Aluminium
     aluminum = { 'ms_prop_aluminum', 'prop_cs_bar' },                       -- Aluminium
     copper = { 'ms_prop_copper', 'prop_cs_bar' },                           -- Kupfer
@@ -1303,7 +1304,7 @@ return {
     wheels = 'prop_wheel_01',                                               -- Wheels
     plastic = { 'ms_prop_plastic', 'prop_cs_cardbox_01' },                  -- Kunststoff
     cutted_wood = { 'ms_prop_cutted_wood', 'prop_cons_plank' },             -- Geschnittenes Holz
-    packaged_plank = { 'ms_prop_packaged_plank', 'prop_cons_plank' },       -- Holzplanken
+    packaged_plank = { 'bzzz_lumberjack_wood_pack_2d', 'ms_prop_packaged_plank', 'prop_cons_plank' }, -- Holzplanken
     wood_plank = { 'ms_prop_wood_plank', 'prop_cons_plank' },               -- Holzbrett
     wood = { 'ms_prop_wood', 'ng_proc_wood_01a' },                          -- Holz
     wood_log = { 'ms_prop_cutted_wood', 'ng_proc_wood_01a' },               -- Holzstamm
@@ -1591,7 +1592,7 @@ return {
     dimenhydrinate_vomex = { 'ms_prop_ibuprofen', 'prop_cs_pills' },        -- Vomex A (Dimenhydrinat) 150mg
     doxycyclin = { 'ms_prop_ibuprofen', 'prop_cs_pills' },                  -- Doxycyclin
     fentanyl_patch = { 'ms_prop_fentanyl_patch', 'prop_cs_pills' },         -- Fentanyl-Pflaster 50µg (BtM)
-    hangover_effervescent = 'prop_cs_pills',                                -- Anti-Kater-Brause
+    hangover_effervescent = { 'bzzz_prop_tablets_free3', 'prop_cs_pills' }, -- Anti-Kater-Brause
     ibuprofen = { 'ms_prop_ibuprofen', 'prop_cs_pills' },                   -- Ibuprofen
     ibuprofen_400 = { 'ms_prop_ibuprofen_400', 'prop_cs_pills' },           -- Ibuprofen 400mg
     loperamide_2 = { 'ms_prop_ibuprofen', 'prop_cs_pills' },                -- Loperamid 2mg
