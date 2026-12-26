@@ -23,6 +23,8 @@
   Gefällt dir bei einem Item das eigene besser, stell es dort an die erste Stelle.
 - Hinter jedem eigenen Modell steht ein GTA-Prop als Ersatz.
   Startet die Resource nicht, liegt eben der Ersatz auf dem Boden.
+- 835 Modelle sind realistisch neu gebaut: alle, die in der `itemprops.lua` an erster Stelle stehen. Die anderen 323
+  haben noch den einfachen Stil und sind nur Ersatz, falls das Prop davor fehlt.
 - Die Modelle haben keine Kollision. Fallen, Abprallen, Rollen und Rutschen rechnet `modules/dropphysics` selbst.
 - Wie sich ein Item verhaelt: Klasse in `data/itemphysics.lua`, Werte der Klassen in `data/drops.lua` unter `physics`.
 - Im Fahrzeug fliegt das Item aus der Hand, die am eigenen Fenster draussen ist (links sitzen = links, rechts sitzen = rechts).
