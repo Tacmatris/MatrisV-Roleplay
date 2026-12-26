@@ -280,6 +280,7 @@ local function loop(id)
         PM.Cam.update(dt)
         PM.World.update(dt)
         PM.Lights.draw()
+        if PM.Muzzle then PM.Muzzle.draw() end -- fehlt nach einem Update ohne refresh
         PM.Capture.update()
         PM.Freeze.holdPose()
         taps = {}

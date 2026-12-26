@@ -274,6 +274,8 @@ end
 
 function Cam.view() return { pos = pos, pitch = pitch, yaw = yaw, roll = roll, fov = fov, focus = PM.s.dofDist } end
 
+function Cam.eyePos() return eye.pos or pos end
+
 function Cam.setView(v) pos, pitch, yaw, roll, fov = v.pos, v.pitch, v.yaw, v.roll, v.fov end
 
 local function updateOrbit(dt)

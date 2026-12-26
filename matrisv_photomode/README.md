@@ -54,6 +54,8 @@ Solange der Fotomodus offen ist, kommen keine anderen Tasten an: weder Laufen, W
 
 Leertaste kann nicht gleichzeitig auslösen und die Kamera anheben. `Config.SpaceAction = 'up'` tauscht die Belegung, ausgelöst wird dann mit Enter. Doppelklick auf einen Regler setzt ihn zurück.
 
+Mündungsfeuer lässt sich unter Szene an- und ausschalten, auch ohne Schuss. „Wie im Moment“ lässt das Bild unverändert. Es gilt für die Waffe der eigenen Figur, nur der Fotograf sieht es.
+
 ## Befehle
 
 | Befehl | Wer | Funktion |

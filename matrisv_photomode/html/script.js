@@ -27,12 +27,12 @@ function el(tag, props = {}, ...children) {
 /* ------------------------------------------------------------------ Zustand */
 
 // Diese Werte braucht das Spiel. Alle anderen Regler wirken nur im Shader.
-const GAME_KEYS = new Set(['fov', 'roll', 'dof', 'dofStrength', 'dofDist', 'focusLock', 'aeLock', 'shake', 'shakeAmt',
+const GAME_KEYS = new Set(['muzzle', 'muzzleSize', 'muzzlePos', 'fov', 'roll', 'dof', 'dofStrength', 'dofDist', 'focusLock', 'aeLock', 'shake', 'shakeAmt',
     'dolly', 'orbit', 'orbitSpeed', 'camSpeed', 'burst', 'autoTrigger', 'freeze', 'timeOn', 'hour', 'weather',
     'timecycle', 'tcStrength', 'hideSelf', 'hideVehicle', 'expression', 'headlights', 'neon', 'plateBlur']);
 
 // Gehört nicht in ein Preset, weil es an der konkreten Szene hängt.
-const NOT_IN_PRESET = new Set(['focusLock', 'aeLock', 'dolly', 'orbit', 'autoTrigger', 'freeze', 'hideSelf',
+const NOT_IN_PRESET = new Set(['muzzle', 'muzzlePos', 'focusLock', 'aeLock', 'dolly', 'orbit', 'autoTrigger', 'freeze', 'hideSelf',
     'hideVehicle', 'expression', 'headlights', 'neon', 'privacy', 'autoUpload', 'livePreview', 'motion', 'smartBlur', 'dofDist']);
 
 let S = {};
@@ -265,6 +265,11 @@ const PAGES = {
         section('Figur',
             toggle('hideSelf', 'Eigene Figur ausblenden'),
             chips('expression', [{ id: '', label: 'Standard' }, ...lists.expressions])),
+        section('Mündungsfeuer',
+            chips('muzzle', [{ id: 'game', label: 'Wie im Moment' }, { id: 'on', label: 'An' }, { id: 'off', label: 'Aus' }]),
+            range('muzzleSize', 'Größe', 0.3, 2.5, 0.05, percent),
+            range('muzzlePos', 'Abstand zur Waffe', -0.1, 0.5, 0.01, number(2, ' m')),
+            hint('Nur für die Waffe deiner Figur. Beim Schalldämpfer den Abstand anpassen.')),
         section('Fahrzeug',
             toggle('hideVehicle', 'Eigenes Fahrzeug ausblenden'),
             toggle('headlights', 'Scheinwerfer'),

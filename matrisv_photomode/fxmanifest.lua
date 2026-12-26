@@ -17,6 +17,7 @@ client_scripts {
     'client/freeze.lua',     -- Zeitstopp und selektiver Freeze
     'client/cam.lua',        -- Freecam, Fokus, Orbit, Dolly-Zoom
     'client/lights.lua',     -- 3-Punkt-Licht
+    'client/muzzle.lua',     -- Mündungsfeuer an und aus
     'client/world.lua',      -- Zeit, Wetter, Timecycle, Charakter, Fahrzeug
     'client/keyframes.lua',  -- Kamerafahrt und Clip-Marker
     'client/capture.lua',    -- Auslöser, Burst, Upload
@@ -37,7 +38,8 @@ files {
     'html/style.css',
     'html/fx.js',
     'html/script.js',
-    'html/logo.svg'
+    'html/logo.svg',
+    'img/*.png'
 }
 
 dependencies {

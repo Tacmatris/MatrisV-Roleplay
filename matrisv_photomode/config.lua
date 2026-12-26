@@ -204,6 +204,7 @@ Config.Defaults = {
     freeze = 'full', timeOn = false, hour = 12.0, weather = '', timecycle = '', tcStrength = 0.8,
     -- Szene
     hideSelf = false, hideVehicle = false, expression = '', headlights = false, neon = false, plateBlur = false,
+    muzzle = 'game', muzzleSize = 1.0, muzzlePos = 0.0, -- Mündungsfeuer: 'game' (wie im Moment), 'on', 'off'
     -- Look (NUI-Shader)
     exposure = 0, brightness = 0, contrast = 0, saturation = 0, aeLock = false,
     splitAmt = 0, splitShadow = '#1d4e6b', splitLight = '#e0a15a',
@@ -267,6 +268,7 @@ Config.Text = {
     pathBlocked = 'Zwischen zwei Keyframes liegt eine Wand. Setze einen Zwischenpunkt.',
     pathShort   = 'Für eine Kamerafahrt brauchst du mindestens zwei Keyframes.',
     noTarget    = 'Kein Ziel im Fadenkreuz.',
+    noGun       = 'Dafür muss deine Figur eine Schusswaffe in der Hand halten.',
     noControl   = 'Dieses Fahrzeug wird von einem anderen Spieler gesteuert.',
     contestOn   = 'Fotowettbewerb gestartet: #%s. Poste dein Bild über den Fotomodus!',
     contestOff  = 'Der Fotowettbewerb #%s ist beendet.',
