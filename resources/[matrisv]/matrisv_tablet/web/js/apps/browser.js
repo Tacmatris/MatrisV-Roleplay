@@ -62,7 +62,7 @@
   const results = q => {
     const r = found[q] || { busy: true }, l = q.toLowerCase(), hit = (...a) => a.some(x => x.toLowerCase().includes(l));
     const own = [...Object.entries(PAGES).filter(([, p]) => hit(p[0])).map(([u, p]) => U.row({ icon: p[1], tint: '#17395c', title: p[0], sub: u, chev: true, data: { act: 'nav', url: u } })), ...T.links().filter(x => hit(x.title, x.label, x.url)).map(siteRow)];
-    const pc = html`<div class="mt-more"><p class="muted small">${r.source === 'wiki' ? 'Diese Treffer stammen aus Wikipedia. Die ganze Websuche öffnet sich am PC.' : r.source === 'demo' ? 'Der Prototyp im Browser ist nicht mit der Websuche verbunden. Im Spiel stehen hier die Treffer aus dem Internet.' : 'Nicht dabei, was du suchst?'}</p>${U.btn('Am PC weitersuchen', { act: 'ext', url: 'https://duckduckgo.com/?q=' + encodeURIComponent(q) }, { icon: 'ui:arrow-square-out' })}</div>`;
+    const pc = html`<div class="mt-more"><p class="muted small">${r.source === 'wiki' ? 'Diese Treffer stammen aus Wikipedia. Die ganze Websuche öffnet sich am PC.' : r.source === 'demo' ? 'Diese Vorschau ist nicht mit der Websuche verbunden. Im Spiel stehen hier die Treffer aus dem Internet.' : 'Nicht dabei, was du suchst?'}</p>${U.btn('Am PC weitersuchen', { act: 'ext', url: 'https://duckduckgo.com/?q=' + encodeURIComponent(q) }, { icon: 'ui:arrow-square-out' })}</div>`;
     return html`<div class="mt-head"><b>${T.icon('anchor')}Matrose</b>${bar(q)}</div><div class="mt-page">
       ${own.length > 0 && U.group('In Los Santos', own)}
       ${r.busy ? html`<div class="mt-wait" role="status">${T.icon('anchor')}<span>Matrose sucht nach „${q}“</span></div>`

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>MatrisV Tablet</title>
-<meta name="claude:search" content="Interaktiver Prototyp eines Tablets für einen FiveM-Roleplay-Server: Sperrbildschirm mit PIN, Homescreen mit Widgets und Dock, Kontrollzentrum, Dynamic Island, Split-Screen und rund 25 anklickbare Apps mit Beispieldaten.">
+<meta name="claude:search" content="Tablet für einen FiveM-Roleplay-Server zum Ausprobieren im Browser: Sperrbildschirm mit PIN, Homescreen mit Widgets und Dock, Kontrollzentrum, Dynamic Island, Split-Screen und über 30 Apps.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/shell.css">
@@ -32,7 +32,7 @@
   </div>
 </div>
 
-<!-- Reihenfolge ist wichtig: Kern, Bausteine, Daten, Shell, Apps, Start. -->
+<!-- Reihenfolge ist wichtig: Kern, Bausteine, Shell, Apps, Start. Alles in js/demo läuft nur im Browser, im Spiel macht es nichts. -->
 <script src="js/vendor/qrcode.js"></script>
 <script src="js/core/icons.js"></script>
 <script src="js/core/html.js"></script>
@@ -40,12 +40,15 @@
 <script src="js/core/sound.js"></script>
 <script src="js/core/api.js"></script>
 <script src="js/core/app.js"></script>
+<script src="js/core/data.js"></script>
+<script src="js/core/places.js"></script>
 <script src="js/components/ui.js"></script>
 <script src="js/components/chart.js"></script>
 <script src="js/components/map.js"></script>
 <script src="js/components/feed.js"></script>
 <script src="js/demo/data.js"></script>
 <script src="js/demo/market.js"></script>
+<script src="js/demo/server.js"></script>
 <script src="js/shell/device.js"></script>
 <script src="js/shell/statusbar.js"></script>
 <script src="js/shell/island.js"></script>
@@ -78,6 +81,12 @@
 <script src="js/apps/stocks.js"></script>
 <script src="js/apps/news.js"></script>
 <script src="js/apps/browser.js"></script>
+<script src="js/apps/bank.js"></script>
+<script src="js/apps/chat.js"></script>
+<script src="js/apps/ads.js"></script>
+<script src="js/apps/clock.js"></script>
+<script src="js/apps/calc.js"></script>
+<script src="js/apps/game.js"></script>
 <script src="js/apps/underground.js"></script>
 <script src="js/demo/simulator.js"></script>
 <script src="js/main.js"></script>

@@ -12,7 +12,8 @@
 #tablet.walk { transform: translate(calc(50vw - 50% * .5 - 1.4rem), calc(50vh - 50% * .5 - 1.4rem)) scale(.5); opacity: .9; pointer-events: none; }
 #side-button { position: absolute; top: -.32rem; right: 6rem; width: 4.4rem; height: .4rem; border-radius: .3rem .3rem 0 0; background: #2b2e33; }
 #side-button::after { content: ""; position: absolute; inset: -.6rem 0 -.4rem; }
-#screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: var(--r-screen); background: #000; isolation: isolate; }
+/* clip statt hidden: der Browser darf den Inhalt beim Fokussieren nie verschieben */
+#screen { position: relative; width: 100%; height: 100%; overflow: clip; border-radius: var(--r-screen); background: #000; isolation: isolate; }
 #wallpaper { position: absolute; inset: 0; background: center/cover no-repeat; transition: background-image .4s; }
 #dim { position: absolute; inset: 0; z-index: 90; background: #000; opacity: 0; pointer-events: none; transition: opacity .5s; }
 .glass { background: var(--glass); -webkit-backdrop-filter: blur(1.6rem) saturate(1.5); backdrop-filter: blur(1.6rem) saturate(1.5); border: .06rem solid var(--glass-line); }
@@ -119,7 +120,7 @@
 /* Fenster */
 #windows { position: absolute; inset: 0; z-index: 30; display: flex; pointer-events: none; }
 #screen.in-app #windows { pointer-events: auto; background: #000; }
-.win { position: relative; flex: 1 1 0; background: var(--bg); overflow: hidden; display: flex; flex-direction: column; animation: win-in .38s var(--ease); }
+.win { position: relative; flex: 1 1 0; background: var(--bg); overflow: clip; display: flex; flex-direction: column; animation: win-in .38s var(--ease); }
 @keyframes win-in { from { transform: scale(.86); opacity: 0; border-radius: 3rem; } }
 .win.leaving { transform: scale(.86); opacity: 0; transition: .22s; }
 .split .win { border-radius: 1.4rem; }
@@ -167,6 +168,7 @@
 .lk-state { margin-top: 3.4rem; height: 2rem; font-size: 1.6rem; display: grid; place-items: center; }
 .lk-date { margin-top: .8rem; font-size: 1.4rem; font-weight: 560; text-shadow: 0 .1rem .6rem rgba(0,0,0,.4); }
 .lk-time { font-size: 8.6rem; line-height: 1; font-weight: 580; letter-spacing: -.04em; font-feature-settings: "pnum"; text-shadow: 0 .2rem 1.6rem rgba(0,0,0,.28); }
+.lk-lost { width: 33rem; margin-top: 2.4rem; padding: 1.4rem 1.6rem; border-radius: 1.6rem; text-align: center; color: var(--ink); } .lk-lost .ic { font-size: 2.4rem; margin: 0 auto .4rem; } .lk-lost b { display: block; font-size: 1.2rem; font-weight: 640; } .lk-lost p { color: var(--ink-2); margin-top: .2rem; }
 .lk-list { width: 33rem; margin-top: 2.4rem; max-height: 22rem; overflow: auto; }
 .lk-foot { margin-top: auto; padding-bottom: 1.6rem; width: 100%; display: flex; justify-content: space-between; align-items: flex-end; padding-inline: 2.4rem; }
 .lk-foot > button.round { width: 3.7rem; height: 3.7rem; border-radius: 50%; display: grid; place-items: center; font-size: 1.6rem; background: rgba(20,25,31,.5); -webkit-backdrop-filter: blur(1rem); backdrop-filter: blur(1rem); } .lk-foot .round.on { background: #ffd34f; color: #14181d; }

@@ -5,18 +5,17 @@
   T.emit = (ev, data) => { (subs[ev] || []).forEach(fn => fn(data)); };
 
   T.inGame = typeof window.GetParentResourceName === 'function';
-  T.config = { demo: true };          // im Spiel aus config.lua überschrieben
+  T.config = {};
   T.live = new Set();                 // Datenbereiche, die vom Server kommen
-  // Darf dieser Bereich gezeigt werden? Im Live-Betrieb ohne Beispieldaten nur, was der Server liefert
-  T.has = key => !T.inGame || T.config.demo || T.live.has(key);
-  T.data = {};                        // Inhalte aller Apps
+  // Hat der Server diesen Bereich geliefert? Im Browser gelten immer die Beispieldaten.
+  T.has = key => T.inGame ? T.live.has(key) : !T.demoOff?.has(key);
 
   T.defaults = {
     theme: 'auto', accent: 'pazifik', wallpaper: 'vinewood', wallpaperUrl: '', size: 100, clock24: true,
     brightness: 100, volume: 60, muted: false, dnd: false, ringtone: 'signal', reduceFx: false,
     saverAuto: true, saverAt: 15, saverManual: false, faceId: true, lockPreview: true, walkMode: 'hold',
-    dock: ['maps', 'mail', 'photos', 'cars', 'mdt', 'settings'], removed: ['logistics'], extra: [],
-    layout: ['w:clock', 'w:weather', 'w:balance', 'w:dispatch', 'w:stock', 'profile', 'billing', 'weather', 'traffic', 'rescue', 'finance', 'events', 'notes', 'calendar', 'files', 'cameras', 'stocks', 'news', 'browser', 'appstore', 'business', 'checkin'],
+    dock: ['maps', 'mail', 'photos', 'cars', 'mdt', 'settings'], removed: [], extra: [],
+    layout: ['w:clock', 'w:weather', 'w:balance', 'w:dispatch', 'w:stock', 'profile', 'billing', 'weather', 'traffic', 'rescue', 'finance', 'events', 'notes', 'calendar', 'files', 'bank', 'chat', 'stocks', 'news', 'browser', 'appstore', 'business', 'checkin', 'cameras', 'ads', 'clock', 'calc', 'game', 'logistics'],
   };
   T.settings = { ...T.defaults };
 

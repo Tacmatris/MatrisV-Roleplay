@@ -1,5 +1,5 @@
-/* Kamerabilder. Der Prototyp zeichnet kleine 3D-Szenen auf ein Canvas.
-   Im Spiel ersetzt später eine Script-Kamera diese Bilder (siehe README, Ausbaustufe Kameras). */
+/* Kamerabilder. Im Spiel zeigt GameFeed das echte Spielbild, client/camera.lua stellt dafür die Kamera ein.
+   Im Browser zeichnet Feed kleine 3D-Szenen auf ein Canvas. */
 (() => {
   const shade = ([h, s, l], f) => `hsl(${h},${s}%,${T.clamp(l * f, 0, 96)}%)`;
   class Cam {
@@ -67,9 +67,9 @@
   const cache = {};
   T.sceneImage = (name, t) => { const k = name + '|' + t; if (!cache[k]) { const c = document.createElement('canvas'); c.width = 640; c.height = 400; T.drawScene(c.getContext('2d'), 640, 400, name, t); cache[k] = c.toDataURL('image/jpeg', .85); } return cache[k]; };
 
-  // opts: { scene, name, clean (ohne Einblendungen), offline }
+  // opts: { scene, name, info, clean (ohne Einblendungen), cam (Kameradaten für das Spiel) }
   class Feed {
-    constructor(el, o) { this.el = el; el.classList.add('feed'); this.cv = document.createElement('canvas'); this.osd = T.el(''); el.append(this.cv, this.osd); this.g = this.cv.getContext('2d'); this.t0 = Math.random() * 40; this.update(o); this.loop(); }
+    constructor(el, o) { this.el = el; el.classList.add('feed'); this.cv = document.createElement('canvas'); this.osd = T.el(''); el.append(this.cv, this.osd); this.g = T.inGame ? null : this.cv.getContext('2d'); this.t0 = Math.random() * 40; this.update(o); this.loop(); }
     update(o) { const ch = this.o && this.o.scene !== o.scene; this.o = o; this.el.classList.add('feed'); if (ch) this.sw = performance.now(); this.text(); this.frame(); }
     text() { const n = new Date(); this.osd.innerHTML = this.o.clean ? '' : html`<div class="osd top"><span>${this.o.name}</span><span class="rec">Live</span></div><div class="osd bot"><span>${T.date(n)} ${T.pad(n.getHours())}:${T.pad(n.getMinutes())}:${T.pad(n.getSeconds())}</span><span>${this.o.info}</span></div>`; }
     now() { return performance.now() / 1000 + this.t0; }
@@ -83,5 +83,37 @@
     snapshot() { return this.cv.toDataURL('image/jpeg', .85); }
     destroy() { clearInterval(this.tm); }
   }
-  T.mounts.feed = (el, o) => new Feed(el, o);
+
+  /* Das Spielbild als WebGL-Textur. FiveM erkennt eine 1x1-Textur an dieser Folge von
+     Wrap-Einstellungen und blendet dort das Bild des Spiels ein (ohne die Oberfläche selbst). */
+  class GameFeed extends Feed {
+    constructor(el, o) {
+      super(el, o); this.start();
+      el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; let x = e.clientX, y = e.clientY; el.setPointerCapture(e.pointerId); const mv = ev => { const k = 90 / el.clientWidth / this.zoom; T.client('camTurn', { dx: -(ev.clientX - x) * k, dy: -(ev.clientY - y) * k, zoom: this.zoom }); x = ev.clientX; y = ev.clientY; }, up = () => { el.removeEventListener('pointermove', mv); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up, { once: true }); el.addEventListener('pointercancel', up, { once: true }); });
+      el.addEventListener('wheel', e => { e.preventDefault(); this.zoom = T.clamp(this.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), .8, 5); T.client('camTurn', { dx: 0, dy: 0, zoom: this.zoom }); }, { passive: false });
+    }
+    start() { this.zoom = 1; T.client('cam', this.o.cam); }
+    update(o) { const old = this.o && JSON.stringify(this.o.cam); this.o = o; this.el.classList.add('feed', 'game'); this.text(); if (old && old !== JSON.stringify(o.cam)) this.start(); }
+    gl() {
+      if (this.c) return this.c; const c = this.cv.getContext('webgl', { antialias: false, depth: false, stencil: false, alpha: false, desynchronized: true }); if (!c) return null;
+      const sh = (type, src) => { const s = c.createShader(type); c.shaderSource(s, src); c.compileShader(s); return s; }, p = c.createProgram();
+      c.attachShader(p, sh(c.VERTEX_SHADER, 'attribute vec2 a_position;attribute vec2 a_texcoord;varying vec2 v;void main(){gl_Position=vec4(a_position,0.,1.);v=a_texcoord;}'));
+      c.attachShader(p, sh(c.FRAGMENT_SHADER, 'precision mediump float;varying vec2 v;uniform sampler2D t;void main(){gl_FragColor=vec4(texture2D(t,v).rgb,1.);}'));
+      c.linkProgram(p); c.useProgram(p);
+      const X = c.TEXTURE_2D; c.bindTexture(X, c.createTexture()); c.texImage2D(X, 0, c.RGBA, 1, 1, 0, c.RGBA, c.UNSIGNED_BYTE, new Uint8Array([12, 16, 20, 255]));
+      c.texParameterf(X, c.TEXTURE_MAG_FILTER, c.NEAREST); c.texParameterf(X, c.TEXTURE_MIN_FILTER, c.NEAREST); c.texParameterf(X, c.TEXTURE_WRAP_S, c.CLAMP_TO_EDGE);
+      for (const w of [c.CLAMP_TO_EDGE, c.MIRRORED_REPEAT, c.REPEAT, c.CLAMP_TO_EDGE]) c.texParameterf(X, c.TEXTURE_WRAP_T, w);
+      const buf = (name, data) => { const l = c.getAttribLocation(p, name); c.bindBuffer(c.ARRAY_BUFFER, c.createBuffer()); c.bufferData(c.ARRAY_BUFFER, new Float32Array(data), c.STATIC_DRAW); c.vertexAttribPointer(l, 2, c.FLOAT, false, 0, 0); c.enableVertexAttribArray(l); };
+      // Breitbild oder 4:3 so beschneiden, dass 16:9 unverzerrt bleibt
+      const a = innerWidth / innerHeight / (16 / 9), u = a > 1 ? (1 - 1 / a) / 2 : 0, v = a < 1 ? (1 - a) / 2 : 0;
+      buf('a_position', [-1, -1, 1, -1, -1, 1, 1, 1]); buf('a_texcoord', [u, v, 1 - u, v, u, 1 - v, 1 - u, 1 - v]);
+      return this.c = c;
+    }
+    frame() { if (this.cv.width !== 960) { this.cv.width = 960; this.cv.height = 540; } const c = this.gl(); if (!c) return; c.viewport(0, 0, 960, 540); c.drawArrays(c.TRIANGLE_STRIP, 0, 4); c.finish(); }
+    loop() { let last = 0; const go = t => { if (this.dead) return; this.raf = requestAnimationFrame(go); if (t - last < (document.documentElement.dataset.fx === 'low' ? 90 : 32) || !this.el.isConnected || !this.el.clientWidth) return; last = t; this.frame(); }; this.raf = requestAnimationFrame(go); this.tm = setInterval(() => this.text(), 1000); }
+    // Verkleinert, damit das Hochladen schnell geht
+    snapshot() { this.frame(); const s = document.createElement('canvas'); s.width = 720; s.height = 405; s.getContext('2d').drawImage(this.cv, 0, 0, 720, 405); let q = .7, d; do { d = s.toDataURL('image/jpeg', q); q -= .15; } while (d.length > 180000 && q > .2); return d; }
+    destroy() { this.dead = true; cancelAnimationFrame(this.raf); clearInterval(this.tm); this.c?.getExtension('WEBGL_lose_context')?.loseContext(); T.client('camStop'); }
+  }
+  T.mounts.feed = (el, o) => T.inGame ? new GameFeed(el, o) : new Feed(el, o);
 })();

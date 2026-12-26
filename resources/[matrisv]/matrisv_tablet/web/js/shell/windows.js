@@ -15,7 +15,7 @@
       const el = T.el('', 'section', 'win'); el.dataset.size = this.wins.length ? 'compact' : 'regular'; const w = { id, el };
       el.innerHTML = html`<button class="win-dots" aria-label="Fenster anordnen">${T.icon('ui:dots-three')}</button>`; el.firstChild.onclick = () => this.menu(w); box.append(el);
       if (id === '$pick') { el.setAttribute('aria-label', 'App auswählen'); const p = T.el(html`<h2>Zweite App wählen</h2><div class="picker-grid">${T.available().filter(a => !this.wins.some(x => x.id === a.id)).map(a => html`<button data-app="${a.id}">${T.ui.appIcon(a)}<span>${a.name}</span></button>`)}</div>`, 'div', 'picker'); el.append(p); p.onclick = e => { const b = e.target.closest('[data-app]'); if (b) this.open(b.dataset.app, null, this.wins.indexOf(w)); }; }
-      else { el.setAttribute('aria-label', T.apps[id].name); w.view = new T.View(T.apps[id], el); if (T.inGame && T.config.demo && !w.view.def.local && !(w.view.def.needs || [id]).every(k => T.live.has(k))) el.append(T.el('Beispieldaten', 'div', 'demo-chip')); }
+      else { el.setAttribute('aria-label', T.apps[id].name); w.view = new T.View(T.apps[id], el); }
       return w;
     },
     kill(w) { w.view?.destroy(); w.el.classList.add('leaving'); w.el.style.position = 'absolute'; w.el.style.pointerEvents = 'none'; w.el.remove(); },

@@ -1,7 +1,7 @@
 /* Gerätezustand: Akku, Stromsparen, Theme, Helligkeit, Walk-Mode, Mitteilungen, Timer */
 (() => {
   const root = document.documentElement;
-  T.device = { battery: 78, charging: false, owner: true, hasPin: false, serial: 'MV-7F3A-21', signal: 4, open: false, off: false, demoPin: null };
+  T.device = { battery: 78, charging: false, owner: true, hasPin: false, lost: null, serial: T.inGame ? '' : 'MV-7F3A-21', signal: 4, open: false, off: false, demoPin: null };
   T.now = () => { const d = new Date(), c = T.data.world.clock; if (c) d.setHours(c[0], c[1]); return d; };
 
   T.saverActive = () => { const s = T.settings, d = T.device; return s.saverManual || (s.saverAuto && d.battery < s.saverAt && !d.charging); };
@@ -37,6 +37,7 @@
   /* Mitteilung: Dynamic Island + Mitteilungszentrale + Sperrbildschirm.
      { app, title, text, icon, color, actions:[{label, app|waypoint|run, pri}], critical, silent } */
   T.notify = n => {
+    if (T.apps[n.app]?.mute?.(n)) return;
     n = { id: T.uid(), date: Date.now(), ...n };
     T.data.notifications.unshift(n); if (T.data.notifications.length > 40) T.data.notifications.pop();
     T.emit('notifications');
@@ -44,15 +45,16 @@
     if (!n.silent) n.critical ? T.sound.alarm() : T.sound.ring();
     T.island.alert(n);
   };
-  T.badges = () => ({ mail: T.has('mails') && T.data.mails.filter(m => m.box === 'in' && !m.read).length, billing: T.data.bills.filter(b => !b.paid).length, traffic: T.has('traffic') && T.data.traffic.fines.filter(f => !f.paid).length });
+  T.badges = () => { const D = T.data; return { mail: D.mails.filter(m => m.box === 'in' && !m.read).length, billing: D.bills.filter(b => !b.paid).length + D.offers.length, traffic: D.traffic.fines.filter(f => !f.paid && !f.dropped).length, chat: D.chat.reduce((s, r) => s + (r.unread || 0), 0), rescue: 0 }; };
 
   T.timer = {
     end: 0,
-    start(mins, label = 'Timer') { this.end = Date.now() + mins * 6e4; this.label = label; T.island.activity('timer', { icon: 'timer', color: '#ffb547', left: label, right: () => { const s = Math.max(0, Math.ceil((this.end - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${T.pad(s % 60)}`; } }); T.emit('device'); },
+    start(mins, label = 'Timer') { this.end = Date.now() + mins * 6e4; this.total = mins * 6e4; this.label = label; T.island.activity('timer', { icon: 'timer', color: '#ffb547', left: label, right: () => { const s = Math.max(0, Math.ceil((this.end - Date.now()) / 1000)); return `${Math.floor(s / 60)}:${T.pad(s % 60)}`; }, app: 'clock', param: { tab: 'timer' } }); T.emit('device'); },
     stop() { this.end = 0; T.island.activity('timer', null); T.emit('device'); },
-    tick() { if (this.end && Date.now() >= this.end) { const l = this.label; this.stop(); T.notify({ app: 'calendar', icon: 'timer', color: '#b86e00', title: `${l} abgelaufen`, text: 'Die Zeit ist um.', critical: true }); } },
+    tick() { if (this.end && Date.now() >= this.end) { const l = this.label; this.stop(); T.notify({ app: 'clock', icon: 'timer', color: '#b86e00', title: `${l} abgelaufen`, text: 'Die Zeit ist um.', critical: true }); } },
   };
   // Kalender-Erinnerungen
-  T.remind = () => T.has('calendar') && T.data.calendar.forEach(k => { const at = k.date - (k.remind || 0) * 6e4; if (k.remind && !k.done && Date.now() >= at && Date.now() < k.date) { k.done = true; T.notify({ app: 'calendar', icon: 'calendar-check', color: k.color, title: k.title, text: `${T.time(k.date)} Uhr, ${k.where || 'ohne Ort'}` }); } });
+  const told = new Set();
+  T.remind = () => T.data.calendar.forEach(k => { const at = k.date - (k.remind || 0) * 6e4; if (k.remind && !told.has(k.id + k.date) && Date.now() >= at && Date.now() < k.date) { told.add(k.id + k.date); T.notify({ app: 'calendar', icon: 'calendar-check', color: k.color, title: k.title, text: `${T.time(k.date)} Uhr${k.place ? ', ' + k.place : ''}` }); } });
   T.on('settings', () => { T.applyDevice(); });
 })();

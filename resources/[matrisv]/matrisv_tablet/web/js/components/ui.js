@@ -2,7 +2,7 @@
 (() => {
   const I = T.icon, D = T.data$;
   const AV = ['#2b6f8f', '#8a4a7d', '#a3542a', '#3c7148', '#5a57b0', '#a03c4a', '#6b6a2f', '#4d6470'];
-  T.ui = {
+  const U = T.ui = {
     page: ({ title, actions, sub, body, flush, scroll = 'body' }) => html`<div class="pane"><header class="nav"><h1>${title}</h1><div class="acts">${actions}</div></header>${sub && html`<div class="sub-nav">${sub}</div>`}<div class="body ${flush ? 'flush' : ''}" data-scroll="${scroll}">${body}</div></div>`,
     // Liste links, Inhalt rechts. Im schmalen Fenster nacheinander mit Zurück-Knopf.
     split: ({ title, sideActions, sideSub, side, main, mainTitle, mainActions, mainSub, open, back = 'sel', flush, stack, over, key = '' }) => html`<div class="app ${stack ? 'stack' : over ? 'over' : ''} ${open ? 'has-detail' : 'no-detail'}">
@@ -27,6 +27,11 @@
     stats: list => html`<div class="stats">${list.map(([l, v, s, tone]) => html`<div class="stat"><span>${l}</span><b class="${tone || ''}">${v}</b>${s && html`<small>${s}</small>`}</div>`)}</div>`,
     // cols: [Überschrift, rechtsbündig?]
     table: (cols, rows, empty = 'Keine Einträge') => html`<div class="tbl-wrap"><table class="tbl"><thead><tr>${cols.map(([l, r]) => html`<th class="${r ? 'r' : ''}">${l}</th>`)}</tr></thead><tbody>${rows.length ? rows.map(r => html`<tr${D(r.data)}>${(r.cells || r).map((v, i) => html`<td class="${cols[i][1] ? 'r' : ''}">${v}</td>`)}</tr>`) : html`<tr><td colspan="${cols.length}" class="muted">${empty}</td></tr>`}</tbody></table></div>`,
+    // Personen in der Nähe. data bekommt die ID der Person dazu.
+    people: (data, { skip = [], sel, text = 'Geh näher heran und versuch es noch einmal.' } = {}) => { const l = T.data.nearby.filter(n => !skip.includes(n.name)); return html`<div class="list">${l.length ? l.map(n => U.row({ lead: U.avatar(n.name), title: n.name, sub: `${String(n.dist).replace('.', ',')} m entfernt`, chev: sel == null, sel: String(sel) === String(n.id), data: { ...data, id: n.id } })) : U.empty('user', 'Niemand in der Nähe', text)}</div>`; },
+    // Auswahl "wer" für Formulare
+    person: (label, name, opts = {}) => U.field(label, name, { ...opts, opts: [...(opts.first || []), ...T.data.nearby.map(n => [n.id, `${n.name}, ${String(n.dist).replace('.', ',')} m entfernt`])] }),
+    check: (label, name, sub, on) => html`<label class="row opt"><input type="checkbox" class="chk" name="${name}" value="1"${on ? T.raw(' checked') : ''}><span class="t">${label}${sub && html`<small>${sub}</small>`}</span></label>`,
     empty: (icon, title, text, btn) => html`<div class="empty">${I(icon)}<strong>${title}</strong><p>${text}</p>${btn}</div>`,
     appIcon: def => def.id === 'calendar' ? html`<i class="app-ic cal"><span>${new Date().toLocaleDateString('de-DE', { weekday: 'long' })}</span><b>${new Date().getDate()}</b></i>` : html`<i class="app-ic" style="--tint:${def.tint}">${def.img ? html`<img src="${T.safeUrl(def.img)}" alt="">` : I(def.icon)}</i>`,
   };

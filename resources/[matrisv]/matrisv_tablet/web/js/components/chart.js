@@ -29,7 +29,7 @@
       return s + '</svg>' + tip;
     }
     bars(w, h) {
-      const { groups, series, fmt = T.num } = this.o, rem = parseFloat(getComputedStyle(document.documentElement).fontSize), max = Math.max(1, ...groups.flatMap(g => g.v)), ticks = nice(0, max, 3), hi = ticks[ticks.length - 1];
+      const { groups, series, fmt = T.num } = this.o, rem = parseFloat(getComputedStyle(document.documentElement).fontSize), max = Math.max(100, ...groups.flatMap(g => g.v)), ticks = nice(0, max, 3), hi = ticks[ticks.length - 1];
       const R = rem * 4.2, Tp = rem * .5, B = rem * 1.7, gw = (w - R) / groups.length, bw = Math.min(rem * 1.5, gw * .7 / series.length), Y = v => Tp + (1 - v / hi) * (h - Tp - B), act = this.hover == null ? -1 : Math.floor(this.hover / gw);
       let s = `<svg height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${T.esc(this.o.title || 'Vergleich')}">` + ticks.map(t => `<line class="grid" x1="0" x2="${w - R}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${w}" y="${Y(t) + rem * .28}" text-anchor="end">${T.esc(fmt(t))}</text>`).join('');
       groups.forEach((g, i) => { const x0 = gw * i + gw / 2 - (bw * series.length + 2 * (series.length - 1)) / 2; g.v.forEach((v, j) => { const x = x0 + j * (bw + 2), y = Y(v), bh = h - B - y, r = Math.min(4, bh, bw / 2); if (bh > .5) s += `<path d="M${x} ${h - B}V${y + r}Q${x} ${y} ${x + r} ${y}H${x + bw - r}Q${x + bw} ${y} ${x + bw} ${y + r}V${h - B}Z" fill="${series[j].color}" opacity="${act < 0 || act === i ? 1 : .4}"/>`; }); s += `<text x="${gw * i + gw / 2}" y="${h - rem * .1}" text-anchor="middle">${T.esc(g.label)}</text>`; });

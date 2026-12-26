@@ -9,16 +9,18 @@
   const queue = [];
   T.mount = (kind, key, opts, cls = '') => { queue.push(opts); return T.raw(`<div class="${cls}" data-mount="${kind}" data-key="${T.esc(key)}" data-q="${queue.length - 1}"></div>`); };
 
-  let pointerDown = false;
+  // Während eines Klicks nicht neu zeichnen, sonst verschwindet der Knopf unter dem Zeiger. Danach nachholen.
+  let pointerDown = false; const waiting = new Set();
   addEventListener('pointerdown', () => { pointerDown = true; }, true);
-  for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => setTimeout(() => { pointerDown = false; }, 30), true);
+  for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => setTimeout(() => { pointerDown = false; const l = [...waiting]; waiting.clear(); l.forEach(v => v.live()); }, 30), true);
 
   // Verfügbarkeit nach Job, Rang und Installation
   T.allowed = def => {
     const job = T.data.profile?.job || {};
-    if (def.jobs && !def.jobs.includes(job.name)) return false;
+    if (def.jobs && !def.jobs.includes(job.kind || job.name)) return false;
     if (def.boss && !job.boss) return false;
-    return true;
+    // Was der Server diesem Spieler nicht liefert, taucht gar nicht erst auf
+    return def.local || (def.needs || [def.id]).every(T.has);
   };
   T.installed = def => !T.settings.removed.includes(def.id) && (!def.secret || T.settings.extra.includes(def.id));
   T.available = () => Object.values(T.apps).filter(d => T.allowed(d) && T.installed(d));
@@ -59,15 +61,14 @@
       def.open?.(this);
       this.render();
     }
-    get ready() { return this.def.local || (this.def.needs || [this.def.id]).every(T.has); }
     render() {
       if (this.dead) return;
-      const view = this.ready ? this.def.view(this) : T.ui.page({ title: this.def.name, body: T.ui.empty('puzzle-piece', 'Noch nicht verbunden', 'Für diese App fehlt auf dem Server noch das passende Modul.') });
+      const view = T.allowed(this.def) ? this.def.view(this) : T.ui.page({ title: this.def.name, body: T.ui.empty('lock', 'Nicht verfügbar', 'Diese App ist für dich gerade nicht freigeschaltet.') });
       T.paint(this.root, view, this.comps);
       if (this.sheetFn) this.paintSheet();
-      this.def.after?.(this);
+      if (T.allowed(this.def)) this.def.after?.(this);
     }
-    live() { if (!pointerDown && !this.def.hold?.(this)) this.render(); }
+    live() { if (this.dead) return; if (pointerDown) waiting.add(this); else if (!this.def.hold?.(this)) this.render(); }
     set(patch) { Object.assign(this.s, patch); this.render(); }
     // Dialog: title + Funktion, die den Inhalt liefert
     sheet(title, fn, opts = {}) { this.sheetTitle = title; this.sheetFn = fn; this.sheetOpts = opts; if (this.sheetEl) this.sheetEl.remove(); this.sheetEl = T.el('', 'div', 'sheet-bg'); this.el.append(this.sheetEl); this.paintSheet(); this.sheetEl.addEventListener('pointerdown', e => { if (e.target === this.sheetEl) this.closeSheet(); }); }

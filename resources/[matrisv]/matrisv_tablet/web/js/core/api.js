@@ -1,7 +1,7 @@
 /* Verbindung zu Lua.
    T.api(aktion, daten)    -> Server (server/router.lua), immer { ok, ... }
    T.client(aktion, daten) -> Client-Skript (client/bridge.lua)
-   Im Browser antwortet nichts, dann gilt jede Aktion als gelungen (Prototyp). */
+   Im Browser antwortet demo/server.js. Schickt der Server Daten mit, übernimmt T.run sie sofort. */
 (() => {
   const post = async (endpoint, body) => {
     try {
@@ -9,11 +9,11 @@
       return await r.json();
     } catch { return { ok: false, message: 'Keine Antwort vom Server. Versuch es gleich noch einmal.' }; }
   };
+  T.post = post;
   T.api = async (action, payload = {}) => {
-    if (!T.inGame) return { ok: true, demo: true };
+    if (!T.inGame) return { ok: true, demo: true, ...(T.demo?.[action]?.(payload) || {}) };
     const r = await post('request', { action, payload });
-    // Modul noch nicht an ESX angebunden: im Demo-Modus nur lokal ausführen
-    if (r.code === 'not_connected') return T.config.demo ? { ok: true, demo: true } : { ok: false, message: 'Diese Funktion ist noch nicht mit dem Server verbunden.' };
+    if (r.code === 'not_connected') return { ok: false, message: 'Diese Funktion gibt es auf diesem Server nicht.' };
     return r;
   };
   T.client = async (action, payload = {}) => T.inGame ? post('client', { action, payload }) : { ok: true, demo: true };
@@ -21,6 +21,7 @@
   T.run = async (action, payload, done) => {
     const r = await T.api(action, payload);
     if (!r.ok) { T.toast(r.message || 'Das hat nicht geklappt.', 'bad'); return null; }
+    if (r.data) T.mergeData(r.data);
     if (done) T.toast(done);
     return r;
   };

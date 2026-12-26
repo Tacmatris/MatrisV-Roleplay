@@ -16,7 +16,7 @@
   };
   const notif = () => { const l = T.data.notifications; return html`<div class="panel notif"><header><h2>Mitteilungen</h2>${l.length > 0 && html`<button data-t="clear">Alle löschen</button>`}</header>${l.length ? l.map(n => ntf(n)) : html`<p style="padding:0 .4rem">Keine neuen Mitteilungen.</p>`}</div>`; };
   const act = {
-    find: () => T.shell.open('profile', { tab: 'find' }), settings: () => T.shell.open('settings'), saver: () => T.set({ saverManual: !T.settings.saverManual }), theme: () => T.set({ theme: T.isDark() ? 'light' : 'dark' }),
+    find: () => T.shell.open('profile', { tab: T.data.devices.length ? 'find' : 'id' }), settings: () => T.shell.open('settings'), saver: () => T.set({ saverManual: !T.settings.saverManual }), theme: () => T.set({ theme: T.isDark() ? 'light' : 'dark' }),
     dnd: () => { T.set({ dnd: !T.settings.dnd }); }, mute: () => T.set({ muted: !T.settings.muted }), torch: () => { T.device.torch = !T.device.torch; T.client('torch', { on: T.device.torch }); T.emit('device'); }, lock: () => { P.close(); T.lock.show(); },
     t1: () => T.timer.start(1), t5: () => T.timer.start(5), t15: () => T.timer.start(15), tstop: () => T.timer.stop(), clear: () => { T.data.notifications.length = 0; T.emit('notifications'); },
   };

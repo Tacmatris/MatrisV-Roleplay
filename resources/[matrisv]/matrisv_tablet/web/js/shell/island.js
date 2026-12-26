@@ -17,7 +17,7 @@
     const b = e.target.closest('[data-i]');
     if (b && cur) { const a = cur.actions[b.dataset.i]; next(); if (a.waypoint) T.waypoint(...a.waypoint); if (a.app) T.shell.open(a.app, a.param); a.run?.(); return; }
     if (e.target.closest('[data-go]') && cur) { const c = cur; next(); if (c.app) T.shell.open(c.app, c.param); return; }
-    if (e.target.closest('[data-act]')) { const a = [...acts.values()].pop(); if (a?.app) T.shell.open(a.app); else T.panels.show('cc'); }
+    if (e.target.closest('[data-act]')) { const a = [...acts.values()].pop(); if (a?.app) T.shell.open(a.app, a.param); else T.panels.show('cc'); }
   });
   T.island = {
     alert(n) { if (queue.length > 3) queue.shift(); queue.push(n); if (!cur) next(); else if (n.critical && !cur.critical) { queue.splice(queue.indexOf(n), 1); queue.unshift(n); next(); } },

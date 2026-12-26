@@ -8,10 +8,10 @@
     show(quiet) { this.locked = true; this.face = false; mode = 'clock'; pin = ''; msg = ''; T.panels.close(); el.classList.remove('gone'); T.$('#screen').classList.add('locked'); this.draw(); if (!quiet) this.scan(); },
     // Face ID erkennt nur den Besitzer. Ein beschlagnahmtes Tablet braucht die PIN.
     scan() {
-      clearTimeout(tm); if (!T.settings.faceId || !T.device.hasPin) return; el.classList.add('scanning');
+      clearTimeout(tm); if (T.device.lost || !T.settings.faceId || !T.device.hasPin) return; el.classList.add('scanning');
       tm = setTimeout(async () => { el.classList.remove('scanning'); if (!this.locked) return; const r = T.device.owner ? await T.api('device:unlock', { face: true }) : { ok: false }; if (r.ok) { this.face = true; if (r.data) T.mergeData(r.data); if (mode === 'pin') { T.$('.faceid', el)?.classList.add('ok'); setTimeout(() => this.open(), 450); return; } this.draw(); if (T.settings.autoOpen) tm = setTimeout(() => this.open(), 900); } else { msg = 'Gesicht nicht erkannt'; this.draw(); } }, 850);
     },
-    async tryOpen() { if (this.face) return this.open(); if (!T.device.hasPin) { const r = await T.api('device:unlock', {}); if (r.ok) this.open(r); return; } mode = 'pin'; pin = ''; this.draw(); },
+    async tryOpen() { if (T.device.lost) { T.sound.error(); return; } if (this.face) return this.open(); if (!T.device.hasPin) { const r = await T.api('device:unlock', {}); if (r.ok) this.open(r); return; } mode = 'pin'; pin = ''; this.draw(); },
     open(r) { if (r?.data) T.mergeData(r.data); this.locked = false; clearTimeout(tm); el.classList.add('gone'); el.classList.remove('scanning'); T.$('#screen').classList.remove('locked'); T.sound.click(); T.home.draw(); T.emit('data'); },
     async key(k) {
       if (mode !== 'pin' || Date.now() < wait) return; if (k === 'del') pin = pin.slice(0, -1); else if (pin.length < 4) pin += k; T.sound.click(); this.dots(); if (pin.length < 4) return;
@@ -24,10 +24,10 @@
     draw() {
       if (!this.locked) return; const n = T.now(), hide = !T.settings.lockPreview || (T.device.hasPin && !this.face);
       el.classList.toggle('ask-pin', mode === 'pin');
-      const foot = html`<div class="lk-foot"><button class="round ${T.device.torch ? 'on' : ''}" data-k="torch" aria-label="Taschenlampe">${I('flashlight')}</button>${mode === 'pin' ? html`<button class="lk-open" data-k="back">Zurück</button>` : html`<button class="lk-open" data-k="open"><span>${this.face ? 'Entsperrt. Klicke oder wische nach oben' : 'Zum Öffnen klicken oder nach oben wischen'}</span><i></i></button>`}<button class="round" data-k="off" aria-label="Ausschalten">${I('ui:power')}</button></div>`;
+      const foot = html`<div class="lk-foot"><button class="round ${T.device.torch ? 'on' : ''}" data-k="torch" aria-label="Taschenlampe">${I('flashlight')}</button>${mode === 'pin' ? html`<button class="lk-open" data-k="back">Zurück</button>` : html`<button class="lk-open" data-k="open"><span>${T.device.lost ? 'Vom Besitzer gesperrt' : this.face ? 'Entsperrt. Klicke oder wische nach oben' : 'Zum Öffnen klicken oder nach oben wischen'}</span><i></i></button>`}<button class="round" data-k="off" aria-label="Ausschalten">${I('ui:power')}</button></div>`;
       el.innerHTML = mode === 'pin'
         ? html`<div class="lk-pin">${FACE}<h2>PIN eingeben</h2><p>${msg || (T.device.owner ? 'Oder schau auf das Tablet' : 'Dieses Tablet gehört jemand anderem')}</p><div class="pin-dots"><i></i><i></i><i></i><i></i></div><div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => html`<button data-p="${k}">${k}</button>`)}<button class="txt" data-k="scan">Face ID</button><button data-p="0">0</button><button class="txt" data-p="del">Löschen</button></div></div>${foot}`
-        : html`<div class="lk-state">${I(this.face || !T.device.hasPin ? 'lock-open' : 'lock')}</div><div class="lk-date">${T.longDate(n)}</div><div class="lk-time">${T.time(n).replace(/\s?[AP]M/, '')}</div><div class="lk-list">${T.data.notifications.slice(0, 4).map(x => T.ntfHtml(x, hide))}</div>${foot}`;
+        : html`<div class="lk-state">${I(this.face || !T.device.hasPin ? 'lock-open' : 'lock')}</div><div class="lk-date">${T.longDate(n)}</div><div class="lk-time">${T.time(n).replace(/\s?[AP]M/, '')}</div>${T.device.lost && html`<div class="lk-lost glass">${I('lock-key')}<b>${T.device.lost === 'wiped' ? 'Dieses Tablet wurde gelöscht' : 'Dieses Tablet wurde gesperrt'}</b><p>Es gehört jemand anderem und lässt sich nur vom Besitzer öffnen.</p></div>`}<div class="lk-list">${!T.device.lost && T.data.notifications.slice(0, 4).map(x => T.ntfHtml(x, hide))}</div>${foot}`;
       if (Date.now() < wait) T.$$('.keypad button', el).forEach(b => { b.disabled = true; });
     },
     tick() { if (this.locked && mode === 'clock') { const t = T.$('.lk-time', el); if (t) { const v = T.time(T.now()).replace(/\s?[AP]M/, ''); if (t.textContent !== v) t.textContent = v; } } },
