@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Immobilien</title>
+<!-- Beispiel: So sieht eine App aus einer anderen Resource aus. Sie ist eine normale Seite in einem iframe. -->
+<style>
+  body { margin: 0; font: 400 15px/1.5 "Segoe UI", system-ui, sans-serif; background: #f3f6f4; color: #17231f; padding: 24px; }
+  h1 { font-size: 22px; margin: 0 0 16px; } ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  li { background: #fff; border-radius: 14px; padding: 16px 18px; display: flex; align-items: center; gap: 16px; } li div { flex: 1; } small { color: #5b6b65; display: block; }
+  button { border: 0; border-radius: 10px; padding: 10px 16px; background: #1c5a55; color: #fff; font: inherit; font-weight: 600; cursor: pointer; } button:disabled { background: #9db3ad; }
+</style>
+</head>
+<body>
+<h1>Freie Immobilien</h1>
+<ul>
+  <li><div><b>Alta Street 3, Apartment 12</b><small>2 Zimmer, 2.400 $ im Monat</small></div><button>Besichtigen</button></li>
+  <li><div><b>Hillcrest Avenue 2862</b><small>Haus mit Garage, 480.000 $</small></div><button>Besichtigen</button></li>
+  <li><div><b>Lagerhalle La Mesa</b><small>220 m², 5.100 $ im Monat</small></div><button>Besichtigen</button></li>
+</ul>
+<script>
+  document.querySelectorAll('button').forEach(b => b.onclick = () => { b.textContent = 'Angefragt'; b.disabled = true; parent.postMessage({ type: 'tablet:notify', title: 'Besichtigung angefragt', text: b.parentElement.querySelector('b').textContent }, '*'); });
+</script>
+</body>
+</html>

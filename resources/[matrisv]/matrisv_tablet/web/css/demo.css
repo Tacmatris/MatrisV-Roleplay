@@ -1,0 +1,9 @@
+/* Nur im Browser-Prototyp sichtbar */
+body.proto #stage { background: #0c0f13 center/cover no-repeat; }
+.sim { position: fixed; z-index: 5; left: .4rem; bottom: .8rem; width: 12.1rem; display: grid; gap: .5rem; font-size: max(.86rem, 11px); color: #eef2f5; }
+.sim.open { z-index: 200; }
+.sim-t { display: flex; align-items: center; gap: .6rem; min-height: 2.6rem; padding: 0 1rem; border-radius: 1.3rem; background: #1b2127; color: #fff; font-weight: 600; width: max-content; } .sim-t .ic { font-size: 1.3rem; }
+.sim-b { order: -1; background: #1b2127; border-radius: 1.2rem; padding: .85rem; display: grid; gap: 1rem; } .sim h3 { font-size: 1em; font-weight: 600; color: #a9b4bf; margin-bottom: .45rem; } .sim p { color: #a9b4bf; line-height: 1.6; } .sim p b { color: #fff; user-select: text; -webkit-user-select: text; }
+.sim-btns { display: flex; flex-wrap: wrap; gap: .35rem; } .sim-btns button, .sim select { background: #2c343c; border: 0; border-radius: .7rem; padding: .42rem .7rem; color: #fff; font-weight: 520; } .sim-btns button:hover { background: #3a444e; } .sim-btns button.on { background: #fff; color: #14181d; } .sim select { width: 100%; margin-bottom: .4rem; }
+.sim-r { display: flex; align-items: center; gap: .6rem; margin-bottom: .4rem; --accent: #fff; --fill-2: #46515b; } .sim-r b { width: 3rem; text-align: right; }
+@media (max-aspect-ratio: 1/1) { .sim { width: 24rem; } }

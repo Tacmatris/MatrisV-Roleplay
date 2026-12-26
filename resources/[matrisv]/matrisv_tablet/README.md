@@ -1,0 +1,129 @@
+# MatrisV Tablet
+
+Tablet für FiveM (ESX Legacy) mit Oberfläche in HTML, CSS und JavaScript und Anbindung über Lua und oxmysql. Kein Build-Schritt, keine externen Server: Schrift, Icons und Hintergründe liegen in der Resource.
+
+## Im Browser ausprobieren
+
+`web/index.html` doppelklicken. Links unten öffnet „Spiel simulieren" ein Bedienfeld für alles, was sonst aus dem Spiel kommt: Meldungen, Akku, Jobwechsel, Beschlagnahmung.
+
+- PIN: `1234`
+- Code im App Store für die Untergrund-App: `NACHTSCHICHT`
+- Alt halten: Walk-Mode. Esc: zurück oder schließen.
+
+Das Bedienfeld erscheint nur im Browser, nie im Spiel.
+
+## Installation
+
+Voraussetzungen: `es_extended`, `oxmysql`, OneSync. Optional: `esx_billing`, `esx_addonaccount`, `esx_license`, `ox_inventory`.
+
+1. Ordner `[matrisv]` nach `resources` kopieren.
+2. `sql/install.sql` in die ESX-Datenbank einspielen. Mit `ox_inventory` die letzte Zeile (Tabelle `items`) weglassen.
+3. In der `server.cfg` nach ESX eintragen:
+   ```
+   ensure matrisv_tablet
+   ```
+4. `config/config.lua` durchgehen: Item, Taste, Akku, Ladestationen.
+
+Mit `ox_inventory` zusätzlich in `data/items.lua`:
+
+```lua
+['tablet'] = { label = 'Tablet', weight = 500, stack = false, close = true },
+```
+
+Dort merkt sich jedes Item die Seriennummer des ersten Besitzers. Nimmt die Polizei es ab und benutzt es, öffnet sich das fremde Gerät im Sperrbildschirm. Ohne `ox_inventory` haben Items keine Seriennummer; dann öffnet ein eigenes Skript das Gerät mit `openDevice`.
+
+## Ordnerstruktur
+
+```
+matrisv_tablet/
+├─ fxmanifest.lua
+├─ config/config.lua         alle Einstellungen
+├─ client/
+│  ├─ main.lua               öffnen, schließen, Walk-Mode, Tablet in der Hand
+│  ├─ bridge.lua             Oberfläche <-> Spiel, Exports
+│  └─ world.lua              Akku, Wetter, Uhrzeit, Personen in der Nähe
+├─ server/
+│  ├─ router.lua             nimmt alle Anfragen an, prüft Sperre und Besitzer
+│  ├─ device.lua             Geräte, PIN, Sitzungen, Einstellungen
+│  ├─ main.lua               Item, Befehl, Exports
+│  └─ modules/               ein Modul je Bereich: profile, bills, notes, vehicles
+├─ sql/install.sql
+└─ web/
+   ├─ index.html
+   ├─ css/                   tokens (Farben, Maße), shell, components, apps, demo
+   ├─ js/core/               Vorlagen, Zustand, Ton, Server-Anfragen, App-Gerüst
+   ├─ js/components/         Bausteine, Diagramme, Karte, Kamerabilder
+   ├─ js/shell/              Sperrbildschirm, Dynamic Island, Kontrollzentrum, Homescreen, Fenster
+   ├─ js/apps/               eine Datei je App
+   ├─ js/demo/               Beispieldaten und Browser-Bedienfeld
+   └─ examples/              Muster für eine App aus einer anderen Resource
+```
+
+## Stand der Anbindung
+
+| Bereich | Quelle |
+| --- | --- |
+| Ausweis, Geld, Job, Lizenzen | `users`, `jobs`, `user_licenses` |
+| Rechnungen ansehen und vom Konto bezahlen | `billing` (esx_billing), eigener Verlauf |
+| Notizen, PIN, Einstellungen, Akku | eigene Tabellen |
+| MyCar: Zustand, Standort, Schloss, Kofferraum, Motor, Hupe | `owned_vehicles` und Fahrzeuge auf der Karte |
+| Wetterlage, Uhrzeit, Position, Wegpunkte, Personen in der Nähe, Taschenlampe | Client |
+| „Wo ist?", Verkehr, Pannenhilfe, Finanzen, Check-in, Kalender, Mail, Dateien, Kameras, Fotos, Business, Lager, MDT, Börse, News, Browser, Untergrund | Oberfläche fertig, Beispieldaten |
+
+`Config.DemoData = true` zeigt die unteren Apps mit Beispieldaten und einem Hinweis. **Für den Live-Betrieb auf `false` stellen**, dann melden sie „Noch nicht verbunden" und die passenden Widgets verschwinden.
+
+Kamera-Feeds und Fotos sind gezeichnete Szenen. Echte Bilder aus dem Spiel brauchen eine Skriptkamera und `screenshot-basic`; das ist ein eigener Ausbauschritt.
+
+## Eine App anbinden
+
+Welche Aktionen eine App schickt, steht in ihrer Datei (`T.run('mail:send', …)`), die erwartete Datenform in `web/js/demo/data.js`. Dazu gehört ein Modul in `server/modules/`:
+
+```lua
+-- server/modules/mail.lua
+Router.provide('mails', function(owner)          -- füllt T.data.mails beim Entsperren
+    return MySQL.query.await('SELECT …', { owner })
+end)
+
+Router.register('mail:send', {}, function(ctx, p)
+    local subject = Util.text(p.subject, 120)    -- Eingaben immer kürzen und prüfen
+    if subject == '' then return Util.fail('Der Betreff fehlt.') end
+    -- speichern …
+end)
+```
+
+Heißt der Datenbereich anders als die App, trägt die App ihn mit `needs: ['mails']` ein. Zeiten sind Millisekunden (`os.time() * 1000`). Die Oberfläche maskiert Texte selbst, Rechte und Beträge prüft immer der Server.
+
+## Schnittstellen für andere Resources
+
+Server:
+
+```lua
+exports.matrisv_tablet:Notify(source, {
+    app = 'cars', title = 'Fahrzeug abgeschleppt', text = 'LSB 482 steht am LSPD Hof',
+    icon = 'truck', color = '#c62832',
+    critical = false,                            -- true durchbricht "Nicht stören"
+    actions = { { label = 'Ansehen', app = 'cars', pri = true } },
+})
+exports.matrisv_tablet:NotifyJob('police', { app = 'mdt', title = 'Stiller Alarm', text = 'Pacific Standard', critical = true })
+exports.matrisv_tablet:openDevice(source, serial) -- fremdes Tablet öffnen, ohne serial das eigene
+exports.matrisv_tablet:Refresh(source, 'cars')    -- Bereich neu laden
+```
+
+Client:
+
+```lua
+exports.matrisv_tablet:RegisterApp({
+    id = 'housing', name = 'Immobilien', icon = 'house', tint = '#7a4b8f',
+    text = 'Wohnungen mieten und kaufen',
+    url = ('https://cfx-nui-%s/web/tablet.html'):format(GetCurrentResourceName()),
+})
+exports.matrisv_tablet:Open()
+exports.matrisv_tablet:Close()
+exports.matrisv_tablet:IsOpen()
+```
+
+Eine eingebundene Seite meldet sich mit `parent.postMessage({ type: 'tablet:notify', title, text }, '*')`. Muster: `web/examples/external-app.html`.
+
+## Lizenzen fremder Bestandteile
+
+Schrift Onest (SIL OFL, `web/assets/fonts/OFL.txt`), Phosphor Icons (MIT), qrcode-generator (MIT).

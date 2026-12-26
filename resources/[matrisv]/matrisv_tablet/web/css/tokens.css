@@ -1,0 +1,64 @@
+/* Design-Tokens. Alle Maße in rem: 1rem skaliert mit der Spielauflösung.
+   FiveM rendert mit Chromium 103, daher kein :has(), kein CSS-Nesting,
+   keine Container Queries und kein color-mix(). */
+@font-face { font-family: Onest; src: url(../assets/fonts/onest-latin-ext.woff2) format('woff2'); font-weight: 100 900; font-display: block; unicode-range: U+0100-02FF, U+1E00-1EFF; }
+@font-face { font-family: Onest; src: url(../assets/fonts/onest-latin.woff2) format('woff2'); font-weight: 100 900; font-display: block; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+
+:root {
+  --scale: 1;                       /* Einstellung "Tablet-Größe" */
+  --tablet-w: 86rem; --tablet-h: 59.5rem;
+  --bezel: .8rem; --r-screen: 2.1rem;
+  --accent: #0a7488; --on-accent: #fff;
+  --good: #13803f; --warn: #a85d00; --bad: #c62832; --info: #1f66c7;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894;   /* Diagrammreihen */
+  --ease: cubic-bezier(.32,.72,0,1);
+  --spring: cubic-bezier(.34,1.36,.5,1);
+}
+html { font-size: calc(min(100vw / 92, 100vh / 63) * var(--scale)); }
+@media (max-aspect-ratio: 1/1) {
+  :root { --tablet-w: 58rem; --tablet-h: 78rem; }
+  html { font-size: calc(min(100vw / 61, 100vh / 84) * var(--scale)); }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --side: #f4f5f7; --bg: #edeff2; --surface: #fff; --surface-2: #f4f5f7;
+  --ink: #12171c; --ink-2: #56606b; --ink-3: #7b8590;
+  --line: rgba(18,23,28,.11); --fill: rgba(18,23,28,.065); --fill-2: rgba(18,23,28,.12);
+  --glass: rgba(250,251,252,.66); --glass-strong: rgba(250,251,252,.86); --glass-line: rgba(255,255,255,.65);
+  --shadow: 0 1.2rem 3rem rgba(18,23,28,.2);
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --side: #151a20; --bg: #0e1216; --surface: #191e24; --surface-2: #20262d;
+  --ink: #f1f4f7; --ink-2: #a6b0bb; --ink-3: #7e8994;
+  --line: rgba(255,255,255,.1); --fill: rgba(255,255,255,.08); --fill-2: rgba(255,255,255,.15);
+  --glass: rgba(22,27,33,.6); --glass-strong: rgba(22,27,33,.86); --glass-line: rgba(255,255,255,.13);
+  --shadow: 0 1.2rem 3rem rgba(0,0,0,.5);
+  --good: #45cf7f; --warn: #ffb547; --bad: #ff7272; --info: #6faeff;
+  --s1: #338ced; --s2: #e76624; --s3: #00a888;
+}
+/* Ohne Weichzeichner müssen Glasflächen deckend sein, sonst leidet die Lesbarkeit. */
+:root[data-fx="low"][data-theme="light"] { --glass: rgba(240,242,245,.95); --glass-strong: #f2f4f6; }
+:root[data-fx="low"][data-theme="dark"] { --glass: rgba(22,27,33,.95); --glass-strong: #161b21; }
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body { font: 400 1rem/1.42 Onest, "Segoe UI", system-ui, sans-serif; color: var(--ink); font-feature-settings: "tnum"; -webkit-user-select: none; user-select: none; }
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+button { border: 0; padding: 0; background: none; cursor: pointer; text-align: inherit; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+h1, h2, h3, h4, p, ul, figure { margin: 0; padding: 0; }
+img, svg, canvas { display: block; }
+i { font-style: normal; }
+:focus { outline: none; }
+:focus-visible { outline: .16rem solid var(--accent); outline-offset: .12rem; }
+::-webkit-scrollbar { width: .5rem; height: .5rem; }
+::-webkit-scrollbar-thumb { background: var(--fill-2); border-radius: 1rem; }
+::-webkit-scrollbar-track { background: transparent; }
+
+:root[data-fx="low"] *, :root[data-fx="low"] *::before, :root[data-fx="low"] *::after {
+  animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important;
+  transition-duration: .01ms !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}

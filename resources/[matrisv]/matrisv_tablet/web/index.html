@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="de" data-theme="dark" data-fx="full">
+<head>
+<meta charset="utf-8">
+<title>MatrisV Tablet</title>
+<meta name="claude:search" content="Interaktiver Prototyp eines Tablets für einen FiveM-Roleplay-Server: Sperrbildschirm mit PIN, Homescreen mit Widgets und Dock, Kontrollzentrum, Dynamic Island, Split-Screen und rund 25 anklickbare Apps mit Beispieldaten.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/shell.css">
+<link rel="stylesheet" href="css/components.css">
+<link rel="stylesheet" href="css/apps.css">
+<link rel="stylesheet" href="css/demo.css">
+</head>
+<body>
+<div id="stage">
+  <div id="tablet" hidden>
+    <button id="side-button" aria-label="Tablet sperren" title="Sperren"></button>
+    <div id="screen">
+      <div id="wallpaper" aria-hidden="true"></div>
+      <main id="home" aria-label="Homescreen"></main>
+      <div id="windows"></div>
+      <nav id="dock" aria-label="Dock"></nav>
+      <button id="home-bar" aria-label="Zum Homescreen"><i></i></button>
+      <section id="lock" aria-label="Sperrbildschirm"></section>
+      <div id="panels"></div>
+      <header id="statusbar"></header>
+      <div id="island" role="status" aria-live="polite"></div>
+      <div id="toasts" aria-live="polite"></div>
+      <div id="dim" aria-hidden="true"></div>
+      <section id="off" hidden aria-label="Tablet ausgeschaltet"></section>
+    </div>
+  </div>
+</div>
+
+<!-- Reihenfolge ist wichtig: Kern, Bausteine, Daten, Shell, Apps, Start. -->
+<script src="js/vendor/qrcode.js"></script>
+<script src="js/core/icons.js"></script>
+<script src="js/core/html.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/core/sound.js"></script>
+<script src="js/core/api.js"></script>
+<script src="js/core/app.js"></script>
+<script src="js/components/ui.js"></script>
+<script src="js/components/chart.js"></script>
+<script src="js/components/map.js"></script>
+<script src="js/components/feed.js"></script>
+<script src="js/demo/data.js"></script>
+<script src="js/demo/market.js"></script>
+<script src="js/shell/device.js"></script>
+<script src="js/shell/statusbar.js"></script>
+<script src="js/shell/island.js"></script>
+<script src="js/shell/panels.js"></script>
+<script src="js/shell/lock.js"></script>
+<script src="js/shell/widgets.js"></script>
+<script src="js/shell/home.js"></script>
+<script src="js/shell/windows.js"></script>
+<script src="js/apps/settings.js"></script>
+<script src="js/apps/profile.js"></script>
+<script src="js/apps/billing.js"></script>
+<script src="js/apps/maps.js"></script>
+<script src="js/apps/weather.js"></script>
+<script src="js/apps/traffic.js"></script>
+<script src="js/apps/rescue.js"></script>
+<script src="js/apps/finance.js"></script>
+<script src="js/apps/checkin.js"></script>
+<script src="js/apps/notes.js"></script>
+<script src="js/apps/calendar.js"></script>
+<script src="js/apps/mail.js"></script>
+<script src="js/apps/appstore.js"></script>
+<script src="js/apps/files.js"></script>
+<script src="js/apps/cars.js"></script>
+<script src="js/apps/cameras.js"></script>
+<script src="js/apps/photos.js"></script>
+<script src="js/apps/business.js"></script>
+<script src="js/apps/logistics.js"></script>
+<script src="js/apps/mdt.js"></script>
+<script src="js/apps/stocks.js"></script>
+<script src="js/apps/news.js"></script>
+<script src="js/apps/browser.js"></script>
+<script src="js/apps/underground.js"></script>
+<script src="js/demo/simulator.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

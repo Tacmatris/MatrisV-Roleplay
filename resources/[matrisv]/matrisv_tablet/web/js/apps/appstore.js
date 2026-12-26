@@ -1,0 +1,23 @@
+(() => {
+  const U = T.ui, D = T.data, FIX = ['settings', 'appstore', 'profile', 'maps', 'mdt'], CODE = 'NACHTSCHICHT';
+  const TXT = { billing: 'Offene Rechnungen sehen und bezahlen', files: 'Dokumente, Verträge und Beweise', photos: 'Fotos aufnehmen und in Alben ordnen', calendar: 'Termine und Einsatzpläne mit Erinnerung', mail: 'Post für deinen Charakter', cars: 'Fahrzeuge orten, abschließen und prüfen', notes: 'Notizen und Checklisten', business: 'Personal, Kasse und Protokoll deiner Firma', stocks: 'Aktien und Coins handeln, Preisalarme setzen', finance: 'Einkommen, Steuern und Kredite im Blick', checkin: 'QR und NFC für Events, Clubs und Behörden', logistics: 'Lagerbestand prüfen und Ware bestellen', news: 'Nachrichten aus Los Santos', browser: 'Regelwerk, Wiki und Webseiten der Stadt', rescue: 'Abschlepper, Medics und Mechaniker rufen', cameras: 'Überwachungskameras und Drohnen', traffic: 'Blitzer, Maut und Staus', weather: 'Vorhersage, Radar und Events' };
+  T.app({
+    id: 'appstore', name: 'App Store', icon: 'storefront', tint: 'linear-gradient(#37a0dd,#1a62b5)', local: true, live: ['settings'], state: () => ({ tab: 'all', q: '' }),
+    view: c => {
+      const q = c.s.q.toLowerCase(), all = Object.values(T.apps).filter(a => !a.secret && T.allowed(a) && !a.external), ext = [...D.store, ...Object.values(T.apps).filter(a => a.external && !D.store.some(s => s.id === a.id))], f = a => !q || a.name.toLowerCase().includes(q);
+      const item = (a, on, fixed) => html`<div class="store-item"><span style="font-size:3.7rem">${U.appIcon(a)}</span><div><b>${a.name}</b><small>${a.text || TXT[a.id] || 'Gehört zur Grundausstattung'}</small></div>${fixed ? U.btn('Öffnen', { act: '$open', app: a.id }) : on ? html`<div class="btns">${U.btn('Öffnen', { act: '$open', app: a.id })}${U.ibtn('ui:trash', a.name + ' entfernen', { act: 'rm', id: a.id }, 'danger')}</div>` : U.btn('Laden', { act: 'get', id: a.id }, { kind: 'pri' })}</div>`;
+      const opt = all.filter(a => !FIX.includes(a.id) && f(a));
+      return U.page({ title: 'App Store', actions: U.btn('Code einlösen', { act: 'code' }, { icon: 'ticket' }), sub: html`${U.seg('tab', [['all', 'Apps'], ['ext', 'Script-Hub']], c.s.tab)}${U.search('q', c.s.q, 'Apps suchen')}`, scroll: c.s.tab,
+        body: c.s.tab === 'all' ? html`<div class="store">${opt.sort((a, b) => T.installed(a) - T.installed(b) || a.name.localeCompare(b.name)).map(a => item(a, T.installed(a)))}</div>` : html`<p class="muted" style="margin-bottom:1.1rem;max-width:44rem">Andere Resources auf dem Server können sich mit dem Export RegisterApp als eigene App anmelden.</p><div class="store">${ext.filter(f).map(a => item(a, T.settings.extra.includes(a.id)))}</div>` });
+    },
+    actions: {
+      get: (c, d) => { const s = D.store.find(x => x.id === d.id); if (s) T.registerApp(s); T.set({ removed: T.settings.removed.filter(x => x !== d.id), extra: s || T.apps[d.id]?.external ? [...new Set([...T.settings.extra, d.id])] : T.settings.extra }); T.toast(`${T.apps[d.id].name} ist installiert`); },
+      rm: (c, d) => { T.set(T.apps[d.id].external ? { extra: T.settings.extra.filter(x => x !== d.id) } : { removed: [...T.settings.removed, d.id] }); T.toast(`${T.apps[d.id].name} entfernt`); },
+      code: c => c.sheet('Code einlösen', () => html`<form data-submit="redeem">${U.field('Einladungscode', 'code', { req: true })}${U.btn('Einlösen', {}, { type: 'submit', kind: 'pri block' })}</form>`),
+      redeem: async (c, d) => { const r = await T.api('store:redeem', { code: d.code }); if (!r.ok || (r.demo && d.code.trim().toUpperCase() !== CODE)) return T.toast(r.message || 'Dieser Code ist ungültig oder schon verbraucht.', 'bad'); T.set({ extra: [...new Set([...T.settings.extra, 'underground'])] }); c.closeSheet(); T.toast('Eine neue App liegt auf deinem Homescreen'); },
+    },
+  });
+  // Externe Resource als App: läuft in einem eigenen iframe
+  T.registerApp = a => T.app({ id: a.id, name: a.name, icon: T.iconPaths[a.icon] ? a.icon : 'puzzle-piece', img: a.img, tint: a.tint || '#4d5660', text: a.text, external: true, secret: true, local: true, view: () => U.page({ title: a.name, flush: true, body: T.mount('frame', a.id, { url: a.url, name: a.name, app: a.id }, 'frame') }) });
+  T.mounts.frame = (el, o) => { el.innerHTML = html`<iframe src="${T.safeUrl(o.url)}" title="${o.name}" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>`; el.firstChild._app = o.app; return { update() {}, destroy() {} }; };
+})();
