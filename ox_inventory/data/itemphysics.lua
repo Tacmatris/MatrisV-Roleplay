@@ -1805,7 +1805,7 @@ return {
 	ceramic_brakes = 'heavy',
 	ladeluftkuehler = 'heavy',
 	air_filter = 'heavy',
-	airfilter = 'heavy',
+	airfilter = 'box',
 	suspension = 'heavy',
 	turbo = 'heavy',
 	turbocharger = 'heavy',
