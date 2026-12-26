@@ -21,7 +21,6 @@ html { font-size: calc(min(100vw / 92, 100vh / 63) * var(--scale)); }
 }
 
 :root[data-theme="light"] {
-  color-scheme: light;
   --side: #f4f5f7; --bg: #edeff2; --surface: #fff; --surface-2: #f4f5f7;
   --ink: #12171c; --ink-2: #56606b; --ink-3: #7b8590;
   --line: rgba(18,23,28,.11); --fill: rgba(18,23,28,.065); --fill-2: rgba(18,23,28,.12);
@@ -29,7 +28,6 @@ html { font-size: calc(min(100vw / 92, 100vh / 63) * var(--scale)); }
   --shadow: 0 1.2rem 3rem rgba(18,23,28,.2);
 }
 :root[data-theme="dark"] {
-  color-scheme: dark;
   --side: #151a20; --bg: #0e1216; --surface: #191e24; --surface-2: #20262d;
   --ink: #f1f4f7; --ink-2: #a6b0bb; --ink-3: #7e8994;
   --line: rgba(255,255,255,.1); --fill: rgba(255,255,255,.08); --fill-2: rgba(255,255,255,.15);
@@ -44,7 +42,11 @@ html { font-size: calc(min(100vw / 92, 100vh / 63) * var(--scale)); }
 
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+/* color-scheme nie auf html oder body setzen: FiveM lädt die Seite als iframe, und Chromium
+   gibt ihr dann einen blickdichten Hintergrund. Das Spiel wäre dauerhaft schwarz. */
+#tablet, .sim { color-scheme: light; }
+:root[data-theme="dark"] :is(#tablet, .sim) { color-scheme: dark; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent !important; }
 body { font: 400 1rem/1.42 Onest, "Segoe UI", system-ui, sans-serif; color: var(--ink); font-feature-settings: "tnum"; -webkit-user-select: none; user-select: none; }
 button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
 button { border: 0; padding: 0; background: none; cursor: pointer; text-align: inherit; }
