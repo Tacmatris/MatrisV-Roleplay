@@ -23,6 +23,7 @@ client_scripts {
 
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
+    'config/server.lua',
     'server/util.lua',
     'server/router.lua',
     'server/schema.lua',

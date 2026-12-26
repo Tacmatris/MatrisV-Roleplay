@@ -26,8 +26,17 @@
   // Ein anderes Tablet liegt in der Hand: nichts vom vorigen darf stehen bleiben
   T.resetData = () => { Object.assign(T.data, blank()); T.live.clear(); Object.values(T.apps).forEach(a => { a._state = null; }); };
 
+  // Lua kennt nur eine Sorte Tabelle. Leere kommen je nach Server als [] oder {} an, hier gilt immer [].
+  T.tidy = v => {
+    if (!v || typeof v !== 'object') return v;
+    const keys = Object.keys(v); if (!keys.length) return [];
+    for (const k of keys) v[k] = T.tidy(v[k]);
+    return v;
+  };
+
   // false vom Server heißt: Dieser Spieler sieht den Bereich nicht
   T.mergeData = data => {
+    if (T.inGame) T.tidy(data);
     const fresh = blank(), chat = data.message; let any = false;
     for (const [k, v] of Object.entries(data)) {
       if (k === 'message') continue;

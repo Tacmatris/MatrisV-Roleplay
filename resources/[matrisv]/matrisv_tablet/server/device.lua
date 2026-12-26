@@ -59,7 +59,7 @@ function Device.open(source, serial)
     TriggerClientEvent('matrisv_tablet:open', source, {
         device = { serial = d.serial, owner = isOwner, hasPin = d.pin ~= nil, battery = d.battery, lost = (lost == 'locked' or lost == 'wiped') and lost or nil },
         settings = lost ~= 'wiped' and Util.decode(d.settings) or nil,
-        config = { demo = false },
+        config = { places = Config.Places or nil },
     })
     return true
 end

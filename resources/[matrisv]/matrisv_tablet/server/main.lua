@@ -61,6 +61,20 @@ end
 -- Ein neuer Job ändert, was der Spieler sehen darf: alles neu laden
 AddEventHandler('esx:setJob', function(player) Lib.push(player) end)
 
+-- Mit Config.<Name> = false abgeschaltete Module: Daten und Aktionen entfernen, die Oberfläche blendet die App dann aus
+for name, parts in pairs({
+    Chat = { 'chat' }, Ads = { 'ads' }, Tickets = { 'checkin', 'ticket' }, News = { 'news', 'newsroom' }, Billing = { 'invoicing', 'bills:write' },
+    Business = { 'business' }, Dispatch = { 'dispatch', 'rescue' }, MDT = { 'mdt', 'offers' }, Traffic = { 'traffic', 'fines' }, Cameras = { 'cameras' },
+    Market = { 'market' }, Logistics = { 'logistics' },
+}) do
+    if not Config[name].enabled then
+        for _, part in ipairs(parts) do
+            Router.providers[part] = nil
+            for action in pairs(Router.actions) do if action == part or action:match('^[^:]+') == part then Router.actions[action] = nil end end
+        end
+    end
+end
+
 AddEventHandler('playerDropped', function()
     Device.sessions[source] = nil
     Util.forget(source)

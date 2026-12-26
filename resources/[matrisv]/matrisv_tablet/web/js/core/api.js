@@ -6,7 +6,7 @@
   const post = async (endpoint, body) => {
     try {
       const r = await fetch(`https://${window.GetParentResourceName()}/${endpoint}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=UTF-8' }, body: JSON.stringify(body) });
-      return await r.json();
+      return T.tidy(await r.json());
     } catch { return { ok: false, message: 'Keine Antwort vom Server. Versuch es gleich noch einmal.' }; }
   };
   T.post = post;

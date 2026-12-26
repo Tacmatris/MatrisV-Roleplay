@@ -1,8 +1,7 @@
 Config = {}
 
--- Apps ohne angebundenes Server-Modul zeigen Beispieldaten (mit Hinweis im Tablet).
--- Für den Live-Betrieb auf false stellen: Diese Apps melden dann "Noch nicht verbunden".
-Config.DemoData = true
+-- Diese Datei sehen auch die Spieler (sie läuft auf Server und Client). Preise, Grenzen, Jobs und
+-- alles Geheime stehen in config/server.lua.
 
 -- Öffnen
 Config.Item = 'tablet'       -- Item im Inventar, false = jeder hat ein Tablet
@@ -59,6 +58,13 @@ Config.Search = {
     perMinute = 8,           -- Suchen je Spieler und Minute
     cacheHours = 24,         -- gleiche Suchen kommen so lange aus dem Speicher und kosten nichts
 }
+
+-- Orte in der Karten-App. false = die üblichen Orte aus GTA (web/js/core/places.js).
+-- Eigene Liste: { Art, Name, x, y }, Arten sind shop, garage, job, bank und fuel. Sie ersetzt die üblichen Orte.
+Config.Places = false
+-- Config.Places = {
+--     { 'garage', 'Meine Garage', 215.0, -810.0 },
+-- }
 
 -- Hier eigene Sperren eintragen, zum Beispiel Handschellen.
 -- Läuft auf dem Client, false verhindert das Öffnen.

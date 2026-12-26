@@ -1,4 +1,4 @@
-/* Nur im Browser-Prototyp sichtbar */
+/* Nur im Browser sichtbar */
 body.proto #stage { background: #0c0f13 center/cover no-repeat; }
 .sim { position: fixed; z-index: 5; left: .4rem; bottom: .8rem; width: 12.1rem; display: grid; gap: .5rem; font-size: max(.86rem, 11px); color: #eef2f5; }
 .sim.open { z-index: 200; }
