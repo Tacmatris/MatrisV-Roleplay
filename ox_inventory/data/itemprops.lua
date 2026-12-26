@@ -1676,7 +1676,7 @@ return {
     thermal_vision_goggles = { 'hei_bio_heist_nv_goggles', 'm23_1_prop_m31_nv_goggles_01a', 'ms_prop_thermal_vision_goggles', 'prop_binoc_01' }, -- Thermal Vision Goggles
     police_raidram = 'prop_tool_mallet',                                    -- Police Raid Ram
     police_ram = 'prop_tool_mallet',                                        -- Polizei-Rammbock
-    speed_camera = { 'ms_prop_speed_camera', 'prop_cs_cardbox_01' },        -- Speed Camera
+    speed_camera = { 'prop_cctv_cam_01a', 'prop_cs_cardbox_01' },           -- Speed Camera
     ssign = { 'ms_prop_ssign', 'prop_cs_cardbox_01' },                      -- Tempolimit Schild
     armor = { 'prop_armour_pickup', 'ms_prop_armor', 'prop_bodyarmour_03' }, -- Schutzweste
     bodyarmor_1 = { 'prop_bodyarmour_03', 'ms_prop_bodyarmor_1' },          -- Light Ballistic Vest

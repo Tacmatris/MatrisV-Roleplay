@@ -1,6 +1,6 @@
 # ms_itemprops
 
-1158 eigene Props (`ms_prop_<itemname>`), aus den Item-Bildern von ox_inventory gebaut.
+1157 eigene Props (`ms_prop_<itemname>`), aus den Item-Bildern von ox_inventory gebaut.
 
 ## Einbau
 
@@ -23,7 +23,7 @@
   Gefällt dir bei einem Item das eigene besser, stell es dort an die erste Stelle.
 - Hinter jedem eigenen Modell steht ein GTA-Prop als Ersatz.
   Startet die Resource nicht, liegt eben der Ersatz auf dem Boden.
-- 835 Modelle sind realistisch neu gebaut: alle, die in der `itemprops.lua` an erster Stelle stehen. Die anderen 323
+- 834 Modelle sind realistisch neu gebaut: alle, die in der `itemprops.lua` an erster Stelle stehen. Die anderen 323
   haben noch den einfachen Stil und sind nur Ersatz, falls das Prop davor fehlt.
 - Die Modelle haben keine Kollision. Fallen, Abprallen, Rollen und Rutschen rechnet `modules/dropphysics` selbst.
 - Wie sich ein Item verhaelt: Klasse in `data/itemphysics.lua`, Werte der Klassen in `data/drops.lua` unter `physics`.
