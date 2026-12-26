@@ -66,7 +66,7 @@ end
 AddEventHandler('esx:setAccountMoney', function(player) push(player, 'profile') end)
 AddEventHandler('esx:addAccountMoney', function(player) push(player, 'profile') end)
 AddEventHandler('esx:removeAccountMoney', function(player) push(player, 'profile') end)
-AddEventHandler('esx:setJob', function(player) push(player, 'profile') end)
+AddEventHandler('esx:setJob', function(player) push(player, 'profile') push(player, 'links') end)
 
 AddEventHandler('playerDropped', function()
     Device.sessions[source] = nil

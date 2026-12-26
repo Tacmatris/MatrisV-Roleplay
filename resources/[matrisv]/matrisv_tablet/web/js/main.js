@@ -25,6 +25,8 @@
     // Eingebettete Seiten dürfen nur Mitteilungen senden, und nur als registrierte App
     const f = T.$$('iframe').find(i => i.contentWindow === e.source);
     if (f) { if (f._app && m.type === 'tablet:notify') T.notify({ app: f._app, title: String(m.title || '').slice(0, 80), text: String(m.text || '').slice(0, 200) }); return; }
+    // Lua schickt über das Hauptfenster. Fenster innerhalb einer fremden Seite dürfen nichts.
+    if (e.source && e.source !== window && e.source !== window.parent) return;
     if (T.inGame && Object.prototype.hasOwnProperty.call(lua, m.type)) lua[m.type](m);
   });
 

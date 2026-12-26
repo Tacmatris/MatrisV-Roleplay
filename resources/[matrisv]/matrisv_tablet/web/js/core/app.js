@@ -67,7 +67,7 @@
       if (this.sheetFn) this.paintSheet();
       this.def.after?.(this);
     }
-    live() { if (!pointerDown) this.render(); }
+    live() { if (!pointerDown && !this.def.hold?.(this)) this.render(); }
     set(patch) { Object.assign(this.s, patch); this.render(); }
     // Dialog: title + Funktion, die den Inhalt liefert
     sheet(title, fn, opts = {}) { this.sheetTitle = title; this.sheetFn = fn; this.sheetOpts = opts; if (this.sheetEl) this.sheetEl.remove(); this.sheetEl = T.el('', 'div', 'sheet-bg'); this.el.append(this.sheetEl); this.paintSheet(); this.sheetEl.addEventListener('pointerdown', e => { if (e.target === this.sheetEl) this.closeSheet(); }); }

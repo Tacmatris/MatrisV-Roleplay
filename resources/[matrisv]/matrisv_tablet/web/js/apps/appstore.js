@@ -1,6 +1,6 @@
 (() => {
   const U = T.ui, D = T.data, FIX = ['settings', 'appstore', 'profile', 'maps', 'mdt'], CODE = 'NACHTSCHICHT';
-  const TXT = { billing: 'Offene Rechnungen sehen und bezahlen', files: 'Dokumente, Verträge und Beweise', photos: 'Fotos aufnehmen und in Alben ordnen', calendar: 'Termine und Einsatzpläne mit Erinnerung', mail: 'Post für deinen Charakter', cars: 'Fahrzeuge orten, abschließen und prüfen', notes: 'Notizen und Checklisten', business: 'Personal, Kasse und Protokoll deiner Firma', stocks: 'Aktien und Coins handeln, Preisalarme setzen', finance: 'Einkommen, Steuern und Kredite im Blick', checkin: 'QR und NFC für Events, Clubs und Behörden', logistics: 'Lagerbestand prüfen und Ware bestellen', news: 'Nachrichten aus Los Santos', browser: 'Regelwerk, Wiki und Webseiten der Stadt', rescue: 'Abschlepper, Medics und Mechaniker rufen', cameras: 'Überwachungskameras und Drohnen', traffic: 'Blitzer, Maut und Staus', weather: 'Vorhersage, Radar und Events' };
+  const TXT = { billing: 'Offene Rechnungen sehen und bezahlen', files: 'Dokumente, Verträge und Beweise', photos: 'Fotos aufnehmen und in Alben ordnen', calendar: 'Termine und Einsatzpläne mit Erinnerung', mail: 'Post für deinen Charakter', cars: 'Fahrzeuge orten, abschließen und prüfen', notes: 'Notizen und Checklisten', business: 'Personal, Kasse und Protokoll deiner Firma', stocks: 'Aktien und Coins handeln, Preisalarme setzen', finance: 'Einkommen, Steuern und Kredite im Blick', checkin: 'Webseiten der Fraktionen und Tickets als QR-Code', logistics: 'Lagerbestand prüfen und Ware bestellen', news: 'Nachrichten aus Los Santos', browser: 'Browser mit der Suchmaschine Matrose', rescue: 'Abschlepper, Medics und Mechaniker rufen', cameras: 'Überwachungskameras und Drohnen', traffic: 'Blitzer, Maut und Staus', weather: 'Vorhersage, Radar und Events' };
   T.app({
     id: 'appstore', name: 'App Store', icon: 'storefront', tint: 'linear-gradient(#37a0dd,#1a62b5)', local: true, live: ['settings'], state: () => ({ tab: 'all', q: '' }),
     view: c => {
@@ -18,6 +18,8 @@
     },
   });
   // Externe Resource als App: läuft in einem eigenen iframe
-  T.registerApp = a => T.app({ id: a.id, name: a.name, icon: T.iconPaths[a.icon] ? a.icon : 'puzzle-piece', img: a.img, tint: a.tint || '#4d5660', text: a.text, external: true, secret: true, local: true, view: () => U.page({ title: a.name, flush: true, body: T.mount('frame', a.id, { url: a.url, name: a.name, app: a.id }, 'frame') }) });
-  T.mounts.frame = (el, o) => { el.innerHTML = html`<iframe src="${T.safeUrl(o.url)}" title="${o.name}" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>`; el.firstChild._app = o.app; return { update() {}, destroy() {} }; };
+  T.registerApp = a => T.app({ id: a.id, name: a.name, icon: T.iconPaths[a.icon] ? a.icon : 'puzzle-piece', img: a.img, tint: a.tint || '#4d5660', text: a.text, external: true, secret: true, local: true, hold: () => true, view: () => U.page({ title: a.name, flush: true, body: T.mount('frame', a.id, { url: a.url, name: a.name, app: a.id }, 'frame') }) });
+  T.mounts.frame = (el, o) => { el.innerHTML = html`<iframe src="${T.safeUrl(o.url)}" title="${o.name}" sandbox="allow-scripts allow-same-origin allow-forms"></iframe>`; const f = el.firstChild; f._app = o.app;
+    // Tastatur zurückholen, sobald die Maus die Seite verlässt, sonst reagiert Esc nicht mehr
+    f.onmouseleave = () => { if (document.activeElement === f) { f.blur(); window.focus(); } }; return { update() {}, destroy() {} }; };
 })();

@@ -46,8 +46,8 @@ matrisv_tablet/
 │  ├─ router.lua             nimmt alle Anfragen an, prüft Sperre und Besitzer
 │  ├─ device.lua             Geräte, PIN, Sitzungen, Einstellungen
 │  ├─ main.lua               Item, Befehl, Exports
-│  └─ modules/               ein Modul je Bereich: profile, bills, notes, vehicles, events
-├─ sql/                      install.sql einmal einspielen, events.sql läuft automatisch
+│  └─ modules/               ein Modul je Bereich: profile, bills, notes, vehicles, events, links, search
+├─ sql/                      install.sql einmal einspielen, die anderen laufen automatisch
 └─ web/
    ├─ index.html
    ├─ css/                   tokens (Farben, Maße), shell, components, apps, demo
@@ -67,9 +67,11 @@ matrisv_tablet/
 | Rechnungen ansehen und vom Konto bezahlen | `billing` (esx_billing), eigener Verlauf |
 | Notizen, PIN, Einstellungen, Akku | eigene Tabellen |
 | Events: ankündigen, absagen, Meldung an alle Spieler | eigene Tabelle, legt sich beim Start selbst an |
+| QR-Codes: Webseiten der Fraktionen | eigene Tabelle, legt sich beim Start selbst an |
+| matrisv.org: Suchmaschine Matrose | Tavily oder Brave Search, ohne Schlüssel Wikipedia |
 | MyCar: Zustand, Standort, Schloss, Kofferraum, Motor, Hupe | `owned_vehicles` und Fahrzeuge auf der Karte |
 | Wetterlage, Uhrzeit, Position, Wegpunkte, Personen in der Nähe, Taschenlampe | Client |
-| „Wo ist?", Verkehr, Pannenhilfe, Finanzen, Check-in, Kalender, Mail, Dateien, Kameras, Fotos, Business, Lager, MDT, Börse, News, Browser, Untergrund | Oberfläche fertig, Beispieldaten |
+| „Wo ist?", Verkehr, Pannenhilfe, Finanzen, Tickets, Kalender, Mail, Dateien, Kameras, Fotos, Business, Lager, MDT, Börse, News, Untergrund | Oberfläche fertig, Beispieldaten |
 
 `Config.DemoData = true` zeigt die unteren Apps mit Beispieldaten und einem Hinweis. **Für den Live-Betrieb auf `false` stellen**, dann melden sie „Noch nicht verbunden" und die passenden Widgets verschwinden.
 
@@ -80,6 +82,30 @@ Kamera-Feeds und Fotos sind gezeichnete Szenen. Echte Bilder aus dem Spiel brauc
 Spieler kündigen in der Events-App etwas an: Name, Erklärung, Art, Beginn und Treffpunkt auf der Karte. Alle Spieler auf dem Server bekommen sofort eine native GTA-Meldung mit Tablet-Bild und dem Titel „Neues Event", auch ohne eigenes Tablet. In der App erscheint das Event mit Route.
 
 Wartezeit, Höchstzahl, erlaubte Jobs und Admin-Gruppen stehen in `Config.Events`. Das Bild der Meldung ist `web/assets/tablet.png` (128 × 128).
+
+## QR-Codes der Fraktionen
+
+Der Chef einer Fraktion (Rang `boss`) öffnet die App QR-Codes, tippt auf + und trägt Name und Adresse ein. Alle Spieler sehen den Code sofort in dieser App und die Webseite auf matrisv.org. Der Code enthält nur die Adresse selbst, deshalb öffnet ihn jede echte Handykamera vom Bildschirm.
+
+Erlaubt sind Adressen mit `https://` und einer Domain. Andere Ränge, gesperrte Domains und die Höchstzahl stehen in `Config.Links`. Admins können jeden Eintrag löschen.
+
+## matrisv.org und Matrose
+
+Der Browser startet auf matrisv.org. Das ist eine Adresse im Spiel, sie muss nicht registriert sein. Dort liegt die Suchmaschine Matrose. Für die Suche im ganzen Internet braucht sie einen Schlüssel:
+
+1. Auf `app.tavily.com` anmelden und den Schlüssel kopieren, er beginnt mit `tvly-`.
+2. In die `server.cfg`, vor `ensure matrisv_tablet`:
+   ```
+   set matrisv_search_key "tvly-..."
+   ```
+   Immer `set`, nie `setr`: Sonst könnten Spieler den Schlüssel auslesen.
+3. Server neu starten.
+
+Ein Schlüssel von Brave Search funktioniert an derselben Stelle. Brave filtert Inhalte für Erwachsene, bei Tavily gibt es hier keinen Filter. Ohne Schlüssel und bei aufgebrauchtem Kontingent sucht Matrose in Wikipedia, die Knöpfe „Am PC weitersuchen" und „Am PC öffnen" benutzen den echten Browser des Spielers.
+
+Viele große Seiten verbieten die Anzeige in fremden Fenstern, darunter Google, YouTube und Instagram. Das Tablet zeigt dann den QR-Code und den Knopf für den PC. Einzelne YouTube-Videos laufen im Tablet. Wer eine eigene Seite einbinden will, darf dort weder `X-Frame-Options` noch `frame-ancestors` setzen.
+
+Beim Öffnen einer Webseite sieht deren Betreiber wie bei jedem Browser die IP-Adresse des Spielers.
 
 ## Eine App anbinden
 

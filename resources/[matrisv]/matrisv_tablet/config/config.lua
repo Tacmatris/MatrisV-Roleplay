@@ -43,6 +43,23 @@ Config.Events = {
     adminGroups = { 'admin', 'superadmin' }, -- keine Wartezeit, dürfen alles absagen
 }
 
+-- QR-Codes: Webseiten der Fraktionen, jeder Spieler sieht und scannt sie
+Config.Links = {
+    maxPerJob = 5,
+    grades = { 'boss' },     -- Ränge (name aus job_grades), die Webseiten eintragen dürfen
+    exclude = { 'unemployed' },
+    blocked = {},            -- Domains, die nicht als QR-Code erlaubt sind, z. B. { 'beispiel.com' }
+    adminGroups = { 'admin', 'superadmin' }, -- dürfen jede Webseite ändern und löschen
+}
+
+-- Matrose, die Suchmaschine auf matrisv.org. Der Schlüssel gehört in die server.cfg, nie hierher:
+--     set matrisv_search_key "tvly-..."
+-- Ohne Schlüssel durchsucht Matrose nur Wikipedia.
+Config.Search = {
+    perMinute = 8,           -- Suchen je Spieler und Minute
+    cacheHours = 24,         -- gleiche Suchen kommen so lange aus dem Speicher und kosten nichts
+}
+
 -- Hier eigene Sperren eintragen, zum Beispiel Handschellen.
 -- Läuft auf dem Client, false verhindert das Öffnen.
 Config.CanOpen = function()
