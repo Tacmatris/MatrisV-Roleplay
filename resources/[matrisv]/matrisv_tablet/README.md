@@ -46,8 +46,8 @@ matrisv_tablet/
 │  ├─ router.lua             nimmt alle Anfragen an, prüft Sperre und Besitzer
 │  ├─ device.lua             Geräte, PIN, Sitzungen, Einstellungen
 │  ├─ main.lua               Item, Befehl, Exports
-│  └─ modules/               ein Modul je Bereich: profile, bills, notes, vehicles
-├─ sql/install.sql
+│  └─ modules/               ein Modul je Bereich: profile, bills, notes, vehicles, events
+├─ sql/                      install.sql einmal einspielen, events.sql läuft automatisch
 └─ web/
    ├─ index.html
    ├─ css/                   tokens (Farben, Maße), shell, components, apps, demo
@@ -66,6 +66,7 @@ matrisv_tablet/
 | Ausweis, Geld, Job, Lizenzen | `users`, `jobs`, `user_licenses` |
 | Rechnungen ansehen und vom Konto bezahlen | `billing` (esx_billing), eigener Verlauf |
 | Notizen, PIN, Einstellungen, Akku | eigene Tabellen |
+| Events: ankündigen, absagen, Meldung an alle Spieler | eigene Tabelle, legt sich beim Start selbst an |
 | MyCar: Zustand, Standort, Schloss, Kofferraum, Motor, Hupe | `owned_vehicles` und Fahrzeuge auf der Karte |
 | Wetterlage, Uhrzeit, Position, Wegpunkte, Personen in der Nähe, Taschenlampe | Client |
 | „Wo ist?", Verkehr, Pannenhilfe, Finanzen, Check-in, Kalender, Mail, Dateien, Kameras, Fotos, Business, Lager, MDT, Börse, News, Browser, Untergrund | Oberfläche fertig, Beispieldaten |
@@ -73,6 +74,12 @@ matrisv_tablet/
 `Config.DemoData = true` zeigt die unteren Apps mit Beispieldaten und einem Hinweis. **Für den Live-Betrieb auf `false` stellen**, dann melden sie „Noch nicht verbunden" und die passenden Widgets verschwinden.
 
 Kamera-Feeds und Fotos sind gezeichnete Szenen. Echte Bilder aus dem Spiel brauchen eine Skriptkamera und `screenshot-basic`; das ist ein eigener Ausbauschritt.
+
+## Events
+
+Spieler kündigen in der Events-App etwas an: Name, Erklärung, Art, Beginn und Treffpunkt auf der Karte. Alle Spieler auf dem Server bekommen sofort eine native GTA-Meldung mit Tablet-Bild und dem Titel „Neues Event", auch ohne eigenes Tablet. In der App erscheint das Event mit Route.
+
+Wartezeit, Höchstzahl, erlaubte Jobs und Admin-Gruppen stehen in `Config.Events`. Das Bild der Meldung ist `web/assets/tablet.png` (128 × 128).
 
 ## Eine App anbinden
 

@@ -5,7 +5,7 @@
   T.ui = {
     page: ({ title, actions, sub, body, flush, scroll = 'body' }) => html`<div class="pane"><header class="nav"><h1>${title}</h1><div class="acts">${actions}</div></header>${sub && html`<div class="sub-nav">${sub}</div>`}<div class="body ${flush ? 'flush' : ''}" data-scroll="${scroll}">${body}</div></div>`,
     // Liste links, Inhalt rechts. Im schmalen Fenster nacheinander mit Zurück-Knopf.
-    split: ({ title, sideActions, sideSub, side, main, mainTitle, mainActions, mainSub, open, back = 'sel', flush, stack, key = '' }) => html`<div class="app ${stack ? 'stack' : ''} ${open ? 'has-detail' : 'no-detail'}">
+    split: ({ title, sideActions, sideSub, side, main, mainTitle, mainActions, mainSub, open, back = 'sel', flush, stack, over, key = '' }) => html`<div class="app ${stack ? 'stack' : over ? 'over' : ''} ${open ? 'has-detail' : 'no-detail'}">
       <aside class="pane side"><header class="nav"><h1>${title}</h1><div class="acts">${sideActions}</div></header>${sideSub && html`<div class="sub-nav">${sideSub}</div>`}<div class="body" data-scroll="side">${side}</div></aside>
       <div class="pane main"><header class="nav"><button class="back" data-set="${back}" data-val="" aria-label="Zurück">${I('ui:caret-left')}</button><h1>${mainTitle}</h1><div class="acts">${mainActions}</div></header>${mainSub && html`<div class="sub-nav">${mainSub}</div>`}<div class="body ${flush ? 'flush' : ''}" data-scroll="main${key}">${main}</div></div></div>`,
     group: (title, rows, foot, extra) => html`<section class="group">${title && html`<h3>${title}${extra}</h3>`}<div class="list">${rows}</div>${foot && html`<p class="foot">${foot}</p>`}</section>`,

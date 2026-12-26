@@ -33,8 +33,11 @@
     areas: [['Los Santos', 'CLOUDS', 19], ['Sandy Shores', 'CLEAR', 27], ['Paleto Bay', 'FOGGY', 13], ['Mount Chiliad', 'RAIN', 8]],
     warnings: [{ level: 2, title: 'Gewitter über Los Santos', text: 'In rund 3 Stunden, Sturmböen bis 85 km/h. Meide Hafen und Küstenstraße.' }, { level: 1, title: 'Nebel bei Paleto Bay', text: 'Sicht unter 100 m auf dem Great Ocean Highway.' }],
   };
+  const soon = n => new Date(now + n * h).setMinutes(0, 0, 0);
   D.events = [
-    { id: 'e1', icon: 'flag-checkered', title: 'Trackday am Flughafen', time: 'Heute, 20:00', text: 'Freies Fahren, Landebahn Süd. Helm ist Pflicht.', x: -1150, y: -2850, price: 250 }, { id: 'e2', icon: 'warning', title: 'Sperrzone Hafen', time: 'Bis 22:00', text: 'Polizeieinsatz am Terminal. Durchfahrt nur für Anlieger.', x: 900, y: -2980, zone: 380 }, { id: 'e3', icon: 'megaphone', title: 'Straßenfest Del Perro', time: 'Samstag, 18:00', text: 'Imbissstände, Livemusik und Autotreffen am Pier.', x: -1650, y: -1010, price: 0 },
+    { id: 'e1', kind: 'race', title: 'Trackday am Flughafen', date: soon(2), host: 'Rico Santana', place: 'Landebahn Süd', text: 'Freies Fahren auf der Landebahn Süd. Startgeld 250 $, Helm ist Pflicht. Wer noch keinen hat, leiht sich vor Ort einen aus.', x: -1150, y: -2850 },
+    { id: 'e2', kind: 'closed', title: 'Sperrzone Hafen', date: now - h, until: soon(3), host: 'LSPD', place: 'Terminal', text: 'Polizeieinsatz am Terminal. Durchfahrt nur für Anlieger.', x: 900, y: -2980, zone: 380 },
+    { id: 'e3', kind: 'party', title: 'Straßenfest Del Perro', date: soon(26), host: 'Mara Voss', place: 'Del Perro Pier', text: 'Imbissstände, Livemusik und Autotreffen am Pier. Eintritt frei, wir freuen uns auf alle.', x: -1650, y: -1010 },
   ];
   D.traffic = {
     fines: [{ id: 'f1', plate: 'LSB 482', speed: 114, limit: 80, place: 'Del Perro Freeway', date: now - 5 * h, amount: 480, scene: 'street', t: 11.6, paid: false }, { id: 'f2', plate: 'LSB 482', speed: 63, limit: 50, place: 'Vespucci Blvd', date: now - 3 * day, amount: 120, scene: 'street', t: 34.4, paid: false }, { id: 'f3', plate: 'MRC 07', speed: 151, limit: 120, place: 'Senora Freeway', date: now - 12 * day, amount: 390, scene: 'street', t: 44.4, paid: true }],

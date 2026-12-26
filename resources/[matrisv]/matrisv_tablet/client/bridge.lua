@@ -68,6 +68,38 @@ RegisterNetEvent('matrisv_tablet:data', function(data) SendNUIMessage({ type = '
 local function notify(n) if type(n) == 'table' then SendNUIMessage({ type = 'notify', data = n }) end end
 RegisterNetEvent('matrisv_tablet:notify', notify)
 
+-- Native Meldung über der Minimap, mit Tablet-Bild. Sieht jeder, auch ohne Tablet.
+local PIC = 'matrisv_tablet'
+CreateThread(function()
+    CreateRuntimeTextureFromImage(CreateRuntimeTxd(PIC), PIC, 'web/assets/tablet.png')
+    -- Ein GTA-Textbaustein fasst nur 99 Bytes, deshalb zwei für den Namen und acht für die Erklärung
+    AddTextEntry('MATRISV_EVENT', '~h~~a~~a~~h~~n~~a~~a~~a~~a~~a~~a~~a~~a~')
+end)
+
+-- Spielertext: GTA-Steuerzeichen und HTML entfernen, dann in n Stücke teilen, ohne Umlaute zu zerschneiden
+local function pieces(text, n)
+    text = text:gsub('[~<>]', ''):gsub('%s+', ' ')
+    local out = {}
+    for i = 1, n do
+        local stop = math.min(#text, 96)
+        while stop > 0 and stop < #text and (text:byte(stop + 1) & 0xC0) == 0x80 do stop = stop - 1 end
+        out[i], text = text:sub(1, stop), text:sub(stop + 1)
+    end
+    if text ~= '' then out[n] = out[n]:gsub('[^%w]*%w*$', '') .. ' ...' end
+    return out
+end
+
+RegisterNetEvent('matrisv_tablet:event', function(e)
+    BeginTextCommandThefeedPost('MATRISV_EVENT')
+    for _, s in ipairs(pieces(e.title, 2)) do AddTextComponentSubstringPlayerName(s) end
+    for _, s in ipairs(pieces(e.text, 8)) do AddTextComponentSubstringPlayerName(s) end
+    EndTextCommandThefeedPostMessagetext(PIC, PIC, false, 0, 'Neues Event', e.when)
+    PlaySoundFrontend(-1, 'Event_Message_Purple', 'GTAO_FM_Events_Soundset', true)
+    if e.by ~= GetPlayerServerId(PlayerId()) then
+        SendNUIMessage({ type = 'notify', data = { app = 'events', icon = 'confetti', color = '#a82a68', title = 'Neues Event: ' .. e.title, text = e.text, silent = true, param = { sel = e.id } } })
+    end
+end)
+
 RegisterNetEvent('matrisv_tablet:vehicle', function(net, action, on)
     if not NetworkDoesNetworkIdExist(net) then return end
     local veh = NetworkGetEntityFromNetworkId(net)

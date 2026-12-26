@@ -1,0 +1,14 @@
+CREATE TABLE IF NOT EXISTS `matrisv_tablet_events` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `owner` VARCHAR(60) NOT NULL,
+  `host` VARCHAR(100) NOT NULL,
+  `title` VARCHAR(50) NOT NULL,
+  `text` VARCHAR(500) NOT NULL,
+  `kind` VARCHAR(16) NOT NULL,
+  `date` BIGINT NOT NULL,
+  `place` VARCHAR(60) NOT NULL,
+  `x` INT NOT NULL,
+  `y` INT NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `date` (`date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4

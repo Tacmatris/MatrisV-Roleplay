@@ -33,6 +33,16 @@ Config.VehicleDistance = 40.0 -- Reichweite der Fahrzeug-Fernbedienung in Metern
 Config.MaxNotes = 200        -- Notizen je Charakter
 Config.Nationality = 'San Andreas'
 
+-- Events-App: Ankündigungen gehen an alle Spieler
+Config.Events = {
+    cooldown = 15,           -- Minuten zwischen zwei Ankündigungen eines Spielers
+    maxActive = 3,           -- offene Events je Charakter
+    maxDays = 14,            -- wie weit im Voraus
+    keepHours = 3,           -- so lange bleibt ein Event nach Beginn sichtbar
+    jobs = false,            -- z. B. { 'police', 'reporter' }, false = alle dürfen
+    adminGroups = { 'admin', 'superadmin' }, -- keine Wartezeit, dürfen alles absagen
+}
+
 -- Hier eigene Sperren eintragen, zum Beispiel Handschellen.
 -- Läuft auf dem Client, false verhindert das Öffnen.
 Config.CanOpen = function()

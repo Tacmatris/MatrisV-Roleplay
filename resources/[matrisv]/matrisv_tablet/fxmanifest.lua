@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'matrisv_tablet'
 description 'MatrisV Tablet: zentrales Tablet für Alltag, Fraktionen und Business'
-version '0.1.1'
+version '0.2.0'
 
 dependencies { 'es_extended', 'oxmysql' }
 

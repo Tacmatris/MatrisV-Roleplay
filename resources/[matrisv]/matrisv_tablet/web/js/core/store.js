@@ -16,7 +16,7 @@
     brightness: 100, volume: 60, muted: false, dnd: false, ringtone: 'signal', reduceFx: false,
     saverAuto: true, saverAt: 15, saverManual: false, faceId: true, lockPreview: true, walkMode: 'hold',
     dock: ['maps', 'mail', 'photos', 'cars', 'mdt', 'settings'], removed: ['logistics'], extra: [],
-    layout: ['w:clock', 'w:weather', 'w:balance', 'w:dispatch', 'w:stock', 'profile', 'billing', 'weather', 'traffic', 'rescue', 'finance', 'checkin', 'notes', 'calendar', 'files', 'cameras', 'stocks', 'news', 'browser', 'appstore', 'business'],
+    layout: ['w:clock', 'w:weather', 'w:balance', 'w:dispatch', 'w:stock', 'profile', 'billing', 'weather', 'traffic', 'rescue', 'finance', 'events', 'notes', 'calendar', 'files', 'cameras', 'stocks', 'news', 'browser', 'appstore', 'business', 'checkin'],
   };
   T.settings = { ...T.defaults };
 
