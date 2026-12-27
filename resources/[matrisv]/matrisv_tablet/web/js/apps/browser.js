@@ -44,8 +44,16 @@
     found[q] = { busy: true };
     const r = await T.api('web:search', { q });
     if (r.demo) found[q] = { source: 'demo', results: [] };
-    else if (r.ok) found[q] = { source: r.source, results: Object.values(r.results || []) };
+    else if (r.ok) found[q] = { source: r.source, results: Object.values(r.results || []), info: r.info, related: Object.values(r.related || []), more: r.more, page: 1 };
     else found[q] = { error: r.message || 'Matrose erreicht das Internet gerade nicht.' };
+    if (cur(c) === FIND + q) c.render();
+  };
+  const more = async (c, q) => {
+    const f = found[q]; if (!f || f.loading) return;
+    f.loading = true; c.render();
+    const r = await T.run('web:search', { q, page: f.page + 1 });
+    f.loading = false;
+    if (r) { const known = new Set(f.results.map(x => x.url)); f.page++; f.more = r.more; f.results.push(...Object.values(r.results || []).filter(x => !known.has(x.url))); }
     if (cur(c) === FIND + q) c.render();
   };
   const cur = c => c.s.hist[c.s.pos];
@@ -62,12 +70,12 @@
   const results = q => {
     const r = found[q] || { busy: true }, l = q.toLowerCase(), hit = (...a) => a.some(x => x.toLowerCase().includes(l));
     const own = [...Object.entries(PAGES).filter(([, p]) => hit(p[0])).map(([u, p]) => U.row({ icon: p[1], tint: '#17395c', title: p[0], sub: u, chev: true, data: { act: 'nav', url: u } })), ...T.links().filter(x => hit(x.title, x.label, x.url)).map(siteRow)];
-    const pc = html`<div class="mt-more"><p class="muted small">${r.source === 'wiki' ? 'Diese Treffer stammen aus Wikipedia. Die ganze Websuche öffnet sich am PC.' : r.source === 'demo' ? 'Diese Vorschau ist nicht mit der Websuche verbunden. Im Spiel stehen hier die Treffer aus dem Internet.' : 'Nicht dabei, was du suchst?'}</p>${U.btn('Am PC weitersuchen', { act: 'ext', url: 'https://duckduckgo.com/?q=' + encodeURIComponent(q) }, { icon: 'ui:arrow-square-out' })}</div>`;
+    const pc = html`<div class="mt-more"><p class="muted small">${r.source === 'wiki' ? 'Diese Treffer stammen aus Wikipedia. Die ganze Websuche öffnet sich am PC.' : r.source === 'demo' ? 'Diese Vorschau ist nicht mit der Websuche verbunden. Im Spiel stehen hier die Treffer aus dem Internet.' : 'Nicht dabei, was du suchst?'}</p>${U.btn('Am PC weitersuchen', { act: 'ext', url: 'https://www.google.com/search?q=' + encodeURIComponent(q) }, { icon: 'ui:arrow-square-out' })}</div>`;
     return html`<div class="mt-head"><b>${T.icon('anchor')}Matrose</b>${bar(q)}</div><div class="mt-page">
       ${own.length > 0 && U.group('In Los Santos', own)}
       ${r.busy ? html`<div class="mt-wait" role="status">${T.icon('anchor')}<span>Matrose sucht nach „${q}“</span></div>`
         : r.error ? U.empty('warning-circle', 'Suche nicht möglich', r.error, U.btn('Noch einmal suchen', { act: 'again' }, { kind: 'pri' }))
-        : html`${r.results.map(x => html`<button class="mt-hit" data-act="nav" data-url="${x.url}"><small>${T.host(x.url)}</small><b>${x.title || T.host(x.url)}</b><p>${x.text}</p></button>`)}${!r.results.length && r.source !== 'demo' && U.empty('compass', 'Nichts gefunden', `Zu „${q}“ gibt es keine Treffer. Versuch es mit anderen Wörtern.`)}${pc}`}</div>`;
+        : html`${r.info && html`<div class="mt-info">${r.info.kind && html`<small>${r.info.kind}</small>`}<h2>${r.info.title}</h2>${r.info.text && html`<p>${r.info.text}</p>`}${r.info.url && U.btn(T.host(r.info.url), { act: 'nav', url: r.info.url }, { icon: 'compass' })}</div>`}${r.results.map(x => html`<button class="mt-hit" data-act="nav" data-url="${x.url}"><small>${T.host(x.url)}</small><b>${x.title || T.host(x.url)}</b><p>${x.text}</p></button>`)}${!r.results.length && r.source !== 'demo' && U.empty('compass', 'Nichts gefunden', `Zu „${q}“ gibt es keine Treffer. Versuch es mit anderen Wörtern.`)}${r.more && html`<div class="mt-next">${U.btn(r.loading ? 'Matrose sucht weiter' : 'Mehr Treffer', { act: 'more' })}</div>`}${r.related?.length > 0 && html`<div class="mt-rel"><h3>Ähnliche Suchen</h3>${r.related.map(x => U.btn(x, { act: 'find', q: x }, { icon: 'ui:magnifying-glass' }))}</div>`}${pc}`}</div>`;
   };
 
   const outs = u => html`${U.btn('Am PC öffnen', { act: 'ext', url: u }, { icon: 'ui:arrow-square-out' })}${U.btn('QR-Code', { act: 'qr', url: u }, { icon: 'qr-code' })}`;
@@ -89,6 +97,7 @@
     },
     actions: {
       nav: (c, d) => go(c, d.url), open: (c, d) => go(c, d.url), find: (c, d) => { const q = d.q.trim().replace(/\s+/g, ' '); if (q.length < 2) return T.toast('Gib mindestens zwei Zeichen ein.', 'bad'); go(c, FIND + q); },
+      more: c => more(c, cur(c).slice(FIND.length)),
       again: c => { search(c, cur(c).slice(FIND.length)); c.render(); },
       hist: (c, d) => { c.s.pos = T.clamp(c.s.pos + +d.n, 0, c.s.hist.length - 1); show(c); },
       ext: (c, d) => T.openExternal(d.url),

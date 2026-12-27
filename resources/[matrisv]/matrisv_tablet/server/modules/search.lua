@@ -1,7 +1,8 @@
---[[ Matrose: Suche im echten Internet.
+--[[ Matrose: Suche im echten Internet. Die Treffer kommen von Google, geliefert von serper.dev.
+     Google selbst verkauft keinen Zugang zur ganzen Websuche mehr.
      Der Zugangsschlüssel steht nur in der server.cfg und bleibt auf dem Server:
-         set matrisv_search_key "tvly-..."
-     Schlüssel mit "tvly-" gehören zu Tavily, alle anderen zu Brave Search.
+         set matrisv_search_key "..."
+     40 Zeichen aus 0-9 und a-f = Serper (Google), "tvly-..." = Tavily, alles andere = Brave Search.
      Ohne Schlüssel oder bei aufgebrauchtem Kontingent sucht Matrose in Wikipedia. ]]
 local cfg = { perMinute = 8, cacheHours = 24 }
 for k, v in pairs(Config.Search or {}) do cfg[k] = v end
@@ -40,6 +41,30 @@ local function collect(list, textKey)
     return out
 end
 
+-- Google: Treffer, dazu die direkte Antwort oder der Infokasten und ähnliche Suchen
+local function google(q, key, page)
+    local r = http('https://google.serper.dev/search', 'POST', json.encode({ q = q, gl = 'de', hl = 'de', page = page }),
+        { ['Content-Type'] = 'application/json', ['X-API-KEY'] = key })
+    local d = r.data
+    if r.status ~= 200 or type(d) ~= 'table' or type(d.organic) ~= 'table' then return r.status end
+    for _, o in ipairs(d.organic) do o.url = o.link end
+
+    local info, a, k = nil, d.answerBox, d.knowledgeGraph
+    if type(a) == 'table' and (a.answer or a.snippet) then
+        info = { title = clean(a.answer and tostring(a.answer) or a.title, 200), text = clean(a.answer and a.title or a.snippet, 500), url = a.link }
+    elseif type(k) == 'table' and k.title then
+        info = { title = clean(k.title, 120), kind = clean(k.type, 80), text = clean(k.description, 500), url = k.website or k.descriptionLink }
+    end
+    if info and not (type(info.url) == 'string' and info.url:find('^https?://') and #info.url <= 1000) then info.url = nil end
+
+    local related = {}
+    for i, x in ipairs(type(d.relatedSearches) == 'table' and d.relatedSearches or {}) do
+        if i <= 8 and type(x.query) == 'string' then related[#related + 1] = clean(x.query, 100) end
+    end
+    local results = collect(d.organic, 'snippet')
+    return 200, results, { info = info, related = related, more = #results > 0 and page < 5 }
+end
+
 local function tavily(q, key)
     local r = http('https://api.tavily.com/search', 'POST',
         json.encode({ query = q, max_results = 12, search_depth = 'basic', topic = 'general', country = 'germany' }),
@@ -69,15 +94,18 @@ Router.register('web:search', {}, function(ctx, p)
     local q = Util.trim(Util.text(p.q, 200)):gsub('%s+', ' ')
     if (utf8.len(q) or 0) < 2 then return Util.fail('Gib mindestens zwei Zeichen ein.') end
 
-    local id = q:lower()
+    local page = Lib.int(p.page, 1, 5) or 1
+    local id = page .. ' ' .. q:lower()
     local hit = cache[id]
-    if hit and hit.till > os.time() then return { source = hit.source, results = hit.results } end
+    if hit and hit.till > os.time() then return hit.answer end
     if Util.limited(ctx.source, 'websearch', cfg.perMinute, 60) then return Util.fail('Das waren viele Suchen auf einmal. Warte eine Minute.') end
 
-    local key = GetConvar('matrisv_search_key', '')
-    local source, status, results = 'web', nil, nil
+    local key = Util.trim(GetConvar('matrisv_search_key', ''))
+    local engine = #key == 40 and key:find('^%x+$') and google or key:find('^tvly%-') and tavily or brave
+    local source, status, results, extra = 'web', nil, nil, nil
+    if page > 1 and engine ~= google then return Util.fail('Mehr Treffer gibt es nicht.') end
     if key ~= '' then
-        status, results = (key:find('^tvly%-') and tavily or brave)(q, key)
+        status, results, extra = engine(q, key, page)
         if status ~= 200 or not results then
             print(('^3[matrisv_tablet] Websuche fehlgeschlagen (Status %s). Schlüssel und Kontingent prüfen.^0'):format(status))
             results = nil
@@ -85,14 +113,17 @@ Router.register('web:search', {}, function(ctx, p)
     end
     local fallback = not results
     if fallback then
-        source = 'wiki'
+        if page > 1 then return Util.fail('Gerade kommen keine weiteren Treffer. Versuch es gleich noch einmal.') end
+        source, extra = 'wiki', nil
         status, results = wikipedia(q)
         if status ~= 200 or not results then return Util.fail('Matrose erreicht das Internet gerade nicht. Versuch es gleich noch einmal.') end
     end
 
+    local answer = extra or {}
+    answer.ok, answer.source, answer.results = true, source, results
     -- Nach einem Ausfall der Websuche nur kurz merken
-    if cached >= 500 then cache, cached = {}, 0 end
+    if cached >= 500 then cache, cached, hit = {}, 0, nil end
     if not hit then cached = cached + 1 end
-    cache[id] = { source = source, results = results, till = os.time() + (fallback and key ~= '' and 300 or cfg.cacheHours * 3600) }
-    return { source = source, results = results }
+    cache[id] = { answer = answer, till = os.time() + (fallback and key ~= '' and 300 or cfg.cacheHours * 3600) }
+    return answer
 end)

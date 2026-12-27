@@ -121,17 +121,19 @@ Erlaubt sind Adressen mit `https://` und einer Domain. Andere Ränge, gesperrte 
 
 ## matrisv.org und Matrose
 
-Der Browser startet auf matrisv.org. Das ist eine Adresse im Spiel, sie muss nicht registriert sein. Dort liegt die Suchmaschine Matrose. Für die Suche im ganzen Internet braucht sie einen Schlüssel:
+Der Browser startet auf matrisv.org. Das ist eine Adresse im Spiel, sie muss nicht registriert sein. Dort liegt die Suchmaschine Matrose. Die Treffer kommen von Google, im Tablet steht nur Matrose. Dafür braucht der Server einen Schlüssel von Serper, weil Google selbst keinen Zugang zur ganzen Websuche mehr anbietet:
 
-1. Auf `app.tavily.com` anmelden und den Schlüssel kopieren, er beginnt mit `tvly-`.
+1. Auf `serper.dev` anmelden und den API-Schlüssel kopieren, er hat 40 Zeichen. Neue Konten bekommen ein Freikontingent, danach kostet es Geld. Den aktuellen Stand zeigt die Seite.
 2. In die `server.cfg`, vor `ensure matrisv_tablet`:
    ```
-   set matrisv_search_key "tvly-..."
+   set matrisv_search_key "DEIN_SCHLUESSEL"
    ```
    Immer `set`, nie `setr`: Sonst könnten Spieler den Schlüssel auslesen.
 3. Server neu starten.
 
-Ein Schlüssel von Brave Search funktioniert an derselben Stelle. Brave filtert Inhalte für Erwachsene, bei Tavily gibt es hier keinen Filter. Ohne Schlüssel und bei aufgebrauchtem Kontingent sucht Matrose in Wikipedia, die Knöpfe „Am PC weitersuchen" und „Am PC öffnen" benutzen den echten Browser des Spielers.
+Gleiche Suchen beantwortet der Server 24 Stunden lang aus dem Speicher, das spart Kontingent. Jeder Klick auf „Mehr Treffer" zählt als neue Suche. Grenzen stehen in `Config.Search`.
+
+Ohne Schlüssel und bei aufgebrauchtem Kontingent sucht Matrose in Wikipedia. „Am PC weitersuchen" öffnet die Google-Suche im echten Browser des Spielers. Schlüssel von Tavily (`tvly-...`) und Brave Search funktionieren weiter, liefern aber keine Google-Treffer.
 
 Viele große Seiten verbieten die Anzeige in fremden Fenstern, darunter Google, YouTube und Instagram. Das Tablet zeigt dann den QR-Code und den Knopf für den PC. Einzelne YouTube-Videos laufen im Tablet. Wer eine eigene Seite einbinden will, darf dort weder `X-Frame-Options` noch `frame-ancestors` setzen.
 

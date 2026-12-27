@@ -52,7 +52,7 @@ Config.Links = {
 }
 
 -- Matrose, die Suchmaschine auf matrisv.org. Der Schlüssel gehört in die server.cfg, nie hierher:
---     set matrisv_search_key "tvly-..."
+--     set matrisv_search_key "..."      Schlüssel von serper.dev, dann kommen die Treffer von Google
 -- Ohne Schlüssel durchsucht Matrose nur Wikipedia.
 Config.Search = {
     perMinute = 8,           -- Suchen je Spieler und Minute
