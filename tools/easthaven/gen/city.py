@@ -1,5 +1,6 @@
 """Stadt: Strassenraster, Bloecke, Gebaeude, Park, oeffentliche Gebaeude, Strassenmoebel, Hafen, Kueste."""
 import math, random
+import vanilla
 import numpy as np, shapely
 from shapely.geometry import Polygon, LineString, Point, box
 from world import *
@@ -101,6 +102,7 @@ def build(W, L, P, stations):
         if t in 'NAOTL' and k > .45: W.prop('eh_p_bus_shelter', cx + 50.2, cy + 3, Z1, 90, 2.0)
         if t in 'OT' and k < .6: W.prop('eh_p_newsstand', cx - 30, cy + 41.6, Z1, 0, 1.6); W.prop('eh_p_food_cart', cx + 30, cy - 41.6, Z1, 0, 1.3)
         if t in 'NAOT': [W.prop('eh_p_park_bench', cx + x, cy - 41.9, Z1, 0, .8) for x in (-20, 8)]
+        vanilla.street(W, cx, cy, t, Z1)
     for i in range(NC + 1):                 # Ampeln: Mast an NO-/SW-/NW-/SO-Ecke
         for j in range(NR + 1):
             if (i + j) % 2 or i in (0, NC) or j in (0, NR): continue
@@ -184,6 +186,7 @@ def build(W, L, P, stations):
             for s in (1, -1):
                 X_, Y_ = p.x + s * nx * .7, p.y + s * ny * .7
                 if lawn.buffer(-.35).contains(Point(X_, Y_)): W.prop('eh_p_park_bench', X_, Y_, Z1, a + (180 if s < 0 else 0) + 180, .9); X2, Y2 = X_ + math.cos(math.radians(a)) * 5, Y_ + math.sin(math.radians(a)) * 5; lawn.contains(Point(X2, Y2)) and W.prop('eh_lantern', X2, Y2, Z1, 0, .4); break
+    for h in ((20, 23), (0, 6)): W.tcm.append(('StreetLighting', (ax(0) - 12, sy(0) - 10, 12.), (ax(8) + 8, sy(15) + 10, 60.), 100, 12, *h))     # Naechtliche Strassenbeleuchtung wie in Los Santos
     W.park = dict(x=(px0, px1), y=(py0, py1)); 
     for y in np.arange(py0 + 20, py1, 40): [W.prop('eh_p_streetlight', x, y, Z1, yw, .3, True) for x, yw in ((px0 + 1, -90), (px1 - 1, 90))]
     for x in np.arange(px0 + 20, px1, 40): [W.prop('eh_p_streetlight', x, y, Z1, yw, .3, True) for y, yw in ((py0 + 1, 0), (py1 - 1, 180))]

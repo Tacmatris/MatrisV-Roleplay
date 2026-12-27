@@ -174,9 +174,12 @@ def build(W, G):
             for sg in (-1, 1):
                 if t0: continue
                 q = rotz([(sg * 6., 0, 0)], s['a'])[0] + (*s['c'], ZP); W.ent('eh_p_metro_bench', q, s['a'])
-        for dx, n in ((-1.5, 'eh_p_ticket_machine'), (-.55, 'eh_p_ticket_machine'), (.5, 'eh_p_ticket_machine')): q = rotz([(dx, .0, 0)], s['a'])[0] + (*s['c'], ZP); W.ent(n, q, s['a'])
+        for dx, n in ((-1.5, 'eh_p_ticket_machine'), (-.55, 'eh_p_ticket_machine'), (.5, 'eh_p_ticket_machine'), (1.45, 'prop_atm_01')): q = rotz([(dx, .0, 0)], s['a'])[0] + (*s['c'], ZP); W.ent(n, q, s['a'])
         q = rotz([(-37.8, 0, 0)], s['a'])[0] + (*s['c'], ZP); W.ent('eh_p_vending_machine', q, s['a'] - math.pi / 2)
     x0, y0, x1, y1 = RX0 - 10, RY0 - 10, RX1 + 10, RY1 + 10
-    for a, b in (((x0, y0), (RX0 + 10, y1)), ((RX1 - 10, y0), (x1, y1)), ((RX0 + 10, y0), (RX1 - 10, RY0 + 10)), ((RX0 + 10, RY1 - 10), (RX1 - 10, y1))): W.tcm.append(('METRO_platform', (*a, 3.), (*b, 10.4), 100, 3))
+    for sd, lo, hi in (('w', y0, y1), ('e', y0, y1), ('n', RX0 + 10, RX1 - 10), ('s', RX0 + 10, RX1 - 10)):      # Farbstimmung der Original-Metro: Bahnsteig / Tunnel
+        cut = [lo] + [v for p in sorted(occ[sd]) for v in p] + [hi]
+        for k, (p, q_) in enumerate(zip(cut, cut[1:])):
+            a, b = {'w': ((x0, p), (RX0 + 10, q_)), 'e': ((RX1 - 10, p), (x1, q_)), 'n': ((p, RY1 - 10), (q_, y1)), 's': ((p, y0), (q_, RY0 + 10))}[sd]; W.tcm.append(('METRO_platform' if k % 2 else 'METRO_Tunnels', (*a, 3.), (*b, 10.4), 100, 3))
     W.add_arch('eh_metro_cab', car(1), 'train', 400); W.add_arch('eh_metro_tail', car(-1), 'train', 400); W.add_arch('eh_metro_car', car(0), 'train', 400); W.add_arch('eh_metro_dl', leaves(-1), 'train', 120); W.add_arch('eh_metro_dr', leaves(1), 'train', 120)
     W.data['metro'] = dict(ring=[RX0, RY0, RX1, RY1, CR], track=TRK, zr=ZR, zp=ZP, stations=[dict(id=s['id'], name=s['name'], x=s['c'][0], y=s['c'][1], side=s['side'], at=s['at']) for s in S], car=[CARL, CARW, CZ])

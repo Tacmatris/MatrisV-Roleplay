@@ -1,6 +1,7 @@
 """Grundriss-Compiler: Raeume + Oeffnungen + Einrichtung -> Raum-Shells, Portale, Kollision, Aussenhuelle, Tuerdaten."""
 import math
 import numpy as np
+import vanilla
 from core import *
 from buildings import Face, cornice, ac_unit, R
 import props as PR
@@ -124,7 +125,7 @@ def compile_plan(P):
         doors.append(dict(id=f'{P.name}_{i}', x=o['x'], y=o['y'], z=o['z0'], leaves=L, auto=ty in ('glass2',), job=o['job'], label=o['label'], room=rid[o['a']]))
     for st in P.stairs: stairs(shells[st[0]], P.rooms[st[0]], *st[1:])
     ent = [('eh_' + P.name + '_' + k, (0, 0, 0), 0., rid[k]) for k in P.rooms] + [('eh_p_' + p, (x, y, z), yaw, rid[r]) for p, r, x, y, yaw, z in P.items]
-    ex = exterior(P, ext, bays, used); return dict(shells=shells, portals=portals, doors=doors, entities=ent, ext=ex[0], lod=ex[1], rid=rid)
+    ex = exterior(P, ext, bays, used); own = ent; ent, furn = vanilla.interior(ent); return dict(shells=shells, portals=portals, doors=doors, own=own, furn=furn, entities=ent, ext=ex[0], lod=ex[1], rid=rid)
 
 def stairs(m, r, rise, mat='conc_dark'):
     """Zweilaeufige Treppe: Lauf 1 West nach Norden, Podest, Lauf 2 Ost zurueck, Austritt Sued"""
@@ -198,9 +199,9 @@ def check(P, C):
 
 def mlo_xml(P, C):
     lo = np.array([P.fp[0] - 1, P.fp[1] - 1, -1.]); hi = np.array([P.fp[2] + 1, P.fp[3] + 1, max(r.z + r.h for r in P.rooms.values()) + 1]); c = (lo + hi) / 2; ents = []; att = {}
-    for i, (n, p, yaw, rm) in enumerate(C['entities']): ents.append(ent_xml(n, p, yaw, 100., level='LODTYPES_DEPTH_ORPHANHD')); att.setdefault(rm, []).append(i)
+    for i, (n, p, yaw, rm) in enumerate(C['entities']): ents.append(ent_xml(n, p, yaw, vanilla.LOD if vanilla.is_v(n) else 100., level='LODTYPES_DEPTH_ORPHANHD')); att.setdefault(rm, []).append(i)
     pc = lambda i: sum(q['frm'] == i or q['to'] == i for q in C['portals'])
     rm = f'<Item><name>limbo</name>' + vx('bbMin', lo) + vx('bbMax', hi) + f'<blend value="1" /><timecycleName /><secondaryTimecycleName /><flags value="0" /><portalCount value="{pc(0)}" /><floorId value="0" /><exteriorVisibiltyDepth value="-1" /><attachedObjects></attachedObjects></Item>'
-    for k, r in P.rooms.items(): i = C['rid'][k]; rm += f'<Item><name>{k}</name>' + vx('bbMin', (r.x0, r.y0, r.z)) + vx('bbMax', (r.x1, r.y1, r.z + r.h)) + f'<blend value="1" /><timecycleName>{r.tc}</timecycleName><secondaryTimecycleName /><flags value="96" /><portalCount value="{pc(i)}" /><floorId value="0" /><exteriorVisibiltyDepth value="-1" /><attachedObjects>{" ".join(map(str, att.get(i, [])))}</attachedObjects></Item>'
+    for k, r in P.rooms.items(): i = C['rid'][k]; rm += f'<Item><name>{k}</name>' + vx('bbMin', (r.x0, r.y0, r.z)) + vx('bbMax', (r.x1, r.y1, r.z + r.h)) + f'<blend value="1" /><timecycleName>{(r.tc or "").lower()}</timecycleName><secondaryTimecycleName /><flags value="96" /><portalCount value="{pc(i)}" /><floorId value="0" /><exteriorVisibiltyDepth value="-1" /><attachedObjects>{" ".join(map(str, att.get(i, [])))}</attachedObjects></Item>'
     po = ''.join(f'<Item><roomFrom value="{q["frm"]}" /><roomTo value="{q["to"]}" /><flags value="0" /><mirrorPriority value="0" /><opacity value="0" /><audioOcclusion value="0" /><corners>' + ''.join('<Item>%s, %s, %s</Item>' % tuple(map(f, v)) for v in q['c']) + '</corners><attachedObjects></attachedObjects></Item>' for q in C['portals'])
     return f'<Item type="CMloArchetypeDef"><lodDist value="150" /><flags value="0" /><specialAttribute value="0" />' + vx('bbMin', lo) + vx('bbMax', hi) + vx('bsCentre', c) + f'<bsRadius value="{f(np.linalg.norm(hi - lo) / 2)}" /><hdTextureDist value="0" /><name>eh_{P.name}</name><textureDictionary /><clipDictionary /><drawableDictionary /><physicsDictionary>eh_{P.name}</physicsDictionary><assetType>ASSET_TYPE_ASSETLESS</assetType><assetName /><extensions /><mloFlags value="0" /><entities>{"".join(ents)}</entities><rooms itemType="CMloRoomDef">{rm}</rooms><portals itemType="CMloPortalDef">{po}</portals><entitySets itemType="CMloEntitySet" /><timeCycleModifiers itemType="CMloTimeCycleModifier" /></Item>'

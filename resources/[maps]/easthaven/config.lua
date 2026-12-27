@@ -32,3 +32,11 @@ Config.Metro = {
     dwell = 20.0,               -- Haltezeit in Sekunden
     hitDamage = true,           -- vom fahrenden Zug erfasst werden verletzt
 }
+
+-- Ampeln (Originalmodelle aus GTA V, geschaltet per Skript) ---------------------
+Config.TrafficLights = {
+    enabled = true,
+    green = 14.0, yellow = 3.0, allRed = 1.5,   -- Sekunden
+    distance = 160.0,
+    states = { green = 0, red = 1, yellow = 2 }, -- falls Rot und Gruen im Spiel vertauscht sind: green = 2, red = 0, yellow = 1
+}

@@ -234,7 +234,7 @@ def build_all():
     window_tex('shop_a', (58, 66, 70), (40, 40, 42), panes=(3, 1), seed=116, n=512); window_tex('shop_l', None, (40, 40, 42), lit=(255, 236, 196), panes=(3, 1), seed=117)
     window_tex('door_wood', (92, 56, 36), (70, 40, 26), panes=(2, 3), seed=118); window_tex('door_glass', (58, 70, 78), (44, 44, 48), panes=(2, 1), seed=119)
     window_tex('win_ind', (84, 98, 100), (50, 54, 52), panes=(4, 4), seed=120); window_tex('win_ind_l', None, (50, 54, 52), lit=(255, 226, 170), panes=(4, 4), seed=121); window_tex('win_cab', (30, 38, 46), (24, 24, 26), panes=(1, 1), seed=122)
-    curtain('cw_blue', (70, 104, 134), (150, 156, 160), seed=131); curtain('cw_bronze', (112, 92, 68), (58, 48, 40), seed=132); curtain('cw_green', (74, 112, 104), (196, 200, 198), seed=133); 
+    curtain('cw_blue', (82, 100, 116), (150, 156, 160), seed=131); curtain('cw_bronze', (104, 92, 76), (58, 48, 40), seed=132); curtain('cw_green', (84, 106, 100), (196, 200, 198), seed=133); 
     for w, tr in [('brick_red', (206, 196, 176)), ('brick_brown', (196, 184, 160)), ('brick_tan', (214, 206, 188)), ('brick_dark', (190, 180, 160)), ('limestone', (190, 180, 160)), ('brownstone', (150, 112, 90)), ('conc_panel', (120, 118, 112)), ('stucco', (190, 180, 160)), ('granite', (200, 200, 200))]:
         facade_lod('lod_' + w, w, tr)
         facade_night('lodn_' + w, 'lod_' + w, 8, 8, .34)

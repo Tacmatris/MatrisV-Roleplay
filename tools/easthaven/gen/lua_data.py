@@ -8,5 +8,7 @@ def lua(o):
     if isinstance(o, (list, tuple)): return '{' + ', '.join(map(lua, o)) + '}'
     return '{ ' + ', '.join(f'{k} = {lua(v)}' for k, v in o.items() if v is not None) + ' }'
 D = json.load(open(sys.argv[1])); L = ['-- automatisch erzeugt (tools/easthaven/gen/lua_data.py) - nicht von Hand ändern', 'EH = {}', 'EH.origin = ' + lua([float(v) for v in D['origin']]), 'EH.metro = ' + lua(D['metro']), 'EH.places = {'] + ['    ' + lua({k: (float(v) if isinstance(v, (int, float)) else v) for k, v in p.items()}) + ',' for p in D['places']] + ['}', 'EH.doors = {']
+import vanilla
+X = ['EH.own = ' + '{ ' + ', '.join(f'{k} = {lua(list(map(float, v)))}' for k, v in vanilla.OWN.items()) + ' }', 'EH.vanilla = ' + lua(D['vanilla']), '-- Ampeln: x, y, z, Ost-West-Verkehr', 'EH.lights = {'] + ['    ' + lua(v) + ',' for v in D['lights']] + ['}', '-- Props aus GTA V: Modell, Ersatzmodell, x, y, z (Mitte Rueckkante unten), Drehung, Breite, Tiefe, Hoehe, innen', 'EH.furn = {'] + ['    ' + lua(v) + ',' for v in D['furn']] + ['}', '']
 for d in D['doors']: d['cell'] = True if '_cell_' in d['leaves'][0]['m'] else None; L.append('    ' + lua(d) + ',')
-open(sys.argv[2], 'w').write('\n'.join(L + ['}', '']))
+open(sys.argv[2], 'w').write('\n'.join(L + ['}'] + X))

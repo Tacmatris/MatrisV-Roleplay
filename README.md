@@ -4,7 +4,7 @@
 
 ![Easthaven](docs/insel.jpg)
 
-Eigenständige Ostküsten-Metropole für FiveM. Der Stil ist an eine Großstadt wie Liberty City angelehnt (Straßenraster, Brownstones, Feuertreppen, Wassertürme, Metro), aber Name, Stadtplan, Gebäude, Texturen und Schilder sind komplett selbst erstellt. Es sind keine Rockstar-Dateien enthalten.
+Eigenständige Ostküsten-Metropole für FiveM. Der Stil ist an eine Großstadt wie Liberty City angelehnt (Straßenraster, Brownstones, Feuertreppen, Wassertürme, Metro), aber Name, Stadtplan, Gebäude, Texturen und Schilder sind komplett selbst erstellt. Straßenmöbel, Bäume, Stühle und viele weitere Props sind Originale aus GTA V. Sie werden nur über ihren Namen eingebunden und aus dem Spiel des Spielers geladen, die Ressource enthält keine Rockstar-Dateien.
 
 > **Stand:** Alle Dateien wurden mit CodeWalker.Core gebaut, wieder eingelesen und geprüft. **Im laufenden Spiel wurde die Karte noch nicht getestet**, weil hier kein GTA V / FiveM zur Verfügung stand. Bitte zuerst auf einem Testserver laden (Prüfliste unten).
 
@@ -53,13 +53,23 @@ GTA V kann über FiveM keine zusätzlichen Gleise für die eingebauten Züge lad
 
 Glastüren öffnen automatisch, Büro-, Stahl- und Zellentüren mit **E**. Mit ESX/QBCore/Qbox dürfen nur die Jobs aus `Config.DoorJobs` gesicherte Türen öffnen. Ohne Framework darf es jeder.
 
+### Props, LODs und Farben aus GTA V
+
+- **Props:** 64 Originalmodelle, u. a. Straßenlaternen, Ampeln, Bänke, Haltestellen, Briefkästen, Telefonzellen, Parkuhren, Müllcontainer, Automaten, Bürostühle, Wartesitze, Sofas, Pflanzen sowie Vorfeld-, Hangar- und Hafenausstattung. Ausrichtung und Höhe sind aus den Originalplatzierungen in Los Santos abgeleitet.
+- **LODs:** Alle Original-Props in den Kartendateien nutzen die LOD-Stufen und Sichtweiten des Spiels (`lodDist -1`). Die Gebäude gibt es in GTA nicht, sie behalten ihre eigenen LOD-Modelle.
+- **Farben:** Innenräume, Metro und nächtliche Straßen verwenden Timecycle-Modifier aus dem Spiel (`PoliceStation`, `int_Hospital_Blue`, `METRO_platform`, `METRO_Tunnels`, `StreetLighting` usw.). Wetter, Himmel und Tageslicht kommen ohnehin vom Spiel. Die Glasfassaden sind entsprechend gedämpfter.
+- **Ampeln** schalten per Skript, bei allen Spielern gleich. Falls Rot und Grün vertauscht sind: `Config.TrafficLights.states` in `config.lua`.
+- **Prüfen:** `/easthaven_check` listet in der F8-Konsole, ob alle Originalmodelle in der Spielversion vorhanden sind.
+- Die Zuordnung steht in `tools/easthaven/gen/vanilla.py`.
+
 ### Bekannte Grenzen
 
 - Keine Pfadknoten: Es fährt kein KI-Verkehr, und das GPS zeigt auf der Insel keine Route.
 - Kein Kartenbild auf Minimap und Pausenkarte, nur Blips.
-- Die Ampeln sind Deko und schalten nicht.
+- KI-Fahrzeuge gibt es nicht, die Ampeln regeln also nur Spielerverkehr.
 - Hochhäuser, Wohn- und Geschäftshäuser sind nicht begehbar, nur die sechs MLOs, die Metro und die Hangars.
-- Bäume, Büsche, Hydranten und ein paar Kleinteile sind Objekte aus dem Grundspiel. In den Vorschaubildern stehen dafür Platzhalter-Bäume.
+- Die Vorschaubilder zeigen die GTA-Props nicht: Dort stehen Platzhalter-Bäume und die eigenen Modelle der ersten Version.
+- Container, Zäune, Hafenkräne, Krankenbetten, Schreibtische und die Gerichtsmöbel sind weiterhin eigene Modelle.
 
 ### Prüfliste für den ersten Test
 
@@ -67,7 +77,8 @@ Glastüren öffnen automatisch, Büro-, Stahl- und Zellentüren mit **E**. Mit E
 2. `/easthaven hq`: Türen mit E, Treppe ins Obergeschoss, Zellen.
 3. `/easthaven metro_jsq`: Treppe hinunter, einsteigen, eine Station fahren.
 4. Mit zwei Spielern: Mitfahrende im selben Wagen sichtbar?
-5. Mit Boot oder Flugzeug um die Insel: keine Weltgrenze, Wasser vorhanden?
+5. `/easthaven_check` ausführen, dann `/easthaven metro_jsq`: Stehen Laternen, Bänke und Ampeln richtig herum und auf dem Boden? Schalten die Ampeln?
+6. Mit Boot oder Flugzeug um die Insel: keine Weltgrenze, Wasser vorhanden?
 
 ### Neu bauen
 

@@ -1,7 +1,7 @@
 """Hauptprogramm: erzeugt alle CodeWalker-XMLs und Skriptdaten.  python3 build.py <texdir> <xmldir> <Shaders.xml>"""
 import sys, os, json, math, time, shutil
 import numpy as np
-import core, world, props, buildings, plans, mlo, city, metro, airport
+import core, world, props, buildings, plans, mlo, city, metro, airport, vanilla
 from core import *
 from world import World, ORIGIN, G0, SW
 def main(tex, out, shaders):
@@ -15,8 +15,9 @@ def main(tex, out, shaders):
     m = G.setdefault('rim', Mesh()); world.paint(m, None, [(x0, y0, core_[2], core_[1], 'grass'), (x0, core_[3], core_[2], y1, 'grass'), (x0, core_[1], core_[0], city.sy(3) - 7, 'grass'), (x0, city.sy(3) + 7, core_[0], core_[3], 'grass')], G0)
     city.shore(W, G, (x0, y0, x1, y1)); city.docks(W, G, x0, None)
     # ---- Archetypen
-    used = {e['n'] for e in W.ents}
-    for n in props.P: W.add_arch('eh_p_' + n, props.make(n), 'prop', props.P[n][1])
+    furn = vanilla.yards(W, G0, 3., W.dock); TL = vanilla.apply(W); used = {e['n'] for e in W.ents} | {e[0] for c in CP.values() for e in c['entities']} | set(vanilla.SLOT)
+    for n in props.P:
+        if 'eh_p_' + n in used: W.add_arch('eh_p_' + n, props.make(n), 'prop', props.P[n][1])
     for n, v in L.items():
         if n in used: W.add_arch(n, v['mesh'], 'pub' if v['kind'] in ('tower', 'air') else 'bld', 260 if v['kind'] == 'tower' else 200, False); W.add_arch(n + '_lod', v['lod'], 'lod', 3000 if v['kind'] in ('tower', 'air') else 1600, False)
     for k, g in G.items():
@@ -52,7 +53,7 @@ def main(tex, out, shaders):
     maps = []
     def ext_of(E, ld):
         A = np.array([e['p'] for e in E]) + ORIGIN; r = np.array([(np.linalg.norm(np.maximum(abs(W.arch[e['n']].lo), abs(W.arch[e['n']].hi))) if e['n'] in W.arch else 12.) for e in E])[:, None]; d = np.array([ld(e) for e in E])[:, None]; return (A - r).min(0), (A + r).max(0), (A - r - d).min(0), (A + r + d).max(0)
-    lodd = lambda e: e['lod'] or (W.arch[e['n']].lod if e['n'] in W.arch else 130.)
+    lodd = lambda e: e['lod'] or (W.arch[e['n']].lod if e['n'] in W.arch else 400.)      # 400 = Streaming-Reserve fuer GTA-Props
     def ymap(n, E, ents, ld=lodd, **k): lo, hi, sl, sh = ext_of(E, ld); w(n + '.ymap', ymap_xml(n, ents, lo, hi, sl, sh, **k)); maps.append(n)
     reg = lambda e, s=(240, 200): f'{int((e["p"][0] + 1000) // s[0]):02d}_{int((e["p"][1] + 1000) // s[1]):02d}'
     B = {}; [B.setdefault((e['layer'], reg(e) if e['layer'] != 'ground' else 'all'), []).append(e) for e in W.ents]; carg = {}
@@ -62,7 +63,7 @@ def main(tex, out, shaders):
         if ly == 'bld':
             ymap(n + '_lod', E, [ent_xml(e['pair'], e['p'] + ORIGIN, e['y'], W.arch[e['pair']].lod, level='LODTYPES_DEPTH_LOD', nchild=1, childlod=W.arch[e['n']].lod) for e in E], lambda e: W.arch[e['pair']].lod, flags=2, content=2)
             ymap(n, E, [ent_xml(e['n'], e['p'] + ORIGIN, e['y'], W.arch[e['n']].lod, parent=i, level='LODTYPES_DEPTH_HD') for i, e in enumerate(E)], parent=n + '_lod')
-        else: ymap(n, E, [ent_xml(e['n'], e['p'] + ORIGIN, e['y'], lodd(e), scale=e['scale']) for e in E], cargens=carg.pop(rg, ()) if ly == 'prop' else (), tcm=[(a, np.array(b) + ORIGIN, np.array(c) + ORIGIN, p, r) for a, b, c, p, r in W.tcm] if ly == 'ground' else ())
+        else: ymap(n, E, [ent_xml(e['n'], e['p'] + ORIGIN, e['y'], vanilla.LOD if vanilla.is_v(e['n']) else lodd(e), scale=e['scale']) for e in E], cargens=carg.pop(rg, ()) if ly == 'prop' else (), tcm=[(a, np.array(b) + ORIGIN, np.array(c) + ORIGIN, *q) for a, b, c, *q in W.tcm] if ly == 'ground' else ())
     assert not carg, carg.keys(); mil = []
     for nm, x, y, z in W.mlos:
         p = np.array([x, y, z]) + ORIGIN; n = f'eh_milo_{nm[4:]}'; P = PL[nm]; lo = p + (P.fp[0], P.fp[1], -1); hi = p + (P.fp[2], P.fp[3], 9); w(n + '.ymap', ymap_xml(n, [ent_xml('eh_' + nm, p, 0., 150., mlo=sum(q['to'] == 0 for q in CP[nm]['portals']))], lo, hi, lo - 200, hi + 200, content=9)); mil.append((n, nm))
@@ -77,10 +78,13 @@ def main(tex, out, shaders):
     for s in S: q = rotz([(metro.ST1 + 5, 0, 0)], s['a'])[0] + (*s['c'], 0); PLC.append(('metro_' + s['id'], 'Metro: ' + s['name'], q[0], q[1], G0 + SW, math.degrees(s['a']) + 90))
     PLC += [('docks', 'Containerhafen', -834., city.sy(3), 3., 90.), ('runway', 'Landebahn 36', airport.RWX, -700., G0, 0.), ('park', 'Linden Park', -200., 62., G0 + SW, 0.)]
     W.data['places'] = [dict(id=k, label=l, x=x + ORIGIN[0], y=y + ORIGIN[1], z=z, h=h) for k, l, x, y, z, h in PLC]
+    for nm, x, y, z in W.mlos: furn += [dict(s, p=s['p'] + (x, y, z)) for s in CP[nm]['furn']]
+    W.data['furn'] = [[s['m'], s['f'] or False, *[round(float(v), 3) for v in s['p'] + ORIGIN], round(s['h'], 1), *s['s'], s['i']] for s in furn]; W.data['lights'] = [[round(float(t['x'] + ORIGIN[0]), 2), round(float(t['y'] + ORIGIN[1]), 2), round(float(t['z']), 2), bool(t['ew'])] for t in TL]
+    W.data['vanilla'] = sorted({e['n'] for e in W.ents if vanilla.is_v(e['n'])} | {e[0] for c in CP.values() for e in c['entities'] if vanilla.is_v(e[0])} | {s['m'] for s in furn})
     W.data.update(origin=ORIGIN.tolist(), doors=doors, mlos=[(n, *(np.array([x, y, z]) + ORIGIN).tolist()) for n, x, y, z in W.mlos], maps=len(maps))
     F = lambda o: float(o) if isinstance(o, np.floating) else int(o) if isinstance(o, np.integer) else str(o)
-    json.dump(W.data, open(out + '/../data.json', 'w'), default=F); json.dump([dict(n=e['n'], p=(e['p'] + ORIGIN).tolist(), y=e['y'], l=e['layer'], s=e['scale'], pair=e['pair']) for e in W.ents], open(out + '/../ents.json', 'w'), default=F)
-    json.dump({n: dict(e=c['entities'], o=[(x, y, z) for q, x, y, z in W.mlos if q == n][0], rooms=[(r.id, r.x0, r.y0, r.x1, r.y1, r.z, r.h, r.warm) for r in PL[n].rooms.values()]) for n, c in CP.items()}, open(out + '/../mlos.json', 'w'), default=F)
+    json.dump(W.data, open(out + '/../data.json', 'w'), default=F); json.dump([dict(n=e.get('o', (e['n'],))[0], v=e['n'], p=(np.array(e['o'][1] if 'o' in e else e['p']) + ORIGIN).tolist(), y=e['o'][2] if 'o' in e else e['y'], l=e['layer'], s=e['scale'], pair=e['pair'], vp=(e['p'] + ORIGIN).tolist(), vy=e['y']) for e in W.ents], open(out + '/../ents.json', 'w'), default=F)
+    json.dump({n: dict(e=c['own'], v=c['entities'], o=[(x, y, z) for q, x, y, z in W.mlos if q == n][0], rooms=[(r.id, r.x0, r.y0, r.x1, r.y1, r.z, r.h, r.warm) for r in PL[n].rooms.values()]) for n, c in CP.items()}, open(out + '/../mlos.json', 'w'), default=F)
     print(f'{len(W.arch)} Archetypen, {len(W.ents)} Entities, {len(W.col)} Kollisionsflaechen, {len(maps) + len(mil)} YMAPs, {len(CH)} YBN-Regionen, {len(W.cargens)} Parkplaetze, {len(doors)} Tueren, {time.time() - t0:.0f}s')
     for e in W.err: print('  !!', e)
     return len(W.err)
