@@ -1,0 +1,5 @@
+__pycache__/
+# Quelle und Ergebnis sind mehrere GB gross
+*.zip
+/liberty-island/
+/out/
