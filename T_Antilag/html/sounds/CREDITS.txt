@@ -1,0 +1,8 @@
+flame_loop.ogg und flame_start.ogg sind aus echten Feueraufnahmen zusammengesetzt.
+Alle Aufnahmen: CC0 (gemeinfrei), von freesound.org, bezogen ueber den Datensatz ESC-50 (github.com/karolpiczak/ESC-50).
+
+- Fire Crackling 01.wav, kingsrow     freesound.org/people/kingsrow/sounds/181563
+- Fire Crackling 02.mp3, kingsrow     freesound.org/people/kingsrow/sounds/182368
+- Fire Crackling 01.mp3, kingsrow     freesound.org/people/kingsrow/sounds/182369
+- burning-fire-steam.wav, laribum     freesound.org/people/laribum/sounds/213802
+- Fire.wav, Adam_N                    freesound.org/people/Adam_N/sounds/164661

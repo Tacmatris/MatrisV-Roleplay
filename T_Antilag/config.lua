@@ -33,7 +33,7 @@ Config.BigFlame = {
     scale      = 1.9,       -- Groesse / Reichweite der Flamme
     farClip    = 300.0,     -- Sichtweite in Metern
     hold       = 600,       -- ms, die die Flamme nachbrennt (z.B. ueber einen Schaltvorgang hinweg)
-    volume     = 0.7,       -- Lautstaerke Flammenwerfer-Geraeusch (0.0 - 1.0)
+    volume     = 0.04,      -- Lautstaerke Feuergeraeusch (0.0 = aus, 0.04 = leise, ab etwa 0.3 sehr laut)
     onThrottle = true,      -- true = Flamme bleibt den ganzen Rev ueber an, false = nur wenn man vom Gas ist
     light      = { enabled = true, range = 5.0, intensity = 4.0 }
 }
@@ -60,7 +60,7 @@ Config.FlameLead = 1.0
 -- Brennt die Flamme, geht sie erst so viele U/min unter der eingestellten Drehzahl wieder aus
 Config.RpmHysteresis = 400
 
--- Bis zu dieser Entfernung (Meter) hoert man das Flammenwerfer-Geraeusch
+-- Bis zu dieser Entfernung (Meter) hoert man das Feuergeraeusch
 Config.FlameSoundRange = 80.0
 
 -- Auspuff von Hand festlegen, falls ein Addon-Auto keine brauchbaren Auspuff-Daten hat.

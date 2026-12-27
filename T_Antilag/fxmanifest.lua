@@ -11,7 +11,7 @@ lua54 'yes'
 name 'T_Antilag'
 description 'Fivem Antilag system'
 author 'Tilu'
-version '2.2.0'
+version '2.2.1'
 
 dependencies {
     'ox_lib',

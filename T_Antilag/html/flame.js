@@ -1,5 +1,8 @@
-// Spielt das Flammenwerfer-Geraeusch pro Fahrzeug als durchgehende Schleife ab.
+// Spielt das Feuergeraeusch pro Fahrzeug als durchgehende Schleife ab.
 // Lautstaerke und Richtung kommen laufend vom Client-Script.
+// Die Feueraufnahme ist leiser ausgesteuert als ein gleichmaessiges Rauschen, das gleicht dieser Faktor aus
+const BOOST = 3.2;
+
 const ctx = new (window.AudioContext || window.webkitAudioContext)();
 const buffers = {};
 const voices = new Map();
@@ -26,7 +29,9 @@ function start(id) {
     if (buffers.flame_start) {
         const ignite = ctx.createBufferSource();
         ignite.buffer = buffers.flame_start;
-        ignite.connect(gain);
+        const soft = ctx.createGain();
+        soft.gain.value = 0.7;
+        ignite.connect(soft).connect(gain);
         ignite.start();
     }
 
@@ -50,7 +55,7 @@ window.addEventListener('message', ({ data }) => {
         if (ctx.state === 'suspended') ctx.resume();
         const voice = voices.get(data.id) || start(data.id);
         voice.seen = performance.now();
-        voice.gain.gain.setTargetAtTime(data.volume, ctx.currentTime, 0.03);
+        voice.gain.gain.setTargetAtTime(data.volume * BOOST, ctx.currentTime, 0.03);
         voice.pan.pan.setTargetAtTime(data.pan, ctx.currentTime, 0.05);
     } else if (data.action === 'flameStop') {
         stop(data.id);

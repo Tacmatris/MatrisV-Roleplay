@@ -239,7 +239,7 @@ local function drawFlameLight(veh, pipes, color)
     DrawLightWithRange(pos.x, pos.y, pos.z, color.r, color.g, color.b, light.range, light.intensity)
 end
 
--- Flammenwerfer-Geraeusch: Lautstaerke nach Entfernung, Richtung nach Kamera
+-- Feuergeraeusch: Lautstaerke nach Entfernung, Richtung nach Kamera
 local function updateFlameSound(veh, volume)
     local cam, pos = GetGameplayCamCoord(), GetEntityCoords(veh)
     local dx, dy, dz = pos.x - cam.x, pos.y - cam.y, pos.z - cam.z
