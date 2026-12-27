@@ -20,7 +20,7 @@ if Config.Blips then
             local st = style[p.id] or (p.id:find('metro_') and { 513, 47 })
             if st then
                 local b = AddBlipForCoord(p.x, p.y, p.z)
-                SetBlipSprite(b, st[1]) SetBlipColour(b, st[2]) SetBlipScale(b, 0.75) SetBlipAsShortRange(b, true)
+                SetBlipSprite(b, st[1]) SetBlipColour(b, st[2]) SetBlipScale(b, 0.75) SetBlipAsShortRange(b, p.id ~= 'airport') -- Flughafen immer am Kartenrand sichtbar: Wegweiser für den Flug
                 BeginTextCommandSetBlipName('STRING') AddTextComponentSubstringPlayerName(p.label) EndTextCommandSetBlipName(b)
             end
         end

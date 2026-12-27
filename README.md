@@ -21,18 +21,18 @@ add_ace group.admin easthaven.doors allow
 
 3. Server neu starten und im Spiel `/easthaven` eingeben (Admin). Alle anderen reisen über den Marker am LSIA (`config.lua`, abschaltbar).
 
-OneSync wird empfohlen. ESX, QBCore und Qbox werden automatisch erkannt. Sonst gibt es keine Abhängigkeiten.
+OneSync (Infinity) wird dringend empfohlen, weil die Insel sehr weit außerhalb der Standardkarte liegt. ESX, QBCore und Qbox werden automatisch erkannt. Sonst gibt es keine Abhängigkeiten.
 
 ### Orte
 
 | `/easthaven …` | Ort | Koordinaten |
 |---|---|---|
-| `airport` | Easthaven International Airport (MLO: Check-in, Security, Gates, Gepäck, Café) | 7362, -800, 14 |
-| `hq` | Police Headquarters (MLO, 2 Etagen, 23 Räume, 4 Zellen) | 6980, -1127, 14 |
-| `precinct` | 12th Precinct (MLO, 12 Räume, 3 Zellen) | 6500, -427, 14 |
-| `hospital` | Easthaven General Hospital (MLO, 2 Etagen, 20 Räume) | 6980, -1030, 14 |
-| `brigid` | St. Brigid Medical Center (MLO, 8 Räume) | 6980, -328, 14 |
-| `court` | Supreme Court + Department of Justice (MLO, 15 Räume) | 6860, -1126, 14 |
+| `airport` | Easthaven International Airport (MLO: Check-in, Security, Gates, Gepäck, Café) | 15162, -800, 14 |
+| `hq` | Police Headquarters (MLO, 2 Etagen, 23 Räume, 4 Zellen) | 14780, -1127, 14 |
+| `precinct` | 12th Precinct (MLO, 12 Räume, 3 Zellen) | 14300, -427, 14 |
+| `hospital` | Easthaven General Hospital (MLO, 2 Etagen, 20 Räume) | 14780, -1030, 14 |
+| `brigid` | St. Brigid Medical Center (MLO, 8 Räume) | 14780, -328, 14 |
+| `court` | Supreme Court + Department of Justice (MLO, 15 Räume) | 14660, -1126, 14 |
 | `metro_jsq`, `metro_park`, `metro_brg`, `metro_air` | Metro-Stationen | – |
 | `docks`, `runway`, `park` | Containerhafen, Landebahn 18/36 (1,5 km), Linden Park | – |
 
@@ -42,6 +42,12 @@ OneSync wird empfohlen. ESX, QBCore und Qbox werden automatisch erkannt. Sonst g
 ![Flughafen](docs/flughafen.jpg)
 ![Straße](docs/strasse.jpg)
 ![Nacht](docs/nacht.jpg)
+
+### Lage und Anflug
+
+Easthaven liegt frei im Meer bei x = 14.800, y = −800, ohne Brücke oder andere Landverbindung nach Los Santos. Vom LSIA bis zur Landebahn sind es rund 17 km. Das ergibt etwa 4 Minuten reinen Reiseflug mit Luxor oder Shamal (~255 km/h) und 4,5 Minuten mit der Velum (~225 km/h), mit Start und Landung also ungefähr 5 Minuten. Kurs vom LSIA: fast genau Osten, leicht nördlich. Der Flughafen-Blip bleibt immer am Rand der Minimap sichtbar.
+
+Weiter östlich geht es kaum: FiveM überträgt mehrere Positionswerte nur bis ±16.000 m, und auch das Wasser des Spiels endet dort. Verschieben lässt sich die Insel über `ORIGIN` in `tools/easthaven/gen/world.py`, danach muss die Karte neu gebaut werden.
 
 ### Metro
 
@@ -78,7 +84,8 @@ Glastüren öffnen automatisch, Büro-, Stahl- und Zellentüren mit **E**. Mit E
 3. `/easthaven metro_jsq`: Treppe hinunter, einsteigen, eine Station fahren.
 4. Mit zwei Spielern: Mitfahrende im selben Wagen sichtbar?
 5. `/easthaven_check` ausführen, dann `/easthaven metro_jsq`: Stehen Laternen, Bänke und Ampeln richtig herum und auf dem Boden? Schalten die Ampeln?
-6. Mit Boot oder Flugzeug um die Insel: keine Weltgrenze, Wasser vorhanden?
+6. Vom LSIA nach Easthaven fliegen: Flugzeit stoppen, keine Weltgrenze, kein Einfrieren, Wasser durchgehend vorhanden?
+7. Mit Boot und Flugzeug um die Insel, auch kurz östlich der Landebahn (jenseits von x = 16.000).
 
 ### Neu bauen
 

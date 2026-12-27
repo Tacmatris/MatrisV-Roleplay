@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'easthaven'
 description 'Easthaven - eigenständige Ostküsten-Metropole weit im Osten der Karte (Insel, 6 begehbare MLOs, Flughafen, Metro)'
-version '1.1.0'
+version '1.2.0'
 
 this_is_a_map 'yes'
 

@@ -2,7 +2,8 @@
 import math, random
 import numpy as np
 from core import *
-ORIGIN = np.array([7000., -800., 0.]); G0 = 14.; SW = .15      # Gelaendehoehe Strasse, Bordsteinhoehe
+# x: Insel reicht rund 1 km weiter nach Osten; FiveM/OneSync und das Wasser des Spiels enden bei +-16000
+ORIGIN = np.array([14800., -800., 0.]); G0 = 14.; SW = .15      # Gelaendehoehe Strasse, Bordsteinhoehe
 class World:
     def __init__(s):
         s.arch = {}; s.ents = []; s.col = []; s.occ = {}; s.cargens = []; s.tcm = []; s.mlos = []; s.data = {}; s.err = []
