@@ -1,125 +1,119 @@
 Locales['de'] = {
-	-- DialogBox Name
-	['dialogbox_playerid'] = 'Spieler ID:',
-	['dialogbox_amount'] = 'Menge:',
-	['dialogbox_amount_ammo'] = 'Munition Menge:',
-	['dialogbox_vehiclespawner'] = 'Auto Spawn Name:',
-	['dialogbox_xyz'] = 'XYZ Position:',
+	-- Oberfläche
+	['ui_id'] = 'ID',
+	['ui_navigate'] = 'Bewegen',
+	['ui_select'] = 'Auswählen',
+	['ui_confirm'] = 'Bestätigen',
+	['ui_back'] = 'Zurück',
+	['ui_cancel'] = 'Abbrechen',
 
-	-- Menu Notification
+	-- Eingaben
+	['dialogbox_playerid'] = 'Spieler-ID',
+	['dialogbox_amount'] = 'Betrag',
+	['dialogbox_xyz'] = 'Koordinaten: X Y Z',
+
+	-- Meldungen
 	['missing_rights'] = 'Du hast nicht genug ~r~Rechte~w~',
-	['no_vehicle'] = 'Du bist nicht in einem Auto',
-	['players_nearby'] = 'Kein Spieler in der Umgebung',
-	['amount_invalid'] = 'Menge ungueltig',
-	['in_vehicle_give'] = 'Kann %s kein Fahrzeug geben',
-	['in_vehicle_drop'] = 'Kann %s nicht in ein Fahrzeug setzen',
-	['not_usable'] = '%s ist nicht benutzbar.',
-	['not_droppable'] = '%s ist nicht dropbar',
-	['gave_ammo'] = 'Du hast x %s Munition zu %s gegeben',
-	['no_ammo'] = 'Du hast keine Munition',
-	['not_enough_ammo'] = 'Du hast nicht genug Munition',
+	['no_vehicle'] = 'Du sitzt nicht am Steuer eines Fahrzeugs',
+	['players_nearby'] = 'Kein Spieler in der Nähe',
+	['player_not_found'] = 'Kein Spieler mit dieser ID in Reichweite',
+	['amount_invalid'] = 'Betrag ungültig',
+	['coords_invalid'] = 'Koordinaten ungültig. Beispiel: 215.8 -810.1 30.7',
+	['in_vehicle_give'] = 'Die Person sitzt in einem Fahrzeug',
+	['in_vehicle_drop'] = 'Im Fahrzeug kannst du kein Geld wegwerfen',
 
+	-- Aktionen
+	['actions_title'] = 'Aktionen',
+	['actions_search'] = 'Person durchsuchen',
+
+	-- Brieftasche
+	['wallet_title'] = 'Brieftasche',
+	['wallet_option_give'] = 'Geben',
+	['wallet_option_drop'] = 'Wegwerfen',
+	['wallet_job'] = 'Job',
+	['wallet_money'] = 'Bargeld',
+	['wallet_bankmoney'] = 'Bank',
+	['wallet_blackmoney'] = 'Schwarzgeld',
+	['wallet_cards'] = 'Ausweise',
+	['wallet_card_id'] = 'Personalausweis',
+	['wallet_card_driver'] = 'Führerschein',
+	['wallet_card_weapon'] = 'Waffenschein',
+	['wallet_card_check'] = 'Ansehen',
+	['wallet_card_show'] = 'Zeigen',
+
+	-- Zubehör
+	['accessories_title'] = 'Zubehör',
+	['accessories_ears'] = 'Ohrringe',
+	['accessories_glasses'] = 'Brille',
+	['accessories_helmet'] = 'Hut oder Helm',
+	['accessories_mask'] = 'Maske',
 	['accessories_no_ears'] = 'Du hast keine Ohrringe',
 	['accessories_no_glasses'] = 'Du hast keine Brille',
 	['accessories_no_helmet'] = 'Du hast keinen Hut/Helm',
 	['accessories_no_mask'] = 'Du hast keine Maske',
 
-	['admin_noclipon'] = 'NoClip ~g~aktiviert',
-	['admin_noclipoff'] = 'NoClip ~r~deaktiviert',
-	['admin_godmodeon'] = 'Godmode ~g~enabled',
-	['admin_godmodeoff'] = 'Godmode ~r~deaktiviert',
-	['admin_ghoston'] = 'Ghostmode ~g~aktiviert',
-	['admin_ghostoff'] = 'Ghostmode ~r~deaktiviert',
-	['admin_vehicleflip'] = 'Auto gedreht',
-	['admin_tpmarker'] = 'Zum Wegpunkt teleportiert',
-	['admin_nomarker'] = 'Kein Wegpunkt markiert',
+	-- Fahrzeug
+	['vehicle_title'] = 'Fahrzeug',
+	['vehicle_engine'] = 'Motor',
+	['vehicle_doors'] = 'Türen',
+	['vehicle_windows'] = 'Fenster',
+	['vehicle_windows_down'] = 'Alle runter',
+	['vehicle_windows_up'] = 'Alle hoch',
+	['vehicle_flaps'] = 'Klappen',
+	['vehicle_hood'] = 'Motorhaube',
+	['vehicle_trunk'] = 'Kofferraum',
+	['vehicle_door_frontleft'] = 'Vorne links',
+	['vehicle_door_frontright'] = 'Vorne rechts',
+	['vehicle_door_backleft'] = 'Hinten links',
+	['vehicle_door_backright'] = 'Hinten rechts',
+	['vehicle_cruise'] = 'Tempomat',
+	['vehicle_cruise_current'] = 'Aktuell',
+	['vehicle_cruise_on'] = 'Tempomat auf %s km/h gesetzt',
+	['vehicle_cruise_off'] = 'Tempomat deaktiviert',
+	['vehicle_cruise_too_fast'] = 'Du musst langsamer fahren, um den Tempomat zu nutzen',
+	['vehicle_cruise_standing'] = 'Der Tempomat braucht ein Tempo. Fahr erst los.',
+	['vehicle_extras'] = 'Extras',
+	['vehicle_extra_damaged'] = 'Dein Fahrzeug ist beschädigt. Du kannst keine Extras anbringen oder entfernen.',
+	['vehicle_liveries'] = 'Lackierung',
 
-	-- Main Menu
-	['mainmenu_subtitle'] = '~b~Interaktionen',
-
-	-- Wallet Menu
-	['wallet_title'] = '💵  Brieftasche',
-	['wallet_option_give'] = 'Geben',
-	['wallet_option_drop'] = 'Wegwerfen',
-	['wallet_job_button'] = 'Job: %s - %s',
-	['wallet_job2_button'] = 'Firma: %s - %s',
-	['wallet_money_button'] = 'Geld: $%s',
-	['wallet_bankmoney_button'] = 'Bank: $%s',
-	['wallet_blackmoney_button'] = 'Schwarzgeld: $%s',
-	['wallet_show_idcard_button'] = 'Personalausweis zeigen',
-	['wallet_check_idcard_button'] = 'Personalausweis anschauen',
-	['wallet_show_driver_button'] = 'Fahrlizenz zeigen',
-	['wallet_check_driver_button'] = 'Fahrlizenz anschauen',
-	['wallet_show_firearms_button'] = 'Waffenschein zeigen',
-	['wallet_check_firearms_button'] = 'Waffenschein anschauen',
-
-	-- Bills Menu
-	['bills_title'] = '🗒  Rechnungen',
-
-	-- Clothes Menu
-	['clothes_title'] = '👕  Kleidung',
-	['clothes_torso'] = 'Oberteil',
-	['clothes_pants'] = 'Hose',
-	['clothes_shoes'] = 'Schuhe',
-	['clothes_bag'] = 'Rucksack',
-	['clothes_bproof'] = 'Schusssichere Weste',
-	['clothes_top'] = 'Oberteil',
-
-	-- Accessories Menu
-	['accessories_title'] = '🧢  Zubehör',
-	['accessories_ears'] = 'Ohrringe',
-	['accessories_glasses'] = 'Brille',
-	['accessories_helmet'] = 'Helm',
-	['accessories_mask'] = 'Maske',
-
-	-- Vehicle Menu
-	['vehicle_title'] = '🚘  Fahrzeug Interaktionen',
-	['vehicle_engine_button'] = 'Motor an | aus',
-	['vehicle_door_button'] = 'Tuer auf | zu',
-	['vehicle_hood_button'] = 'Motorhaube auf | zu',
-	['vehicle_trunk_button'] = 'Kofferraum auf | zu',
-	['vehicle_door_frontleft'] = 'Vorne Links',
-	['vehicle_door_frontright'] = 'Vorne Rechts',
-	['vehicle_door_backleft'] = 'Hinten Links',
-	['vehicle_door_backright'] = 'Hinten Rechts',
-	
-	['vehicle_extramenu'] = 'Extras',
-	['vehicle_extra1'] = 'Extra 1',
-	['vehicle_extra2'] = 'Extra 2',
-	['vehicle_extra3'] = 'Extra 3',
-	['vehicle_extra4'] = 'Extra 4',
-	
-
-	-- Boss Management Menu
-
-	['bossmanagement_title'] = '📈  Geschäftsführung',
-	['bossmanagement_chest_button'] = 'Firmenkonto:',
+	-- Geschäftsführung
+	['bossmanagement_title'] = 'Geschäftsführung',
+	['bossmanagement_chest'] = 'Firmenkonto',
+	['bossmanagement_nearest'] = 'Nächste Person',
 	['bossmanagement_hire_button'] = 'Einstellen',
 	['bossmanagement_fire_button'] = 'Feuern',
-	['bossmanagement_promote_button'] = 'Hochstufen',
-	['bossmanagement_demote_button'] = 'Runterstufen',
+	['bossmanagement_promote_button'] = 'Befördern',
+	['bossmanagement_demote_button'] = 'Degradieren',
 
-	-- Admin Menu
-	['admin_title'] = '⚠️  Administration',
-	['admin_goto_button'] = 'TP zum Spieler',
-	['admin_bring_button'] = 'TP Spieler zu mir',
-	['admin_tpxyz_button'] = 'TP zu Koordinaten',
+	-- Einstellungen
+	['settings_title'] = 'Einstellungen',
+	['settings_skin'] = 'Skin neu laden',
+	['settings_phone'] = 'Handy reparieren',
+	['settings_phoneprop'] = 'Handy aus der Hand entfernen',
+	['settings_not_configured'] = 'Diese Funktion ist noch nicht eingerichtet',
+
+	-- Administration
+	['admin_title'] = 'Administration',
 	['admin_noclip_button'] = 'NoClip',
 	['admin_godmode_button'] = 'Godmode',
-	['admin_ghostmode_button'] = 'Ghostmode',
-	['admin_spawnveh_button'] = 'Fahrzeug spawnen',
+	['admin_ghostmode_button'] = 'Unsichtbar',
+	['admin_showxyz_button'] = 'Koordinaten anzeigen',
+	['admin_showname_button'] = 'Spielernamen anzeigen',
+	['admin_teleport'] = 'Teleport',
+	['admin_goto_button'] = 'Zu Spieler',
+	['admin_bring_button'] = 'Spieler zu mir',
+	['admin_tpxyz_button'] = 'Zu Koordinaten',
+	['admin_tpmarker_button'] = 'Zum Wegpunkt',
+	['admin_tools'] = 'Werkzeuge',
 	['admin_repairveh_button'] = 'Fahrzeug reparieren',
-	['admin_flipveh_button'] = 'Fahrzeug umdrehen',
-	['admin_givemoney_button'] = 'Geld geben ',
-	['admin_givebank_button'] = 'Geld geben [Bank] ',
-	['admin_givedirtymoney_button'] = 'Schwarzgeld geben',
-	['admin_showxyz_button'] = '~g~An~s~ | ~r~Aus~s~ Koordinaten',
-	['admin_showname_button'] = '~g~An~s~ | ~r~Aus~s~ Spieler Namen',
-	['admin_tpmarker_button'] = 'TP zum Wegpunkt',
-	['admin_revive_button'] = 'Spieler wiederbeleben',
-	['admin_changeskin_button'] = 'Skin Menu',
+	['admin_changeskin_button'] = 'Skin-Menü öffnen',
 	['admin_saveskin_button'] = 'Skin speichern',
-	
-	--System Menu
-	['server_title'] = '~r~Server~s~'
+	['admin_noclipon'] = 'NoClip ~g~aktiviert',
+	['admin_noclipoff'] = 'NoClip ~r~deaktiviert',
+	['admin_godmodeon'] = 'Godmode ~g~aktiviert',
+	['admin_godmodeoff'] = 'Godmode ~r~deaktiviert',
+	['admin_ghoston'] = 'Unsichtbar ~g~aktiviert',
+	['admin_ghostoff'] = 'Unsichtbar ~r~deaktiviert',
+	['admin_tpmarker'] = 'Zum Wegpunkt teleportiert',
+	['admin_nomarker'] = 'Kein Wegpunkt markiert'
 }

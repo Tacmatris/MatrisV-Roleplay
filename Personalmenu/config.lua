@@ -18,6 +18,20 @@ Config.noclip_speed = 10.0 -- change it to change the speed in noclip --Standart
 
 Config.EnableJsfourIDCard = false -- enable if you're using jsfour-idcard
 
+-- Zubehör (Ohrringe, Brille, Helm, Maske) im Menü anzeigen. Kleidung ausziehen gibt es im Menü nicht mehr.
+Config.EnableAccessories = true
+
+-- Befehle hinter den Knöpfen unter "Einstellungen", ohne Schrägstrich, z.B. 'fixskin'.
+-- Leer = der Knopf meldet nur, dass er noch nicht eingerichtet ist.
+Config.SettingsCommands = {
+	skin = '',
+	phone = '',
+	phoneProp = ''
+}
+
+-- Auswahl beim Tempomat in km/h
+Config.CruiseSpeeds = {50, 80, 100, 130, 150, 200}
+
 -- GENERAL
 Config.Menu = {
 	clavier = Keys['F5']

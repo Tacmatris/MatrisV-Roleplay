@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="utf-8">
+	<title>Personalmenu</title>
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<main id="menu" class="menu" hidden>
+		<header class="head">
+			<div class="head-who">
+				<h1 id="server"></h1>
+				<p id="player"></p>
+			</div>
+			<dl id="money" class="head-money"></dl>
+		</header>
+		<div class="body">
+			<nav id="rail" class="rail"></nav>
+			<section id="content" class="content"></section>
+		</div>
+		<footer id="keys" class="keys"></footer>
+
+		<div id="prompt" class="prompt" hidden>
+			<form id="prompt-form" autocomplete="off">
+				<label id="prompt-title" for="prompt-input"></label>
+				<input id="prompt-input" type="text" spellcheck="false">
+				<div class="prompt-buttons">
+					<button type="button" id="prompt-cancel" class="plain"></button>
+					<button type="submit" id="prompt-confirm" class="primary"></button>
+				</div>
+			</form>
+		</div>
+	</main>
+	<script src="app.js"></script>
+</body>
+</html>
