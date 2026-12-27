@@ -17,8 +17,8 @@ local activeSlots = Inventory.ActiveSlots
 ---@type table<string, table>
 local Litter = {}
 
----Wer darf fuer welches Prop noch die Endposition melden?
----@type table<string, { source: number, start: vector3, expires: number }>
+---Wer darf fuer welches Prop noch die Endposition melden? Ohne source (oder nach Ablauf) jeder in der Naehe.
+---@type table<string, { source?: number, start: vector3, expires: number, thrown: boolean, rejected?: number }>
 local settling = {}
 
 local cooldowns = {}
@@ -47,7 +47,21 @@ end
 
 AddEventHandler('playerDropped', function()
 	cooldowns[source] = nil
+
+	-- Verbindung weg, bevor das Prop lag: Dann meldet ein anderer die Endposition
+	for _, pending in pairs(settling) do
+		if pending.source == source then pending.source = nil end
+	end
 end)
+
+---@param name string?
+---@param prop any Eintrag aus data/itemprops.lua laut Client
+---@return number? prop nil bei Unsinn und bei allem ohne Eintrag (Waffen, Taschen)
+local function checkProp(name, prop)
+	local candidates = name and Shared.candidates(name)
+
+	return candidates and type(prop) == 'number' and candidates[prop] and prop or nil
+end
 
 ---Prueft die Wurfdaten vom Client und ersetzt Unsinn durch die Position des Spielers.
 ---@param source number
@@ -90,26 +104,66 @@ local function awaitSettle(id, motion)
 		source = motion.owner,
 		start = motion.coords,
 		expires = GetGameTimer() + SETTLE_TIME,
+		thrown = motion.vehicle ~= nil,
 	}
 end
 
----Der werfende Client meldet, wo das Prop liegen geblieben ist. Danach sehen es alle an derselben Stelle.
-RegisterNetEvent('ox_inventory:settleDrop', function(id, coords, rotation)
+---Darf dieser Spieler die Endposition festlegen, obwohl er nicht der Werfer ist?
+---@param source number
+---@param record table
+---@param pending table?
+---@param coords vector3
+local function canSettle(source, record, pending, coords)
+	if record.instance and record.instance ~= Player(source).state.instance then return false end
+	if #(GetEntityCoords(GetPlayerPed(source)) - coords) > cfg.renderDistance + 30.0 then return false end
+
+	-- Ohne Wurf faellt es nur nach unten
+	local start = pending and pending.start or record.coords
+	local reach = pending and pending.thrown and MAX_TRAVEL or 15.0
+
+	return #(coords.xy - start.xy) <= reach and coords.z - start.z < 5.0 and start.z - coords.z < MAX_TRAVEL
+end
+
+---Ein Client meldet, wo das Prop liegen geblieben ist. Danach sehen es alle an derselben Stelle, gleich gedreht
+---und mit demselben Modell.
+RegisterNetEvent('ox_inventory:settleDrop', function(id, coords, rotation, prop)
 	local source = source
-	local pending = settling[id]
+	local record = type(id) == 'string' and (Inventory.Drops[id] or Litter[id])
 
-	if not pending or pending.source ~= source then return end
-
-	settling[id] = nil
+	if not record or record.settled then return end
 
 	coords, rotation = Shared.vector(coords), Shared.vector(rotation)
 
 	if not coords or not rotation then return end
-	if GetGameTimer() > pending.expires or #(coords - pending.start) > MAX_TRAVEL then return end
 
-	local record = Inventory.Drops[id] or Litter[id]
+	local pending = settling[id]
 
-	if not record then return end
+	if pending and pending.source and GetGameTimer() <= pending.expires then
+		if pending.source ~= source or #(coords - pending.start) > MAX_TRAVEL then return end
+	elseif not canSettle(source, record, pending, coords) then
+		return
+	end
+
+	if not record.model then
+		prop = checkProp(record.item, prop)
+
+		if record.prop and prop and prop ~= record.prop then
+			-- Er sieht gerade nur ein Ersatz-Prop, dessen Lage passt nicht zum richtigen. Ein anderer darf melden.
+			-- Kommt niemand mit dem richtigen Prop, gilt nach ein paar Versuchen der Ersatz fuer alle.
+			pending = pending or { start = record.coords, expires = 0, thrown = false }
+			pending.source = nil
+			pending.rejected = (pending.rejected or 0) + 1
+			settling[id] = pending
+
+			if pending.rejected < 4 then return end
+
+			record.prop = prop
+		elseif prop and not record.prop then
+			record.prop = prop
+		end
+	end
+
+	settling[id] = nil
 
 	record.coords = coords
 	record.rotation = rotation
@@ -119,7 +173,7 @@ RegisterNetEvent('ox_inventory:settleDrop', function(id, coords, rotation)
 
 	if inventory then inventory.coords = coords end
 
-	TriggerClientEvent('ox_inventory:dropSettled', -1, id, coords, rotation)
+	TriggerClientEvent('ox_inventory:dropSettled', -1, id, coords, rotation, record.prop)
 end)
 
 ---Alles, was gerade auf dem Boden liegt (fuer Spieler, die neu dazukommen).
@@ -228,6 +282,7 @@ lib.callback.register('ox_inventory:dropItem', function(source, data)
 		coords = motion.coords,
 		instance = Player(source).state.instance,
 		item = toData.name,
+		prop = checkProp(toData.name, data.prop),
 		count = count,
 		label = toData.metadata.label or toData.label,
 		items = Inventory.DropContents(inventory),
@@ -443,14 +498,14 @@ CreateThread(function()
 	while true do
 		Wait(30000)
 
-		local now, timer = os.time(), GetGameTimer()
+		local now = os.time()
 
 		for id, record in pairs(Litter) do
 			if now - record.time >= lifetime then removeLitter(id) end
 		end
 
-		for id, pending in pairs(settling) do
-			if timer > pending.expires then settling[id] = nil end
+		for id in pairs(settling) do
+			if not Inventory.Drops[id] and not Litter[id] then settling[id] = nil end
 		end
 	end
 end)

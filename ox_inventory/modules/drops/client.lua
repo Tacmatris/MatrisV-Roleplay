@@ -17,6 +17,10 @@ local cfg = Shared.cfg
 ---@field entity? number
 ---@field zone? number
 ---@field moving? boolean
+---@field prop? number Eintrag aus data/itemprops.lua, den dieser Client gerade zeigt
+---@field substitute? boolean Das richtige Prop liess sich nicht laden, zu sehen ist ein Ersatz
+---@field localRest? { coords: vector3, rotation: vector3 } Endlage auf diesem Client, bis der Server eine fuer alle festlegt
+---@field reportAt? number
 
 ---@type table<string, WorldDrop>
 local drops = {}
@@ -48,7 +52,11 @@ local NO_PROP = 'Das kannst du nicht auf den Boden legen. Wirf es in einen Müll
 -- ---------------------------------------------------------------------------
 -- Models
 -- ---------------------------------------------------------------------------
-local modelCache = {}
+---Props, die sich gerade nicht laden lassen (Zeitpunkt des letzten Versuchs)
+---@type table<number, number>
+local failedModels = {}
+
+local MODEL_RETRY = 60000
 
 local function isUsable(model)
 	return model and model ~= 0 and IsModelInCdimage(model) and IsModelValid(model)
@@ -56,41 +64,41 @@ end
 
 ---Das erste eingetragene Prop, das dieser Client wirklich kennt.
 ---@param name string
----@return number | false
-function Drops.getModel(name)
-	local cached = modelCache[name]
-
-	if cached ~= nil then return cached end
-
-	local model = false
+---@param prop number? Eintrag, den der Server fuer alle Spieler festgelegt hat
+---@return number | false model, number? index Eintrag in data/itemprops.lua
+function Drops.getModel(name, prop)
 	local candidates = Shared.candidates(name)
 
 	if candidates then
+		if prop and candidates[prop] and isUsable(Shared.hash(candidates[prop])) then
+			return Shared.hash(candidates[prop]), prop
+		end
+
 		for i = 1, #candidates do
 			local hash = Shared.hash(candidates[i])
 
-			if isUsable(hash) then
-				model = hash
-				break
-			end
+			if isUsable(hash) then return hash, i end
 		end
 	end
 
-	if not model and Shared.isWeapon(name) then
+	if Shared.isWeapon(name) then
 		local hash = GetWeapontypeModel(joaat(name))
 
-		model = isUsable(hash) and hash or Shared.hash(cfg.weaponFallback)
+		return isUsable(hash) and hash or Shared.hash(cfg.weaponFallback)
 	end
 
-	modelCache[name] = model
-	return model
+	return false
 end
 
+---Das Prop, das alle Spieler fuer diesen Drop sehen sollen.
 ---@param data table
+---@return number model, number? index
 local function modelFor(data)
-	local model = data.model and Shared.hash(data.model) or data.item and Drops.getModel(data.item)
+	local model, index = data.model and Shared.hash(data.model), nil
 
-	if isUsable(model) then return model end
+	if not model and data.item then model, index = Drops.getModel(data.item, data.prop) end
+
+	if isUsable(model) then return model, index end
 
 	model = cfg.bagModel and Shared.hash(cfg.bagModel) or client.dropmodel
 
@@ -100,30 +108,37 @@ end
 ---@param model number
 ---@return boolean
 local function loadModel(model)
-	return pcall(lib.requestModel, model, 5000) and HasModelLoaded(model)
+	if HasModelLoaded(model) then return true end
+
+	local failed = failedModels[model]
+
+	if failed and GetGameTimer() - failed < MODEL_RETRY then return false end
+
+	local success = pcall(lib.requestModel, model, 5000) and HasModelLoaded(model)
+
+	failedModels[model] = not success and GetGameTimer() or nil
+
+	return success
 end
 
----Laedt das Prop eines Drops. Klappt das nicht, kommt der naechste Eintrag aus data/itemprops.lua dran.
+---Laedt das Prop eines Drops. Klappt das nicht, kommt vorerst der naechste Eintrag aus data/itemprops.lua dran.
+---Der Ersatz bleibt nur so lange, bis sich das richtige Prop laden laesst (siehe repair).
 ---@param data table
----@return number model
+---@return number model, number? index, boolean substitute
 local function loadModelFor(data)
-	local first = modelFor(data)
+	local first, index = modelFor(data)
 
-	if loadModel(first) then return first end
+	if loadModel(first) then return first, index, false end
 
 	local candidates = data.item and not data.model and Shared.candidates(data.item)
 
 	for i = 1, candidates and #candidates or 0 do
 		local model = Shared.hash(candidates[i])
 
-		if model ~= first and isUsable(model) and loadModel(model) then
-			-- Merken, damit das Item in der Hand und auf dem Boden dasselbe Prop hat
-			modelCache[data.item] = model
-			return model
-		end
+		if model ~= first and isUsable(model) and loadModel(model) then return model, i, true end
 	end
 
-	return first
+	return first, index, false
 end
 
 -- ---------------------------------------------------------------------------
@@ -376,6 +391,9 @@ local function createProp(model, coords, rotation)
 	SetEntityVisible(entity, true, false)
 	-- Kleine Props blendet GTA sonst schon nach wenigen Metern aus
 	SetEntityLodDist(entity, math.floor(cfg.renderDistance) + 30)
+	-- Sonst zerbricht z.B. eine Flasche nach einer Explosion nur auf manchen Clients
+	SetEntityInvincible(entity, true)
+	SetDisableFragDamage(entity, true)
 
 	if rotation then
 		SetEntityRotation(entity, rotation.x, rotation.y, rotation.z, 2, true)
@@ -483,6 +501,22 @@ local function despawn(drop)
 	drop.moving = nil
 
 	if entity then Utils.DeleteEntity(entity) end
+end
+
+---Liegt das Prop schon genau so da, wie der Server es vorgibt?
+---@param entity number
+---@param coords vector3
+---@param rotation vector3
+---@return boolean
+local function isAligned(entity, coords, rotation)
+	if #(GetEntityCoords(entity) - coords) > 0.005 then return false end
+
+	local turned = GetEntityRotation(entity, 2)
+	local aw, ax, ay, az = Physics.fromEuler(turned.x, turned.y, turned.z)
+	local bw, bx, by, bz = Physics.fromEuler(rotation.x, rotation.y, rotation.z)
+
+	-- Unter etwa einem Grad sieht man keinen Unterschied
+	return math.abs(aw * bw + ax * bx + ay * by + az * bz) > 0.99996
 end
 
 ---@param entity number
@@ -627,6 +661,16 @@ local function takeHeld(model)
 	return prop.entity, prop.body
 end
 
+---Meldet dem Server, wo das Prop hier liegen geblieben ist. Er nimmt die Lage des Werfers.
+---Gibt es keinen (Tod, CustomDrop, Verbindung weg), zaehlt der erste Spieler in der Naehe.
+---@param dropId string
+---@param drop WorldDrop
+local function reportRest(dropId, drop)
+	drop.reportAt = GetGameTimer() + 5000
+
+	TriggerServerEvent('ox_inventory:settleDrop', dropId, drop.localRest.coords, drop.localRest.rotation, drop.prop)
+end
+
 ---@param dropId string
 ---@param motion table? nur direkt beim Wurf
 local function spawn(dropId, motion)
@@ -638,9 +682,10 @@ local function spawn(dropId, motion)
 
 	drop.loading = true
 
-	local rest = data.settled and data or drop.localRest
 	-- Model zuerst laden: Bei Tempo 200 machen ein paar Millisekunden viele Meter aus
-	local model = loadModelFor(data)
+	local model, prop, substitute = loadModelFor(data)
+	-- Erst danach nachsehen: Waehrend des Ladens kann die Endposition vom Server gekommen sein
+	local rest = data.settled and data or drop.localRest
 
 	local origin, velocity = data.coords, vec3(0.0, 0.0, 0.0)
 
@@ -651,7 +696,7 @@ local function spawn(dropId, motion)
 	local isOwner = drop.owner == cache.serverId
 	local entity, body
 
-	if motion and isOwner and not rest then
+	if motion and isOwner and not rest and not motion.replaced then
 		entity, body = takeHeld(model)
 	end
 
@@ -671,7 +716,7 @@ local function spawn(dropId, motion)
 	-- Wurde waehrend des Ladens aufgehoben
 	if drops[dropId] ~= drop then return Utils.DeleteEntity(entity) end
 
-	drop.entity = entity
+	drop.entity, drop.prop, drop.substitute = entity, prop, substitute
 
 	if rest then
 		freeze(entity)
@@ -710,7 +755,9 @@ local function spawn(dropId, motion)
 		log('Prop %s liegt bei %s, Entfernung %.1f, sichtbar %s', dropId, coords, #(GetEntityCoords(cache.ped) - coords), IsEntityVisible(entity))
 
 		if isOwner then
-			TriggerServerEvent('ox_inventory:settleDrop', dropId, coords, rotation)
+			reportRest(dropId, drop)
+		else
+			drop.reportAt = GetGameTimer() + math.random(1000, 3000)
 		end
 
 		createZone(dropId, drop)
@@ -792,6 +839,41 @@ function Drops.remove(dropId)
 	despawn(drop)
 end
 
+---Tauscht ein Prop aus, das anders aussieht als bei den anderen Spielern.
+---@param dropId string
+---@param drop WorldDrop
+local function respawn(dropId, drop)
+	local rest = not drop.data.settled and drop.localRest
+	local motion
+
+	-- Die Lage gehoert noch zum alten Prop: Das neue faellt an derselben Stelle kurz auf den Boden
+	if rest then
+		drop.localRest = nil
+		motion = { owner = drop.owner, coords = rest.coords + vec3(0.0, 0.0, 0.15), velocity = vec3(0.0, 0.0, 0.0), rotation = rest.rotation, replaced = true }
+	end
+
+	despawn(drop)
+	spawn(dropId, motion)
+end
+
+---Hier liegt nur ein Ersatz. Sobald sich das richtige Prop laden laesst, kommt es an seine Stelle.
+---@param dropId string
+---@param drop WorldDrop
+local function repair(dropId, drop)
+	local model = modelFor(drop.data)
+	local failed = failedModels[model]
+
+	if failed and GetGameTimer() - failed < MODEL_RETRY then return end
+
+	drop.loading = true
+
+	local success = loadModel(model)
+
+	drop.loading = nil
+
+	if success and drops[dropId] == drop and drop.entity and not drop.moving then respawn(dropId, drop) end
+end
+
 ---Holt Props zurueck, die in der Naehe liegen muessten, aber fehlen
 ---(z.B. von einem anderen Script geloescht oder beim schnellen Wegfahren verloren).
 CreateThread(function()
@@ -811,6 +893,10 @@ CreateThread(function()
 					despawn(drop)
 					CreateThread(function() spawn(dropId) end)
 				end
+			elseif not missing and not drop.moving and not drop.loading then
+				if drop.substitute then CreateThread(function() repair(dropId, drop) end) end
+
+				if drop.localRest and not drop.data.settled and now >= (drop.reportAt or 0) then reportRest(dropId, drop) end
 			end
 		end
 	end
@@ -862,7 +948,7 @@ RegisterNetEvent('ox_inventory:removeDrop', function(dropId)
 	Drops.remove(dropId)
 end)
 
-RegisterNetEvent('ox_inventory:dropSettled', function(dropId, coords, rotation)
+RegisterNetEvent('ox_inventory:dropSettled', function(dropId, coords, rotation, prop)
 	local drop = drops[dropId]
 
 	if not drop then return end
@@ -872,6 +958,7 @@ RegisterNetEvent('ox_inventory:dropSettled', function(dropId, coords, rotation)
 	data.coords = coords
 	data.rotation = rotation
 	data.settled = true
+	data.prop = prop or data.prop
 
 	if not isVisible(data) then return end
 
@@ -882,9 +969,14 @@ RegisterNetEvent('ox_inventory:dropSettled', function(dropId, coords, rotation)
 	createPoint(dropId, drop)
 
 	if entity and DoesEntityExist(entity) then
+		-- Der Server hat ein anderes Prop festgelegt, als hier liegt
+		if data.prop and drop.prop ~= data.prop and not drop.substitute then
+			return CreateThread(function() respawn(dropId, drop) end)
+		end
+
 		freeze(entity)
 
-		if #(GetEntityCoords(entity) - coords) > 0.02 then
+		if not isAligned(entity, coords, rotation) then
 			removeZone(drop)
 			glideTo(entity, coords, rotation)
 		end
@@ -1244,7 +1336,10 @@ function Drops.drop(slot, count)
 
 	if IsPedRagdoll(ped) or IsPedFalling(ped) then return end
 
-	local model = Shared.canDrop(item.name) and Drops.getModel(item.name)
+	local model, prop = false, nil
+
+	-- Das eingestellte Prop gilt fuer alle, auch wenn es sich hier gerade nicht laden laesst
+	if Shared.canDrop(item.name) then model, prop = Drops.getModel(item.name) end
 
 	if not model then
 		return lib.notify({ id = 'no_prop', type = 'error', description = NO_PROP })
@@ -1313,6 +1408,7 @@ function Drops.drop(slot, count)
 			slot = slot,
 			count = count,
 			motion = motion,
+			prop = prop,
 		})
 
 		log('Server: %s %s', success, not success and response or '')
