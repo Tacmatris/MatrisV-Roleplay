@@ -3,7 +3,7 @@
 local RESOURCE  = GetCurrentResourceName()
 local SAVE_FILE = 'antilag_vehicles.json'
 
-local chips = {}      -- [Kennzeichen] = { antilag, flames, antilagRpm, flamesRpm, flameColor }
+local chips = {}      -- ['Kennzeichen|Modell'] = { antilag, flames, antilagRpm, flamesRpm, flameColor }
 local dirty = false   -- ungespeicherte Einstellungen vorhanden
 local cooldowns = {}  -- [src] = { [Aktion] = Zeitpunkt }
 
@@ -58,7 +58,19 @@ local function newChip(data)
     }
 end
 
--- Fahrzeug und Kennzeichen, wenn der Spieler wirklich der Fahrer ist
+-- Der Chip gehoert zu genau einem Fahrzeug: Kennzeichen UND Modell. Ein anderes Auto mit demselben
+-- Kennzeichen hat keinen Chip. Alte Eintraege nur mit Kennzeichen gehen auf das erste passende Auto ueber.
+local function chipKey(veh, plate)
+    local key = ('%s|%d'):format(plate, GetEntityModel(veh))
+    if chips[plate] then
+        chips[key] = chips[key] or chips[plate]
+        chips[plate] = nil
+        dirty = true
+    end
+    return key
+end
+
+-- Fahrzeug und Chip-Schluessel, wenn der Spieler wirklich der Fahrer ist
 local function getDrivenVehicle(src)
     local ped = GetPlayerPed(src)
     if not ped or ped == 0 then return end
@@ -66,11 +78,11 @@ local function getDrivenVehicle(src)
     if not veh or veh == 0 or GetPedInVehicleSeat(veh, -1) ~= ped then return end
     local plate = cleanPlate(GetVehicleNumberPlateText(veh))
     if plate == '' then return end
-    return veh, plate
+    return veh, chipKey(veh, plate)
 end
 
-local function sendState(src, veh, plate)
-    TriggerClientEvent('antilag:state', src, NetworkGetNetworkIdFromEntity(veh), chips[plate] or false)
+local function sendState(src, veh, key)
+    TriggerClientEvent('antilag:state', src, NetworkGetNetworkIdFromEntity(veh), chips[key] or false)
 end
 
 ---------------------------------------------------------------------
@@ -125,6 +137,11 @@ local function clearFlame(src)
     if DoesEntityExist(flame.veh) then Entity(flame.veh).state:set('antilagFlame', false, true) end
 end
 
+-- Uebrig gebliebene Flammen vom letzten Script-Start entfernen
+for _, veh in ipairs(GetAllVehicles()) do
+    if Entity(veh).state.antilagFlame then Entity(veh).state:set('antilagFlame', false, true) end
+end
+
 -- Meldet sich ein Fahrer nicht mehr, geht die Flamme aus
 CreateThread(function()
     while true do
@@ -155,33 +172,33 @@ RegisterNetEvent('antilag:install', function()
     local src = source
     if onCooldown(src, 'item', 1000) then return end
 
-    local veh, plate = getDrivenVehicle(src)
+    local veh, key = getDrivenVehicle(src)
     if not veh then return notify(src, '~r~Du musst als Fahrer im Fahrzeug sitzen!') end
 
     local vehType = GetVehicleType(veh)
     if vehType ~= 'automobile' and vehType ~= 'bike' then
         return notify(src, '~r~In dieses Fahrzeug passt kein Anti-Lag Chip!')
     end
-    if chips[plate] then return notify(src, '~r~In diesem Fahrzeug ist schon ein Anti-Lag Chip verbaut!') end
+    if chips[key] then return notify(src, '~r~In diesem Fahrzeug ist schon ein Anti-Lag Chip verbaut!') end
 
     if not exports.ox_inventory:RemoveItem(src, Config.InstallItem, 1) then
         return notify(src, '~r~Du hast keinen Anti-Lag Chip!')
     end
 
-    chips[plate] = newChip()
+    chips[key] = newChip()
     save()
-    sendState(src, veh, plate)
+    sendState(src, veh, key)
     notify(src, '~b~Anti-Lag eingebaut!~s~ Befehle: /antilag, /flames, /antilagconfig')
-    print(('[AntiLag] Eingebaut bei Plate %s von %s'):format(plate, src))
+    print(('[AntiLag] Eingebaut bei %s von %s'):format(key, src))
 end)
 
 RegisterNetEvent('antilag:remove', function()
     local src = source
     if onCooldown(src, 'item', 1000) then return end
 
-    local veh, plate = getDrivenVehicle(src)
+    local veh, key = getDrivenVehicle(src)
     if not veh then return notify(src, '~r~Du musst als Fahrer im Fahrzeug sitzen!') end
-    if not chips[plate] then return notify(src, '~r~In diesem Fahrzeug ist kein Anti-Lag Chip verbaut!') end
+    if not chips[key] then return notify(src, '~r~In diesem Fahrzeug ist kein Anti-Lag Chip verbaut!') end
 
     if (exports.ox_inventory:GetItemCount(src, Config.RemoveItem) or 0) < 1 then
         return notify(src, '~r~Dir fehlt das Werkzeug zum Ausbauen!')
@@ -190,11 +207,11 @@ RegisterNetEvent('antilag:remove', function()
         return notify(src, '~r~Du hast keinen Platz im Inventar!')
     end
 
-    chips[plate] = nil
+    chips[key] = nil
     save()
-    sendState(src, veh, plate)
+    sendState(src, veh, key)
     notify(src, '~r~Anti-Lag ausgebaut!')
-    print(('[AntiLag] Ausgebaut bei Plate %s von %s'):format(plate, src))
+    print(('[AntiLag] Ausgebaut bei %s von %s'):format(key, src))
 end)
 
 ---------------------------------------------------------------------
@@ -204,44 +221,44 @@ end)
 RegisterNetEvent('antilag:requestState', function()
     local src = source
     if onCooldown(src, 'state', 250) then return end
-    local veh, plate = getDrivenVehicle(src)
-    if veh then sendState(src, veh, plate) end
+    local veh, key = getDrivenVehicle(src)
+    if veh then sendState(src, veh, key) end
 end)
 
 -- Fahrzeug, Kennzeichen und Chip des Fahrers, sonst Hinweis an den Spieler
 local function requireChip(src)
-    local veh, plate = getDrivenVehicle(src)
+    local veh, key = getDrivenVehicle(src)
     if not veh then
         notify(src, '~r~Du musst als Fahrer im Fahrzeug sitzen!')
         return
     end
-    if not chips[plate] then
-        notify(src, '~r~In diesem Fahrzeug ist kein Anti-Lag Chip verbaut!')
+    if not chips[key] then
+        notify(src, '~r~Kein Anti-Lag Chip verbaut!~s~ Du brauchst das Item und musst es in dieses Fahrzeug einbauen.')
         return
     end
-    return veh, plate, chips[plate]
+    return veh, key, chips[key]
 end
 
 local labels = { antilag = 'Anti-Lag', flames = 'Flames' }
 
-RegisterNetEvent('antilag:toggle', function(key)
+RegisterNetEvent('antilag:toggle', function(setting)
     local src = source
-    if not labels[key] or onCooldown(src, 'settings', 300) then return end
+    if not labels[setting] or onCooldown(src, 'settings', 300) then return end
 
-    local veh, plate, chip = requireChip(src)
+    local veh, key, chip = requireChip(src)
     if not veh then return end
 
-    chip[key] = not chip[key]
+    chip[setting] = not chip[setting]
     dirty = true
-    sendState(src, veh, plate)
-    notify(src, ('%s: %s'):format(labels[key], chip[key] and '~g~AN' or '~r~AUS'))
+    sendState(src, veh, key)
+    notify(src, ('%s: %s'):format(labels[setting], chip[setting] and '~g~AN' or '~r~AUS'))
 end)
 
 RegisterNetEvent('antilag:configure', function(netId, data)
     local src = source
     if type(data) ~= 'table' or onCooldown(src, 'settings', 300) then return end
 
-    local veh, plate, chip = requireChip(src)
+    local veh, key, chip = requireChip(src)
     if not veh then return end
     -- Menue war noch offen, waehrend der Spieler das Fahrzeug gewechselt hat
     if NetworkGetNetworkIdFromEntity(veh) ~= netId then return end
@@ -252,7 +269,7 @@ RegisterNetEvent('antilag:configure', function(netId, data)
     chip.antilagRpm = clampRpm(data.antilagRpm, chip.antilagRpm)
     chip.flamesRpm  = clampRpm(data.flamesRpm, chip.flamesRpm)
     dirty = true
-    sendState(src, veh, plate)
+    sendState(src, veh, key)
     notify(src, ('~g~Gespeichert:~s~ Anti-Lag ab %d, Flames ab %d U/min, Farbe %s'):format(chip.antilagRpm, chip.flamesRpm, flameColors[chip.flameColor]))
 end)
 
@@ -266,8 +283,8 @@ RegisterNetEvent('antilag:flame', function(on)
     -- ein hier verworfener Wechsel wird durch die sekuendliche Bestaetigung nachgeholt
     if onCooldown(src, 'flame', 50) then return end
 
-    local veh, plate = getDrivenVehicle(src)
-    local chip = veh and chips[plate]
+    local veh, key = getDrivenVehicle(src)
+    local chip = veh and chips[key]
     if not chip or not chip.flames then return clearFlame(src) end
 
     local flame = flames[src]
@@ -275,18 +292,30 @@ RegisterNetEvent('antilag:flame', function(on)
         clearFlame(src)
         flame = nil
     end
-    if not flame or flame.color ~= chip.flameColor then
-        Entity(veh).state:set('antilagFlame', chip.flameColor, true)
-    end
+    local changed = not flame or flame.color ~= chip.flameColor
     flames[src] = { veh = veh, color = chip.flameColor, expires = GetGameTimer() + 3000 }
+    if changed then Entity(veh).state:set('antilagFlame', chip.flameColor, true) end
+end)
+
+-- Setzt ein Client die Markierung selbst (Cheat), ohne dass ein Chip dahinter steckt, wird sie sofort entfernt
+AddStateBagChangeHandler('antilagFlame', nil, function(bagName, _, value)
+    if not value then return end
+    local veh = GetEntityFromStateBagName(bagName)
+    if veh == 0 then return end
+    for _, flame in pairs(flames) do
+        if flame.veh == veh and flame.color == value then return end
+    end
+    SetTimeout(0, function()
+        if DoesEntityExist(veh) then Entity(veh).state:set('antilagFlame', false, true) end
+    end)
 end)
 
 RegisterNetEvent('antilag:pop', function()
     local src = source
     if onCooldown(src, 'pop', 60) then return end
 
-    local veh, plate = getDrivenVehicle(src)
-    local chip = veh and chips[plate]
+    local veh, key = getDrivenVehicle(src)
+    local chip = veh and chips[key]
     if not chip or not chip.antilag then return end
 
     local netId  = NetworkGetNetworkIdFromEntity(veh)

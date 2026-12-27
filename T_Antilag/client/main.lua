@@ -535,7 +535,7 @@ RegisterCommand('antilagconfig', function()
     if not requireDriver() then return end
 
     local chip = current.chip
-    if not chip then return notify('~r~In diesem Fahrzeug ist kein Anti-Lag Chip verbaut!') end
+    if not chip then return notify('~r~Kein Anti-Lag Chip verbaut!~s~ Du brauchst das Item und musst es in dieses Fahrzeug einbauen.') end
 
     local netId = NetworkGetNetworkIdFromEntity(current.veh)
     local range = Config.Rpm
