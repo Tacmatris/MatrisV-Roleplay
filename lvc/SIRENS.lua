@@ -28,8 +28,8 @@ SIREN TONE TABLE:
 	14 - Firesiren2 	(RESIDENT_VEHICLES_SIREN_FIRETRUCK_QUICK_01)	[SIREN_FIRETRUCK_QUICK_01]
 ]]
 
---Sound banks used by the sirens in SIREN_ASSIGNMENTS, loaded by UTIL/cl_lvc.lua.
---GTA only provides a few slots for sound banks, so only add banks which are really used.
+--Sound banks loaded by UTIL/cl_lvc.lua. Banks of sirens used in SIREN_ASSIGNMENTS are added automatically, banks which are no longer used can be removed here.
+--GTA only provides a few slots for sound banks, so do not use sirens of too many different groups at the same time.
 SIREN_AUDIO_BANKS = {
 	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_NEW',
 	'DLC_SERVERSIDEAUDIO\\OISS_SSA_VEHAUD_SAHP_OLD',
@@ -272,7 +272,11 @@ SIRENS = {
 	--[[228]]  { Name = 'Misc. PAUL',           String = 'OISS_SSA_VEHAUD_ETC_PAUL',                  Ref = 'OISS_SSA_VEHAUD_ETC_SOUNDSET'}, --228
 }
 
---ASSIGN SIRENS TO VEHICLES
+--SIRENEN DEN FAHRZEUGEN ZUWEISEN (nur hier, Spieler koennen die Sirenen im Spiel nicht aendern)
+--	Nummern aus der Liste SIRENS oben eintragen. Diese Nummern haben eine Sounddatei und sind hoerbar:
+--		1-14 (GTA), 15-20 (LSPD), 27-32 (LSSD), 39-44 (BCSO), 51-56 (SAHP neu), 57-62 (SAHP alt), 63-68 (SAHP Motorrad), 141-146 (LSFD), 177-182 (SANFIRE)
+--	Alle anderen Nummern sind STUMM, bis die passende .awc Datei in Server-Sided-Sounds-and-Sirens liegt und dort im fxmanifest.lua steht.
+--	Mindestens 3 Nummern pro Fahrzeug (Horn + 2 Sirenen), hoechstens 10 (Horn + 9 Sirenen).
 --	['<gameName>'] = { <airhorn>, <siren 1>, <siren 2>, ... <siren 9> },
 --	The position determines the key: 1st siren = key 1, 2nd siren = key 2, etc. <gameName> is case-sensitive, vehicles without an entry use DEFAULT.
 SIREN_ASSIGNMENTS = {

@@ -183,7 +183,7 @@ Citizen.CreateThread(function()
 		--Main Menu Visible
 	    RageUI.IsVisible(RMenu:Get('lvc', 'main'), function()
 			RageUI.Separator('Siren Settings')
-			RageUI.Button('Main Siren Settings', 'Change which/how each available primary tone is used.', {RightLabel = '→→→'}, true, {
+			RageUI.Button('Main Siren Settings', 'Change airhorn and siren behavior.', {RightLabel = '→→→'}, true, {
 			}, RMenu:Get('lvc', 'maintone'))
 
 

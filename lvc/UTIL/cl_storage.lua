@@ -231,19 +231,24 @@ function STORAGE:LoadSettings(profile_name)
 				local profile_save_data = GetResourceKvpString(save_prefix..'profile_'..profile_name..'!')
 				if profile_save_data ~= nil then
 					profile_save_data = json.decode(profile_save_data)
-					UTIL:SetToneByID('PMANU', profile_save_data.PMANU)
-					UTIL:SetToneByID('SMANU', profile_save_data.SMANU)
-					UTIL:SetToneByID('AUX', profile_save_data.AUX)
+					--Saved tones are only used if players are allowed to change them, otherwise SIRENS.lua applies.
+					if custom_manual_tones_master_switch then
+						UTIL:SetToneByID('PMANU', profile_save_data.PMANU)
+						UTIL:SetToneByID('SMANU', profile_save_data.SMANU)
+					end
+					if custom_aux_tones_master_switch then
+						UTIL:SetToneByID('AUX', profile_save_data.AUX)
+					end
+					tone_airhorn_intrp 		= profile_save_data.airhorn_intrp
+					tone_main_reset_standby = profile_save_data.main_reset_standby
+					park_kill 				= profile_save_data.park_kill
+					if profile_save_data.horn_on_cycle ~= nil then
+						horn_on_cycle			= profile_save_data.horn_on_cycle		
+					end
+					if profile_save_data.airhorn_behavior ~= nil then
+						airhorn_behavior		= profile_save_data.airhorn_behavior		
+					end
 					if main_siren_settings_masterswitch then
-						tone_airhorn_intrp 		= profile_save_data.airhorn_intrp
-						tone_main_reset_standby = profile_save_data.main_reset_standby
-						park_kill 				= profile_save_data.park_kill
-						if profile_save_data.horn_on_cycle ~= nil then
-							horn_on_cycle			= profile_save_data.horn_on_cycle		
-						end
-						if profile_save_data.airhorn_behavior ~= nil then
-							airhorn_behavior		= profile_save_data.airhorn_behavior		
-						end
 						local tone_options = json.decode(profile_save_data.tone_options)
 							if tone_options ~= nil then
 								for tone_id, option in pairs(tone_options) do

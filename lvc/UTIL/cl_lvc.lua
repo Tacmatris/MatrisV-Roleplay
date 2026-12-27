@@ -324,6 +324,30 @@ function ToggleSirenByNumber(siren_num)
 	QueueBroadcast()
 end
 
+--[[Adds the sound bank of every siren used in SIREN_ASSIGNMENTS, so selecting a siren there is sufficient.
+	The bank has the same name as the soundset (Ref) of the siren.]]
+local function AddAssignedAudioBanks()
+	SIREN_AUDIO_BANKS = SIREN_AUDIO_BANKS or { }
+	local known = { }
+	for _, bank in ipairs(SIREN_AUDIO_BANKS) do
+		known[bank:upper()] = true
+	end
+	for _, tones in pairs(SIREN_ASSIGNMENTS) do
+		for _, tone in ipairs(tones) do
+			local ref = SIRENS[tone] and SIRENS[tone].Ref
+			local name = type(ref) == 'string' and ref:upper():match('^(OISS_SSA_.+)_SOUNDSET$')
+			if name then
+				local bank = 'DLC_SERVERSIDEAUDIO\\' .. name
+				if not known[bank] then
+					known[bank] = true
+					table.insert(SIREN_AUDIO_BANKS, bank)
+				end
+			end
+		end
+	end
+end
+AddAssignedAudioBanks()
+
 --[[Requests all sound banks from SIRENS.lua which are not loaded yet, returns the names of the missing ones.]]
 local loaded_banks = { }
 function RequestAudioBanks()

@@ -25,8 +25,8 @@ hud_first_default = false
 --	First state of HUD, otherwise it uses the players KVP setting (previous state). 
 
 ---------------MAIN SIREN SETTINGS-----------------
-main_siren_settings_masterswitch = true
---	Enables users to rename siren tones, change siren options. (Cycle / Button) 
+main_siren_settings_masterswitch = false
+--	Enables users to rename siren tones, change siren options. (Cycle / Button) If false, sirens are only configured in SIRENS.lua and saved siren options of players are ignored.
 park_kill_masterswitch = true
 --	Enables park kill functionality. Setting this to false will not allow users to change from default behaviour this. 
 park_kill_default = false
@@ -49,10 +49,10 @@ airhorn_behavior_default = 4
 --	Default setting for airhorn behavior: [1]-Disable Airhorn, [2]-Airhorn when lights are active, [3]-Airhorn when sirens active, [4]-Always use Airhorn. (default: 4) 
 
 --------------CUSTOM MANU/HORN/SIREN---------------
-custom_manual_tones_master_switch = true
---	Enables manual tone settings menu items to change which tone is played for the primary and secondary manual tones.
-custom_aux_tones_master_switch = true
---	Enables auxiliary tone settings menu item so players can change which tone is played when AUX siren (Up-Arrow) is enabled. 
+custom_manual_tones_master_switch = false
+--	Enables manual tone settings menu items to change which tone is played for the primary and secondary manual tones. If false, the 1st and 2nd siren of the vehicle in SIRENS.lua are used.
+custom_aux_tones_master_switch = false
+--	Enables auxiliary tone settings menu item so players can change which tone is played when AUX siren (Up-Arrow) is enabled. If false, the 1st siren of the vehicle in SIRENS.lua is used.
 main_siren_set_register_keys_set_defaults = true
 --	Sets the default keys of siren 1-9 to numrow 1-9. If disabled, the keys are listed in the FiveM settings without a default key.
 
