@@ -1,7 +1,7 @@
 // Spielt das Feuergeraeusch pro Fahrzeug als durchgehende Schleife ab.
 // Lautstaerke und Richtung kommen laufend vom Client-Script.
 // Die Feueraufnahme ist leiser ausgesteuert als ein gleichmaessiges Rauschen, das gleicht dieser Faktor aus
-const BOOST = 3.2;
+const BOOST = 1.5;
 
 const ctx = new (window.AudioContext || window.webkitAudioContext)();
 const buffers = {};
@@ -29,9 +29,9 @@ function start(id) {
     if (buffers.flame_start) {
         const ignite = ctx.createBufferSource();
         ignite.buffer = buffers.flame_start;
-        const soft = ctx.createGain();
-        soft.gain.value = 0.7;
-        ignite.connect(soft).connect(gain);
+        const level = ctx.createGain();
+        level.gain.value = 1.5;
+        ignite.connect(level).connect(gain);
         ignite.start();
     }
 
