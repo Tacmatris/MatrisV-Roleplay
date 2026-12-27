@@ -11,7 +11,7 @@ lua54 'yes'
 name 'T_Antilag'
 description 'Fivem Antilag system'
 author 'Tilu'
-version '2.1.0'
+version '2.2.0'
 
 dependencies {
     'ox_lib',
@@ -24,6 +24,7 @@ shared_scripts {
 }
 
 client_scripts {
+    'client/colorflame.lua',
     'client/main.lua'
 }
 
@@ -36,7 +37,8 @@ ui_page 'html/index.html'
 files {
     'html/index.html',
     'html/flame.js',
-    'html/sounds/*.ogg'
+    'html/sounds/*.ogg',
+    'textures/*.png'
 }
 
 -- https://dsc.gg/tiluja

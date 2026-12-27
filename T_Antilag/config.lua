@@ -22,31 +22,40 @@ Config.DefaultFlames  = false
 -- Abstand zwischen zwei Antilag-Knallern in ms (zufaellig dazwischen)
 Config.PopInterval = { min = 120, max = 260 }
 
--- Dauerflamme. 'veh_nitrous' ist der durchgehende GTA Auspuff-Flammeneffekt.
--- tint faerbt sie orange wie die Standard-Flammen (Werte 0.0 - 1.0), false = Originalfarbe des Effekts.
-Config.FlameEffect = {
-    asset = 'veh_xs_vehicle_mods',
-    name  = 'veh_nitrous',
-    tint  = { r = 1.0, g = 0.45, b = 0.1 }
-}
-
--- Normale Antilag-Flamme (/flames aus)
+-- Eigene Flamme von Anti-Lag: Standard GTA Auspuff-Flamme bei jedem Knall
 Config.PopFlame = {
-    scale   = 1.0,
-    farClip = 150.0,        -- Sichtweite in Metern
-    hold    = 250,          -- ms, die die Flamme nachbrennt (verhindert Flackern)
-    volume  = 0.35          -- Lautstaerke Flammenwerfer-Geraeusch (0.0 - 1.0)
+    scale   = 1.8,
+    farClip = 150.0         -- Sichtweite in Metern
 }
 
--- Verstaerkte Flamme (/flames an)
+-- Dauerflamme, nur mit /flames ein- und ausschaltbar
 Config.BigFlame = {
     scale      = 1.9,       -- Groesse / Reichweite der Flamme
     farClip    = 300.0,     -- Sichtweite in Metern
     hold       = 600,       -- ms, die die Flamme nachbrennt (z.B. ueber einen Schaltvorgang hinweg)
     volume     = 0.7,       -- Lautstaerke Flammenwerfer-Geraeusch (0.0 - 1.0)
     onThrottle = true,      -- true = Flamme bleibt den ganzen Rev ueber an, false = nur wenn man vom Gas ist
-    light      = { enabled = true, r = 255, g = 120, b = 30, range = 5.0, intensity = 4.0 }
+    light      = { enabled = true, range = 5.0, intensity = 4.0 }
 }
+
+-- Farben der Dauerflamme, auswaehlbar in /antilagconfig. Eigene Farben einfach ergaenzen (r, g, b von 0 bis 255).
+-- nitro = true nutzt den originalen blauen GTA Nitro-Effekt, r/g/b faerbt dort nur das Licht.
+Config.FlameColors = {
+    { key = 'blau',    label = 'Blau',    r = 60,  g = 120, b = 255, nitro = true },
+    { key = 'orange',  label = 'Orange',  r = 255, g = 110, b = 20 },
+    { key = 'rot',     label = 'Rot',     r = 255, g = 30,  b = 20 },
+    { key = 'gelb',    label = 'Gelb',    r = 255, g = 200, b = 30 },
+    { key = 'gruen',   label = 'Grün',    r = 40,  g = 255, b = 60 },
+    { key = 'tuerkis', label = 'Türkis',  r = 30,  g = 255, b = 220 },
+    { key = 'lila',    label = 'Lila',    r = 150, g = 50,  b = 255 },
+    { key = 'pink',    label = 'Pink',    r = 255, g = 50,  b = 170 },
+    { key = 'weiss',   label = 'Weiß',    r = 255, g = 255, b = 255 }
+}
+Config.DefaultFlameColor = 'blau'
+
+-- Ausgleich, damit farbige Flammen bei Tempo nicht hinter dem Auto herhaengen.
+-- Haengen sie zurueck: groesser machen (z.B. 1.5), laufen sie voraus: kleiner machen (z.B. 0.0)
+Config.FlameLead = 1.0
 
 -- Brennt die Flamme, geht sie erst so viele U/min unter der eingestellten Drehzahl wieder aus
 Config.RpmHysteresis = 400

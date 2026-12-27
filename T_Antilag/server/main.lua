@@ -3,7 +3,7 @@
 local RESOURCE  = GetCurrentResourceName()
 local SAVE_FILE = 'antilag_vehicles.json'
 
-local chips = {}      -- [Kennzeichen] = { antilag, flames, antilagRpm, flamesRpm }
+local chips = {}      -- [Kennzeichen] = { antilag, flames, antilagRpm, flamesRpm, flameColor }
 local dirty = false   -- ungespeicherte Einstellungen vorhanden
 local cooldowns = {}  -- [src] = { [Aktion] = Zeitpunkt }
 
@@ -36,6 +36,14 @@ local function clampRpm(value, default)
     return math.floor(math.max(Config.Rpm.min, math.min(Config.Rpm.max, value)))
 end
 
+local flameColors = {}
+for _, color in ipairs(Config.FlameColors) do flameColors[color.key] = color.label end
+
+local function validColor(key, default)
+    if type(key) == 'string' and flameColors[key] then return key end
+    return default
+end
+
 local function newChip(data)
     data = data or {}
     local antilag, flames = data.antilag, data.flames
@@ -45,7 +53,8 @@ local function newChip(data)
         antilag    = antilag == true,
         flames     = flames == true,
         antilagRpm = clampRpm(data.antilagRpm, Config.Rpm.defaultAntilag),
-        flamesRpm  = clampRpm(data.flamesRpm, Config.Rpm.defaultFlames)
+        flamesRpm  = clampRpm(data.flamesRpm, Config.Rpm.defaultFlames),
+        flameColor = validColor(data.flameColor, Config.DefaultFlameColor)
     }
 end
 
@@ -106,14 +115,14 @@ CreateThread(function()
     end
 end)
 
--- Brennende Fahrzeuge: [src] = { veh, level, expires }
+-- Brennende Fahrzeuge: [src] = { veh, color, expires }
 local flames = {}
 
 local function clearFlame(src)
     local flame = flames[src]
     if not flame then return end
     flames[src] = nil
-    if DoesEntityExist(flame.veh) then Entity(flame.veh).state:set('antilagFlame', 0, true) end
+    if DoesEntityExist(flame.veh) then Entity(flame.veh).state:set('antilagFlame', false, true) end
 end
 
 -- Meldet sich ein Fahrer nicht mehr, geht die Flamme aus
@@ -238,40 +247,38 @@ RegisterNetEvent('antilag:configure', function(netId, data)
     if NetworkGetNetworkIdFromEntity(veh) ~= netId then return end
 
     chip.antilag    = data.antilag == true
-    chip.flames     = data.flames == true
+    -- Flames selbst laesst sich nur mit /flames ein- und ausschalten
+    chip.flameColor = validColor(data.flameColor, chip.flameColor)
     chip.antilagRpm = clampRpm(data.antilagRpm, chip.antilagRpm)
     chip.flamesRpm  = clampRpm(data.flamesRpm, chip.flamesRpm)
     dirty = true
     sendState(src, veh, plate)
-    notify(src, ('~g~Gespeichert:~s~ Anti-Lag ab %d, Flames ab %d U/min'):format(chip.antilagRpm, chip.flamesRpm))
+    notify(src, ('~g~Gespeichert:~s~ Anti-Lag ab %d, Flames ab %d U/min, Farbe %s'):format(chip.antilagRpm, chip.flamesRpm, flameColors[chip.flameColor]))
 end)
 
 ---------------------------------------------------------------------
 -- Flammen und Knaller an andere Spieler verteilen
 ---------------------------------------------------------------------
 
--- level: 0 = aus, 1 = normale Antilag-Flamme, 2 = grosse Flamme (/flames)
-RegisterNetEvent('antilag:flame', function(level)
+RegisterNetEvent('antilag:flame', function(on)
     local src = source
-    if level ~= 1 and level ~= 2 then return clearFlame(src) end
+    if on ~= true then return clearFlame(src) end
     -- ein hier verworfener Wechsel wird durch die sekuendliche Bestaetigung nachgeholt
     if onCooldown(src, 'flame', 50) then return end
 
     local veh, plate = getDrivenVehicle(src)
     local chip = veh and chips[plate]
-    if not chip or (level == 2 and not chip.flames) or (level == 1 and not chip.antilag) then
-        return clearFlame(src)
-    end
+    if not chip or not chip.flames then return clearFlame(src) end
 
     local flame = flames[src]
     if flame and flame.veh ~= veh then
         clearFlame(src)
         flame = nil
     end
-    if not flame or flame.level ~= level then
-        Entity(veh).state:set('antilagFlame', level, true)
+    if not flame or flame.color ~= chip.flameColor then
+        Entity(veh).state:set('antilagFlame', chip.flameColor, true)
     end
-    flames[src] = { veh = veh, level = level, expires = GetGameTimer() + 3000 }
+    flames[src] = { veh = veh, color = chip.flameColor, expires = GetGameTimer() + 3000 }
 end)
 
 RegisterNetEvent('antilag:pop', function()

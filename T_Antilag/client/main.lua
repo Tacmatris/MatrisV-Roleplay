@@ -1,8 +1,11 @@
 -- https://dsc.gg/tiluja
 
--- Standard GTA Auspuff-Flamme, einmalig beim Zuenden
-local IGNITE_ASSET  = 'core'
-local IGNITE_EFFECT = 'veh_backfire'
+-- Standard GTA Auspuff-Flamme (Anti-Lag) und der blaue GTA Nitro-Effekt (/flames)
+local POP_ASSET, POP_EFFECT     = 'core', 'veh_backfire'
+local NITRO_ASSET, NITRO_EFFECT = 'veh_xs_vehicle_mods', 'veh_nitrous'
+
+local flameColors = {}
+for _, color in ipairs(Config.FlameColors) do flameColors[color.key] = color end
 
 -- exhaust, exhaust_2 ... exhaust_32 sind die GTA Namen, der Rest kommt bei Addon-Autos vor
 local EXHAUST_BONES = { 'exhaust' }
@@ -200,11 +203,10 @@ CreateThread(function()
 end)
 
 ---------------------------------------------------------------------
--- Flammen: ein durchgehender Effekt pro Rohr, der brennt bis er abgestellt wird
+-- Dauerflamme (/flames): brennt durchgehend, bis sie abgestellt wird
 ---------------------------------------------------------------------
 
-local LEVEL_OFF, LEVEL_SMALL, LEVEL_BIG = 0, 1, 2
-local burning = {} -- [veh] = { level, handles }
+local burning = {} -- [veh] = { color = Eintrag aus Config.FlameColors oder nil, handles }
 
 local function loadPtfx(asset)
     if HasNamedPtfxAssetLoaded(asset) then return true end
@@ -225,7 +227,7 @@ local function startLoop(veh, pipe, asset, name, scale, farClip)
     return fx
 end
 
-local function drawFlameLight(veh, pipes)
+local function drawFlameLight(veh, pipes, color)
     local light = Config.BigFlame.light
     if not light.enabled then return end
 
@@ -234,7 +236,7 @@ local function drawFlameLight(veh, pipes)
 
     local n = #pipes
     local pos = GetOffsetFromEntityInWorldCoords(veh, x / n, y / n - 0.3, z / n)
-    DrawLightWithRange(pos.x, pos.y, pos.z, light.r, light.g, light.b, light.range, light.intensity)
+    DrawLightWithRange(pos.x, pos.y, pos.z, color.r, color.g, color.b, light.range, light.intensity)
 end
 
 -- Flammenwerfer-Geraeusch: Lautstaerke nach Entfernung, Richtung nach Kamera
@@ -252,52 +254,53 @@ local function updateFlameSound(veh, volume)
     SendNUIMessage({ action = 'flame', id = veh, volume = volume * near * near * sfx, pan = math.max(-1.0, math.min(1.0, side)) * 0.7 })
 end
 
-local function runFlame(veh, flame)
-    local effect = Config.FlameEffect
-    if not loadPtfx(effect.asset) or not loadPtfx(IGNITE_ASSET) then
-        burning[veh] = nil
-        print(('[AntiLag] Partikel %s konnte nicht geladen werden'):format(effect.asset))
-        return
+local function stopNitro(flame)
+    for i, fx in pairs(flame.handles) do
+        if DoesParticleFxLoopedExist(fx) then StopParticleFxLooped(fx, false) end
+        flame.handles[i] = nil
     end
+end
+
+local function drawNitro(veh, flame, pipes, scale, farClip)
+    for i, pipe in ipairs(pipes) do
+        local fx = flame.handles[i]
+        if not fx or not DoesParticleFxLoopedExist(fx) then
+            fx = startLoop(veh, pipe, NITRO_ASSET, NITRO_EFFECT, scale, farClip)
+            flame.handles[i] = fx
+        end
+        SetParticleFxLoopedScale(fx, scale)
+    end
+end
+
+local function runFlame(veh, flame)
+    local cfg = Config.BigFlame
+    if not loadPtfx(NITRO_ASSET) then print('[AntiLag] Nitro-Partikel konnte nicht geladen werden') end
 
     local pipes = DoesEntityExist(veh) and findExhausts(veh) or {}
+    local color = flame.color
     local scale, nextSound = 0.0, 0
 
-    -- Zuendung: einmal die Standard GTA Flamme, danach brennt nur noch die Dauerflamme
-    if flame.level > LEVEL_OFF then
-        for _, pipe in ipairs(pipes) do
-            StopParticleFxLooped(startLoop(veh, pipe, IGNITE_ASSET, IGNITE_EFFECT, 1.8, 150.0), true)
+    while color and DoesEntityExist(veh) do
+        -- Groesse weich anpassen, statt die Flamme neu zu starten
+        scale = scale + ((flame.color and cfg.scale or 0.0) - scale) * math.min(1.0, GetFrameTime() * 12.0)
+        if not flame.color and scale < 0.1 then break end
+        color = flame.color or color -- beim Ausgehen in der letzten Farbe ausbrennen
+
+        if color.nitro and HasNamedPtfxAssetLoaded(NITRO_ASSET) then
+            drawNitro(veh, flame, pipes, scale, cfg.farClip)
+        else
+            stopNitro(flame)
+            DrawColorFlame(veh, pipes, color, scale, cfg.farClip)
         end
-    end
-
-    while DoesEntityExist(veh) do
-        local cfg = flame.level == LEVEL_BIG and Config.BigFlame or Config.PopFlame
-        local target = flame.level > LEVEL_OFF and cfg.scale or 0.0
-
-        -- Groesse weich anpassen, statt den Effekt neu zu starten
-        scale = scale + (target - scale) * math.min(1.0, GetFrameTime() * 12.0)
-        if flame.level == LEVEL_OFF and scale < 0.1 then break end
-
-        for i, pipe in ipairs(pipes) do
-            local fx = flame.handles[i]
-            if not fx or not DoesParticleFxLoopedExist(fx) then
-                fx = startLoop(veh, pipe, effect.asset, effect.name, scale, cfg.farClip)
-                if effect.tint then
-                    SetParticleFxLoopedColour(fx, effect.tint.r, effect.tint.g, effect.tint.b, false)
-                end
-                flame.handles[i] = fx
-            end
-            SetParticleFxLoopedScale(fx, scale)
-            SetParticleFxLoopedFarClipDist(fx, cfg.farClip)
-        end
-
-        if flame.level == LEVEL_BIG then drawFlameLight(veh, pipes) end
 
         local now = GetGameTimer()
-        if flame.level > LEVEL_OFF and now >= nextSound then
-            nextSound = now + 50
-            updateFlameSound(veh, cfg.volume)
-        elseif flame.level == LEVEL_OFF and nextSound > 0 then
+        if flame.color then
+            drawFlameLight(veh, pipes, color)
+            if now >= nextSound then
+                nextSound = now + 50
+                updateFlameSound(veh, cfg.volume)
+            end
+        elseif nextSound > 0 then
             nextSound = 0
             SendNUIMessage({ action = 'flameStop', id = veh })
         end
@@ -305,38 +308,43 @@ local function runFlame(veh, flame)
         Wait(0)
     end
 
-    for _, fx in pairs(flame.handles) do
-        if DoesParticleFxLoopedExist(fx) then StopParticleFxLooped(fx, false) end
-    end
+    stopNitro(flame)
     SendNUIMessage({ action = 'flameStop', id = veh })
     burning[veh] = nil
 end
 
--- Flamme an einem Fahrzeug an-, um- oder abstellen. Eine brennende Flamme wird nie neu gestartet.
-local function setFlame(veh, level)
+-- Flamme an einem Fahrzeug anstellen, umfaerben (colorKey) oder abstellen (nil / false).
+-- Eine brennende Flamme wird nie neu gestartet.
+local function setFlame(veh, colorKey)
+    local color = colorKey and flameColors[colorKey] or nil
     local flame = burning[veh]
     if flame then
-        flame.level = level
-    elseif level > LEVEL_OFF then
-        flame = { level = level, handles = {} }
+        flame.color = color
+    elseif color then
+        flame = { color = color, handles = {} }
         burning[veh] = flame
         CreateThread(function() runFlame(veh, flame) end)
     end
 end
 
--- Flammen anderer Spieler: der Server schreibt die Stufe an das Fahrzeug, auch spaeter dazukommende Spieler sehen sie
+-- Flammen anderer Spieler: der Server schreibt die Farbe an das Fahrzeug, jeder Client zeichnet sie selbst
 AddStateBagChangeHandler('antilagFlame', nil, function(bagName, _, value)
-    local tries = 0
     local veh = GetEntityFromStateBagName(bagName)
-    while veh == 0 and tries < 50 do
-        tries = tries + 1
-        Wait(50)
-        veh = GetEntityFromStateBagName(bagName)
+    if veh ~= 0 and veh ~= getDrivenVehicle() then setFlame(veh, value) end
+end)
+
+-- Zusaetzlich regelmaessig abgleichen, damit auch Spieler die Flamme sehen, die erst spaeter in die Naehe kommen
+CreateThread(function()
+    while true do
+        Wait(1000)
+        local own = getDrivenVehicle()
+        for _, veh in ipairs(GetGamePool('CVehicle')) do
+            if veh ~= own and NetworkGetEntityIsNetworked(veh) then
+                local value = Entity(veh).state.antilagFlame
+                if value or burning[veh] then setFlame(veh, value) end
+            end
+        end
     end
-    if veh == 0 or veh == getDrivenVehicle() then return end
-    -- nach dem Warten den aktuellen Wert nehmen, value kann schon veraltet sein
-    if tries > 0 then value = Entity(veh).state.antilagFlame end
-    setFlame(veh, tonumber(value) or LEVEL_OFF)
 end)
 
 AddEventHandler('onResourceStop', function(name)
@@ -361,8 +369,16 @@ CreateThread(function()
     end
 end)
 
+-- Knall mit der eigenen Anti-Lag Flamme (Standard GTA Auspuff-Flamme)
 local function playPop(veh)
     CreateThread(function()
+        if loadPtfx(POP_ASSET) and DoesEntityExist(veh) then
+            for _, pipe in ipairs(findExhausts(veh)) do
+                -- beendet nur den Emitter, der Flammenstoss brennt sichtbar aus
+                StopParticleFxLooped(startLoop(veh, pipe, POP_ASSET, POP_EFFECT, Config.PopFlame.scale, Config.PopFlame.farClip), true)
+            end
+        end
+
         for _ = 1, math.random(Config.SoundBursts.min, Config.SoundBursts.max) do
             if not DoesEntityExist(veh) then return end
             PlaySoundFromEntity(-1, 'BACKFIRE', veh, 'DLC_HEISTS_BIOLAB_FINALE_SOUNDS', false, 0)
@@ -411,7 +427,7 @@ CreateThread(function()
         local plate = veh ~= 0 and GetVehicleNumberPlateText(veh) or nil
 
         if veh ~= current.veh or plate ~= current.plate then
-            if veh ~= current.veh and veh ~= 0 then setFlame(veh, LEVEL_OFF) end
+            if veh ~= current.veh and veh ~= 0 then setFlame(veh, nil) end
             current = { veh = veh, plate = plate, chip = nil, answered = false }
         end
 
@@ -430,18 +446,18 @@ end)
 
 CreateThread(function()
     local nextPop, hudUntil = 0, 0
-    local flameVeh, level, lastWanted, nextSync = 0, LEVEL_OFF, 0, 0
+    local flameVeh, active, lastOn, nextSync = 0, false, 0, 0 -- active = Farbe der brennenden Flamme oder false
 
-    -- Stufe lokal setzen und dem Server melden. Solange es brennt, wird sie jede Sekunde bestaetigt,
-    -- sonst stellt der Server die Flamme ab (Absturz, Verbindungsabbruch).
-    local function apply(veh, newLevel, now)
-        if newLevel ~= level then
-            setFlame(veh, newLevel)
-        elseif level == LEVEL_OFF or now < nextSync then
+    -- Flamme lokal setzen und dem Server melden. Solange sie brennt, wird das jede Sekunde bestaetigt,
+    -- sonst stellt der Server sie ab (Absturz, Verbindungsabbruch).
+    local function apply(veh, color, now)
+        if color ~= active then
+            setFlame(veh, color)
+        elseif not active or now < nextSync then
             return
         end
-        flameVeh, level, nextSync = veh, newLevel, now + 1000
-        TriggerServerEvent('antilag:flame', newLevel)
+        flameVeh, active, nextSync = veh, color, now + 1000
+        TriggerServerEvent('antilag:flame', color ~= false)
     end
 
     while true do
@@ -451,7 +467,7 @@ CreateThread(function()
 
         if chip and (chip.antilag or chip.flames) and getDrivenVehicle() == veh and GetIsVehicleEngineRunning(veh) then
             sleep = 0
-            if level > LEVEL_OFF and flameVeh ~= veh then apply(flameVeh, LEVEL_OFF, now) end
+            if active and flameVeh ~= veh then apply(flameVeh, false, now) end
 
             local rpm  = GetVehicleCurrentRpm(veh) * Config.MaxRpm
             local gas  = IsControlPressed(0, 71)
@@ -460,21 +476,12 @@ CreateThread(function()
             -- Antilag knallt, solange man vom Gas ist und die Drehzahl hoch genug ist
             local antilag = chip.antilag and not gas and not back and rpm >= chip.antilagRpm
             -- Flames brennen den ganzen Rev ueber, von der eingestellten Drehzahl bis sie wieder abfaellt
-            local flamesFrom = chip.flamesRpm - (level == LEVEL_BIG and Config.RpmHysteresis or 0)
-            local flames = chip.flames and rpm >= flamesFrom and (Config.BigFlame.onThrottle or not gas)
+            local flamesFrom = chip.flamesRpm - (active and Config.RpmHysteresis or 0)
+            if chip.flames and rpm >= flamesFrom and (Config.BigFlame.onThrottle or not gas) then lastOn = now end
 
-            local wanted = flames and LEVEL_BIG or antilag and LEVEL_SMALL or LEVEL_OFF
-            local hold = level == LEVEL_BIG and Config.BigFlame.hold or Config.PopFlame.hold
-
-            if wanted >= level then
-                lastWanted = now
-                apply(veh, wanted, now)
-            elseif now - lastWanted >= hold or (level == LEVEL_BIG and not chip.flames) or (level == LEVEL_SMALL and not chip.antilag) then
-                lastWanted = now
-                apply(veh, wanted, now)
-            else
-                apply(veh, level, now)
-            end
+            local burn = chip.flames and lastOn > 0 and now - lastOn <= Config.BigFlame.hold
+            if not burn then lastOn = 0 end
+            apply(veh, burn and chip.flameColor or false, now)
 
             if antilag then
                 hudUntil = now + 100
@@ -485,8 +492,9 @@ CreateThread(function()
             end
 
             if Config.ShowHud and now < hudUntil then drawHudText('Anti-Lag') end
-        elseif level > LEVEL_OFF then
-            apply(flameVeh, LEVEL_OFF, now)
+        elseif active then
+            lastOn = 0
+            apply(flameVeh, false, now)
         end
 
         Wait(sleep)
@@ -531,12 +539,14 @@ RegisterCommand('antilagconfig', function()
 
     local netId = NetworkGetNetworkIdFromEntity(current.veh)
     local range = Config.Rpm
+    local colors = {}
+    for i, color in ipairs(Config.FlameColors) do colors[i] = { value = color.key, label = color.label } end
 
     local result = lib.inputDialog('Anti-Lag Chip', {
         { type = 'slider', label = 'Anti-Lag ab Drehzahl (U/min)', default = chip.antilagRpm, min = range.min, max = range.max, step = range.step },
         { type = 'slider', label = 'Flames ab Drehzahl (U/min)', default = chip.flamesRpm, min = range.min, max = range.max, step = range.step },
         { type = 'checkbox', label = 'Anti-Lag aktiv', checked = chip.antilag },
-        { type = 'checkbox', label = 'Flames aktiv', checked = chip.flames }
+        { type = 'select', label = 'Farbe der Flames', options = colors, default = chip.flameColor, required = true, clearable = false }
     })
     if not result then return end
 
@@ -544,7 +554,7 @@ RegisterCommand('antilagconfig', function()
         antilagRpm = result[1],
         flamesRpm  = result[2],
         antilag    = result[3] == true,
-        flames     = result[4] == true
+        flameColor = result[4]
     })
 end, false)
 
@@ -573,7 +583,7 @@ if Config.Debug then
 end
 
 TriggerEvent('chat:addSuggestion', '/antilag', 'Anti-Lag ein- oder ausschalten (Chip benoetigt)')
-TriggerEvent('chat:addSuggestion', '/flames', 'Lange Auspuff-Flammen ein- oder ausschalten (Chip benoetigt)')
-TriggerEvent('chat:addSuggestion', '/antilagconfig', 'Drehzahl fuer Anti-Lag und Flames einstellen (Chip benoetigt)')
+TriggerEvent('chat:addSuggestion', '/flames', 'Auspuff-Flammen ein- oder ausschalten (Chip benoetigt)')
+TriggerEvent('chat:addSuggestion', '/antilagconfig', 'Drehzahlen und Flammenfarbe einstellen (Chip benoetigt)')
 
 -- https://dsc.gg/tiluja
