@@ -106,12 +106,36 @@ CreateThread(function()
     end
 end)
 
+-- Brennende Fahrzeuge: [src] = { veh, level, expires }
+local flames = {}
+
+local function clearFlame(src)
+    local flame = flames[src]
+    if not flame then return end
+    flames[src] = nil
+    if DoesEntityExist(flame.veh) then Entity(flame.veh).state:set('antilagFlame', 0, true) end
+end
+
+-- Meldet sich ein Fahrer nicht mehr, geht die Flamme aus
+CreateThread(function()
+    while true do
+        Wait(1000)
+        local now = GetGameTimer()
+        for src, flame in pairs(flames) do
+            if now > flame.expires then clearFlame(src) end
+        end
+    end
+end)
+
 AddEventHandler('onResourceStop', function(name)
-    if name == RESOURCE and dirty then save() end
+    if name ~= RESOURCE then return end
+    if dirty then save() end
+    for src in pairs(flames) do clearFlame(src) end
 end)
 
 AddEventHandler('playerDropped', function()
     cooldowns[source] = nil
+    clearFlame(source)
 end)
 
 ---------------------------------------------------------------------
@@ -223,18 +247,41 @@ RegisterNetEvent('antilag:configure', function(netId, data)
 end)
 
 ---------------------------------------------------------------------
--- Effekte an Spieler in der Naehe verteilen
+-- Flammen und Knaller an andere Spieler verteilen
 ---------------------------------------------------------------------
 
-RegisterNetEvent('antilag:fire', function(kind, big)
+-- level: 0 = aus, 1 = normale Antilag-Flamme, 2 = grosse Flamme (/flames)
+RegisterNetEvent('antilag:flame', function(level)
     local src = source
-    if not labels[kind] or onCooldown(src, kind, 60) then return end
+    if level ~= 1 and level ~= 2 then return clearFlame(src) end
+    -- ein hier verworfener Wechsel wird durch die sekuendliche Bestaetigung nachgeholt
+    if onCooldown(src, 'flame', 50) then return end
 
     local veh, plate = getDrivenVehicle(src)
     local chip = veh and chips[plate]
-    if not chip or not chip[kind] then return end
+    if not chip or (level == 2 and not chip.flames) or (level == 1 and not chip.antilag) then
+        return clearFlame(src)
+    end
 
-    big = chip.flames and big == true
+    local flame = flames[src]
+    if flame and flame.veh ~= veh then
+        clearFlame(src)
+        flame = nil
+    end
+    if not flame or flame.level ~= level then
+        Entity(veh).state:set('antilagFlame', level, true)
+    end
+    flames[src] = { veh = veh, level = level, expires = GetGameTimer() + 3000 }
+end)
+
+RegisterNetEvent('antilag:pop', function()
+    local src = source
+    if onCooldown(src, 'pop', 60) then return end
+
+    local veh, plate = getDrivenVehicle(src)
+    local chip = veh and chips[plate]
+    if not chip or not chip.antilag then return end
+
     local netId  = NetworkGetNetworkIdFromEntity(veh)
     local coords = GetEntityCoords(veh)
     local bucket = GetPlayerRoutingBucket(src)
@@ -244,7 +291,7 @@ RegisterNetEvent('antilag:fire', function(kind, big)
         if target ~= src and GetPlayerRoutingBucket(target) == bucket then
             local ped = GetPlayerPed(target)
             if ped and ped ~= 0 and #(GetEntityCoords(ped) - coords) <= Config.SyncRange then
-                TriggerClientEvent('antilag:effect', target, netId, kind, big)
+                TriggerClientEvent('antilag:popEffect', target, netId)
             end
         end
     end

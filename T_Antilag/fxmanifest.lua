@@ -11,7 +11,7 @@ lua54 'yes'
 name 'T_Antilag'
 description 'Fivem Antilag system'
 author 'Tilu'
-version '2.0.0'
+version '2.1.0'
 
 dependencies {
     'ox_lib',
@@ -29,6 +29,14 @@ client_scripts {
 
 server_scripts {
     'server/main.lua'
+}
+
+ui_page 'html/index.html'
+
+files {
+    'html/index.html',
+    'html/flame.js',
+    'html/sounds/*.ogg'
 }
 
 -- https://dsc.gg/tiluja

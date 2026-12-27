@@ -1,4 +1,4 @@
-T_Antilag 2.0
+T_Antilag 2.1
 =============
 
 Benoetigt: ox_lib, ox_inventory, OneSync
@@ -17,6 +17,14 @@ Befehle (nur als Fahrer und mit eingebautem Chip)
 /flames         lange, grosse Auspuff-Flammen ein / aus
 /antilagconfig  Drehzahl fuer Anti-Lag und Flames einstellen
 
-Groesse, Dauer und Sichtweite der Flammen stehen in der config.lua.
+Groesse, Farbe, Lautstaerke und Sichtweite der Flammen stehen in der config.lua.
+
+Auspuff sitzt bei einem Addon-Auto falsch?
+------------------------------------------
+1. Config.Debug = true setzen, Script neu starten, ins Auto setzen und /auspuffcheck eingeben.
+   Rote Kugeln zeigen die gefundenen Rohre, die Werte stehen in F8.
+2. Die Werte angepasst unter Config.ExhaustOverrides mit dem Spawnnamen eintragen.
+
+Eigenes Flammengeraeusch: html/sounds/flame_loop.ogg (Schleife) und flame_start.ogg (Zuendung) ersetzen.
 
 Original von Tilu: https://dsc.gg/tiluja
