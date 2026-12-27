@@ -17,11 +17,11 @@ im = Image.new('RGBA', (N, N), BLUE[:3] + (0,)); d = ImageDraw.Draw(im)
 def side(base, left):
     X = (lambda y: (Y1 - y) * K) if left else (lambda y: (y - Y0) * K); Z = lambda z: base * SS - (z - Z_) * K
     P = lambda pts, c: d.polygon([(X(y), Z(z)) for y, z in pts], fill=c)
-    P([(2.29, .50), (2.02, .735), (-1.62, .735), (-1.86, .855), (-2.50, .855), (-2.50, .40), (2.29, .40)], BLUE)     # Blauband, hinten hochgezogen
+    P([(2.29, 1.05), (.98, 1.05), (.90, .735), (-1.62, .735), (-1.86, .855), (-2.50, .855), (-2.50, .40), (2.29, .40)], BLUE)     # Blauband, hinten hochgezogen
     P([(-1.67, .735), (-1.91, .855), (-1.96, .855), (-1.72, .735)], WHITE)
     P([(2.29, .355), (-2.50, .355), (-2.50, .392), (2.29, .392)], NEON)                                             # Konturmarkierung
     t = text('POLIZEI', .215 * K, WHITE, 1.12, .035 * K); c = X(-.06), Z(.565); im.alpha_composite(t, (int(c[0] - t.width / 2), int(c[1] - t.height / 2)))
-    t = text('110', .060 * K, BLUE, 1.1, 6); im.alpha_composite(t, (int(X(-.42) - t.width / 2), int(Z(.80) - t.height / 2)))
+    t = text('110', .085 * K, WHITE, 1.1, 8); im.alpha_composite(t, (int(X(-1.97) - t.width / 2), int(Z(.60) - t.height / 2)))
 side(600, True); side(1200, False)
 # Haube und Dach (Front im Atlas rechts)
 TX, TY = lambda y: (y - Y0) * k, lambda x: 1490 * SS + x * k
