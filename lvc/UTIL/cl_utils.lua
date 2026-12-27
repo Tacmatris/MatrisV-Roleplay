@@ -37,6 +37,41 @@ local tone_AUX_id = nil
 local tone_ARHRN_id = nil
 
 ---------------------------------------------------------------------
+--[[Index of SIREN_ASSIGNMENTS by vehicle model (spawn name) and by lowercase name. Built directly on load, before names are shortened.
+	The spawn name is unique, <gameName> is often written differently or copied from another vehicle.]]
+local sirens_by_model = { }
+local sirens_by_name = { }
+local function ModelHash(hash)
+	return hash % 4294967296		--natives return signed and unsigned hashes
+end
+for name, _ in pairs(SIREN_ASSIGNMENTS or { }) do
+	if name ~= 'DEFAULT' then
+		sirens_by_model[ModelHash(GetHashKey(name))] = name
+		sirens_by_name[name:lower()] = name
+		if #name > 11 and sirens_by_name[name:sub(1, 11):lower()] == nil then
+			sirens_by_name[name:sub(1, 11):lower()] = name
+		end
+	end
+end
+
+--[[Returns name of the vehicles entry in SIREN_ASSIGNMENTS: 1. spawn name, 2. exact <gameName>, 3. <gameName> ignoring case.]]
+local function FindSirenProfile(veh, veh_name)
+	local name = sirens_by_model[ModelHash(GetEntityModel(veh))]
+	if name == nil and SIREN_ASSIGNMENTS[veh_name] == nil then
+		name = sirens_by_name[veh_name:lower()]
+	end
+	if name ~= nil and SIREN_ASSIGNMENTS[name] == nil then
+		name = name:sub(1, 11)			--shortened by FixOversizeKeys
+	end
+	return name or veh_name
+end
+
+--[[True for class 18 (emergency) and for every vehicle listed in SIREN_ASSIGNMENTS by its spawn name.]]
+function UTIL:IsEmergencyVehicle(veh)
+	return GetVehicleClass(veh) == 18 or sirens_by_model[ModelHash(GetEntityModel(veh))] ~= nil
+end
+
+---------------------------------------------------------------------
 --[[Return sub-table for sirens or plugin settings tables, given veh, and name of whatever setting.]]
 function UTIL:GetProfileFromTable(print_name, tbl, veh)
 	local veh_name = GetDisplayNameFromVehicleModel(GetEntityModel(veh))
@@ -47,6 +82,9 @@ function UTIL:GetProfileFromTable(print_name, tbl, veh)
 	
 	local profile_table, profile
 	if tbl ~= nil then
+		if tbl == SIREN_ASSIGNMENTS then
+			veh_name = FindSirenProfile(veh, veh_name)
+		end
 		if tbl[veh_name] ~= nil then							--Does profile exist as outlined in vehicle.meta
 			profile_table = tbl[veh_name]
 			profile = veh_name

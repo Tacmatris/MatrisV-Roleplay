@@ -29,6 +29,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 key_lock = false
 playerped = nil
 last_veh = nil
+local last_veh_model = nil
 veh = nil
 trailer = nil
 player_is_emerg_driver = false
@@ -103,7 +104,7 @@ Citizen.CreateThread(function()
 						--IS DRIVER
 						if GetPedInVehicleSeat(veh, -1) == playerped then
 							--IS EMERGENCY VEHICLE
-							if GetVehicleClass(veh) == 18 then
+							if UTIL:IsEmergencyVehicle(veh) then
 								player_is_emerg_driver = true
 								DisableControlAction(0, 80, true) -- INPUT_VEH_CIN_CAM
 								DisableControlAction(0, 86, true) -- INPUT_VEH_HORN
@@ -201,12 +202,9 @@ Citizen.CreateThread(function()
 	Citizen.Wait(1000)
 	while true do
 		if player_is_emerg_driver and veh ~= nil then
-			if last_veh == nil then
+			--Handles are reused by the game, so a different model with the same handle is a new vehicle as well.
+			if last_veh ~= veh or last_veh_model ~= GetEntityModel(veh) then
 				TriggerEvent('lvc:onVehicleChange')
-			else
-				if last_veh ~= veh then
-					TriggerEvent('lvc:onVehicleChange')
-				end
 			end
 		end
 		Citizen.Wait(250)
@@ -216,6 +214,7 @@ end)
 RegisterNetEvent('lvc:onVehicleChange')
 AddEventHandler('lvc:onVehicleChange', function()
 	last_veh = veh
+	last_veh_model = GetEntityModel(veh)
 	UTIL:UpdateApprovedTones(veh)
 	UTIL:BuildToneOptions()
 	STORAGE:ResetSettings()		--rebuilds default tone options, saved ones are applied by LoadSettings afterwards.
@@ -326,6 +325,12 @@ end
 
 --[[Adds the sound bank of every siren used in SIREN_ASSIGNMENTS, so selecting a siren there is sufficient.
 	The bank has the same name as the soundset (Ref) of the siren.]]
+local function GetToneAudioBank(tone)
+	local ref = SIRENS[tone] and SIRENS[tone].Ref
+	local name = type(ref) == 'string' and ref:upper():match('^(OISS_SSA_.+)_SOUNDSET$')
+	return name and 'DLC_SERVERSIDEAUDIO\\' .. name or nil		--nil: sound of the base game
+end
+
 local function AddAssignedAudioBanks()
 	SIREN_AUDIO_BANKS = SIREN_AUDIO_BANKS or { }
 	local known = { }
@@ -334,19 +339,50 @@ local function AddAssignedAudioBanks()
 	end
 	for _, tones in pairs(SIREN_ASSIGNMENTS) do
 		for _, tone in ipairs(tones) do
-			local ref = SIRENS[tone] and SIRENS[tone].Ref
-			local name = type(ref) == 'string' and ref:upper():match('^(OISS_SSA_.+)_SOUNDSET$')
-			if name then
-				local bank = 'DLC_SERVERSIDEAUDIO\\' .. name
-				if not known[bank] then
-					known[bank] = true
-					table.insert(SIREN_AUDIO_BANKS, bank)
-				end
+			local bank = GetToneAudioBank(tone)
+			if bank and not known[bank] then
+				known[bank] = true
+				table.insert(SIREN_AUDIO_BANKS, bank)
 			end
 		end
 	end
 end
 AddAssignedAudioBanks()
+
+--[[Plays tone on vehicle. The bank is requested every time, another resource may have released it.
+	If it was not available the tone is started again as soon as it is, unless the siren was changed in the meantime.]]
+local function PlayTone(veh, tone, sounds)
+	local sound_id = GetSoundId()
+	sounds[veh] = sound_id
+	local bank = GetToneAudioBank(tone)
+	local function IsLoaded()
+		local loaded = bank == nil or RequestScriptAudioBank(bank, false)
+		return loaded == true or loaded == 1
+	end
+	local function Play()
+		PlaySoundFromEntity(sound_id, SIRENS[tone].String, veh, SIRENS[tone].Ref, 0, 0)
+	end
+
+	local loaded = IsLoaded()
+	Play()
+	if loaded then
+		return
+	end
+	Citizen.CreateThread(function()
+		local give_up_time = GetGameTimer() + 10000
+		while GetGameTimer() < give_up_time do
+			Citizen.Wait(100)
+			if sounds[veh] ~= sound_id or not DoesEntityExist(veh) then
+				return
+			end
+			if IsLoaded() then
+				StopSound(sound_id)
+				Play()
+				return
+			end
+		end
+	end)
+end
 
 --[[Requests all sound banks from SIRENS.lua which are not loaded yet, returns the names of the missing ones.]]
 local loaded_banks = { }
@@ -403,8 +439,10 @@ function PrintSirenStatus()
 		UTIL:Print('^3LVC Status: no vehicle', true)
 		return
 	end
-	UTIL:Print(('^3LVC Status: vehicle "%s", class %s (18 required), driver of emergency vehicle: %s, lights on: %s, locked: %s'):format(
-		GetDisplayNameFromVehicleModel(GetEntityModel(veh)), tostring(GetVehicleClass(veh)), tostring(player_is_emerg_driver), tostring(IsVehicleSirenOn(veh)), tostring(key_lock)), true)
+	local _, profile_name = UTIL:GetProfileFromTable('SIRENS', SIREN_ASSIGNMENTS, veh)
+	UTIL:Print(('^3LVC Status: entry in SIRENS.lua: "%s"'):format(tostring(profile_name)), true)
+	UTIL:Print(('^3LVC Status: vehicle "%s" (spawn name "%s"), class %s, driver of emergency vehicle: %s, lights on: %s, locked: %s'):format(
+		GetDisplayNameFromVehicleModel(GetEntityModel(veh)), tostring(GetEntityArchetypeName(veh)), tostring(GetVehicleClass(veh)), tostring(player_is_emerg_driver), tostring(IsVehicleSirenOn(veh)), tostring(key_lock)), true)
 	for i = 2, UTIL:GetToneCount() do
 		local tone = UTIL:GetToneAtPos(i)
 		UTIL:Print(('^3LVC Status: key %d = %s (tone %d, option %s)'):format(i - 1, SIRENS[tone].Name, tone, tostring(UTIL:GetToneOption(tone))), true)
@@ -567,8 +605,7 @@ function SetLxSirenStateForVeh(veh, newstate)
 				snd_lxsiren[veh] = nil
 			end
 			if newstate ~= 0 then
-				snd_lxsiren[veh] = GetSoundId()
-				PlaySoundFromEntity(snd_lxsiren[veh], SIRENS[newstate].String, veh, SIRENS[newstate].Ref, 0, 0)
+				PlayTone(veh, newstate, snd_lxsiren)
 				TogMuteDfltSrnForVeh(veh, true)
 			end
 			state_lxsiren[veh] = newstate
@@ -586,8 +623,7 @@ function SetPowercallStateForVeh(veh, newstate)
 				snd_pwrcall[veh] = nil
 			end
 			if newstate ~= 0 then
-				snd_pwrcall[veh] = GetSoundId()
-				PlaySoundFromEntity(snd_pwrcall[veh], SIRENS[newstate].String, veh, SIRENS[newstate].Ref, 0, 0)
+				PlayTone(veh, newstate, snd_pwrcall)
 			end
 			state_pwrcall[veh] = newstate
 		end
@@ -604,8 +640,7 @@ function SetAirManuStateForVeh(veh, newstate)
 				snd_airmanu[veh] = nil
 			end
 			if newstate ~= 0 then
-				snd_airmanu[veh] = GetSoundId()
-				PlaySoundFromEntity(snd_airmanu[veh], SIRENS[newstate].String, veh, SIRENS[newstate].Ref, 0, 0)
+				PlayTone(veh, newstate, snd_airmanu)
 			end
 			state_airmanu[veh] = newstate
 		end
@@ -729,7 +764,7 @@ Citizen.CreateThread(function()
 
 
 			--- IS EMERG VEHICLE ---
-			if GetVehicleClass(veh) == 18 then
+			if UTIL:IsEmergencyVehicle(veh) then
 				state_lights = IsVehicleSirenOn(veh)
 
 				--- SET INIT TABLE VALUES ---
@@ -1045,7 +1080,7 @@ Citizen.CreateThread(function()
 
 
 				----- AUTO BROADCAST VEH STATES -----
-				local is_emerg = GetVehicleClass(veh) == 18
+				local is_emerg = UTIL:IsEmergencyVehicle(veh)
 				local is_active = state_indic[veh] ~= ind_state_o or (is_emerg and (state_lights or state_lxsiren[veh] > 0 or state_pwrcall[veh] > 0 or state_airmanu[veh] > 0))
 				local since_bcast = GetGameTimer() - last_bcast_time
 				if bcast_pending or (is_active and since_bcast > delay_bcast_active) or (is_emerg and since_bcast > delay_bcast_idle) then

@@ -176,6 +176,43 @@ Citizen.CreateThread( function()
 end)
 
 ---------------SOUND RESOURCE CHECK----------------
+--Reports sirens in SIREN_ASSIGNMENTS which do not exist or have no sound file.
+function CheckSirenFiles(config, sound_resource)
+	local env = { }
+	local chunk, err = load(config, '@SIRENS.lua', 't', env)
+	local ok = false
+	if chunk then
+		ok, err = pcall(chunk)
+	end
+	if not ok or type(env.SIRENS) ~= 'table' or type(env.SIREN_ASSIGNMENTS) ~= 'table' then
+		print(('^1LVC FEHLER: SIRENS.lua ist fehlerhaft: %s^7'):format(tostring(err)))
+		return
+	end
+	local manifest = (LoadResourceFile(sound_resource, 'fxmanifest.lua') or ''):lower()
+	local problems = 0
+	for vehicle, tones in pairs(env.SIREN_ASSIGNMENTS) do
+		for _, tone in ipairs(tones) do
+			local siren = env.SIRENS[tone]
+			local reason = nil
+			if siren == nil then
+				reason = 'gibt es nicht'
+			elseif type(siren.Ref) == 'string' then
+				local file = 'dlc_serversideaudio/' .. siren.Ref:lower():gsub('_soundset$', '') .. '.awc'
+				if LoadResourceFile(sound_resource, file) == nil or not (manifest:find(file, 1, true) or manifest:find('*.awc', 1, true)) then
+					reason = 'ist stumm, Sounddatei fehlt: ' .. file
+				end
+			end
+			if reason then
+				problems = problems + 1
+				print(('^1LVC FEHLER: SIRENS.lua: "%s": Sirene %s %s^7'):format(vehicle, tostring(tone), reason))
+			end
+		end
+	end
+	if problems == 0 then
+		print('^2LVC: Alle zugewiesenen Sirenen haben eine Sounddatei.^7')
+	end
+end
+
 --	The sirens are part of a separate resource, without it LVC works but all sirens are silent.
 Citizen.CreateThread(function()
 	Citizen.Wait(15000)
@@ -187,6 +224,7 @@ Citizen.CreateThread(function()
 		local name = GetResourceByFindIndex(i)
 		if name ~= nil and GetResourceState(name) == 'started' and LoadResourceFile(name, 'data/serversideaudio_sounds.dat54.rel') ~= nil then
 			print(('^2LVC: Sirenen-Sounds gefunden in Ressource "%s".^7'):format(name))
+			CheckSirenFiles(sirens, name)
 			return
 		end
 	end

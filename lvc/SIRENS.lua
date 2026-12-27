@@ -277,8 +277,8 @@ SIRENS = {
 --		1-14 (GTA), 15-20 (LSPD), 27-32 (LSSD), 39-44 (BCSO), 51-56 (SAHP neu), 57-62 (SAHP alt), 63-68 (SAHP Motorrad), 141-146 (LSFD), 177-182 (SANFIRE)
 --	Alle anderen Nummern sind STUMM, bis die passende .awc Datei in Server-Sided-Sounds-and-Sirens liegt und dort im fxmanifest.lua steht.
 --	Mindestens 3 Nummern pro Fahrzeug (Horn + 2 Sirenen), hoechstens 10 (Horn + 9 Sirenen).
---	['<gameName>'] = { <airhorn>, <siren 1>, <siren 2>, ... <siren 9> },
---	The position determines the key: 1st siren = key 1, 2nd siren = key 2, etc. <gameName> is case-sensitive, vehicles without an entry use DEFAULT.
+--	['<Spawnname>'] = { <airhorn>, <siren 1>, <siren 2>, ... <siren 9> },
+--	The position determines the key: 1st siren = key 1, 2nd siren = key 2, etc. Vehicles are found by spawn name first, then by <gameName>. Upper / lower case does not matter. Vehicles without an entry use DEFAULT.
 SIREN_ASSIGNMENTS = {
 	['DEFAULT'] = { 27, 28, 29, 18 },
 
