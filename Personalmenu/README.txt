@@ -1,0 +1,3 @@
+- Discord Webhooks: Go to server/main.lua and place your Discord Webhook links in lines 17 and 79.
+- You can change the banner in stream/commonmenu.ytd (Size: 512x128).
+- You can add your own code for the settings menu item in client/main.lua in lines 689, 691, and 693.
