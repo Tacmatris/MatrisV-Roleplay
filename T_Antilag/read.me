@@ -1,0 +1,22 @@
+T_Antilag 2.0
+=============
+
+Benoetigt: ox_lib, ox_inventory, OneSync
+
+Installation / Update
+---------------------
+1. Dateien ueber den alten Ordner "T_Antilag" kopieren (der Ordner muss so heissen, die Items nutzen den Namen).
+   Die vorhandene antilag_vehicles.json NICHT loeschen, bereits eingebaute Chips werden uebernommen.
+2. In der server.cfg nach ox_lib und ox_inventory starten: ensure T_Antilag
+3. Nur bei Neuinstallation: inventory/items.ox in ox_inventory/data/items.lua eintragen und
+   die Bilder nach ox_inventory/web/images kopieren.
+
+Befehle (nur als Fahrer und mit eingebautem Chip)
+-------------------------------------------------
+/antilag        Anti-Lag ein / aus
+/flames         lange, grosse Auspuff-Flammen ein / aus
+/antilagconfig  Drehzahl fuer Anti-Lag und Flames einstellen
+
+Groesse, Dauer und Sichtweite der Flammen stehen in der config.lua.
+
+Original von Tilu: https://dsc.gg/tiluja
