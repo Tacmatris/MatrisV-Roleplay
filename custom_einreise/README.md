@@ -47,6 +47,7 @@ Jeder Spieler läuft die Einreise in einem **eigenen Routing-Bucket** (10–100,
    ensure ms_carkeys
    ensure custom_einreise
    ```
+   Electron Anticheat (`ElectronAC`) startest du wie gewohnt vor den anderen Ressourcen. Die Einreise erkennt es automatisch (siehe Abschnitt „Electron Anticheat“).
 4. **Datenbank:** Die Tabelle `custom_einreise` wird beim Start automatisch angelegt. Falls dein DB-User keine `CREATE`-Rechte hat, `sql/custom_einreise.sql` manuell importieren.
 5. **Items:** Inhalt von `install/ox_inventory_items.lua` in `ox_inventory/data/items.lua` einfügen. Bild `Fallschirmrot.png` nach `ox_inventory/web/images/` legen. Danach ox_inventory neu starten. Das Item nutzt das Client-Event `custom_einreise:useParachute` und funktioniert damit auch, wenn der Ressourcen-Ordner anders heißt. Eine alte Definition mit `client = { export = 'custom_einreise.useParachute' }` bitte durch die neue ersetzen.
    - Das Script prüft beim Start, ob alle Belohnungs-Items existieren, und schreibt fehlende in die Server-Konsole.
@@ -113,6 +114,22 @@ Config.JetInteriorCoords = vector4(-717.5898, 1437.6641, -81.4979, 194.5480)
 - Der Spieler wird nach dem Einsteigen in den Luxor ins Cockpit gesetzt, sobald das MLO geladen ist. Das MLO liegt unter der Map; fällt der Spieler durch einen noch nicht fertigen Boden, setzt das Script ihn sofort zurück. Den Bereich `Config.Legal.Jet.MaxRadius` kann er nicht verlassen.
 - Nach dem Flug (4 Minuten) kommen Cutscene und Rundtour. Danach wird der Spieler automatisch an den letzten Spawnpunkt gesetzt: `Config.Legal.Arrival.SpawnCoords` (im Flugzeug, von wo es in den Flughafen geht). Auch dort wartet das Script, bis Map und Interior geladen sind, und schützt vor dem Durchfallen.
 - Lädt das MLO nicht innerhalb von `InteriorLoadTimeout`, springt das Script automatisch auf den Fallback-Flug (`FallbackToFlight = true`). Mit `vector4(0.0, 0.0, 0.0, 0.0)` wird immer der Fallback-Flug genutzt.
+
+---
+
+## Electron Anticheat
+
+Die Einreise macht vieles, was für ein Anticheat wie ein Cheat aussieht: Teleports, unsichtbarer Ped ohne Kollision unter der Tour-Kamera, Kameras weit weg vom Spieler, vom Client gespawnte Fahrzeuge und NPCs, Fallschirm. Damit Electron dafür niemanden bannt, passiert Folgendes automatisch, sobald `ElectronAC` läuft (`Config.AntiCheat.Electron`):
+
+- **Während der Einreise:** Der Server setzt für jeden Spieler in der Einreise die Module aus `Modules` per `exports["ElectronAC"]:tempWhitelistPlayer(source, module)` aus. Das gilt auch für fortgesetzte Einreisen und die Test-Befehle.
+- **Nach der Einreise:** Die Module bleiben noch `GraceSeconds` (Standard 120 s) ausgesetzt: Ankunft, Spawn, Fahrzeug, Schlüssel. Danach nimmt der Server sie mit `tempUnWhitelistPlayer` wieder zurück. Verlässt der Spieler den Server, passiert das sofort.
+- **Nur der Server entscheidet:** Ein Client kann sich nicht selbst freischalten. Die Ausnahme hängt an der serverseitigen Einreise-Sitzung.
+- **Godmode ohne Invincible-Flag:** Electron wertet `SetEntityInvincible` als Godmode. Mit `Config.Player.GodModeMethod = 'auto'` nutzt das Script bei laufendem Electron deshalb dessen Empfehlung: Friendly Fire aus, verlorene Gesundheit wird aufgefüllt, ein Tod wird wie bisher per Revive abgefangen. Nach der Einreise ist Friendly Fire wieder an (`FriendlyFireAfter`).
+- **Fallschirm-Item außerhalb der Einreise:** Ein ox_inventory-Hook (`usingItem`) setzt beim Benutzen von `Fallschirmrot` für 20 Sekunden `antiIllegalWeapon` aus (`Items`, `ItemSeconds`).
+
+**Modulnamen prüfen:** `antiNoclip`, `antiIllegalEntity`, `antiIllegalWeapon` und `antiEntityTakeover` stehen so in der Electron-Doku. `antiTeleport`, `antiGodmode`, `antiInvisible`, `antiFreecam` und `antiSpectate` folgen demselben Schema, sind dort aber nicht aufgelistet. Vergleiche sie mit den Modulnamen in deinem Electron-Panel bzw. im Ban-Grund und trage abweichende oder fehlende Namen in `Config.AntiCheat.Electron.Modules` ein. Unbekannte Namen schaden nicht. Mit `Config.Debug = true` steht jeder Aufruf in der Server-Konsole.
+
+**Im Electron-Panel (empfohlen):** `custom_einreise` in die Whitelist von `antiIllegalEntity` und von `resourceProtection` eintragen. Dann sind die gespawnten Fahrzeuge und NPCs auch ohne Spieler-Ausnahme erlaubt.
 
 ---
 

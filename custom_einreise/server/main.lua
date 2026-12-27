@@ -179,6 +179,7 @@ local function endSession(src, opts)
     local session = Sessions[src]
     if not session then return end
     Sessions[src] = nil
+    AntiCheat.SessionEnded(src) -- Electron-Ausnahmen laufen nach GraceSeconds aus
     deleteSessionEntities(session)
     if opts and opts.resetBucket and isConnected(src) then
         SetPlayerRoutingBucket(src, 0)
@@ -406,6 +407,7 @@ AddEventHandler('QBCore:Server:OnPlayerUnload', function(src) onLogout(src) end)
 AddEventHandler('playerDropped', function()
     local src = source
     endSession(src, { reason = 'disconnect' })
+    AntiCheat.Clear(src)
     NewCharacters[src] = nil
     AdminGranted[src] = nil
     LastBucket[src] = nil
@@ -506,6 +508,7 @@ lib.callback.register('custom_einreise:server:begin', function(src, reason)
     end
 
     Sessions[src] = session
+    AntiCheat.SessionStarted(src)
     LastBucket[src] = bucket
     NewCharacters[src] = nil
     AdminGranted[src] = nil
@@ -977,6 +980,7 @@ local function startTestSession(src, path, stageName)
     if stage.checkpoint == 'legal_jet' then session.data.flightStartedAt = os.time() end
 
     Sessions[src] = session
+    AntiCheat.SessionStarted(src)
     LastBucket[src] = bucket
     SetPlayerRoutingBucket(src, bucket)
 

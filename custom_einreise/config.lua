@@ -74,7 +74,14 @@ Config.Start = {
 -- Allgemeines Spielerverhalten während der Einreise
 ---------------------------------------------------------------------------
 Config.Player = {
-    GodMode = true, -- Spieler ist während der Einreise unverwundbar (Ausnahme: Stealth im 'combat'-Modus)
+    GodMode = true, -- Spieler ist während der Einreise geschützt (Ausnahme: Stealth im 'combat'-Modus)
+    -- Wie der Schutz umgesetzt wird:
+    -- 'invincible'   = SetEntityInvincible: voller Schutz, Anticheats können das als Godmode werten
+    -- 'friendlyfire' = kein Invincible-Flag (Empfehlung von Electron Anticheat): kein Schaden durch Spieler,
+    --                  verlorene Gesundheit wird sofort aufgefüllt, ein Tod wird per automatischem Revive abgefangen
+    -- 'auto'         = 'friendlyfire', wenn Electron Anticheat läuft, sonst 'invincible'
+    GodModeMethod = 'auto',
+    FriendlyFireAfter = true, -- Friendly Fire nach der Einreise wieder einschalten (GTA-Standard)
     DisableWeapons = true, -- Schießen/Waffenrad deaktiviert
     MaxErrorRestarts = 3, -- so oft wird ein Checkpoint nach einem Script-Fehler automatisch neu gestartet
 }
@@ -980,6 +987,38 @@ Config.Security = {
     FlightTimeTolerance = 5, -- s Toleranz für den 4-Minuten-Flug
     BoatSinkMaxDistance = 2500.0, -- m, wie weit der Tug vom Steg entfernt sinken darf
     RateLimit = 750, -- ms zwischen zwei Checkpoint-Anfragen
+}
+
+---------------------------------------------------------------------------
+-- Anticheat (Electron Anticheat wird automatisch erkannt)
+---------------------------------------------------------------------------
+-- Teleports, unsichtbarer Ped, Kameras weit weg vom Spieler, gespawnte Fahrzeuge/NPCs und der Fallschirm
+-- sehen für ein Anticheat wie Cheats aus. Der Server setzt deshalb für jeden Spieler in der Einreise diese
+-- Electron-Module per tempWhitelistPlayer aus, bis GraceSeconds nach dem Ende. Nur der Server entscheidet
+-- das, ein Client kann sich nicht selbst freischalten.
+Config.AntiCheat = {
+    Electron = {
+        Enabled = true,
+        Resource = 'ElectronAC', -- laut Electron-Doku immer 'ElectronAC', auch wenn der Ordner umbenannt wurde
+        -- Modulnamen exakt so, wie sie im Electron-Panel bzw. im Ban-Grund stehen. Unbekannte Namen schaden nicht.
+        Modules = {
+            'antiNoclip',         -- Ped ohne Kollision unter der Tour-Kamera, Fallschirmsprung
+            'antiTeleport',       -- Szenenwechsel per Teleport
+            'antiGodmode',        -- nur relevant mit Config.Player.GodModeMethod = 'invincible'
+            'antiInvisible',      -- unsichtbarer Ped während Rundtour und Cutscenes
+            'antiFreecam',        -- Skript-Kameras weit weg vom Ped (Rundtour)
+            'antiSpectate',
+            'antiIllegalEntity',  -- Taxi, Konvoi, Boot, Velum und NPCs werden vom Client gespawnt
+            'antiIllegalWeapon',  -- GADGET_PARACHUTE beim Absprung
+            'antiEntityTakeover',
+        },
+        GraceSeconds = 120, -- so lange nach dem Ende der Einreise (Ankunft, Spawn, Fahrzeug) bleiben die Module aus
+        -- Fallschirm-Item außerhalb der Einreise: beim Benutzen über ox_inventory diese Module kurz aussetzen
+        Items = {
+            Fallschirmrot = { 'antiIllegalWeapon' },
+        },
+        ItemSeconds = 20,
+    },
 }
 
 Config.Logging = {

@@ -274,6 +274,7 @@ function Einreise.Stop(reason)
     Einreise.ResetWorld(reason == 'finished')
     Utils.ClearControlBlocks()
 
+    Einreise.SetProtection(false)
     local ped = PlayerPedId()
     SetEntityInvincible(ped, false)
     SetPlayerInvincible(PlayerId(), false)
@@ -316,6 +317,46 @@ function Einreise.HandleDeath()
     end)
 end
 
+-- Schutz während der Einreise. Mit Electron Anticheat ohne Invincible-Flag, das Electron als Godmode wertet:
+-- kein Schaden durch Spieler, verlorene Gesundheit wird aufgefüllt, ein Tod wird per Revive abgefangen.
+local function godModeMethod()
+    local method = Config.Player.GodModeMethod or 'auto'
+    if method ~= 'auto' then return method end
+    local electron = Config.AntiCheat and Config.AntiCheat.Electron
+    if electron and electron.Enabled ~= false and GetResourceState(electron.Resource or 'ElectronAC') == 'started' then
+        return 'friendlyfire'
+    end
+    return 'invincible'
+end
+
+local protection = { on = false, method = nil }
+function Einreise.SetProtection(enabled)
+    enabled = enabled == true
+    local ped, playerId = PlayerPedId(), PlayerId()
+    local method = enabled and godModeMethod() or protection.method or 'invincible'
+    if protection.on and protection.method and protection.method ~= method then
+        Einreise.SetProtection(false) -- Methode gewechselt: alten Schutz sauber aufheben
+        ped = PlayerPedId()
+    end
+
+    if method == 'friendlyfire' then
+        if enabled ~= protection.on or protection.method ~= method then
+            local friendlyFire = Config.Player.FriendlyFireAfter ~= false
+            if enabled then friendlyFire = false end
+            NetworkSetFriendlyFireOption(friendlyFire)
+        end
+        if enabled and not IsEntityDead(ped) then
+            local maxHealth = GetEntityMaxHealth(ped)
+            if GetEntityHealth(ped) < maxHealth then SetEntityHealth(ped, maxHealth) end
+        end
+    else
+        SetEntityInvincible(ped, enabled)
+        SetPlayerInvincible(playerId, enabled)
+    end
+    protection.on = enabled
+    protection.method = enabled and method or nil
+end
+
 local protectionRunning = false
 local function startProtectionLoop()
     if protectionRunning then return end
@@ -324,9 +365,7 @@ local function startProtectionLoop()
         local playerId = PlayerId()
         while Einreise.active do
             local ped = PlayerPedId()
-            local god = Config.Player.GodMode and not Einreise.allowDamage
-            SetEntityInvincible(ped, god)
-            SetPlayerInvincible(playerId, god)
+            Einreise.SetProtection(Config.Player.GodMode and not Einreise.allowDamage)
             if GetPlayerWantedLevel(playerId) > 0 then ClearPlayerWantedLevel(playerId) end
             if IsEntityDead(ped) or IsPedFatallyInjured(ped) or isDowned() then Einreise.HandleDeath() end
             Wait(250)
@@ -380,25 +419,28 @@ function Einreise.Start(reason, attempt)
     local token = Einreise.NewToken()
 
     CreateThread(function()
-        SetEntityInvincible(PlayerPedId(), true)
+        Einreise.SetProtection(Config.Player.GodMode ~= false)
         if not waitForMenusClosed(token) then
             Einreise.starting = false
+            if not Einreise.active then Einreise.SetProtection(false) end
             return
         end
         Wait(Config.Start.StartDelay)
         if Einreise.token ~= token then
             Einreise.starting = false
+            if not Einreise.active then Einreise.SetProtection(false) end
             return
         end
 
         local response = lib.callback.await('custom_einreise:server:begin', false, reason)
         if Einreise.token ~= token then
             Einreise.starting = false
+            if not Einreise.active then Einreise.SetProtection(false) end
             return
         end
         if not response or not response.ok then
             Einreise.starting = false
-            SetEntityInvincible(PlayerPedId(), false)
+            Einreise.SetProtection(false)
             Utils.Debug('Start abgelehnt:', response and response.reason or 'keine Antwort')
             local retry = response and (response.reason == 'rate' or response.reason == 'not_loaded')
             if retry and attempt < 10 then

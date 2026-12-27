@@ -32,6 +32,7 @@ client_scripts {
 server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/bridge.lua',
+    'server/anticheat.lua',
     'server/main.lua',
 }
 
