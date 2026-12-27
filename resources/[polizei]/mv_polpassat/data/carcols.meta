@@ -1,0 +1,330 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CVehicleModelInfoVarGlobal>
+  <Kits />
+  <Lights />
+  <Sirens>
+    <Item>
+      <id value="211" />
+      <name>polpassat</name>
+      <timeMultiplier value="1.000000" />
+      <lightFalloffMax value="60.000000" />
+      <lightFalloffExponent value="60.000000" />
+      <lightInnerConeAngle value="2.290610" />
+      <lightOuterConeAngle value="70.000000" />
+      <lightOffset value="0.000000" />
+      <textureName>VehicleLight_sirenlight</textureName>
+      <sequencerBpm value="600" />
+      <leftHeadLight><sequencer value="0" /></leftHeadLight>
+      <rightHeadLight><sequencer value="0" /></rightHeadLight>
+      <leftTailLight><sequencer value="0" /></leftTailLight>
+      <rightTailLight><sequencer value="0" /></rightTailLight>
+      <leftHeadLightMultiples value="1" />
+      <rightHeadLightMultiples value="1" />
+      <leftTailLightMultiples value="1" />
+      <rightTailLightMultiples value="1" />
+      <useRealLights value="true" />
+      <sirens>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="2684395520" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="10485920" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="3.141593" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="10485920" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="3.141593" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="2684395520" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="10485920" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="0.900000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="2684395520" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="0.900000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="3.141593" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="2684395520" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="0.900000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="3.141593" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="10485920" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="0.900000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+        <Item>
+          <rotation><delta value="0.000000" /><start value="0.000000" /><speed value="0.000000" /><sequencer value="0" /><multiples value="1" /><direction value="false" /><syncToBpm value="true" /></rotation>
+          <flashiness><delta value="0.000000" /><start value="0.000000" /><speed value="1.000000" /><sequencer value="0" /><multiples value="1" /><direction value="true" /><syncToBpm value="true" /></flashiness>
+          <corona><intensity value="1.200000" /><size value="1.100000" /><pull value="0.100000" /><faceCamera value="false" /></corona>
+          <color value="0xFF0A2BFF" />
+          <intensity value="1.000000" />
+          <lightGroup value="0" />
+          <rotate value="false" />
+          <scale value="true" />
+          <scaleFactor value="1" />
+          <flash value="true" />
+          <light value="true" />
+          <spotLight value="true" />
+          <castShadows value="false" />
+        </Item>
+      </sirens>
+    </Item>
+  </Sirens>
+</CVehicleModelInfoVarGlobal>
