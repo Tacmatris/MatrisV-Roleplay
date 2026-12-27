@@ -326,7 +326,7 @@ def export(outdir):
             Image.fromarray((np.clip(x, 0, 1) * 255).astype(np.uint8)).save(f'{outdir}/{n}.png')
         put('eh_' + nm, a, 'DXT5' if a.shape[2] == 4 else 'DXT1')
         if t['h'] is not None: put('eh_' + nm + '_n', normal_map(np.asarray(t['h'], float), t['k']), 'DXT5')
-        if t['s'] is not None: put('eh_' + nm + '_s', np.repeat(np.clip(np.asarray(t['s'], float), 0, 1)[..., None], 3, 2), 'DXT1')
+        if t['s'] is not None: s = np.clip(np.asarray(t['s'], float), 0, 1); s = (s[::2, ::2] + s[1::2, ::2] + s[::2, 1::2] + s[1::2, 1::2]) / 4 if min(s.shape) >= 64 else s; put('eh_' + nm + '_s', np.repeat(s[..., None], 3, 2), 'DXT1')     # Glanzkarte in halber Aufloesung
     from concurrent.futures import ThreadPoolExecutor
     with ThreadPoolExecutor(4) as ex: list(ex.map(one, T.items()))
     n = 16; f = np.dstack([np.full((n, n), .5), np.full((n, n), .5), np.ones((n, n))]); info['eh_flat_n'] = (n, n, write_dds(f'{outdir}/eh_flat_n.dds', f, 'DXT5'), 'DXT5'); Image.fromarray((f * 255).astype(np.uint8)).save(f'{outdir}/eh_flat_n.png')

@@ -214,7 +214,7 @@ def shore(W, G, inner, east=(740.,)):
             mt = bea[k + 1][2] if a[1] > .5 else prof[k + 1][2]; q = [a[0][k + 1], b[0][k + 1], b[0][k], a[0][k]]; nn = None
             for T in ((q[0], q[1], q[2]), (q[0], q[2], q[3])): tri(m, mt, *T)
         s = a[1]; p0, p1, p2 = np.array(a[0][0]), np.array(a[0][1]), np.array(a[0][2]); q = p0 + (p1 - p0) * W.rnd.uniform(.3, .9)
-        if W.rnd.random() < .55: W.prop(W.rnd.choice(['prop_tree_birch_02', 'prop_tree_maple_02', 'prop_bush_med_03', 'prop_bush_lrg_01b']), *q[:2], q[2] - .1, 0, 1.4)
+        if W.rnd.random() < .55 and not (520 < q[0] < 740 and abs(q[1]) > 765): W.prop(W.rnd.choice(['prop_tree_birch_02', 'prop_tree_maple_02', 'prop_bush_med_03', 'prop_bush_lrg_01b']), *q[:2], q[2] - .1, 0, 1.4)
     return V
 
 def docks(W, G, x0, land):

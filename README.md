@@ -1,0 +1,90 @@
+# MatrisV-Roleplay
+
+## Easthaven – Insel weit im Osten
+
+![Easthaven](docs/insel.jpg)
+
+Eigenständige Ostküsten-Metropole für FiveM. Der Stil ist an eine Großstadt wie Liberty City angelehnt (Straßenraster, Brownstones, Feuertreppen, Wassertürme, Metro), aber Name, Stadtplan, Gebäude, Texturen und Schilder sind komplett selbst erstellt. Es sind keine Rockstar-Dateien enthalten.
+
+> **Stand:** Alle Dateien wurden mit CodeWalker.Core gebaut, wieder eingelesen und geprüft. **Im laufenden Spiel wurde die Karte noch nicht getestet**, weil hier kein GTA V / FiveM zur Verfügung stand. Bitte zuerst auf einem Testserver laden (Prüfliste unten).
+
+### Installation
+
+1. Ordner `resources/[maps]/easthaven` in den `resources`-Ordner des Servers kopieren.
+2. In die `server.cfg`:
+
+```cfg
+ensure easthaven
+add_ace group.admin command.easthaven allow
+add_ace group.admin easthaven.doors allow
+```
+
+3. Server neu starten und im Spiel `/easthaven` eingeben (Admin). Alle anderen reisen über den Marker am LSIA (`config.lua`, abschaltbar).
+
+OneSync wird empfohlen. ESX, QBCore und Qbox werden automatisch erkannt. Sonst gibt es keine Abhängigkeiten.
+
+### Orte
+
+| `/easthaven …` | Ort | Koordinaten |
+|---|---|---|
+| `airport` | Easthaven International Airport (MLO: Check-in, Security, Gates, Gepäck, Café) | 7362, -800, 14 |
+| `hq` | Police Headquarters (MLO, 2 Etagen, 23 Räume, 4 Zellen) | 6980, -1127, 14 |
+| `precinct` | 12th Precinct (MLO, 12 Räume, 3 Zellen) | 6500, -427, 14 |
+| `hospital` | Easthaven General Hospital (MLO, 2 Etagen, 20 Räume) | 6980, -1030, 14 |
+| `brigid` | St. Brigid Medical Center (MLO, 8 Räume) | 6980, -328, 14 |
+| `court` | Supreme Court + Department of Justice (MLO, 15 Räume) | 6860, -1126, 14 |
+| `metro_jsq`, `metro_park`, `metro_brg`, `metro_air` | Metro-Stationen | – |
+| `docks`, `runway`, `park` | Containerhafen, Landebahn 18/36 (1,5 km), Linden Park | – |
+
+![Gericht](docs/gericht.jpg)
+![Gerichtssaal](docs/saal.jpg)
+![Metro](docs/metro.jpg)
+![Flughafen](docs/flughafen.jpg)
+![Straße](docs/strasse.jpg)
+![Nacht](docs/nacht.jpg)
+
+### Metro
+
+Unterirdischer zweigleisiger Ring (rund 3 km) mit vier Stationen und vier Zügen zu je vier begehbaren Wagen. Einsteigen: einfach durch die offene Tür gehen. Während der Fahrt kann man sich im Wagen bewegen, an der nächsten Station läuft man wieder hinaus. Auf dem Bahnsteig werden die nächsten Abfahrten angezeigt.
+
+GTA V kann über FiveM keine zusätzlichen Gleise für die eingebauten Züge laden. Deshalb berechnet ein Skript die Züge auf jedem Client aus der gemeinsamen Netzwerkzeit. Das kostet keinen Netzwerkverkehr. Tempo, Haltezeit, Wagen- und Zugzahl stehen in `config.lua`.
+
+### Türen
+
+Glastüren öffnen automatisch, Büro-, Stahl- und Zellentüren mit **E**. Mit ESX/QBCore/Qbox dürfen nur die Jobs aus `Config.DoorJobs` gesicherte Türen öffnen. Ohne Framework darf es jeder.
+
+### Bekannte Grenzen
+
+- Keine Pfadknoten: Es fährt kein KI-Verkehr, und das GPS zeigt auf der Insel keine Route.
+- Kein Kartenbild auf Minimap und Pausenkarte, nur Blips.
+- Die Ampeln sind Deko und schalten nicht.
+- Hochhäuser, Wohn- und Geschäftshäuser sind nicht begehbar, nur die sechs MLOs, die Metro und die Hangars.
+- Bäume, Büsche, Hydranten und ein paar Kleinteile sind Objekte aus dem Grundspiel. In den Vorschaubildern stehen dafür Platzhalter-Bäume.
+
+### Prüfliste für den ersten Test
+
+1. `/easthaven airport`: Boden vorhanden, Terminal betretbar, Räume sichtbar (Portale)?
+2. `/easthaven hq`: Türen mit E, Treppe ins Obergeschoss, Zellen.
+3. `/easthaven metro_jsq`: Treppe hinunter, einsteigen, eine Station fahren.
+4. Mit zwei Spielern: Mitfahrende im selben Wagen sichtbar?
+5. Mit Boot oder Flugzeug um die Insel: keine Weltgrenze, Wasser vorhanden?
+
+### Neu bauen
+
+Die Karte wird vollständig aus Skripten erzeugt (`tools/easthaven`). Größere Änderungen gehören dorthin, z. B. `gen/city.py` (`MAP` = Stadtplan), `gen/plans.py` (Grundrisse), `gen/world.py` (`ORIGIN` = Lage der Insel). Einzelne `.ymap`-Dateien lassen sich auch in CodeWalker bearbeiten.
+
+Nötig sind Python 3 mit `numpy pillow etcpak shapely`, das .NET-8-SDK, der Quellcode von CodeWalker und die `Shaders.xml` aus `szio`.
+
+```bash
+cd tools/easthaven/conv && dotnet build -c Release -p:CodeWalkerDir=/pfad/zu/CodeWalker -o /tmp/conv
+```
+
+```bash
+cd tools/easthaven/gen && python3 textures.py /tmp/tex && python3 build.py /tmp/tex /tmp/b/xml /pfad/zu/Shaders.xml
+```
+
+```bash
+dotnet /tmp/conv/conv.dll build /tmp/b/xml /tmp/tex /tmp/b/stream && python3 tools/easthaven/gen/lua_data.py /tmp/b/data.json "resources/[maps]/easthaven/shared/data.lua"
+```
+
+Danach den Inhalt von `/tmp/b/stream` nach `resources/[maps]/easthaven/stream` kopieren.

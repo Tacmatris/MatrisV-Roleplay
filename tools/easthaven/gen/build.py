@@ -18,14 +18,14 @@ def main(tex, out, shaders):
     used = {e['n'] for e in W.ents}
     for n in props.P: W.add_arch('eh_p_' + n, props.make(n), 'prop', props.P[n][1])
     for n, v in L.items():
-        if n in used: W.add_arch(n, v['mesh'], 'bld', 260 if v['kind'] == 'tower' else 200, False); W.add_arch(n + '_lod', v['lod'], 'lod', 3000 if v['kind'] in ('tower', 'air') else 1600, False)
+        if n in used: W.add_arch(n, v['mesh'], 'pub' if v['kind'] in ('tower', 'air') else 'bld', 260 if v['kind'] == 'tower' else 200, False); W.add_arch(n + '_lod', v['lod'], 'lod', 3000 if v['kind'] in ('tower', 'air') else 1600, False)
     for k, g in G.items():
         if not g.p: continue
         lo, hi = g.bounds(); c = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, G0]); q = Mesh(); q.p = {mt: [(P - c, N, U, C) for P, N, U, C in Ls] for mt, Ls in g.p.items()}; n = 'eh_gr_' + '_'.join(str(int(v)) if not isinstance(v, str) else v for v in (k if isinstance(k, tuple) else (k,))).replace('-', 'm'); W.add_arch(n, q, 'ground', 2500, False); W.ent(n, c, 0, 'ground'); W.solid(g.c)
     for n, p in PL.items():
         c = CP[n]
         for k, sh in c['shells'].items(): W.add_arch(f'eh_{n}_{k}', sh, 'int', 100, False, dry=True)
-        W.add_arch(f'eh_x_{n}', c['ext'], 'bld', 260, False); W.add_arch(f'eh_x_{n}_lod', c['lod'], 'lod', 1800, False)
+        W.add_arch(f'eh_x_{n}', c['ext'], 'pub', 260, False); W.add_arch(f'eh_x_{n}_lod', c['lod'], 'lod', 1800, False)
     for k, (a, b, c) in mlo.LEAF.items(): W.add_arch(k, mlo.leaf_mesh(a, b, c), 'int', 60, True, dry=True)
     for nm, x, y, z in W.mlos: W.ent(f'eh_x_{nm}', (x, y, z), 0., 'bld', pair=f'eh_x_{nm}_lod'); W.solid(CP[nm]['ext'], (x, y, z))
     # ---- Pruefungen
