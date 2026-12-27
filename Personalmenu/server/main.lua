@@ -16,6 +16,98 @@ end
 
 Webhook2                    = "DISCORD_WEBHOOK_HERE"
 
+-- Absicherung --
+-- Jeder Client kann jedes Server-Event mit beliebigen Werten auslösen. Was das Menü anzeigt, schützt
+-- deshalb nicht: Rechte und Werte werden hier geprüft.
+
+local MENU_ADMINS = {admin = true}
+local WAYPOINT_ADMINS = {mod = true, admin = true, superadmin = true, owner = true}
+local MAX_AMOUNT = 99999999
+local MAX_BOSS_DISTANCE = 10.0 -- im Menü sind es 3 Meter, der Rest ist Spielraum für Verzögerung
+
+local reported = {}
+
+-- Meldet einen unerlaubten Aufruf in der Konsole, pro Spieler und Event nur einmal
+local function reportDenied(src, event)
+	reported[src] = reported[src] or {}
+	if reported[src][event] then return end
+
+	reported[src][event] = true
+	print(('[Personalmenu] Abgelehnt: %s (ID %s) hat "%s" ohne Berechtigung ausgelöst'):format(GetPlayerName(src) or '?', src, event))
+end
+
+AddEventHandler('playerDropped', function()
+	reported[source] = nil
+end)
+
+local function getAdmin(src, event, groups)
+	local xPlayer = ESX.GetPlayerFromId(src)
+
+	if xPlayer ~= nil and (groups or MENU_ADMINS)[xPlayer.getGroup()] then
+		return xPlayer
+	end
+
+	reportDenied(src, event)
+	return nil
+end
+
+local function isNear(src, target)
+	-- Positionen kennt der Server nur mit OneSync
+	if GetConvar('onesync', 'off') == 'off' then return true end
+
+	return #(GetEntityCoords(GetPlayerPed(src)) - GetEntityCoords(GetPlayerPed(target))) <= MAX_BOSS_DISTANCE
+end
+
+-- Gibt Boss und Zielspieler zurück, wenn der Boss diese Person verwalten darf
+local function getBossAndTarget(src, target, event, sameJob)
+	local boss = ESX.GetPlayerFromId(src)
+
+	if boss == nil or boss.job.grade_name ~= 'boss' then
+		reportDenied(src, event)
+		return nil
+	end
+
+	target = tonumber(target)
+	local employee = target and ESX.GetPlayerFromId(target)
+
+	if not employee or target == src or not isNear(src, target) then
+		TriggerClientEvent('esx:showNotification', src, 'Kein Spieler in der Nähe')
+		return nil
+	end
+
+	if sameJob and boss.job.name ~= employee.job.name then
+		TriggerClientEvent('esx:showNotification', src, 'Du hast keine ~r~Erlaubnis~w~ dafür')
+		return nil
+	end
+
+	return boss, employee
+end
+
+local function readAmount(value)
+	local amount = tonumber(value)
+
+	-- amount ~= amount erkennt NaN
+	if amount == nil or amount ~= amount or amount < 1 or amount > MAX_AMOUNT then
+		return nil
+	end
+
+	return math.floor(amount)
+end
+
+-- Text von Clients kürzen und Backticks entfernen, damit niemand den Discord-Codeblock verlässt
+local function clean(value)
+	return (tostring(value):gsub('[`\r\n]', ''):sub(1, 60))
+end
+
+local function sendLog(title, text)
+	if Webhook2 == 'DISCORD_WEBHOOK_HERE' then return end
+
+	PerformHttpRequest(Webhook2, function(e, r, h) end, 'POST', json.encode({
+		['username'] = title,
+		['content'] = '```diff\n+ ' .. text .. ' ```'
+	}), {['Content-Type'] = 'application/json'})
+end
+
 ESX.RegisterServerCallback('KorioZ-PersonalMenu:Bill_getBills', function(source, cb)
 	local xPlayer = ESX.GetPlayerFromId(source)
 	local bills = {}
@@ -54,203 +146,130 @@ end)
 -- Admin Menu --
 RegisterServerEvent('KorioZ-PersonalMenu:Admin_BringS')
 AddEventHandler('KorioZ-PersonalMenu:Admin_BringS', function(plyId, plyPedCoords)
-	TriggerClientEvent('KorioZ-PersonalMenu:Admin_BringC', plyId, plyPedCoords)
+	if getAdmin(source, 'Admin_BringS') == nil then return end
+
+	-- Nur ein einzelner Spieler: -1 würde sonst alle auf dem Server teleportieren
+	local target = tonumber(plyId)
+	if target == nil or ESX.GetPlayerFromId(target) == nil then
+		TriggerClientEvent('esx:showNotification', source, 'Kein Spieler mit dieser ID')
+		return
+	end
+
+	if type(plyPedCoords) ~= 'vector3' then return end
+
+	TriggerClientEvent('KorioZ-PersonalMenu:Admin_BringC', target, plyPedCoords)
 end)
 
-RegisterServerEvent('KorioZ-PersonalMenu:Admin_giveCash')
-AddEventHandler('KorioZ-PersonalMenu:Admin_giveCash', function(money)
-	local xPlayer = ESX.GetPlayerFromId(source)
-	
-	xPlayer.addMoney(money)
-	TriggerClientEvent('esx:showNotification', xPlayer.source, 'GIVE de ' .. money .. '$')
-	
-	PerformHttpRequest(Webhook2, function(e,r,h) end, "POST", json.encode({
-					["username"] = "Geld",
-					["content"] = "```diff\n+ " .. xPlayer.name .. " hat sich Geld gegeben: " .. money .."$ ```"
-		}), {["Content-Type"] = "application/json"})
-	
-end)
+local function registerGiveMoney(event, title, label, give)
+	RegisterServerEvent('KorioZ-PersonalMenu:' .. event)
+	AddEventHandler('KorioZ-PersonalMenu:' .. event, function(money)
+		local xPlayer = getAdmin(source, event)
+		if xPlayer == nil then return end
 
-RegisterServerEvent('KorioZ-PersonalMenu:jobx_money')
-AddEventHandler('KorioZ-PersonalMenu:jobx_money', function(money)
-	local xPlayer = ESX.GetPlayerFromId(source)
-	xPlayer.addMoney(money)
-	TriggerClientEvent('esx:showNotification', xPlayer.source, 'GIVE de ' .. money .. '$')
-	PerformHttpRequest('DISCORD_WEBHOOK_HERE"', function(e,r,h) end, "POST", json.encode({
-					["username"] = "Geld",
-					["content"] = "```diff\n+ " .. xPlayer.name .. " hat sich Geld gegeben: " .. money .."$ ```"
-		}), {["Content-Type"] = "application/json"})
-end)
+		local amount = readAmount(money)
+		if amount == nil then
+			TriggerClientEvent('esx:showNotification', xPlayer.source, 'Betrag ungültig')
+			return
+		end
 
-RegisterServerEvent('KorioZ-PersonalMenu:Admin_giveBank')
-AddEventHandler('KorioZ-PersonalMenu:Admin_giveBank', function(money)
-	local xPlayer = ESX.GetPlayerFromId(source)
-	
-	xPlayer.addAccountMoney('bank', money)
-	TriggerClientEvent('esx:showNotification', xPlayer.source, 'GIVE de ' .. money .. '$ en banque')
-	
-		PerformHttpRequest(Webhook2, function(e,r,h) end, "POST", json.encode({
-					["username"] = "Bank",
-					["content"] = "```diff\n+ " .. xPlayer.name .. " hat sich Geld gegeben: " .. money .."$ ```"
-		}), {["Content-Type"] = "application/json"})
-	
-end)
+		give(xPlayer, amount)
+		TriggerClientEvent('esx:showNotification', xPlayer.source, ('Du hast dir $%s %s gegeben'):format(amount, label))
+		sendLog(title, ('%s hat sich %s gegeben: %s$'):format(clean(xPlayer.name), label, amount))
+	end)
+end
 
-RegisterServerEvent('KorioZ-PersonalMenu:Admin_giveDirtyMoney')
-AddEventHandler('KorioZ-PersonalMenu:Admin_giveDirtyMoney', function(money)
-	local xPlayer = ESX.GetPlayerFromId(source)
-	
-	xPlayer.addAccountMoney('black_money', money)
-	TriggerClientEvent('esx:showNotification', xPlayer.source, 'GIVE de ' .. money .. '$ sale')
-	
-	
-		PerformHttpRequest(Webhook2, function(e,r,h) end, "POST", json.encode({
-					["username"] = "Schwarzgeld",
-					["content"] = "```diff\n+ " .. xPlayer.name .. " hat sich Schwarzgeld gegeben: " .. money .."$ ```"
-		}), {["Content-Type"] = "application/json"})
-	
-end)
+registerGiveMoney('Admin_giveCash', 'Geld', 'Bargeld', function(xPlayer, amount) xPlayer.addMoney(amount) end)
+registerGiveMoney('Admin_giveBank', 'Bank', 'Bankgeld', function(xPlayer, amount) xPlayer.addAccountMoney('bank', amount) end)
+registerGiveMoney('Admin_giveDirtyMoney', 'Schwarzgeld', 'Schwarzgeld', function(xPlayer, amount) xPlayer.addAccountMoney('black_money', amount) end)
 
 -- Grade Menu --
 RegisterServerEvent('KorioZ-PersonalMenu:Boss_promouvoirplayer')
 AddEventHandler('KorioZ-PersonalMenu:Boss_promouvoirplayer', function(target)
-	local sourceXPlayer = ESX.GetPlayerFromId(source)
-	local targetXPlayer = ESX.GetPlayerFromId(target)
+	local src = source
+	local boss, employee = getBossAndTarget(src, target, 'Boss_promouvoirplayer', true)
+	if boss == nil then return end
 
-	if (targetXPlayer.job.grade == tonumber(getMaximumGrade(sourceXPlayer.job.name)) - 1) then
-		TriggerClientEvent('esx:showNotification', sourceXPlayer.source, 'Du brauchst eine Genehmigung von der ~r~Regierung~w~')
-	else
-		if (sourceXPlayer.job.name == targetXPlayer.job.name) then
-			targetXPlayer.setJob(targetXPlayer.job.name, tonumber(targetXPlayer.job.grade) + 1)
+	local maximum = tonumber(getMaximumGrade(boss.job.name))
 
-			TriggerClientEvent('esx:showNotification', sourceXPlayer.source, 'Du hast ' .. targetXPlayer.name .. '~g~befördert~w~')
-			TriggerClientEvent('esx:showNotification', target, 'Du wurdest von ' .. sourceXPlayer.name .. '~g~befördert~w~')
-		else
-			TriggerClientEvent('esx:showNotification', sourceXPlayer.source, 'Du hast keine ~r~Erlaubnis~w~ dafür')
-		end
+	-- Die Datenbankabfrage dauert. Danach neu prüfen, sonst zählen schnelle Klicks mit dem alten Rang.
+	boss, employee = getBossAndTarget(src, target, 'Boss_promouvoirplayer', true)
+	if boss == nil then return end
+
+	local grade = tonumber(employee.job.grade)
+
+	if maximum == nil or grade >= maximum - 1 then
+		TriggerClientEvent('esx:showNotification', src, 'Du brauchst eine Genehmigung von der ~r~Regierung~w~')
+		return
 	end
+
+	employee.setJob(employee.job.name, grade + 1)
+
+	TriggerClientEvent('esx:showNotification', src, 'Du hast ' .. employee.name .. ' ~g~befördert~w~')
+	TriggerClientEvent('esx:showNotification', employee.source, 'Du wurdest von ' .. boss.name .. ' ~g~befördert~w~')
 end)
 
 RegisterServerEvent('KorioZ-PersonalMenu:Boss_destituerplayer')
 AddEventHandler('KorioZ-PersonalMenu:Boss_destituerplayer', function(target)
-	local sourceXPlayer = ESX.GetPlayerFromId(source)
-	local targetXPlayer = ESX.GetPlayerFromId(target)
+	local src = source
+	local boss, employee = getBossAndTarget(src, target, 'Boss_destituerplayer', true)
+	if boss == nil then return end
 
-	if (targetXPlayer.job.grade == 0) then
-		TriggerClientEvent('esx:showNotification', sourceXPlayer.source, 'Du kannst nicht weiter ~r~degradieren~w~')
-	else
-		if (sourceXPlayer.job.name == targetXPlayer.job.name) then
-			targetXPlayer.setJob(targetXPlayer.job.name, tonumber(targetXPlayer.job.grade) - 1)
+	local grade = tonumber(employee.job.grade)
 
-			TriggerClientEvent('esx:showNotification', sourceXPlayer.source, 'Du hast ' .. targetXPlayer.name .. '~r~degradiert~w~')
-			TriggerClientEvent('esx:showNotification', target, 'Du wurdest von ' .. sourceXPlayer.name .. '~r~degradiert~w~')
-		else
-			TriggerClientEvent('esx:showNotification', sourceXPlayer.source, 'Du hast keine ~r~Erlaubnis~w~ dafür')
-		end
+	if grade <= 0 then
+		TriggerClientEvent('esx:showNotification', src, 'Du kannst nicht weiter ~r~degradieren~w~')
+		return
 	end
+
+	employee.setJob(employee.job.name, grade - 1)
+
+	TriggerClientEvent('esx:showNotification', src, 'Du hast ' .. employee.name .. ' ~r~degradiert~w~')
+	TriggerClientEvent('esx:showNotification', employee.source, 'Du wurdest von ' .. boss.name .. ' ~r~degradiert~w~')
 end)
 
+-- Job und Rang kommen nicht vom Client: eingestellt wird immer im eigenen Job auf dem untersten Rang
 RegisterServerEvent('KorioZ-PersonalMenu:Boss_recruterplayer')
-AddEventHandler('KorioZ-PersonalMenu:Boss_recruterplayer', function(target, job, grade)
-	local sourceXPlayer = ESX.GetPlayerFromId(source)
-	local targetXPlayer = ESX.GetPlayerFromId(target)
-	
-	targetXPlayer.setJob(job, grade)
+AddEventHandler('KorioZ-PersonalMenu:Boss_recruterplayer', function(target)
+	local src = source
+	local boss, employee = getBossAndTarget(src, target, 'Boss_recruterplayer', false)
+	if boss == nil then return end
 
-	TriggerClientEvent('esx:showNotification', sourceXPlayer.source, 'Du hast ' .. targetXPlayer.name .. '~g~eingestellt~w~')
-	TriggerClientEvent('esx:showNotification', target, 'Du wurdest von ' .. sourceXPlayer.name .. '~g~eingestellt~w~')
+	employee.setJob(boss.job.name, 0)
+
+	TriggerClientEvent('esx:showNotification', src, 'Du hast ' .. employee.name .. ' ~g~eingestellt~w~')
+	TriggerClientEvent('esx:showNotification', employee.source, 'Du wurdest von ' .. boss.name .. ' ~g~eingestellt~w~')
 end)
 
 RegisterServerEvent('KorioZ-PersonalMenu:Boss_virerplayer')
 AddEventHandler('KorioZ-PersonalMenu:Boss_virerplayer', function(target)
-	local sourceXPlayer = ESX.GetPlayerFromId(source)
-	local targetXPlayer = ESX.GetPlayerFromId(target)
+	local src = source
+	local boss, employee = getBossAndTarget(src, target, 'Boss_virerplayer', true)
+	if boss == nil then return end
 
-	if (sourceXPlayer.job.name == targetXPlayer.job.name) then
-		targetXPlayer.setJob('unemployed', 0)
+	employee.setJob('unemployed', 0)
 
-		TriggerClientEvent('esx:showNotification', sourceXPlayer.source, 'Du hast ' .. targetXPlayer.name .. '~r~gekündigt~w~')
-		TriggerClientEvent('esx:showNotification', target, 'Du wurdest von ' .. sourceXPlayer.name .. '~r~gekündigt~w~')
-	else
-		TriggerClientEvent('esx:showNotification', sourceXPlayer.source, 'Du hast keine ~r~Erlaubnis~w~ dafür')
-	end
+	TriggerClientEvent('esx:showNotification', src, 'Du hast ' .. employee.name .. ' ~r~gekündigt~w~')
+	TriggerClientEvent('esx:showNotification', employee.source, 'Du wurdest von ' .. boss.name .. ' ~r~gekündigt~w~')
 end)
 
-RegisterServerEvent('KorioZ-PersonalMenu:repair')
-AddEventHandler('KorioZ-PersonalMenu:repair', function(car)
-	local xPlayer = ESX.GetPlayerFromId(source)
+-- Discord-Logs --
+-- Diese Events schreiben nur mit. Auch das dürfen nur Admins, sonst kann jeder falsche Logs schicken.
+local function registerLog(event, title, groups, getText)
+	RegisterServerEvent('KorioZ-PersonalMenu:' .. event)
+	AddEventHandler('KorioZ-PersonalMenu:' .. event, function(...)
+		local xPlayer = getAdmin(source, event, groups)
+		if xPlayer == nil then return end
 
-	
-	
-		PerformHttpRequest(Webhook2, function(e,r,h) end, "POST", json.encode({
-					["username"] = "Reperatur",
-					["content"] = "```diff\n+ " .. xPlayer.name .. " hat sein Fahrzeug repariert ```"
-		}), {["Content-Type"] = "application/json"})
-	
-end)
+		sendLog(title, clean(xPlayer.name) .. ' ' .. getText(...))
+	end)
+end
 
-RegisterServerEvent('KorioZ-PersonalMenu:vehiclespawn')
-AddEventHandler('KorioZ-PersonalMenu:vehiclespawn', function(vehicleName)
-	local xPlayer = ESX.GetPlayerFromId(source)
-	
-		PerformHttpRequest(Webhook2, function(e,r,h) end, "POST", json.encode({
-					["username"] = "Fahrzeug Spawner",
-					["content"] = "```diff\n+ " .. xPlayer.name .. " hat ein Fahrzeug gespawnt: "..vehicleName.." ```"
-		}), {["Content-Type"] = "application/json"})
-	
-end)
-
-RegisterServerEvent('KorioZ-PersonalMenu:godmode')
-AddEventHandler('KorioZ-PersonalMenu:godmode', function(godmode)
-	local xPlayer = ESX.GetPlayerFromId(source)
-	
-		PerformHttpRequest(Webhook2, function(e,r,h) end, "POST", json.encode({
-					["username"] = "Godmode",
-					["content"] = "```diff\n+ " .. xPlayer.name .. " ist in den Godmode gegangen ```"
-		}), {["Content-Type"] = "application/json"})
-	
-end)
-
-RegisterServerEvent('KorioZ-PersonalMenu:ghostmode')
-AddEventHandler('KorioZ-PersonalMenu:ghostmode', function(invisible)
-	local xPlayer = ESX.GetPlayerFromId(source)
-	
-		PerformHttpRequest(Webhook2, function(e,r,h) end, "POST", json.encode({
-					["username"] = "Unsichtbarkeitsmodus",
-					["content"] = "```diff\n+ " .. xPlayer.name .. " ist in den Unsichtbarkeitsmodus gegangen ```"
-		}), {["Content-Type"] = "application/json"})
-	
-end)
-
-RegisterServerEvent('KorioZ-PersonalMenu:admin_noclipon')
-AddEventHandler('KorioZ-PersonalMenu:admin_noclipon', function(noclip)
-	local xPlayer = ESX.GetPlayerFromId(source)
-	
-		PerformHttpRequest(Webhook2, function(e,r,h) end, "POST", json.encode({
-					["username"] = "No Clip",
-					["content"] = "```" .. xPlayer.name .. " ist ins NoClip gegangen ```"
-		}), {["Content-Type"] = "application/json"})
-	
-end)
-
-RegisterServerEvent('KorioZ-PersonalMenu:WaypointHandle')
-AddEventHandler('KorioZ-PersonalMenu:WaypointHandle', function(WaypointHandle, x, y, z)
-	local xPlayer = ESX.GetPlayerFromId(source)
-	
-		PerformHttpRequest(Webhook2, function(e,r,h) end, "POST", json.encode({
-					["username"] = "Wegpunkt Teleport",
-					["content"] = "```diff\n+ " .. xPlayer.name .. " hat sich zum Wegpunkt teleportiert:    x= "..x.."    y= " ..y.." ```"
-		}), {["Content-Type"] = "application/json"})
-	
-end)
-
-RegisterServerEvent('KorioZ-PersonalMenu:revive_log')
-AddEventHandler('KorioZ-PersonalMenu:revive_log', function(plyId)
-	local xPlayer = ESX.GetPlayerFromId(source)
-	
-		PerformHttpRequest(Webhook2, function(e,r,h) end, "POST", json.encode({
-					["username"] = "Revive",
-					["content"] = "```" .. xPlayer.name .. " hat "..plyId.." Wiederbelebt ```"
-		}), {["Content-Type"] = "application/json"})
-	
+registerLog('repair', 'Reperatur', MENU_ADMINS, function() return 'hat sein Fahrzeug repariert' end)
+registerLog('vehiclespawn', 'Fahrzeug Spawner', MENU_ADMINS, function(name) return 'hat ein Fahrzeug gespawnt: ' .. clean(name) end)
+registerLog('godmode', 'Godmode', MENU_ADMINS, function() return 'ist in den Godmode gegangen' end)
+registerLog('ghostmode', 'Unsichtbarkeitsmodus', MENU_ADMINS, function() return 'ist in den Unsichtbarkeitsmodus gegangen' end)
+registerLog('admin_noclipon', 'No Clip', MENU_ADMINS, function() return 'ist ins NoClip gegangen' end)
+registerLog('revive_log', 'Revive', MENU_ADMINS, function(plyId) return 'hat ' .. clean(plyId) .. ' wiederbelebt' end)
+registerLog('WaypointHandle', 'Wegpunkt Teleport', WAYPOINT_ADMINS, function(_, x, y)
+	return ('hat sich zum Wegpunkt teleportiert: x=%s y=%s'):format(clean(x), clean(y))
 end)
