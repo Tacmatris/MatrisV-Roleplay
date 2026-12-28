@@ -29,6 +29,19 @@ Config.SettingsCommands = {
 	phoneProp = ''
 }
 
+-- Offene Rechnungen in der Brieftasche. Braucht das Script esx_billing, sonst fehlt die Zeile im Menü.
+Config.EnableBilling = true
+
+-- Läuft, wenn ein Spieler unter "Anzeige" das HUD aus- oder einblendet. Das HUD von GTA und ESX ist schon drin.
+-- Ein eigenes HUD-Script muss hier dazu, meist über ein Event oder einen Export aus dessen Anleitung.
+Config.SetHudVisible = function(visible)
+	if ESX.UI.HUD ~= nil then ESX.UI.HUD.SetDisplay(visible and 1.0 or 0.0) end
+	TriggerEvent('esx_status:setDisplay', visible and 0.5 or 0.0)
+end
+
+-- Höhe eines Kinobalkens als Anteil vom Bildschirm
+Config.CinemaBarHeight = 0.12
+
 -- Auswahl beim Tempomat in km/h
 Config.CruiseSpeeds = {50, 80, 100, 130, 150, 200}
 

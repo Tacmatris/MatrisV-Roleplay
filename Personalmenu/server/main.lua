@@ -57,8 +57,11 @@ local function reportDenied(src, event)
 	print(('[Personalmenu] Abgelehnt: %s (ID %s) hat "%s" ohne Berechtigung ausgelöst'):format(GetPlayerName(src) or '?', src, event))
 end
 
+local lastAnnouncement = {}
+
 AddEventHandler('playerDropped', function()
 	reported[source] = nil
+	lastAnnouncement[source] = nil
 end)
 
 local function getAdmin(src, event, groups)
@@ -122,8 +125,8 @@ local function readAmount(value)
 end
 
 -- Text von Clients kürzen und Backticks entfernen, damit niemand den Discord-Codeblock verlässt
-local function clean(value)
-	return (tostring(value):gsub('[`\r\n]', ''):sub(1, 60))
+local function clean(value, maxLength)
+	return (tostring(value):gsub('[`\r\n]', ''):sub(1, maxLength or 60))
 end
 
 local function sendLog(title, text)
@@ -137,20 +140,138 @@ end
 
 ESX.RegisterServerCallback('KorioZ-PersonalMenu:Bill_getBills', function(source, cb)
 	local xPlayer = ESX.GetPlayerFromId(source)
-	local bills = {}
+
+	-- Ohne esx_billing fehlt meist auch die Tabelle, und die Abfrage käme nie zurück
+	if xPlayer == nil or GetResourceState('esx_billing') ~= 'started' then return cb({}) end
 
 	MySQL.Async.fetchAll('SELECT * FROM billing WHERE identifier = @identifier', {
 		['@identifier'] = xPlayer.identifier
 	}, function(result)
-		for i = 1, #result, 1 do
-			table.insert(bills, {
-				id = result[i].id,
-				label = result[i].label,
-				amount = result[i].amount
-			})
+		local bills = {}
+
+		for _, bill in ipairs(result or {}) do
+			-- Manche Versionen löschen bezahlte Rechnungen nicht, sondern haken sie nur ab
+			if bill.paid ~= true and bill.paid ~= 1 then
+				bills[#bills + 1] = {id = bill.id, label = bill.label, amount = bill.amount}
+			end
 		end
 
 		cb(bills)
+	end)
+end)
+
+-- Spielzeit --
+-- Zählt ab dem ersten Start dieser Version, weil ESX selbst keine Spielzeit speichert
+local PLAYTIME_SAVE_INTERVAL = 5 * 60 * 1000
+local sessions = {}
+
+local function savePlaytime(src)
+	local session = sessions[src]
+	if session == nil then return end
+
+	local now = os.time()
+	local seconds = now - session.since
+	session.since = now
+
+	if seconds <= 0 then return end
+
+	MySQL.Async.execute('INSERT INTO personalmenu_playtime (identifier, seconds) VALUES (@identifier, @seconds) ON DUPLICATE KEY UPDATE seconds = seconds + @seconds', {
+		['@identifier'] = session.identifier,
+		['@seconds'] = seconds
+	})
+end
+
+local function startSession(src, identifier)
+	if sessions[src] ~= nil and sessions[src].identifier == identifier then return end
+
+	-- Beim Wechsel des Charakters zählt die Zeit bis hier noch für den alten
+	savePlaytime(src)
+	sessions[src] = {identifier = identifier, since = os.time()}
+end
+
+local function endSession(src)
+	savePlaytime(src)
+	sessions[src] = nil
+end
+
+AddEventHandler('esx:playerLoaded', function(playerId, xPlayer)
+	xPlayer = xPlayer or ESX.GetPlayerFromId(playerId)
+	if xPlayer ~= nil then startSession(tonumber(playerId), xPlayer.identifier) end
+end)
+
+AddEventHandler('esx:playerLogout', function(playerId)
+	endSession(tonumber(playerId))
+end)
+
+AddEventHandler('playerDropped', function()
+	endSession(source)
+end)
+
+MySQL.ready(function()
+	MySQL.Async.execute('CREATE TABLE IF NOT EXISTS personalmenu_playtime (identifier VARCHAR(100) NOT NULL PRIMARY KEY, seconds INT UNSIGNED NOT NULL DEFAULT 0)', {}, function()
+		Citizen.CreateThread(function()
+			while true do
+				-- Nach einem Neustart des Scripts sind schon Spieler da, für die kein playerLoaded mehr kommt
+				for _, playerId in ipairs(GetPlayers()) do
+					local xPlayer = ESX.GetPlayerFromId(tonumber(playerId))
+					if xPlayer ~= nil then startSession(tonumber(playerId), xPlayer.identifier) end
+				end
+
+				for src in pairs(sessions) do
+					savePlaytime(src)
+				end
+
+				Citizen.Wait(PLAYTIME_SAVE_INTERVAL)
+			end
+		end)
+	end)
+end)
+
+-- Spielerinfo --
+-- Fragt das laufende Handy-Script. pcall, weil ältere Versionen nicht jeden Export haben.
+local function getNumberFromPhoneScript(src, identifier)
+	local calls = {
+		{'roadphone', function() return exports['roadphone']:GetPhoneNumberBySource(src) end},
+		{'roadphone', function() return exports['roadphone']:getNumberFromIdentifier(identifier) end},
+		{'lb-phone', function() return exports['lb-phone']:GetEquippedPhoneNumber(src) end}
+	}
+
+	for _, call in ipairs(calls) do
+		if GetResourceState(call[1]) == 'started' then
+			local ok, number = pcall(call[2])
+			if ok and number ~= nil and number ~= false and number ~= '' then return tostring(number) end
+		end
+	end
+
+	return nil
+end
+
+ESX.RegisterServerCallback('KorioZ-PersonalMenu:getPlayerInfo', function(source, cb)
+	local src = source
+	local xPlayer = ESX.GetPlayerFromId(src)
+	if xPlayer == nil then return cb(false) end
+
+	local identifier = xPlayer.identifier
+
+	MySQL.Async.fetchAll('SELECT seconds FROM personalmenu_playtime WHERE identifier = @identifier', {['@identifier'] = identifier}, function(result)
+		local seconds = result and result[1] and tonumber(result[1].seconds) or 0
+		local session = sessions[src]
+
+		if session ~= nil and session.identifier == identifier then
+			seconds = seconds + os.time() - session.since
+		end
+
+		local number = getNumberFromPhoneScript(src, identifier)
+		if number ~= nil then
+			cb({playtime = seconds, phone = number})
+			return
+		end
+
+		-- Viele ESX-Handys speichern die Nummer in users. SELECT *, weil die Spalte nicht überall existiert.
+		MySQL.Async.fetchAll('SELECT * FROM users WHERE identifier = @identifier', {['@identifier'] = identifier}, function(users)
+			number = users and users[1] and users[1].phone_number
+			cb({playtime = seconds, phone = number and tostring(number) or nil})
+		end)
 	end)
 end)
 
@@ -288,6 +409,54 @@ AddEventHandler('KorioZ-PersonalMenu:Boss_virerplayer', function(target)
 
 	TriggerClientEvent('esx:showNotification', src, 'Du hast ' .. employee.name .. ' ~r~gekündigt~w~')
 	TriggerClientEvent('esx:showNotification', employee.source, 'Du wurdest von ' .. boss.name .. ' ~r~gekündigt~w~')
+end)
+
+-- Durchsage an alle Mitarbeiter im eigenen Job --
+local MAX_ANNOUNCEMENT = 150
+local ANNOUNCEMENT_PAUSE = 30 -- Sekunden
+
+RegisterServerEvent('KorioZ-PersonalMenu:Boss_announce')
+AddEventHandler('KorioZ-PersonalMenu:Boss_announce', function(text)
+	local src = source
+	local boss = ESX.GetPlayerFromId(src)
+
+	if boss == nil or not canManage(boss) then
+		reportDenied(src, 'Boss_announce')
+		return
+	end
+
+	if type(text) ~= 'string' or #text > MAX_ANNOUNCEMENT * 4 then return end
+
+	-- ~ und < sind Steuerzeichen für Farben und Bilder in den Meldungen
+	text = text:gsub('[%c~<>]', ' '):match('^%s*(.-)%s*$')
+	local length = utf8.len(text)
+	if length == nil or length == 0 or length > MAX_ANNOUNCEMENT then return end
+
+	local wait = (lastAnnouncement[src] or -ANNOUNCEMENT_PAUSE) + ANNOUNCEMENT_PAUSE - os.time()
+	if wait > 0 then
+		TriggerClientEvent('esx:showNotification', src, ('Warte noch %s Sekunden bis zur nächsten Durchsage'):format(wait))
+		return
+	end
+	lastAnnouncement[src] = os.time()
+
+	local count = 0
+	for _, playerId in ipairs(GetPlayers()) do
+		local employee = ESX.GetPlayerFromId(tonumber(playerId))
+
+		if employee ~= nil and employee.source ~= src and employee.job.name == boss.job.name then
+			count = count + 1
+			TriggerClientEvent('esx:showNotification', employee.source, ('~o~Durchsage von %s~w~~n~%s'):format(boss.name, text))
+		end
+	end
+
+	if count == 0 then
+		lastAnnouncement[src] = nil
+		TriggerClientEvent('esx:showNotification', src, 'Außer dir ist kein Mitarbeiter online')
+		return
+	end
+
+	TriggerClientEvent('esx:showNotification', src, ('Durchsage an %s Mitarbeiter gesendet'):format(count))
+	sendLog('Durchsage', ('%s an %s: %s'):format(clean(boss.name), clean(boss.job.name), clean(text, 600)))
 end)
 
 -- Daten für das Menü --

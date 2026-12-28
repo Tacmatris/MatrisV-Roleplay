@@ -10,6 +10,15 @@ local gamerTags = {}
 -- Vom Server: group, canManage, societyMoney, und für Admins jobs
 local menuData = {}
 
+-- Kommen erst nach dem Öffnen vom Server, nil = wird noch geladen
+local bills = nil
+local playerInfo = nil
+
+-- Einstellungen unter "Anzeige", gelten bis zum Verlassen des Servers
+local display = {hideHud = false, hideMap = false, cinema = false}
+local hudHidden = false
+local restoreRadar = false
+
 -- Fahrzeug, für das das Menü gerade gebaut ist, und dessen Zustand
 local menuVehicle = nil
 local vehState = {}
@@ -75,18 +84,56 @@ AddEventHandler('playerSpawned', function()
 	isDead = false
 end)
 
-local function callServer(name, ...)
-	local result = promise.new()
+local SERVER_TIMEOUT = 10000
 
-	ESX.TriggerServerCallback('KorioZ-PersonalMenu:' .. name, function(value)
+-- Gibt false zurück, wenn keine Antwort kommt. Sonst würde das Menü für immer warten.
+local function callCallback(name, ...)
+	local result = promise.new()
+	local answered = false
+
+	local function answer(value)
+		if answered then return end
+		answered = true
 		result:resolve(value or false)
-	end, ...)
+	end
+
+	ESX.TriggerServerCallback(name, answer, ...)
+	Citizen.SetTimeout(SERVER_TIMEOUT, answer)
 
 	return Citizen.Await(result)
 end
 
+local function callServer(name, ...)
+	return callCallback('KorioZ-PersonalMenu:' .. name, ...)
+end
+
 function LoadMenuData()
 	menuData = callServer('getMenuData') or {}
+end
+
+local function hasBilling()
+	return Config.EnableBilling and GetResourceState('esx_billing') == 'started'
+end
+
+local function loadBills()
+	bills = callServer('Bill_getBills') or {}
+end
+
+-- Lädt nach dem Öffnen im Hintergrund, damit das Menü sofort da ist
+local function loadDetails()
+	bills, playerInfo = nil, nil
+
+	Citizen.CreateThread(function()
+		playerInfo = callServer('getPlayerInfo') or {}
+		RefreshPersonalMenu()
+	end)
+
+	if hasBilling() then
+		Citizen.CreateThread(function()
+			loadBills()
+			RefreshPersonalMenu()
+		end)
+	end
 end
 
 RegisterNetEvent('esx_addonaccount:setMoney')
@@ -163,6 +210,78 @@ function startAnimAction(lib, anim)
 		TaskPlayAnim(plyPed, lib, anim, 8.0, 1.0, -1, 49, 0, false, false, false)
 	end)
 end
+
+-- Anzeige --
+-- Geld, Waffe, Straßenname und so weiter. HideHudAndRadarThisFrame wäre kürzer, sperrt aber das Waffenrad.
+local HUD_COMPONENTS = {1, 2, 3, 4, 6, 7, 8, 9, 13}
+local RETICLE = 14
+
+local function setHudHidden(hidden)
+	if hudHidden == hidden then return end
+
+	hudHidden = hidden
+	Config.SetHudVisible(not hidden)
+end
+
+local function toggleDisplay(name)
+	display[name] = not display[name]
+
+	-- Kinobalken blenden HUD und Minimap immer mit aus
+	setHudHidden(display.hideHud or display.cinema)
+
+	if restoreRadar and not (display.hideMap or display.cinema) then
+		restoreRadar = false
+		DisplayRadar(true)
+	end
+end
+
+-- Läuft in jedem Frame
+local function drawDisplay()
+	if display.hideMap or display.cinema then
+		-- Andere Scripts schalten die Karte wieder ein, z.B. beim Einsteigen. Das merken und später zurückgeben.
+		if not isTrue(IsRadarHidden()) then
+			restoreRadar = true
+			DisplayRadar(false)
+		end
+	end
+
+	if hudHidden then
+		for i = 1, #HUD_COMPONENTS do
+			HideHudComponentThisFrame(HUD_COMPONENTS[i])
+		end
+	end
+
+	if display.cinema then
+		local height = Config.CinemaBarHeight
+		HideHudComponentThisFrame(RETICLE)
+		DrawRect(0.5, height / 2, 1.0, height, 0, 0, 0, 255)
+		DrawRect(0.5, 1.0 - height / 2, 1.0, height, 0, 0, 0, 255)
+	end
+end
+
+-- ESX schaltet sein HUD nach dem Pausemenü selbst wieder ein. Kurz danach noch einmal ausblenden.
+Citizen.CreateThread(function()
+	local wasPaused = false
+
+	while true do
+		Citizen.Wait(500)
+		local isPaused = isTrue(IsPauseMenuActive())
+
+		if wasPaused and not isPaused and hudHidden then
+			Citizen.Wait(500)
+			if hudHidden then Config.SetHudVisible(false) end
+		end
+
+		wasPaused = isPaused
+	end
+end)
+
+AddEventHandler('onResourceStop', function(resource)
+	if resource ~= GetCurrentResourceName() then return end
+
+	if restoreRadar then DisplayRadar(true) end
+	if ESX ~= nil then setHudHidden(false) end
+end)
 
 -- Administration --
 RegisterNetEvent('KorioZ-PersonalMenu:Admin_BringC')
@@ -509,6 +628,50 @@ local function newMenu(title)
 	return self
 end
 
+local function addBills(wallet)
+	if not hasBilling() then return end
+
+	local value = bills == nil and '…' or #bills > 0 and _U('bills_open', #bills) or nil
+	local menu = wallet.submenu('bills', _U('bills_title'), _U('bills_desc'), nil, value)
+
+	if bills == nil or #bills == 0 then
+		menu.info('bills_none', _U(bills == nil and 'ui_loading' or 'bills_none'))
+		return
+	end
+
+	for _, bill in ipairs(bills) do
+		menu.action('bill_' .. bill.id, bill.label, _U('bills_pay_desc', bill.label), function()
+			-- Bezahlt wird über esx_billing: das bucht das Geld und meldet auch, wenn zu wenig da ist
+			callCallback('esx_billing:payBill', bill.id)
+			loadBills()
+		end, formatMoney(bill.amount))
+	end
+end
+
+local function addInfo(root)
+	local id = GetPlayerServerId(PlayerId())
+	local info = root.submenu('info', _U('info_title'), _U('info_desc'), 'info', _U('info_id_short', id))
+	local playtime, phone = '…', '…'
+
+	if playerInfo ~= nil then
+		local minutes = playerInfo.playtime and math.floor(playerInfo.playtime / 60)
+		playtime = minutes and _U('info_playtime_value', math.floor(minutes / 60), minutes % 60) or _U('info_unknown')
+		phone = playerInfo.phone or _U('info_no_phone')
+	end
+
+	info.info('info_id', _U('info_id'), tostring(id), _U('info_id_desc'))
+	info.info('info_phone', _U('info_phone'), phone)
+	info.info('info_playtime', _U('info_playtime'), playtime)
+end
+
+local function addDisplay(settings)
+	local menu = settings.submenu('display', _U('display_title'), _U('display_desc'))
+
+	menu.toggle('display_hud', _U('display_hud'), _U('display_hud_desc'), display.hideHud, function() toggleDisplay('hideHud') end)
+	menu.toggle('display_map', _U('display_map'), nil, display.hideMap, function() toggleDisplay('hideMap') end)
+	menu.toggle('display_cinema', _U('display_cinema'), _U('display_cinema_desc'), display.cinema, function() toggleDisplay('cinema') end)
+end
+
 local function addWallet(root)
 	local cash = formatMoney(getCash())
 	local wallet = root.submenu('wallet', _U('wallet_title'), _U('wallet_desc'), 'wallet', cash)
@@ -561,6 +724,8 @@ local function addWallet(root)
 	if blackMoney ~= nil then
 		wallet.list('black_money', _U('wallet_blackmoney'), _U('wallet_money_desc'), moneyOptions, moneyHandler('item_account', 'black_money'), 1, formatMoney(blackMoney))
 	end
+
+	addBills(wallet)
 
 	if Config.EnableJsfourIDCard then
 		local cardOptions = {
@@ -722,6 +887,13 @@ local function addBoss(root)
 		end
 	end
 
+	boss.action('boss_announce', _U('bossmanagement_announce'), _U('bossmanagement_announce_desc'), function()
+		local text = UI.Prompt(_U('bossmanagement_announce'), {maxLength = 150})
+		if text == nil then return end
+
+		TriggerServerEvent('KorioZ-PersonalMenu:Boss_announce', text)
+	end)
+
 	boss.action('boss_hire', _U('bossmanagement_hire_button'), _U('bossmanagement_nearest'), bossHandler('Boss_recruterplayer'))
 	boss.action('boss_promote', _U('bossmanagement_promote_button'), _U('bossmanagement_nearest'), bossHandler('Boss_promouvoirplayer'))
 	boss.action('boss_demote', _U('bossmanagement_demote_button'), _U('bossmanagement_nearest'), bossHandler('Boss_destituerplayer'))
@@ -810,6 +982,7 @@ local function BuildMenu()
 	end)
 
 	addWallet(root)
+	addInfo(root)
 
 	if Config.EnableAccessories then
 		local accessories = root.submenu('accessories', _U('accessories_title'), _U('accessories_desc'), 'accessories')
@@ -825,6 +998,8 @@ local function BuildMenu()
 	addBoss(root)
 
 	local settings = root.submenu('settings', _U('settings_title'), _U('settings_desc'), 'settings')
+
+	addDisplay(settings)
 
 	local function commandHandler(name)
 		return function()
@@ -858,6 +1033,7 @@ function OpenPersonalMenu()
 		ESX.PlayerData = ESX.GetPlayerData()
 		menuVehicle = nil
 
+		loadDetails()
 		UI.Open(BuildMenu())
 	end)
 end
@@ -900,6 +1076,8 @@ Citizen.CreateThread(function()
 			handsup, pointing = false, false
 			ClearPedTasks(plyPed)
 		end
+
+		drawDisplay()
 
 		if showcoord then
 			local playerPos = GetEntityCoords(plyPed)

@@ -3,6 +3,7 @@ Locales['de'] = {
 	['mainmenu_title'] = 'Interaktionen',
 	['ui_on'] = 'An',
 	['ui_off'] = 'Aus',
+	['ui_loading'] = 'Wird geladen',
 	['ui_prompt_hint'] = 'Enter bestätigt, Esc bricht ab.',
 
 	-- Eingaben
@@ -27,7 +28,7 @@ Locales['de'] = {
 
 	-- Brieftasche
 	['wallet_title'] = 'Brieftasche',
-	['wallet_desc'] = 'Geld geben oder wegwerfen, Bank und Job ansehen.',
+	['wallet_desc'] = 'Geld geben oder wegwerfen, Bank, Job und Rechnungen ansehen.',
 	['wallet_money_desc'] = 'Mit links und rechts wählen, Enter fragt nach dem Betrag.',
 	['wallet_option_give'] = 'Geben',
 	['wallet_option_drop'] = 'Wegwerfen',
@@ -41,6 +42,25 @@ Locales['de'] = {
 	['wallet_card_check'] = 'Ansehen',
 	['wallet_card_show'] = 'Zeigen',
 	['wallet_card_desc'] = 'Selbst ansehen oder der nächsten Person zeigen.',
+
+	-- Rechnungen
+	['bills_title'] = 'Rechnungen',
+	['bills_desc'] = 'Offene Rechnungen ansehen und bezahlen.',
+	['bills_open'] = '%s offen',
+	['bills_none'] = 'Keine offenen Rechnungen',
+	['bills_pay_desc'] = '%s. Enter bezahlt diese Rechnung sofort.',
+
+	-- Spielerinfo
+	['info_title'] = 'Spielerinfo',
+	['info_desc'] = 'Deine ID, Telefonnummer und Spielzeit.',
+	['info_id'] = 'Deine ID',
+	['info_id_short'] = 'ID %s',
+	['info_id_desc'] = 'Diese Nummer brauchen Admins, um dir zu helfen.',
+	['info_phone'] = 'Telefonnummer',
+	['info_no_phone'] = 'Keine Nummer',
+	['info_playtime'] = 'Spielzeit',
+	['info_playtime_value'] = '%s Std. %s Min.',
+	['info_unknown'] = 'Unbekannt',
 
 	-- Zubehör
 	['accessories_title'] = 'Zubehör',
@@ -89,8 +109,10 @@ Locales['de'] = {
 
 	-- Geschäftsführung
 	['bossmanagement_title'] = 'Geschäftsführung',
-	['bossmanagement_desc'] = 'Firmenkonto ansehen und Mitarbeiter verwalten.',
+	['bossmanagement_desc'] = 'Firmenkonto ansehen, Durchsagen machen und Mitarbeiter verwalten.',
 	['bossmanagement_chest'] = 'Firmenkonto',
+	['bossmanagement_announce'] = 'Durchsage',
+	['bossmanagement_announce_desc'] = 'Nachricht an alle Mitarbeiter, die gerade online sind.',
 	['bossmanagement_nearest'] = 'Gilt für die nächste Person, höchstens 3 Meter entfernt.',
 	['bossmanagement_hire_button'] = 'Einstellen',
 	['bossmanagement_fire_button'] = 'Feuern',
@@ -111,7 +133,14 @@ Locales['de'] = {
 
 	-- Einstellungen
 	['settings_title'] = 'Einstellungen',
-	['settings_desc'] = 'Hilfe bei Problemen mit Skin oder Handy.',
+	['settings_desc'] = 'Anzeige ändern und Hilfe bei Problemen mit Skin oder Handy.',
+	['display_title'] = 'Anzeige',
+	['display_desc'] = 'HUD, Minimap und Kinobalken für Aufnahmen.',
+	['display_hud'] = 'HUD ausblenden',
+	['display_hud_desc'] = 'Blendet Geld, Waffe, Straßennamen und Status aus.',
+	['display_map'] = 'Minimap ausblenden',
+	['display_cinema'] = 'Kinobalken',
+	['display_cinema_desc'] = 'Schwarze Balken oben und unten. Blendet HUD und Minimap mit aus.',
 	['settings_skin'] = 'Skin neu laden',
 	['settings_phone'] = 'Handy reparieren',
 	['settings_phoneprop'] = 'Handy aus der Hand entfernen',

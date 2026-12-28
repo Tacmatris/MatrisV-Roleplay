@@ -20,6 +20,17 @@ Jobs mit Geschäftsführung
 - Wer nicht boss ist, kann nur Leute unter dem eigenen Rang befördern, degradieren oder feuern.
 - Gespeichert wird in der Tabelle personalmenu_boss_jobs. Das Script legt sie beim Start selbst an.
 
+Rechnungen, Spielerinfo und Anzeige
+- Rechnungen (in der Brieftasche) brauchen esx_billing. Das Bezahlen läuft komplett über esx_billing.
+- Die Telefonnummer kommt von roadphone oder lb-phone, sonst aus der Spalte phone_number in der Tabelle users.
+- Die Spielzeit zählt ab dem ersten Start dieser Version. Tabelle: personalmenu_playtime, wird selbst angelegt.
+- Einstellungen > Anzeige blendet das HUD von GTA und ESX aus. Ein eigenes HUD-Script muss in config.lua
+  bei Config.SetHudVisible eingetragen werden.
+
+Durchsage
+- Wer die Geschäftsführung öffnen darf, kann alle Mitarbeiter im eigenen Job anschreiben, die online sind.
+- Höchstens 150 Zeichen und eine Durchsage alle 30 Sekunden (server/main.lua, bei MAX_ANNOUNCEMENT).
+
 Rechte (server/main.lua, Abschnitt "Absicherung")
 - Admin-Funktionen nur für die Gruppe admin.
 - Unerlaubte Aufrufe stehen in der Server-Konsole unter [Personalmenu] Abgelehnt.

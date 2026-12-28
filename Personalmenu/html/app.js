@@ -6,6 +6,7 @@ const resource = typeof GetParentResourceName === 'function' ? GetParentResource
 const ICONS = {
 	actions: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5.5 5.5"/>',
 	wallet: '<path d="M3.5 7h17v12.5h-17zM3.5 7l12-3v3M16.5 13.2h.01"/>',
+	info: '<path d="M3 5.5h18v13H3z"/><circle cx="8.5" cy="10.5" r="2"/><path d="M5.5 16c.6-2.2 5.4-2.2 6 0M14.5 10h4M14.5 14h4"/>',
 	accessories: '<circle cx="6.5" cy="14" r="3.5"/><circle cx="17.5" cy="14" r="3.5"/><path d="M10 13.5c1.2-1 2.8-1 4 0M3 13l2-6M21 13l-2-6"/>',
 	vehicle: '<path d="M3.5 16.5v-4l2-5q.4-1 1.5-1h10q1.1 0 1.5 1l2 5v4zM4 12h16M5.5 16.5v2.5M18.5 16.5v2.5"/>',
 	boss: '<path d="M3.5 8.5h17v11h-17zM9 8.5v-3h6v3M3.5 13.5h17"/>',
