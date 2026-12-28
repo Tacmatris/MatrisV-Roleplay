@@ -7,10 +7,10 @@ local pendingPrompt = nil
 local handlers = {}
 local blockControlsUntil = 0
 
--- Umsehen, Schießen, Schlagen, Handy, Waffenrad, Radio und Pause sind gesperrt, solange das Menü offen ist.
--- Laufen und Fahren gehen weiter.
+-- Schießen, Schlagen, Handy, Waffenrad, Radio und Pause sind gesperrt, solange das Menü offen ist.
+-- Umsehen, Laufen und Fahren gehen weiter.
 local blockedControls = {
-	1, 2, 12, 13, 14, 15, 16, 17, 18, 24, 25, 27, 37, 68, 69, 70, 81, 82, 85, 91, 92, 99, 100, 106,
+	12, 13, 14, 15, 16, 17, 18, 24, 25, 27, 37, 68, 69, 70, 81, 82, 85, 91, 92, 99, 100, 106,
 	114, 115, 140, 141, 142, 143, 172, 173, 174, 175, 176, 177, 187, 188, 189, 190, 191, 194, 199, 200,
 	201, 202, 241, 242, 257, 261, 262, 263, 264, 322, 331
 }
@@ -25,7 +25,8 @@ function UI.Open(menu, menuHandlers)
 	handlers = menuHandlers
 	UI.isOpen = true
 
-	SetNuiFocus(true, true)
+	-- Tastatur ja, Mauszeiger nein: die Kamera bleibt frei
+	SetNuiFocus(true, false)
 	SetNuiFocusKeepInput(true)
 	send('open', {menu = menu})
 
@@ -73,6 +74,7 @@ function UI.Prompt(title, options)
 	SetNuiFocusKeepInput(false)
 	send('prompt', {
 		title = title,
+		hint = _U('ui_prompt_hint'),
 		numeric = options.numeric or false,
 		placeholder = options.placeholder,
 		maxLength = options.maxLength or 50

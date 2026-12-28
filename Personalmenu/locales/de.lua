@@ -1,11 +1,9 @@
 Locales['de'] = {
 	-- Oberfläche
-	['ui_id'] = 'ID',
-	['ui_navigate'] = 'Bewegen',
-	['ui_select'] = 'Auswählen',
-	['ui_confirm'] = 'Bestätigen',
-	['ui_back'] = 'Zurück',
-	['ui_cancel'] = 'Abbrechen',
+	['mainmenu_title'] = 'Interaktionen',
+	['ui_on'] = 'An',
+	['ui_off'] = 'Aus',
+	['ui_prompt_hint'] = 'Enter bestätigt, Esc bricht ab.',
 
 	-- Eingaben
 	['dialogbox_playerid'] = 'Spieler-ID',
@@ -13,7 +11,6 @@ Locales['de'] = {
 	['dialogbox_xyz'] = 'Koordinaten: X Y Z',
 
 	-- Meldungen
-	['missing_rights'] = 'Du hast nicht genug ~r~Rechte~w~',
 	['no_vehicle'] = 'Du sitzt nicht am Steuer eines Fahrzeugs',
 	['players_nearby'] = 'Kein Spieler in der Nähe',
 	['player_not_found'] = 'Kein Spieler mit dieser ID in Reichweite',
@@ -24,25 +21,30 @@ Locales['de'] = {
 
 	-- Aktionen
 	['actions_title'] = 'Aktionen',
+	['actions_desc'] = 'Person in deiner Nähe durchsuchen.',
 	['actions_search'] = 'Person durchsuchen',
+	['actions_search_desc'] = 'Durchsucht die nächste Person.',
 
 	-- Brieftasche
 	['wallet_title'] = 'Brieftasche',
+	['wallet_desc'] = 'Geld geben oder wegwerfen, Bank und Job ansehen.',
+	['wallet_money_desc'] = 'Mit links und rechts wählen, Enter fragt nach dem Betrag.',
 	['wallet_option_give'] = 'Geben',
 	['wallet_option_drop'] = 'Wegwerfen',
 	['wallet_job'] = 'Job',
 	['wallet_money'] = 'Bargeld',
 	['wallet_bankmoney'] = 'Bank',
 	['wallet_blackmoney'] = 'Schwarzgeld',
-	['wallet_cards'] = 'Ausweise',
 	['wallet_card_id'] = 'Personalausweis',
 	['wallet_card_driver'] = 'Führerschein',
 	['wallet_card_weapon'] = 'Waffenschein',
 	['wallet_card_check'] = 'Ansehen',
 	['wallet_card_show'] = 'Zeigen',
+	['wallet_card_desc'] = 'Selbst ansehen oder der nächsten Person zeigen.',
 
 	-- Zubehör
 	['accessories_title'] = 'Zubehör',
+	['accessories_desc'] = 'Ohrringe, Brille, Hut und Maske auf- oder absetzen.',
 	['accessories_ears'] = 'Ohrringe',
 	['accessories_glasses'] = 'Brille',
 	['accessories_helmet'] = 'Hut oder Helm',
@@ -54,12 +56,17 @@ Locales['de'] = {
 
 	-- Fahrzeug
 	['vehicle_title'] = 'Fahrzeug',
+	['vehicle_desc'] = 'Motor, Türen, Fenster, Tempomat und mehr.',
+	['vehicle_open'] = 'offen',
+	['vehicle_closed'] = 'zu',
+	['vehicle_active'] = 'aktiv',
 	['vehicle_engine'] = 'Motor',
-	['vehicle_doors'] = 'Türen',
+	['vehicle_doors'] = 'Tür',
+	['vehicle_doors_desc'] = 'Links und rechts wählt die Tür, Enter öffnet oder schließt sie.',
 	['vehicle_windows'] = 'Fenster',
+	['vehicle_windows_desc'] = 'Links und rechts wählt das Fenster, Enter öffnet oder schließt es.',
 	['vehicle_windows_down'] = 'Alle runter',
 	['vehicle_windows_up'] = 'Alle hoch',
-	['vehicle_flaps'] = 'Klappen',
 	['vehicle_hood'] = 'Motorhaube',
 	['vehicle_trunk'] = 'Kofferraum',
 	['vehicle_door_frontleft'] = 'Vorne links',
@@ -67,26 +74,44 @@ Locales['de'] = {
 	['vehicle_door_backleft'] = 'Hinten links',
 	['vehicle_door_backright'] = 'Hinten rechts',
 	['vehicle_cruise'] = 'Tempomat',
+	['vehicle_cruise_desc'] = 'Enter setzt das Tempo. Noch einmal Enter schaltet den Tempomat aus.',
 	['vehicle_cruise_current'] = 'Aktuell',
 	['vehicle_cruise_on'] = 'Tempomat auf %s km/h gesetzt',
 	['vehicle_cruise_off'] = 'Tempomat deaktiviert',
 	['vehicle_cruise_too_fast'] = 'Du musst langsamer fahren, um den Tempomat zu nutzen',
 	['vehicle_cruise_standing'] = 'Der Tempomat braucht ein Tempo. Fahr erst los.',
 	['vehicle_extras'] = 'Extras',
+	['vehicle_extra'] = 'Extra %s',
 	['vehicle_extra_damaged'] = 'Dein Fahrzeug ist beschädigt. Du kannst keine Extras anbringen oder entfernen.',
 	['vehicle_liveries'] = 'Lackierung',
+	['vehicle_liveries_desc'] = 'Links und rechts wählen, Enter übernimmt die Lackierung.',
+	['vehicle_livery_number'] = '%s von %s',
 
 	-- Geschäftsführung
 	['bossmanagement_title'] = 'Geschäftsführung',
+	['bossmanagement_desc'] = 'Firmenkonto ansehen und Mitarbeiter verwalten.',
 	['bossmanagement_chest'] = 'Firmenkonto',
-	['bossmanagement_nearest'] = 'Nächste Person',
+	['bossmanagement_nearest'] = 'Gilt für die nächste Person, höchstens 3 Meter entfernt.',
 	['bossmanagement_hire_button'] = 'Einstellen',
 	['bossmanagement_fire_button'] = 'Feuern',
 	['bossmanagement_promote_button'] = 'Befördern',
 	['bossmanagement_demote_button'] = 'Degradieren',
 
+	-- Jobs mit Geschäftsführung (Admin)
+	['bossjobs_title'] = 'Jobs mit Geschäftsführung',
+	['bossjobs_desc'] = 'Welche Jobs ab welchem Rang die Geschäftsführung öffnen dürfen. Der Rang Boss darf es immer.',
+	['bossjobs_add'] = 'Job hinzufügen',
+	['bossjobs_add_desc'] = 'Job auswählen und festlegen, ab welchem Rang er die Geschäftsführung öffnen darf.',
+	['bossjobs_from'] = 'ab %s',
+	['bossjobs_grade'] = 'Zugriff',
+	['bossjobs_grade_desc'] = 'Mit links und rechts den Rang wählen, Enter speichert.',
+	['bossjobs_remove'] = 'Job entfernen',
+	['bossjobs_remove_desc'] = 'Danach hat in diesem Job nur noch der Rang Boss Zugriff.',
+	['bossjobs_none'] = 'Alle Jobs sind schon eingetragen',
+
 	-- Einstellungen
 	['settings_title'] = 'Einstellungen',
+	['settings_desc'] = 'Hilfe bei Problemen mit Skin oder Handy.',
 	['settings_skin'] = 'Skin neu laden',
 	['settings_phone'] = 'Handy reparieren',
 	['settings_phoneprop'] = 'Handy aus der Hand entfernen',
@@ -94,6 +119,8 @@ Locales['de'] = {
 
 	-- Administration
 	['admin_title'] = 'Administration',
+	['admin_desc'] = 'NoClip, Teleport, Jobs und mehr.',
+	['admin_id_desc'] = 'Fragt nach der ID des Spielers.',
 	['admin_noclip_button'] = 'NoClip',
 	['admin_godmode_button'] = 'Godmode',
 	['admin_ghostmode_button'] = 'Unsichtbar',
@@ -104,7 +131,6 @@ Locales['de'] = {
 	['admin_bring_button'] = 'Spieler zu mir',
 	['admin_tpxyz_button'] = 'Zu Koordinaten',
 	['admin_tpmarker_button'] = 'Zum Wegpunkt',
-	['admin_tools'] = 'Werkzeuge',
 	['admin_repairveh_button'] = 'Fahrzeug reparieren',
 	['admin_changeskin_button'] = 'Skin-Menü öffnen',
 	['admin_saveskin_button'] = 'Skin speichern',

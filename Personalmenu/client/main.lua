@@ -7,8 +7,8 @@ local noclip, godmode, invisible = false, false, false
 local showcoord, showname = false, false
 local gamerTags = {}
 
-local playerGroup = nil
-local societymoney = nil
+-- Vom Server: group, canManage, societyMoney, und für Admins jobs
+local menuData = {}
 
 -- Fahrzeug, für das das Menü gerade gebaut ist, und dessen Zustand
 local menuVehicle = nil
@@ -43,7 +43,6 @@ Citizen.CreateThread(function()
 	end
 
 	ESX.PlayerData = ESX.GetPlayerData()
-	RefreshMoney()
 end)
 
 RegisterNetEvent('esx:playerLoaded')
@@ -56,7 +55,11 @@ RegisterNetEvent('esx:setJob')
 AddEventHandler('esx:setJob', function(job)
 	if ESX == nil or ESX.PlayerData == nil then return end
 	ESX.PlayerData.job = job
-	RefreshMoney()
+
+	if UI.isOpen then
+		LoadMenuData()
+		RefreshPersonalMenu()
+	end
 end)
 
 AddEventHandler('esx:onPlayerDeath', function()
@@ -72,25 +75,24 @@ AddEventHandler('playerSpawned', function()
 	isDead = false
 end)
 
--- Firmenkonto --
-local function isBoss()
-	return ESX.PlayerData.job ~= nil and ESX.PlayerData.job.grade_name == 'boss'
+local function callServer(name, ...)
+	local result = promise.new()
+
+	ESX.TriggerServerCallback('KorioZ-PersonalMenu:' .. name, function(value)
+		result:resolve(value or false)
+	end, ...)
+
+	return Citizen.Await(result)
 end
 
-function RefreshMoney()
-	societymoney = nil
-
-	if isBoss() then
-		ESX.TriggerServerCallback('esx_society:getSocietyMoney', function(money)
-			societymoney = money
-		end, ESX.PlayerData.job.name)
-	end
+function LoadMenuData()
+	menuData = callServer('getMenuData') or {}
 end
 
 RegisterNetEvent('esx_addonaccount:setMoney')
 AddEventHandler('esx_addonaccount:setMoney', function(society, money)
-	if ESX ~= nil and ESX.PlayerData ~= nil and isBoss() and 'society_' .. ESX.PlayerData.job.name == society then
-		societymoney = money
+	if menuData.canManage and 'society_' .. ESX.PlayerData.job.name == society then
+		menuData.societyMoney = money
 	end
 end)
 
@@ -464,52 +466,52 @@ local function toggleExtra(extra)
 end
 
 -- Menü aufbauen --
--- Jeder Bereich hat Zeilen: action (Knopf), toggle (an/aus), chips (mehrere Knöpfe), info (nur Anzeige).
--- "handlers" enthält zu jeder Zeilen-ID die Funktion, die beim Auswählen läuft.
-local function BuildMenu()
-	local handlers = {}
-	local sections = {}
+-- Zeilenarten: action (Knopf), list (‹ Auswahl ›), menu (Untermenü), info (nur Anzeige).
+-- "handlers" enthält zu jeder Zeilen-ID die Funktion, die bei Enter läuft.
+local handlers = {}
 
-	local function section(id, label)
-		local rows = {}
-		local self = {id = id, label = label, rows = rows}
+local function newMenu(title)
+	local rows = {}
+	local self = {data = {title = title, rows = rows}}
 
-		function self.heading(text)
-			rows[#rows + 1] = {type = 'heading', label = text}
-		end
-
-		function self.info(text, value)
-			rows[#rows + 1] = {type = 'info', label = text, value = value}
-		end
-
-		function self.action(rowId, text, handler)
-			rows[#rows + 1] = {type = 'action', id = rowId, label = text}
-			handlers[rowId] = handler
-		end
-
-		function self.toggle(rowId, text, on, handler)
-			rows[#rows + 1] = {type = 'toggle', id = rowId, label = text, on = on}
-			handlers[rowId] = handler
-		end
-
-		function self.chips(rowId, text, options, handler, value)
-			rows[#rows + 1] = {type = 'chips', id = rowId, label = text, options = options, value = value}
-			handlers[rowId] = handler
-		end
-
-		sections[#sections + 1] = self
-		return self
+	local function add(row)
+		rows[#rows + 1] = row
+		return row
 	end
 
-	-- Aktionen
-	local actions = section('actions', _U('actions_title'))
-	actions.action('search', _U('actions_search'), function()
-		UI.Close()
-		exports.ox_inventory:openNearbyInventory()
-	end)
+	function self.info(id, label, value, desc)
+		add({type = 'info', id = id, label = label, value = value, desc = desc})
+	end
 
-	-- Brieftasche
-	local wallet = section('wallet', _U('wallet_title'))
+	function self.action(id, label, desc, handler, value)
+		add({type = 'action', id = id, label = label, desc = desc, value = value})
+		handlers[id] = handler
+	end
+
+	function self.toggle(id, label, desc, on, handler, onText, offText)
+		add({type = 'action', id = id, label = label, desc = desc, on = on,
+			value = on and (onText or _U('ui_on')) or (offText or _U('ui_off'))})
+		handlers[id] = handler
+	end
+
+	-- index: Option, die beim Öffnen angezeigt wird, ab 1
+	function self.list(id, label, desc, options, handler, index, amount)
+		add({type = 'list', id = id, label = label, desc = desc, options = options, index = (index or 1) - 1, amount = amount})
+		handlers[id] = handler
+	end
+
+	function self.submenu(id, label, desc, icon, value)
+		local child = newMenu(label)
+		add({type = 'menu', id = id, label = label, desc = desc, icon = icon, value = value, menu = child.data})
+		return child
+	end
+
+	return self
+end
+
+local function addWallet(root)
+	local cash = formatMoney(getCash())
+	local wallet = root.submenu('wallet', _U('wallet_title'), _U('wallet_desc'), 'wallet', cash)
 	local moneyOptions = {
 		{value = 'give', label = _U('wallet_option_give')},
 		{value = 'drop', label = _U('wallet_option_drop')}
@@ -546,20 +548,19 @@ local function BuildMenu()
 		end
 	end
 
-	wallet.chips('cash', _U('wallet_money'), moneyOptions, moneyHandler('item_money', 'money'), formatMoney(getCash()))
-
-	local blackMoney = getAccountMoney('black_money')
-	if blackMoney ~= nil then
-		wallet.chips('black_money', _U('wallet_blackmoney'), moneyOptions, moneyHandler('item_account', 'black_money'), formatMoney(blackMoney))
-	end
+	local job = ESX.PlayerData.job
+	wallet.info('wallet_job', _U('wallet_job'), ('%s, %s'):format(job.label, job.grade_label))
+	wallet.list('cash', _U('wallet_money'), _U('wallet_money_desc'), moneyOptions, moneyHandler('item_money', 'money'), 1, cash)
 
 	local bankMoney = getAccountMoney('bank')
 	if bankMoney ~= nil then
-		wallet.info(_U('wallet_bankmoney'), formatMoney(bankMoney))
+		wallet.info('bank', _U('wallet_bankmoney'), formatMoney(bankMoney))
 	end
 
-	local job = ESX.PlayerData.job
-	wallet.info(_U('wallet_job'), ('%s, %s'):format(job.label, job.grade_label))
+	local blackMoney = getAccountMoney('black_money')
+	if blackMoney ~= nil then
+		wallet.list('black_money', _U('wallet_blackmoney'), _U('wallet_money_desc'), moneyOptions, moneyHandler('item_account', 'black_money'), 1, formatMoney(blackMoney))
+	end
 
 	if Config.EnableJsfourIDCard then
 		local cardOptions = {
@@ -583,24 +584,13 @@ local function BuildMenu()
 			end
 		end
 
-		wallet.heading(_U('wallet_cards'))
-		wallet.chips('card_id', _U('wallet_card_id'), cardOptions, cardHandler(nil))
-		wallet.chips('card_driver', _U('wallet_card_driver'), cardOptions, cardHandler('driver'))
-		wallet.chips('card_weapon', _U('wallet_card_weapon'), cardOptions, cardHandler('weapon'))
+		wallet.list('card_id', _U('wallet_card_id'), _U('wallet_card_desc'), cardOptions, cardHandler(nil))
+		wallet.list('card_driver', _U('wallet_card_driver'), _U('wallet_card_desc'), cardOptions, cardHandler('driver'))
+		wallet.list('card_weapon', _U('wallet_card_weapon'), _U('wallet_card_desc'), cardOptions, cardHandler('weapon'))
 	end
+end
 
-	-- Zubehör
-	if Config.EnableAccessories then
-		local accessories = section('accessories', _U('accessories_title'))
-
-		for _, accessory in ipairs({'Ears', 'Glasses', 'Helmet', 'Mask'}) do
-			accessories.action('accessory_' .. accessory, _U('accessories_' .. string.lower(accessory)), function()
-				SetUnsetAccessory(accessory)
-			end)
-		end
-	end
-
-	-- Fahrzeug, nur für den Fahrer
+local function addVehicle(root)
 	local vehicle = getDrivenVehicle()
 
 	if vehicle ~= menuVehicle then
@@ -608,136 +598,233 @@ local function BuildMenu()
 		if vehicle ~= nil then readVehicleState(vehicle) end
 	end
 
-	if vehicle ~= nil then
-		local veh = section('vehicle', _U('vehicle_title'))
-		veh.car = {engine = vehState.engine, parts = {}}
+	if vehicle == nil then return end
 
-		-- Wer inzwischen ausgestiegen ist, steuert das alte Fahrzeug nicht mehr
-		local function inVehicle(handler)
-			return function(value)
-				if getDrivenVehicle() ~= vehicle then
-					ESX.ShowNotification(_U('no_vehicle'))
-					return
+	local veh = root.submenu('vehicle', _U('vehicle_title'), _U('vehicle_desc'), 'vehicle')
+
+	-- Wer inzwischen ausgestiegen ist, steuert das alte Fahrzeug nicht mehr
+	local function inVehicle(handler)
+		return function(value)
+			if getDrivenVehicle() ~= vehicle then
+				ESX.ShowNotification(_U('no_vehicle'))
+				return
+			end
+
+			handler(value)
+		end
+	end
+
+	local open, closed = _U('vehicle_open'), _U('vehicle_closed')
+	local openAlone, closedAlone = open:gsub('^%l', string.upper), closed:gsub('^%l', string.upper)
+
+	veh.toggle('engine', _U('vehicle_engine'), nil, vehState.engine, inVehicle(toggleEngine))
+
+	local doorOptions = {}
+	for _, door in ipairs(DOORS) do
+		if hasBone(vehicle, door.bone) then
+			local isOpen = vehState.doors[door.index]
+			doorOptions[#doorOptions + 1] = {value = door.index, label = _U(door.label), on = isOpen, state = isOpen and open or closed}
+		end
+	end
+
+	if #doorOptions > 0 then
+		veh.list('door', _U('vehicle_doors'), _U('vehicle_doors_desc'), doorOptions, inVehicle(toggleDoor))
+	end
+
+	local windowOptions = {}
+	for _, window in ipairs(WINDOWS) do
+		if hasBone(vehicle, window.bone) then
+			local isDown = windowsDown[window.index] == true
+			windowOptions[#windowOptions + 1] = {value = window.index, label = _U(window.label), on = isDown, state = isDown and open or closed}
+		end
+	end
+
+	if #windowOptions > 0 then
+		windowOptions[#windowOptions + 1] = {value = 'up', label = _U('vehicle_windows_up')}
+		windowOptions[#windowOptions + 1] = {value = 'down', label = _U('vehicle_windows_down')}
+
+		veh.list('window', _U('vehicle_windows'), _U('vehicle_windows_desc'), windowOptions, inVehicle(function(option)
+			if option == 'down' or option == 'up' then
+				for _, window in ipairs(WINDOWS) do
+					setWindow(window.index, option == 'down')
 				end
-
-				handler(value)
+			else
+				setWindow(option, not windowsDown[option])
 			end
-		end
+		end))
+	end
 
-		veh.toggle('engine', _U('vehicle_engine'), vehState.engine, inVehicle(toggleEngine))
+	if hasBone(vehicle, 'bonnet') then
+		veh.toggle('hood', _U('vehicle_hood'), nil, vehState.doors[HOOD], inVehicle(function() toggleDoor(HOOD) end), openAlone, closedAlone)
+	end
 
-		local doorOptions = {}
-		for _, door in ipairs(DOORS) do
-			if hasBone(vehicle, door.bone) then
-				local open = vehState.doors[door.index]
-				doorOptions[#doorOptions + 1] = {value = door.index, label = _U(door.label), on = open}
-				veh.car.parts['door' .. door.index] = open
-			end
-		end
+	if hasBone(vehicle, 'boot') then
+		veh.toggle('trunk', _U('vehicle_trunk'), nil, vehState.doors[TRUNK], inVehicle(function() toggleDoor(TRUNK) end), openAlone, closedAlone)
+	end
 
-		if #doorOptions > 0 then
-			veh.chips('door', _U('vehicle_doors'), doorOptions, inVehicle(toggleDoor))
-		end
+	local active = _U('vehicle_active')
+	local cruiseOptions, cruiseIndex = {}, 1
+	local function addCruise(value, label)
+		local isOn = cruise.speed == value
+		cruiseOptions[#cruiseOptions + 1] = {value = value, label = label, on = isOn, state = isOn and active or nil}
+		if isOn then cruiseIndex = #cruiseOptions end
+	end
 
-		local windowOptions = {}
-		for _, window in ipairs(WINDOWS) do
-			if hasBone(vehicle, window.bone) then
-				local down = windowsDown[window.index] == true
-				windowOptions[#windowOptions + 1] = {value = window.index, label = _U(window.label), on = down}
-				veh.car.parts['window' .. window.index] = down
-			end
-		end
+	addCruise('current', _U('vehicle_cruise_current'))
+	for _, speed in ipairs(Config.CruiseSpeeds) do
+		addCruise(speed, speed .. ' km/h')
+	end
+	veh.list('cruise', _U('vehicle_cruise'), _U('vehicle_cruise_desc'), cruiseOptions, inVehicle(setCruise), cruiseIndex)
 
-		if #windowOptions > 0 then
-			windowOptions[#windowOptions + 1] = {value = 'down', label = _U('vehicle_windows_down')}
-			windowOptions[#windowOptions + 1] = {value = 'up', label = _U('vehicle_windows_up')}
-
-			veh.chips('window', _U('vehicle_windows'), windowOptions, inVehicle(function(option)
-				if option == 'down' or option == 'up' then
-					for _, window in ipairs(WINDOWS) do
-						setWindow(window.index, option == 'down')
-					end
-				else
-					setWindow(option, not windowsDown[option])
-				end
-			end))
-		end
-
-		local flapOptions = {}
-		if hasBone(vehicle, 'bonnet') then
-			flapOptions[#flapOptions + 1] = {value = HOOD, label = _U('vehicle_hood'), on = vehState.doors[HOOD]}
-			veh.car.parts.hood = vehState.doors[HOOD]
-		end
-		if hasBone(vehicle, 'boot') then
-			flapOptions[#flapOptions + 1] = {value = TRUNK, label = _U('vehicle_trunk'), on = vehState.doors[TRUNK]}
-			veh.car.parts.trunk = vehState.doors[TRUNK]
-		end
-
-		if #flapOptions > 0 then
-			veh.chips('flap', _U('vehicle_flaps'), flapOptions, inVehicle(toggleDoor))
-		end
-
-		local cruiseOptions = {{value = 'current', label = _U('vehicle_cruise_current'), on = cruise.speed == 'current'}}
-		for _, speed in ipairs(Config.CruiseSpeeds) do
-			cruiseOptions[#cruiseOptions + 1] = {value = speed, label = tostring(speed), on = cruise.speed == speed}
-		end
-		veh.chips('cruise', _U('vehicle_cruise'), cruiseOptions, inVehicle(setCruise))
-
-		local extraOptions = {}
-		for extra = 0, 20 do
-			if isTrue(DoesExtraExist(vehicle, extra)) then
-				extraOptions[#extraOptions + 1] = {value = extra, label = tostring(extra), on = isTrue(IsVehicleExtraTurnedOn(vehicle, extra))}
-			end
-		end
-		if #extraOptions > 0 then
-			veh.chips('extra', _U('vehicle_extras'), extraOptions, inVehicle(toggleExtra))
-		end
-
-		-- Lackierungen zählen im Spiel ab 0
+	-- Lackierungen zählen im Spiel ab 0
+	local liveryCount = GetVehicleLiveryCount(vehicle)
+	if liveryCount > 0 then
+		local currentLivery = GetVehicleLivery(vehicle)
 		local liveryOptions = {}
-		for livery = 0, GetVehicleLiveryCount(vehicle) - 1 do
-			liveryOptions[#liveryOptions + 1] = {value = livery, label = tostring(livery + 1), on = GetVehicleLivery(vehicle) == livery}
+
+		for livery = 0, liveryCount - 1 do
+			local isOn = currentLivery == livery
+			liveryOptions[#liveryOptions + 1] = {value = livery, label = _U('vehicle_livery_number', livery + 1, liveryCount), on = isOn, state = isOn and active or nil}
 		end
-		if #liveryOptions > 0 then
-			veh.chips('livery', _U('vehicle_liveries'), liveryOptions, inVehicle(function(livery)
-				SetVehicleLivery(vehicle, livery)
+
+		veh.list('livery', _U('vehicle_liveries'), _U('vehicle_liveries_desc'), liveryOptions, inVehicle(function(livery)
+			SetVehicleLivery(vehicle, livery)
+		end), math.max(currentLivery, 0) + 1)
+	end
+
+	local extras = nil
+	for extra = 0, 20 do
+		if isTrue(DoesExtraExist(vehicle, extra)) then
+			extras = extras or veh.submenu('extras', _U('vehicle_extras'))
+			extras.toggle('extra_' .. extra, _U('vehicle_extra', extra), nil, isTrue(IsVehicleExtraTurnedOn(vehicle, extra)), inVehicle(function()
+				toggleExtra(extra)
 			end))
 		end
 	end
+end
 
-	-- Geschäftsführung
-	if isBoss() then
-		local boss = section('boss', _U('bossmanagement_title'))
+local function addBoss(root)
+	if not menuData.canManage then return end
 
-		if societymoney ~= nil then
-			boss.info(_U('bossmanagement_chest'), formatMoney(societymoney))
+	local boss = root.submenu('boss', _U('bossmanagement_title'), _U('bossmanagement_desc'), 'boss')
+
+	if menuData.societyMoney ~= nil then
+		boss.info('society', _U('bossmanagement_chest'), formatMoney(menuData.societyMoney))
+	end
+
+	-- Ob das erlaubt ist, entscheidet der Server
+	local function bossHandler(event)
+		return function()
+			local target = getNearbyPlayer()
+			if target == nil then return end
+
+			TriggerServerEvent('KorioZ-PersonalMenu:' .. event, GetPlayerServerId(target))
 		end
+	end
 
-		local function bossHandler(event, ...)
-			local args = {...}
+	boss.action('boss_hire', _U('bossmanagement_hire_button'), _U('bossmanagement_nearest'), bossHandler('Boss_recruterplayer'))
+	boss.action('boss_promote', _U('bossmanagement_promote_button'), _U('bossmanagement_nearest'), bossHandler('Boss_promouvoirplayer'))
+	boss.action('boss_demote', _U('bossmanagement_demote_button'), _U('bossmanagement_nearest'), bossHandler('Boss_destituerplayer'))
+	boss.action('boss_fire', _U('bossmanagement_fire_button'), _U('bossmanagement_nearest'), bossHandler('Boss_virerplayer'))
+end
 
-			return function()
-				if not isBoss() then
-					ESX.ShowNotification(_U('missing_rights'))
-					return
-				end
+local function addBossJobs(admin)
+	if not menuData.jobs then return end
 
-				local target = getNearbyPlayer()
-				if target == nil then return end
+	local bossJobs = admin.submenu('bossjobs', _U('bossjobs_title'), _U('bossjobs_desc'))
+	local addJob = bossJobs.submenu('bossjobs_add', _U('bossjobs_add'), _U('bossjobs_add_desc'))
+	local available = 0
 
-				TriggerServerEvent('KorioZ-PersonalMenu:' .. event, GetPlayerServerId(target), table.unpack(args))
+	for _, job in ipairs(menuData.jobs) do
+		local options, index, current = {}, #job.grades, nil
+
+		for i, grade in ipairs(job.grades) do
+			options[i] = {value = grade.grade, label = _U('bossjobs_from', grade.label)}
+
+			if grade.grade == job.minGrade then
+				index, current = i, options[i].label
+				options[i].on = true
 			end
 		end
 
-		boss.heading(_U('bossmanagement_nearest'))
-		boss.action('boss_hire', _U('bossmanagement_hire_button'), bossHandler('Boss_recruterplayer', job.name, 0))
-		boss.action('boss_promote', _U('bossmanagement_promote_button'), bossHandler('Boss_promouvoirplayer'))
-		boss.action('boss_demote', _U('bossmanagement_demote_button'), bossHandler('Boss_destituerplayer'))
-		boss.action('boss_fire', _U('bossmanagement_fire_button'), bossHandler('Boss_virerplayer'))
+		local function save(grade)
+			callServer('Admin_setBossJob', job.name, grade)
+			LoadMenuData()
+		end
+
+		if job.minGrade ~= nil then
+			local entry = bossJobs.submenu('bossjob_' .. job.name, job.label, nil, nil, current)
+
+			if #options > 0 then
+				entry.list('bossjob_grade_' .. job.name, _U('bossjobs_grade'), _U('bossjobs_grade_desc'), options, save, index)
+			end
+
+			entry.action('bossjob_remove_' .. job.name, _U('bossjobs_remove'), _U('bossjobs_remove_desc'), function()
+				callServer('Admin_removeBossJob', job.name)
+				LoadMenuData()
+			end)
+		elseif #options > 0 then
+			available = available + 1
+			addJob.list('bossjob_add_' .. job.name, job.label, _U('bossjobs_grade_desc'), options, save, index)
+		end
 	end
 
-	-- Einstellungen
-	local settings = section('settings', _U('settings_title'))
+	if available == 0 then
+		addJob.info('bossjobs_none', _U('bossjobs_none'))
+	end
+end
+
+local function addAdmin(root)
+	if menuData.group ~= 'admin' then return end
+
+	local admin = root.submenu('admin', _U('admin_title'), _U('admin_desc'), 'admin')
+
+	admin.toggle('admin_noclip', _U('admin_noclip_button'), nil, noclip, admin_no_clip)
+	admin.toggle('admin_godmode', _U('admin_godmode_button'), nil, godmode, admin_godmode)
+	admin.toggle('admin_ghost', _U('admin_ghostmode_button'), nil, invisible, admin_mode_fantome)
+
+	local teleport = admin.submenu('admin_teleport', _U('admin_teleport'))
+	teleport.action('admin_goto', _U('admin_goto_button'), _U('admin_id_desc'), admin_tp_toplayer)
+	teleport.action('admin_bring', _U('admin_bring_button'), _U('admin_id_desc'), admin_tp_playertome)
+	teleport.action('admin_xyz', _U('admin_tpxyz_button'), nil, admin_tp_pos)
+	teleport.action('admin_marker', _U('admin_tpmarker_button'), nil, admin_tp_marker)
+
+	addBossJobs(admin)
+
+	admin.action('admin_repair', _U('admin_repairveh_button'), nil, admin_vehicle_repair)
+	admin.toggle('admin_coords', _U('admin_showxyz_button'), nil, showcoord, function() showcoord = not showcoord end)
+	admin.toggle('admin_names', _U('admin_showname_button'), nil, showname, modo_showname)
+	admin.action('admin_skin', _U('admin_changeskin_button'), nil, changer_skin)
+	admin.action('admin_saveskin', _U('admin_saveskin_button'), nil, save_skin)
+end
+
+local function BuildMenu()
+	handlers = {}
+
+	local root = newMenu(_U('mainmenu_title'))
+
+	local actions = root.submenu('actions', _U('actions_title'), _U('actions_desc'), 'actions')
+	actions.action('search', _U('actions_search'), _U('actions_search_desc'), function()
+		UI.Close()
+		exports.ox_inventory:openNearbyInventory()
+	end)
+
+	addWallet(root)
+
+	if Config.EnableAccessories then
+		local accessories = root.submenu('accessories', _U('accessories_title'), _U('accessories_desc'), 'accessories')
+
+		for _, accessory in ipairs({'Ears', 'Glasses', 'Helmet', 'Mask'}) do
+			accessories.action('accessory_' .. accessory, _U('accessories_' .. string.lower(accessory)), nil, function()
+				SetUnsetAccessory(accessory)
+			end)
+		end
+	end
+
+	addVehicle(root)
+	addBoss(root)
+
+	local settings = root.submenu('settings', _U('settings_title'), _U('settings_desc'), 'settings')
 
 	local function commandHandler(name)
 		return function()
@@ -753,67 +840,21 @@ local function BuildMenu()
 		end
 	end
 
-	settings.action('settings_skin', _U('settings_skin'), commandHandler('skin'))
-	settings.action('settings_phone', _U('settings_phone'), commandHandler('phone'))
-	settings.action('settings_phoneprop', _U('settings_phoneprop'), commandHandler('phoneProp'))
+	settings.action('settings_skin', _U('settings_skin'), nil, commandHandler('skin'))
+	settings.action('settings_phone', _U('settings_phone'), nil, commandHandler('phone'))
+	settings.action('settings_phoneprop', _U('settings_phoneprop'), nil, commandHandler('phoneProp'))
 
-	-- Administration
-	if playerGroup == 'admin' then
-		local admin = section('admin', _U('admin_title'))
+	addAdmin(root)
 
-		admin.toggle('admin_noclip', _U('admin_noclip_button'), noclip, admin_no_clip)
-		admin.toggle('admin_godmode', _U('admin_godmode_button'), godmode, admin_godmode)
-		admin.toggle('admin_ghost', _U('admin_ghostmode_button'), invisible, admin_mode_fantome)
-		admin.toggle('admin_coords', _U('admin_showxyz_button'), showcoord, function() showcoord = not showcoord end)
-		admin.toggle('admin_names', _U('admin_showname_button'), showname, modo_showname)
-
-		admin.heading(_U('admin_teleport'))
-		admin.action('admin_goto', _U('admin_goto_button'), admin_tp_toplayer)
-		admin.action('admin_bring', _U('admin_bring_button'), admin_tp_playertome)
-		admin.action('admin_xyz', _U('admin_tpxyz_button'), admin_tp_pos)
-		admin.action('admin_marker', _U('admin_tpmarker_button'), admin_tp_marker)
-
-		admin.heading(_U('admin_tools'))
-		admin.action('admin_repair', _U('admin_repairveh_button'), admin_vehicle_repair)
-		admin.action('admin_skin', _U('admin_changeskin_button'), changer_skin)
-		admin.action('admin_saveskin', _U('admin_saveskin_button'), save_skin)
-	end
-
-	-- Funktionen lassen sich nicht an die Oberfläche schicken, darum nur die Daten weitergeben
-	local data = {}
-	for i, s in ipairs(sections) do
-		data[i] = {id = s.id, label = s.label, rows = s.rows, car = s.car}
-	end
-
-	local name = GetPlayerName(PlayerId())
-	if ESX.PlayerData.firstName and ESX.PlayerData.lastName then
-		name = ESX.PlayerData.firstName .. ' ' .. ESX.PlayerData.lastName
-	end
-
-	return {
-		server = Config.servername,
-		player = {name = name, id = GetPlayerServerId(PlayerId()), job = job.label},
-		cash = formatMoney(getCash()),
-		bank = bankMoney ~= nil and formatMoney(bankMoney) or nil,
-		sections = data,
-		text = {
-			cash = _U('wallet_money'),
-			bank = _U('wallet_bankmoney'),
-			id = _U('ui_id'),
-			select = _U('ui_select'),
-			confirm = _U('ui_confirm'),
-			back = _U('ui_back'),
-			cancel = _U('ui_cancel'),
-			navigate = _U('ui_navigate')
-		}
-	}, handlers
+	root.data.server = Config.servername
+	return root.data, handlers
 end
 
 function OpenPersonalMenu()
-	ESX.TriggerServerCallback('KorioZ-PersonalMenu:Admin_getUsergroup', function(group)
+	Citizen.CreateThread(function()
+		LoadMenuData()
 		if UI.isOpen or isDead then return end
 
-		playerGroup = group
 		ESX.PlayerData = ESX.GetPlayerData()
 		menuVehicle = nil
 
