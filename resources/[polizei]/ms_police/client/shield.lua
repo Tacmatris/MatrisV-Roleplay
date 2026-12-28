@@ -2,6 +2,7 @@ local cfg = Config.Shield
 local DICT, CLIP = 'combat@gestures@gang@pistol_1h@beckon', '0'
 local shields = {}   -- [Server-ID] = { object, ped, item }
 local active = false
+local session = 0      -- zählt mit, damit nach schnellem Wechsel keine alte Schleife weiterläuft
 local allowed = {}
 for _, group in ipairs(cfg.weaponGroups) do allowed[joaat(group) & 0xFFFFFFFF] = true end
 
@@ -18,8 +19,8 @@ end
 local function attach(id, ped, item)
     local def = cfg.items[item]
     if not def then return end
-    local model = lib.requestModel(def.model, 10000)
-    if not DoesEntityExist(ped) then return end
+    local model = Police.model(def.model)
+    if not model or not DoesEntityExist(ped) then return end
     local c = GetEntityCoords(ped)
     local object = CreateObjectNoOffset(model, c.x, c.y, c.z, false, false, false)
     SetModelAsNoLongerNeeded(model)
@@ -67,12 +68,16 @@ end
 
 local function raise(item)
     active = item
+    session = session + 1
+    local own = session
+    local function up() return active and session == own end
     lib.requestAnimDict(DICT, 10000)
+    if not up() then return end
     SetWeaponAnimationOverride(cache.ped, joaat('Gang1H'))
     checkWeapon(exports.ox_inventory:getCurrentWeapon())
 
     CreateThread(function()
-        while active do
+        while up() do
             DisableControlAction(0, 22, true)                         -- springen
             DisableControlAction(0, 44, true)                         -- Deckung
             if not cfg.allowSprint then DisableControlAction(0, 21, true) end
@@ -81,7 +86,7 @@ local function raise(item)
     end)
 
     CreateThread(function()
-        while active do
+        while up() do
             local ped = cache.ped
             if IsEntityDead(ped) or IsPedRagdoll(ped) or IsPedSwimming(ped) or cache.vehicle then
                 lower()
@@ -91,6 +96,7 @@ local function raise(item)
             end
             Wait(300)
         end
+        if session ~= own then return end
         StopAnimTask(cache.ped, DICT, CLIP, 3.0)
         SetWeaponAnimationOverride(cache.ped, joaat('Default'))
         RemoveAnimDict(DICT)

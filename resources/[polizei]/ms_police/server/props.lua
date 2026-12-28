@@ -25,9 +25,10 @@ end
 
 local function placeable(source)
     local coords, ped = Police.coords(source)
-    if not coords or not mayUse(source) then return nil, 'Damit kannst du nicht umgehen.' end
+    local xPlayer = ESX.GetPlayerFromId(source)
+    if not coords or not xPlayer or not mayUse(source) then return nil, 'Damit kannst du nicht umgehen.' end
     if GetVehiclePedIsIn(ped, false) ~= 0 or GetPlayerRoutingBucket(source) ~= 0 then return nil, 'Hier kannst du nichts aufstellen.' end
-    if countOwn(ESX.GetPlayerFromId(source).identifier) >= cfg.maxPerOfficer then return nil, 'Du hast schon genug aufgestellt.' end
+    if countOwn(xPlayer.identifier) >= cfg.maxPerOfficer then return nil, 'Du hast schon genug aufgestellt.' end
     return coords, ped
 end
 

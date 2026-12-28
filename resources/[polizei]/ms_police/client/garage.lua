@@ -120,8 +120,10 @@ local function setupPed(garage)
 
     local point = lib.points.new({ coords = vec3(c.x, c.y, c.z), distance = 60.0 })
 
-    function point:onEnter()
-        local model = lib.requestModel(garage.ped.model, 10000)
+    local inside = false
+    local function create()
+        local model = Police.model(garage.ped.model)
+        if not model or not inside or peds[garage.id] then return end
         local ped = CreatePed(4, model, c.x, c.y, c.z - 1.0, c.w, false, false)
         SetModelAsNoLongerNeeded(model)
         SetEntityInvincible(ped, true)
@@ -132,7 +134,14 @@ local function setupPed(garage)
         peds[garage.id] = ped
     end
 
+    -- Eigener Thread: Ein Fehler oder langes Laden würde sonst alle Punkte des Scripts anhalten
+    function point:onEnter()
+        inside = true
+        CreateThread(create)
+    end
+
     function point:onExit()
+        inside = false
         local ped = peds[garage.id]
         if not ped then return end
         exports.ox_target:removeLocalEntity(ped, 'ms_police_garage_' .. garage.id)

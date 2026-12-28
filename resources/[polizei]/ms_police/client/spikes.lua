@@ -35,9 +35,8 @@ local function settle(strip)
 end
 
 local function createParts(strip, data)
-    lib.requestModel(model, 10000)
-    lib.requestAnimDict('p_ld_stinger_s', 10000)
-    if strips[data.id] ~= strip or #strip.parts > 0 then return end
+    if not Police.model(model) or not pcall(lib.requestAnimDict, 'p_ld_stinger_s', 10000) then return end
+    if strips[data.id] ~= strip or not strip.inside or #strip.parts > 0 then return end
 
     local min, max = GetModelDimensions(model)
     local size, centre = max - min, (min + max) / 2
@@ -79,8 +78,15 @@ local function add(data)
     local strip = { parts = {}, zones = {} }
     strips[data.id] = strip
     strip.point = lib.points.new({ coords = data.coords, distance = 150.0 })
-    function strip.point:onEnter() createParts(strip, data) end
-    function strip.point:onExit() deleteParts(strip) end
+    -- Eigener Thread: Ein Fehler oder langes Laden würde sonst alle Punkte des Scripts anhalten
+    function strip.point:onEnter()
+        strip.inside = true
+        CreateThread(function() createParts(strip, data) end)
+    end
+    function strip.point:onExit()
+        strip.inside = false
+        deleteParts(strip)
+    end
 end
 
 local function remove(id)
@@ -112,6 +118,8 @@ local boxMin, boxMax
 
 -- Beide Positionen in das Koordinatensystem des Bandes drehen und prüfen, ob das Rad darüber gefahren ist
 local function crossed(object, from, to)
+    -- Ein gerade eingerolltes Band liefert (0,0,0), das läge mitten im Band
+    if not DoesEntityExist(object) then return false end
     local a = GetOffsetFromEntityGivenWorldCoords(object, from.x, from.y, from.z)
     local b = GetOffsetFromEntityGivenWorldCoords(object, to.x, to.y, to.z)
     if math.min(a.z, b.z) > 1.2 or math.max(a.z, b.z) < -0.6 then return false end

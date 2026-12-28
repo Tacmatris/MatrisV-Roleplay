@@ -10,6 +10,10 @@ local function wearsGloves()
     return sex ~= false and not bare[sex][GetPedDrawableVariation(cache.ped, 3)]
 end
 
+local function mark()   -- ab jetzt eine Weile Schuhabdrücke auch auf hartem Boden (client/tracks.lua)
+    Police.marksUntil = GetGameTimer() + Config.Tracks.afterShot * 1000
+end
+
 local gloves = false
 local function updateGloves()
     local now = wearsGloves()
@@ -22,6 +26,7 @@ end
 -- ---------------------------------------------------------------------------
 -- Waffen: Abdrücke, Hülsen und Einschüsse
 -- ---------------------------------------------------------------------------
+local armed = false -- Schusswaffe in der Hand
 local held          -- Kennung der Waffe in der Hand, damit Munitions-Updates nicht jedes Mal zählen
 local shooting = false
 
@@ -59,12 +64,13 @@ local function watchShots()
             count, due, impacts = 0, nil, {}
         end
 
-        while held do
+        while armed do
             local now = GetGameTimer()
             if IsPedShooting(cache.ped) then
                 due = due or now + 300
                 count = count + 1
                 lookUntil = now + 500
+                mark()
             end
             if now < lookUntil and #impacts < 5 then
                 local hit, coords = GetPedLastWeaponImpactCoord(cache.ped)
@@ -87,13 +93,13 @@ end
 
 AddEventHandler('ox_inventory:currentWeapon', function(weapon)
     if not weapon then
-        held = nil
+        held, armed = nil, false
         return
     end
     local key = ('%s:%s'):format(weapon.slot, weapon.name)
     if key == held then return end
-    held = key
-    if weapon.ammo and not shooting then watchShots() end
+    held, armed = key, weapon.ammo ~= nil
+    if armed and not shooting then watchShots() end
     CreateThread(function()
         updateGloves()
         TriggerServerEvent('ms_police:weaponHeld')
@@ -118,6 +124,7 @@ local function bleed()
         local pool = IsEntityDead(cache.ped)
         local lastDrop = GetEntityCoords(cache.ped)
         TriggerServerEvent('ms_police:bleed', pool)
+        mark()
         while GetGameTimer() < bleedUntil do
             Wait(800)
             local ped = cache.ped

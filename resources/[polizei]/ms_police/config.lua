@@ -221,12 +221,12 @@ Config.Clean = {
     cleaning_cloth = {   -- eigenes Item, "rag" bleibt frei für Graffiti
         label = 'Spuren abwischen', done = 'Alles abgewischt.', prop = 'rag',
         radius = 2.0, time = 9000, consume = true,
-        removes = { blood = true, print = true },
+        removes = { blood = true, print = true, shoe = true },
     },
     bleach = {
         label = 'Mit Bleiche putzen', done = 'Alles geputzt, auch deine Hände.', prop = 'bleach',
         radius = 4.5, time = 12000, consume = true, washesHands = true,   -- entfernt auch Schmauch an den Händen
-        removes = { blood = true, print = true },
+        removes = { blood = true, print = true, shoe = true },
     },
 }
 
@@ -316,4 +316,95 @@ Config.Ram = {
     findDoor = function(source, coords)
         return nil
     end,
+}
+
+-- ---------------------------------------------------------------------------
+-- Schuhabdrücke und Reifenspuren
+-- ---------------------------------------------------------------------------
+Config.Tracks = {
+    lifetime = 25,             -- Minuten
+    max = 800,                 -- auf der ganzen Karte, zählt getrennt von den anderen Spuren
+    perPerson = 12,            -- so viele Abdrücke je Person, danach verschwindet der älteste
+    perVehicle = 8,
+    stepDistance = 7.0,        -- Meter zwischen zwei Schuhabdrücken
+    skidDistance = 9.0,        -- Meter zwischen zwei Reifenspuren
+    afterShot = 40,            -- Sekunden: Wer schießt oder blutet, hinterlässt so lange auch auf hartem Boden Abdrücke
+    ignoreOfficers = true,     -- Beamte im Dienst zertrampeln den Tatort nicht
+    -- Eigene Namen für Schuhe im Labor: [Kleidung, Komponente 6] = Name. Ohne Eintrag steht dort die Modellnummer.
+    shoeNames = {
+        male = { [34] = 'barfuß' },
+        female = { [35] = 'barfuß' },
+    },
+}
+
+-- ---------------------------------------------------------------------------
+-- Spürhund: Pfeife benutzen = rufen oder wegschicken, ansetzen mit ox_target auf Fahrzeug oder Person
+-- ---------------------------------------------------------------------------
+Config.Dog = {
+    item = 'k9_whistle',
+    jobs = nil,                -- nur bestimmte Jobs oder Ränge: { police = 2 }, nil = alle aus Config.Jobs
+    model = 'a_c_shepherd',
+    searchTime = 9000,         -- ms
+    -- Ein Item riecht nach Drogen, wenn eins dieser Wörter zwischen den Unterstrichen steht (weed_bag, lemon_joint)
+    drugWords = { 'weed', 'joint', 'coke', 'cocaine', 'cannabis', 'meth', 'heroin', 'crack', 'lsd', 'ecstasy', 'opium', 'drug' },
+    drugItems = { 'magic_mushroom', 'dried_mushroom', 'mushroom_baggy', 'mushroom_powder', 'mushroom_chocolate', 'fentanyl_bag' },
+    -- Riechen nicht: Geräte, Verpackung, Beweise
+    ignore = {
+        'weed_papers', 'weed_pot', 'weed_table', 'coke_table', 'meth_table', 'meth_cooking_table', 'meth_oven', 'coke_oven',
+        'drug_oven', 'drug_press', 'drug_packaging', 'drug_testkit', 'drug_evidence',
+        'drug_generator_t1', 'drug_generator_t2', 'drug_generator_t3', 'drug_generator_t4', 'drug_generator_t5',
+        'WEAPON_FLASHLIGHT', 'WEAPON_FIREEXTINGUISHER', 'WEAPON_PETROLCAN', 'WEAPON_SNOWBALL', 'WEAPON_BALL',
+    },
+}
+
+-- ---------------------------------------------------------------------------
+-- Parkkralle und Abschleppen
+-- ---------------------------------------------------------------------------
+Config.Clamp = {
+    item = 'wheel_clamp',
+    distance = 5.0,            -- bis zur Mitte des Fahrzeugs
+    placeTime = 6000,          -- ms
+    removeTime = 5000,         -- ms
+    model = 'h4_prop_h4_chain_lock_01a',   -- am linken Vorderrad
+    offset = vec3(-0.15, 0.0, 0.0),
+    rot = vec3(0.0, 0.0, 90.0),
+}
+
+Config.Tow = {
+    time = 10000,              -- ms
+    -- Trägt das Fahrzeug beim Abschleppen auf dem Hof ein. Läuft auf dem Server, plate ohne Leerzeichen am Rand.
+    -- Erkennt esx_garage. Andere Garagen hier eintragen, sonst verschwindet nur das Fahrzeug von der Straße.
+    impound = function(source, plate)
+        if GetResourceState('esx_garage') ~= 'started' then return end
+        local version = tostring(GetResourceMetadata('esx_garage', 'version', 0) or '1')
+        if (tonumber(version:match('%d+')) or 1) >= 2 then
+            MySQL.update.await('UPDATE `owned_vehicles` SET `stored` = 1, `parking` = NULL, `pound` = ? WHERE TRIM(`plate`) = ?', { 'los_santos', plate })
+        else
+            MySQL.update.await('UPDATE `owned_vehicles` SET `stored` = 2, `pound` = ? WHERE TRIM(`plate`) = ?', { 'LosSantos', plate })
+        end
+    end,
+}
+
+-- ---------------------------------------------------------------------------
+-- Blendgranate: Item benutzen = werfen, in Blickrichtung
+-- ---------------------------------------------------------------------------
+Config.Flashbang = {
+    item = 'flashbang',
+    jobs = nil,                -- wie bei der Ramme
+    model = 'w_ex_grenadesmoke',
+    speed = 14.0,              -- Wurfgeschwindigkeit in m/s
+    fuse = 2000,               -- ms bis zum Knall
+    range = 14.0,              -- Meter, nur bei freier Sicht
+    blind = 7.0,               -- Sekunden direkt daneben mit Blick darauf. Wer wegschaut, ist kürzer geblendet
+}
+
+-- ---------------------------------------------------------------------------
+-- Tür-Kamera: Item vor einer Tür benutzen, zeigt den Raum dahinter
+-- ---------------------------------------------------------------------------
+Config.DoorCam = {
+    item = 'door_camera',
+    jobs = nil,
+    distance = 1.6,
+    maxTime = 45,              -- Sekunden
+    turn = 75.0,               -- Grad nach links und rechts
 }

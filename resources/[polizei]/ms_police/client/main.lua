@@ -47,6 +47,15 @@ function Police.progress(label, duration, anim, disable, prop)
     })
 end
 
+-- Modell laden, ohne dass ein Fehler das ganze Script anhält. nil, wenn es das Modell nicht gibt.
+local missing = {}
+function Police.model(name)
+    local ok, model = pcall(lib.requestModel, name, 10000)
+    if ok then return model end
+    if not missing[name] then print(('[ms_police] Modell %s konnte nicht geladen werden.'):format(name)) end
+    missing[name] = true
+end
+
 function Police.result(title, lines)
     lib.alertDialog({
         header = title,
@@ -64,9 +73,13 @@ local ANIMS = {
     hand = { dict = 'mp_common', clip = 'givetake1_a', flag = 49 },
     putdown = { dict = 'pickup_object', clip = 'putdown_low', flag = 1 },
     wipe = { dict = 'amb@world_human_bum_wash@male@low@idle_a', clip = 'idle_a', flag = 1 },
+    whistle = { dict = 'rcmnigel1c', clip = 'hailing_whistle_waive_a', flag = 48 },
+    kneel = { dict = 'amb@medic@standing@kneel@base', clip = 'base', flag = 1 },
+    call = { dict = 'cellphone@', clip = 'cellphone_call_listen_base', flag = 49 },
     ram = { dict = 'melee@large_wpn@streamed_core', clip = 'ground_attack_on_spot', flag = 1 },
 }
-local PROPS = { -- 57005 = rechte Hand
+local PROPS = { -- 57005 = rechte Hand, 28422 = Griff der rechten Hand
+    phone = { model = 'prop_npc_phone_02', bone = 28422, pos = vec3(0.0, 0.0, 0.0), rot = vec3(0.0, 0.0, 0.0) },
     rag = { model = 'prop_rag_01', bone = 57005, pos = vec3(0.12, 0.03, -0.03), rot = vec3(0.0, 0.0, 0.0) },
     bleach = { model = 'prop_detergent_01a', bone = 57005, pos = vec3(0.12, 0.03, -0.03), rot = vec3(-90.0, 0.0, 0.0) },
     ram = { model = 'prop_tool_mallet', bone = 57005, pos = vec3(0.12, 0.02, -0.02), rot = vec3(-90.0, 0.0, 0.0) },
@@ -80,6 +93,7 @@ RegisterNetEvent('ms_police:action', function(id, label, time, anim, prop)
 
     -- Im Auto nur der Fortschritt, die Bewegungen passen dort nicht
     local onFoot = not cache.vehicle
+    if anim == 'whistle' then PlaySoundFromEntity(-1, 'Franklin_Whistle_For_Chop', cache.ped, 'SPEECH_RELATED_SOUNDS', false, 0) end
     if not Police.progress(label, time, onFoot and ANIMS[anim] or nil, nil, onFoot and PROPS[prop] or nil) then
         return TriggerServerEvent('ms_police:action:cancel', id)
     end

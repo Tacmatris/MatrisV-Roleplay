@@ -25,6 +25,11 @@ RegisterNetEvent('ms_police:shield:lower', function()
     if Player(source).state.ms_police_shield then set(source, false) end
 end)
 
+-- Charakterwechsel
+AddEventHandler('esx:playerLogout', function(source)
+    if Player(source).state.ms_police_shield then set(source, false) end
+end)
+
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
     for _, id in ipairs(GetPlayers()) do

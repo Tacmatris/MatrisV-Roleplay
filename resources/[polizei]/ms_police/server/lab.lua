@@ -84,6 +84,12 @@ ESX.RegisterUsableItem(cfg.item, function(source)
             local hits = Evidence.matches(code)
             lines[i] = hits and ('%s: Treffer in %s'):format(code, hits) or ('%s: keine offenen Spuren'):format(code)
         end
+        local shoes = Traces.shoes(id)
+        if shoes then
+            local code = Police.code('SP', shoes)
+            local hits = Evidence.matches(code)
+            lines[#lines + 1] = hits and ('Schuhe %s: gleiche Sohle in %s'):format(code, hits) or ('Schuhe %s: keine offenen Spuren'):format(code)
+        end
         return true, lines, ('Erfasst: %s'):format(name)
     end })
 end)

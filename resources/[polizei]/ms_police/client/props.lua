@@ -17,8 +17,8 @@ end
 
 local function create(prop, data)
     local look = cfg.items[data.item]
-    local model = lib.requestModel(joaat(look.model), 10000)
-    if props[data.id] ~= prop or prop.object then return end
+    local model = Police.model(look.model)
+    if not model or props[data.id] ~= prop or not prop.inside or prop.object then return end
 
     local object = CreateObjectNoOffset(model, data.coords.x, data.coords.y, data.coords.z - 0.98, false, false, false)
     prop.object = object
@@ -46,8 +46,14 @@ local function add(data)
     local prop = {}
     props[data.id] = prop
     prop.point = lib.points.new({ coords = data.coords, distance = 120.0 })
-    function prop.point:onEnter() CreateThread(function() create(prop, data) end) end
-    function prop.point:onExit() delete(prop) end
+    function prop.point:onEnter()
+        prop.inside = true
+        CreateThread(function() create(prop, data) end)
+    end
+    function prop.point:onExit()
+        prop.inside = false
+        delete(prop)
+    end
 end
 
 RegisterNetEvent('ms_police:props:add', add)

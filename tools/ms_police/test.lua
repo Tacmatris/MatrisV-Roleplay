@@ -103,7 +103,7 @@ function GetEntityRoutingBucket() return 0 end
 function GetVehiclePedIsIn(ped) return byPed(ped).vehicle end
 function GetPedInVehicleSeat(v, seat) for _, p in pairs(players) do if p.vehicle == v and p.seat == seat then return p.ped end end return 0 end
 function GetAllVehicles() local l = {}; for e in pairs(entities) do l[#l + 1] = e end; return l end
-function DoesEntityExist(e) return entities[e] ~= nil end
+function DoesEntityExist(e) return entities[e] ~= nil or byPed(e) ~= nil end
 function DeleteEntity(e) entities[e] = nil end
 function CreateVehicleServerSetter(model, kind, x, y, z, h)
     local e = 5000 + math.random(1, 1e6)
@@ -116,6 +116,9 @@ function NetworkGetNetworkIdFromEntity(e) return e end
 function NetworkGetEntityFromNetworkId(e) return entities[e] and e or byPed(e) and e or 0 end
 function GetEntityType(e) return byPed(e) and 1 or entities[e].type or 2 end
 function GetEntityModel(e) return entities[e].model or 1 end
+function GetEntitySpeed(e) return entities[e].speed or 0.0 end
+function GetVehicleType(e) return entities[e].kind or 'automobile' end
+function GetResourceMetadata() return '2.0.0' end
 local function bag(key)
     states[key] = states[key] or {}
     return { state = setmetatable({}, { __index = function(_, k)
@@ -132,7 +135,10 @@ local ITEMS = {
     WEAPON_FLASHLIGHT = { label = 'Taschenlampe' }, WEAPON_GRENADE = { label = 'Granate', throwable = true }, ['ammo-9'] = { label = '9mm' }, ['ammo-44'] = { label = '.44' },
 }
 local ox, hooks, keys, stash = {}, {}, {}, {}
-local function inventory(id) return players[id] and players[id].inv or stash[id] end
+local function inventory(id)
+    if rawtype(id) == 'table' then id = id.id:gsub('%s+$', '') end -- Fahrzeug wie bei ox_inventory: { id = 'trunk' .. Kennzeichen, netid }
+    return players[id] and players[id].inv or stash[id]
+end
 function ox:Items(name) return ITEMS[name] end
 function ox:GetCurrentWeapon(src) return players[src].inv[players[src].weapon or 0] end
 function ox:SetMetadata(id, slot, metadata) inventory(id)[slot].metadata = metadata end
@@ -161,6 +167,7 @@ function ox:AddItem(id, name, count, metadata)
     return true
 end
 function ox:registerHook(name, fn) hooks[name] = fn end
+function ox:GetContainerFromSlot(id, slot) local c = inventory(id)[slot].metadata.container; return { id = c, items = stash[c] } end
 local drops = {}
 function ox:GetDrops() return drops end
 exports = setmetatable({
@@ -199,6 +206,7 @@ local function sql(q, p)
         end
         return l
     elseif q:find('SELECT `type`') then return db.evidence[p[1]]
+    elseif q:find('`owned_vehicles`') then db.towed = { q, p[1], p[2] }
     elseif q:find('SET `result`') then db.evidence[p[2]].result = p[1]
     end
 end
@@ -212,7 +220,7 @@ lib = { callback = { register = function(name, fn) callbacks[name] = fn end, awa
 newPlayer(1, 'Olaf Streife', 'police', 4, vec3(454.6, -1017.4, 28.4))
 newPlayer(2, 'Toni Täter', 'unemployed', 0, vec3(0.0, 0.0, 30.0))
 for _, f in ipairs({ 'config', 'shared/util', 'server/main', 'server/garage', 'server/spikes', 'server/shield', 'server/traces', 'server/evidence', 'server/lab',
-    'server/clean', 'server/tests', 'server/props', 'server/ram' }) do
+    'server/clean', 'server/tests', 'server/props', 'server/ram', 'server/dog', 'server/clamp', 'server/flashbang' }) do
     dofile(ROOT .. f .. '.lua')
 end
 run(100)
@@ -318,7 +326,7 @@ check('Zivilist mit Taschenlampe sieht nichts', call('ms_police:evidence:scan', 
 crook.weapon = 1
 
 local function scan()
-    local by = { casing = {}, bullet = {}, blood = {}, print = {} }
+    local by = { casing = {}, bullet = {}, blood = {}, print = {}, shoe = {}, tyre = {} }
     for _, t in ipairs(call('ms_police:evidence:scan', 1)) do table.insert(by[t.type], t) end
     return by
 end
@@ -327,7 +335,7 @@ check('5 Hülsen als eine Spur, Revolver wirft keine aus', #seen.casing == 1 and
 check('zwei Blutspuren, eine Lache', #seen.blood == 2)
 check('Abdruck an Auto und Kasse', #seen.print == 2)
 local leak = false
-for _, list in pairs(seen) do for _, t in ipairs(list) do if t.person or t.prints or t.list or t.weapon or t.serial then leak = true end end end
+for _, list in pairs(seen) do for _, t in ipairs(list) do if t.person or t.prints or t.list or t.weapon or t.serial or t.shoe or t.tyre or t.owner then leak = true end end end
 check('Client erfährt nicht, von wem die Spur ist', not leak)
 
 -- Waffe am Boden
@@ -525,16 +533,198 @@ gameDoors = { { hash = 11, coords = cop.coords + vec3(1.0, 0, 0) }, { hash = 14,
 check('geschützte und weit entfernte Türen bleiben zu', select(2, use(1, 'police_raidram')) == 'Hier ist keine verschlossene Tür.')
 started.ox_doorlock, gameDoors = true, {}
 Config.Ram.protected = { 'tresor' }
+gameDoors = { { hash = 21, coords = cop.coords + vec3(0.5, 0, 0) } }
+doors[2].state = 0
+check('nach Namen geschützte Tür bleibt auch im Türsystem von GTA zu', select(2, use(1, 'police_raidram')) == 'Hier ist keine verschlossene Tür.')
+doors[2].state, gameDoors = 1, {}
 check('Zivilist rammt nicht', select(2, use(2, 'police_raidram')) == 'Damit kannst du nicht umgehen.')
 check('nächste erlaubte Tür geht auf', use(1, 'police_raidram') == true and doors[2].state == 0 and doors[3].state == 1 and doors[4].state == 1)
 Config.Ram.findDoor = function() return function() doors.custom = true end end
 check('eigene Türen über die Config', use(1, 'police_raidram') == true and doors.custom)
 
+-- Schuhabdrücke und Reifenspuren
+cop.coords, crook.coords = vec3(600.0, 0.0, 30.0), vec3(600.0, 0.0, 30.0)
+net(2, 'ms_police:step')
+check('ohne gemeldete Schuhe kein Abdruck', #scan().shoe == 0)
+net(2, 'ms_police:shoes', 'male', 24, 3)
+net(1, 'ms_police:shoes', 'female', 5, 0)
+net(2, 'ms_police:shoes', 'male', 'x', 3)
+net(2, 'ms_police:shoes', 'male:24:3|', 1, 1)
+local function step(x) run(650); crook.coords = vec3(600.0 + x, 0.0, 30.0); net(2, 'ms_police:step') end
+step(0); step(0.5)
+check('zwei Schritte an derselben Stelle sind ein Abdruck', #scan().shoe == 1)
+run(650); net(1, 'ms_police:step')
+check('Beamte im Dienst zertrampeln nichts', #scan().shoe == 1)
+crook.vehicle = 79; step(5); crook.vehicle = 0
+check('aus dem Auto kein Schuhabdruck', #scan().shoe == 1)
+local shoe = scan().shoe[1]
+for i = 1, 20 do step(-i * 5) end
+local far = 0
+for x = 0, 100, 5 do cop.coords = vec3(600.0 - x, 0.0, 30.0); for _, t in ipairs(scan().shoe) do if t.coords.x == 600.0 - x then far = far + 1 end end end
+check('höchstens zwölf Abdrücke je Person, die ältesten gehen', far == Config.Tracks.perPerson)
+step(0)
+cop.coords = vec3(600.0, 0.0, 30.0)
+shoe = scan().shoe[1]
+check('Abdruck hat Richtung, aber keinen Namen', shoe.heading == 0.0 and not shoe.owner and not shoe.shoe)
+check('Schuhabdruck gesichert', collect(shoe.id) == true)
+
+entities[79].coords, entities[79].type = vec3(600.0, 2.0, 30.0), 2
+crook.vehicle, crook.seat = 79, 0
+run(650); net(2, 'ms_police:skid', 4, 12, 9)
+check('Beifahrer hinterlässt keine Reifenspur', #scan().tyre == 0)
+crook.seat = -1
+run(650); net(2, 'ms_police:skid', 4, 1.5, 9); net(2, 'ms_police:skid', 'x', 1, 9)
+check('Unsinn ergibt keine Reifenspur', #scan().tyre == 0)
+run(650); net(2, 'ms_police:skid', 4, 12, 9)
+check('Reifenspur', #scan().tyre == 1)
+check('Reifenspur gesichert', collect(scan().tyre[1].id) == true)
+crook.vehicle = 0
+
+cop.coords = Config.Lab.locations[1].coords
+text = ''
+for _, it in ipairs(call('ms_police:lab:list', 1)) do if it.kind == 'bag' and not it.done then text = text .. analyse(it.slot) .. '\n' end end
+check('Labor nennt den Schuh', text:find('Sohle SP%-%w+') and text:find('Schuh: Modell 24, Farbe 3, Herren', 1, true))
+check('Labor nennt den Reifen', text:find('Profil RP%-%w+') and text:find('Reifentyp: Geländereifen, Zubehörfelge Nr. 12', 1, true) and text:find('Fahrzeugklasse: Geländewagen', 1, true))
+local bare, stock
+CreateThread(function() bare, stock = Evidence.shoeLines('male:34:0')[2], Evidence.tyreLines('0:-1:1:55')[2] end); run(50)
+check('barfuß und Serienreifen', bare == 'Schuh: barfuß, Herren' and stock == 'Reifentyp: Sportreifen, Serienfelge')
+crook.coords = cop.coords
+good, lines = use(1, 'fingerprint_scanner')
+check('Scanner vergleicht die Schuhe', good and lines[3]:find('gleiche Sohle in B%-'))
+
+-- Spuren am Boden verdrängen keine Beweise
+cop.coords, crook.coords = vec3(700.0, 0.0, 30.0), vec3(700.0, 0.0, 30.0)
+run(800); net(2, 'ms_police:bleed')
+Config.Tracks.max, Config.Tracks.perPerson = 3, 99
+for i = 1, 40 do step(100 + i * 4) end
+cop.coords = vec3(700.0, 0.0, 30.0); local blood = #scan().blood; cop.coords = crook.coords
+check('volle Schuhspuren lassen das Blut liegen', blood == 1 and #scan().shoe > 0)
+cop.coords = vec3(700.0, 0.0, 30.0); crook.coords = cop.coords
+
+-- Nummer eines gelöschten Fahrzeugs wird neu vergeben
+entities[90] = { coords = vec3(701.0, 0.0, 30.0), plate = 'ALT1', model = 11 }
+crook.vehicle, crook.seat = 90, -1
+run(400); net(2, 'ms_police:gloves', false); net(2, 'ms_police:vehicleEntered'); crook.vehicle = 0
+check('Abdruck am Auto', #scan().print == 1)
+entities[90] = { coords = vec3(701.0, 0.0, 30.0), plate = 'NEU1', model = 12 }
+check('fremdes Auto erbt keine Abdrücke', #scan().print == 0)
+entities[91] = { coords = vec3(709.0, 0.0, 30.0), plate = 'BUS', model = 13 }
+crook.weapon = 1
+give(cop, 40, 'evidence_bag', nil, 5)
+shoot(1, { { net = 91, pos = vec3(0.0, -7.0, 0.5) } })
+cop.coords = vec3(700.5, 0.0, 30.0)
+check('Projektil am Heck eines Busses lässt sich sichern', #scan().bullet == 1 and collect(scan().bullet[1].id) == true)
+crook.weapon = nil
+entities[90], entities[91] = nil, nil
+
+-- Spürhund
+local function dog() return Player(1).state.ms_police_dog end
+local function search(id, wait) net(1, 'ms_police:dog:search', id); run(wait or Config.Dog.searchTime + 50) end
+check('Zivilist hat keinen Hund', select(2, use(2, 'k9_whistle')) == 'Der Hund hört nicht auf dich.')
+search(79)
+check('ohne Hund keine Suche', not dog())
+check('Hund kommt', use(1, 'k9_whistle') == true and dog().mode == 'follow')
+cop.coords, crook.coords = vec3(800.0, 0.0, 30.0), vec3(801.0, 0.0, 30.0)
+crook.inv = { [1] = { name = 'bread', slot = 1, count = 1, metadata = {} }, [2] = { name = 'WEAPON_FLASHLIGHT', slot = 2, count = 1, metadata = {} }, [3] = { name = 'weed_papers', slot = 3, count = 1, metadata = {} } }
+search(crook.ped)
+check('sauber: nichts gefunden', lastNotify(1) == 'Dein Hund findet nichts.' and lastNotify(2) == 'Ein Spürhund beschnuppert dich.' and dog().mode == 'follow')
+crook.inv[4] = { name = 'paperbag', slot = 4, count = 1, metadata = { container = 'tasche' } }
+stash.tasche = { { name = 'weed_bag', slot = 1, count = 1, metadata = {} } }
+search(crook.ped, 100)
+check('Hund sucht erst', dog().mode == 'search' and dog().net == crook.ped)
+run(Config.Dog.searchTime)
+check('Drogen in der Tasche im Inventar', lastNotify(1) == 'Dein Hund schlägt an: Drogen.' and dog().mode == 'alert')
+run(8100)
+check('danach folgt er wieder', dog().mode == 'follow')
+entities[95] = { coords = vec3(802.0, 0.0, 30.0), plate = 'DEALER', model = 3 }
+stash.trunkDEALER = { { name = 'WEAPON_PISTOL', slot = 1, metadata = {} } }
+stash.gloveDEALER = { { name = 'lemon_joint', slot = 1, metadata = {} } }
+search(95)
+check('Kofferraum und Handschuhfach', lastNotify(1) == 'Dein Hund schlägt an: Drogen und Waffen.')
+run(8100)
+search(95, 100); entities[95].coords = vec3(900.0, 0.0, 30.0); run(Config.Dog.searchTime)
+check('Auto fährt weg: Spur verloren', lastNotify(1) == 'Dein Hund hat die Spur verloren.' and dog().mode == 'follow')
+search(95)
+check('zu weit weg', lastNotify(1) == 'Das ist zu weit weg.')
+entities[95].coords = vec3(802.0, 0.0, 30.0)
+search(95, 100)
+usable.k9_whistle(1)
+run(Config.Dog.searchTime)
+check('während der Suche weggeschickt: kein Ergebnis', dog() == false and lastNotify(1) == 'Dein Hund läuft zurück.')
+use(1, 'k9_whistle')
+cop.x.job = { name = 'unemployed', grade = 0 }
+TriggerEvent('esx:setJob', 1)
+check('Job weg, Hund weg', dog() == false)
+cop.x.job = { name = 'police', grade = 4, onDuty = true }
+
+-- Parkkralle und Abschleppen
+give(cop, 30, 'wheel_clamp', nil, 2)
+local function clamp() return Entity(95).state.ms_police_clamp end
+check('Zivilist legt keine Kralle an', select(2, use(2, 'wheel_clamp')) == 'Damit kannst du nicht umgehen.')
+entities[95].speed = 9.0
+check('nicht am fahrenden Auto', select(2, use(1, 'wheel_clamp')) == 'Das Fahrzeug bewegt sich.')
+entities[95].speed, entities[95].kind = 0.0, 'heli'
+check('nicht am Hubschrauber', select(2, use(1, 'wheel_clamp')) == 'An diesem Fahrzeug hält keine Parkkralle.')
+entities[95].kind = nil
+net(1, 'ms_police:clamp:tow', 95)
+check('ohne Kralle kein Abschleppen', sent[#sent].name ~= 'ms_police:action')
+check('Kralle sitzt', use(1, 'wheel_clamp') == true and clamp() == true and cop.inv[30].count == 1)
+check('keine zweite', select(2, use(1, 'wheel_clamp')) == 'Hier hängt schon eine Parkkralle.' and cop.inv[30].count == 1)
+local function act(src, name, ...) -- wie use, aber über ein Ereignis aus ox_target
+    local before = #sent
+    net(src, name, ...)
+    if #sent == before or sent[#sent].name ~= 'ms_police:action' then return nil, lastNotify(src) end
+    local a = sent[#sent].args
+    run(a[3])
+    return call('ms_police:action:finish', src, a[1])
+end
+check('Zivilist löst sie nicht', act(2, 'ms_police:clamp:remove', 95) == nil and clamp() == true)
+check('Beamter löst sie und bekommt sie zurück', act(1, 'ms_police:clamp:remove', 95) == true and clamp() == false and cop.inv[30].count == 2)
+use(1, 'wheel_clamp')
+crook.vehicle, crook.seat = 95, 1
+check('nicht mit Insassen abschleppen', select(2, act(1, 'ms_police:clamp:tow', 95)) == 'Es sitzt noch jemand im Fahrzeug.' and entities[95] ~= nil)
+crook.vehicle = 0
+check('ohne bekannte Garage verschwindet nur das Fahrzeug', act(1, 'ms_police:clamp:tow', 95) == true and entities[95] == nil and not db.towed and cop.inv[30].count == 2)
+entities[96], started.esx_garage = { coords = vec3(802.0, 0.0, 30.0), plate = 'PARKER', model = 3 }, true
+use(1, 'wheel_clamp')
+check('esx_garage: steht auf dem Hof', act(1, 'ms_police:clamp:tow', 96) == true and db.towed[2] == 'los_santos' and db.towed[3] == 'PARKER')
+
+-- Blendgranate und Tür-Kamera
+local function count(name) local n = 0; for _, e in ipairs(sent) do if e.name == name then n = n + 1 end end; return n end
+give(cop, 31, 'flashbang', nil, 5)
+usable.flashbang(2)
+check('Zivilist wirft nicht', count('ms_police:flashbang:throw') == 0)
+usable.flashbang(1)
+local id = sent[#sent].args[1]
+check('Wurf verbraucht eine', sent[#sent].name == 'ms_police:flashbang:throw' and cop.inv[31].count == 4)
+net(1, 'ms_police:flashbang:cancel', id)
+check('nicht geworfen: Item zurück, nur einmal', cop.inv[31].count == 5 and (net(1, 'ms_police:flashbang:cancel', id) or cop.inv[31].count == 5))
+run(6000); usable.flashbang(1); id = sent[#sent].args[1]
+net(1, 'ms_police:flashbang:land', id, cop.coords)
+net(1, 'ms_police:flashbang:fly', id, cop.coords + vec3(99.0, 0, 0), vec3(0, 14.0, 3.0))
+net(1, 'ms_police:flashbang:fly', id, cop.coords, vec3(0, 900.0, 3.0))
+check('erfundener Wurf wird verworfen', count('ms_police:flashbang:fly') == 0 and count('ms_police:flashbang:bang') == 0)
+net(1, 'ms_police:flashbang:fly', id, cop.coords, vec3(0, 14.0, 3.0))
+check('alle in der Nähe sehen den Flug', count('ms_police:flashbang:fly') == 2)
+net(1, 'ms_police:flashbang:cancel', id)
+net(1, 'ms_police:flashbang:land', id, cop.coords)
+check('nicht vor der Zeit, kein Item zurück', count('ms_police:flashbang:bang') == 0 and cop.inv[31].count == 4)
+run(Config.Flashbang.fuse)
+net(1, 'ms_police:flashbang:land', id, cop.coords + vec3(500.0, 0, 0))
+check('nicht am anderen Ende der Karte', count('ms_police:flashbang:bang') == 0)
+net(1, 'ms_police:flashbang:land', id, cop.coords + vec3(10.0, 0, 0))
+net(1, 'ms_police:flashbang:land', id, cop.coords + vec3(10.0, 0, 0))
+check('ein Knall für beide', count('ms_police:flashbang:bang') == 2)
+usable.door_camera(2)
+check('Tür-Kamera nur für Beamte', count('ms_police:doorcam') == 0)
+usable.door_camera(1)
+check('Tür-Kamera', count('ms_police:doorcam') == 1)
+
 -- Client: Reifen über Nagelband --------------------------------------------------------
 threads, events = {}, {}
 local objects, burst, wheelPos = {}, {}, {}
 cache = { ped = 1, vehicle = 900, seat = -1, serverId = 1 }
-Police = { isOfficer = function() return true end }
+Police = { isOfficer = function() return true end, model = function(m) return m end }
 local point
 lib = { requestModel = function() end, requestAnimDict = function() end, points = { new = function(p) point = p; p.remove = function() end; return p end },
     callback = { await = function() return { { id = 1, coords = vec3(100.0, 100.0, 31.0), heading = 30.0 } } end } }
@@ -557,8 +747,8 @@ end
 entities = { [900] = { coords = vec3(0, 0, 0) } }
 dofile(ROOT .. 'client/spikes.lua')
 run(5)
-local enter = coroutine.create(function() point:onEnter() end)
-assert(coroutine.resume(enter))
+point:onEnter()
+run(5)
 check('zwei Teile liegen in Blickrichtung', #objects == 2 and math.abs(#(objects[2].coords - objects[1].coords) - 3.7) < 0.01)
 
 -- Mit 60 m/s und 30 Bildern je Sekunde quer darüber: 2 m je Bild, das Band ist nur 0,6 m breit
@@ -577,6 +767,16 @@ end
 check('schnelles Fahrzeug verliert alle vier Reifen', drive(4.0) == 4)
 check('nur eine Seite über dem Band', drive(0.4) == 2)
 check('daneben passiert nichts', drive(-6.0) == 0)
+
+-- Einrollen, während jemand daneben fährt: Ein gelöschtes Objekt liefert (0,0,0) und läge damit mitten im Band
+local realOffset = GetOffsetFromEntityGivenWorldCoords
+function GetOffsetFromEntityGivenWorldCoords(o, ...) return entities[o] and realOffset(o, ...) or vec3(0.0, 0.0, 0.0) end
+burst = {}
+wheelPos = { wheel_lf = vec3(150.0, 100.0, 30.35), wheel_rf = vec3(151.0, 100.0, 30.35) }
+run(450)
+entities[1], entities[2] = nil, nil
+run(900)
+check('eingerolltes Band zerstört keine Reifen', next(burst) == nil)
 
 print(('%d bestanden, %d fehlgeschlagen'):format(passed, failed))
 os.exit(failed == 0)

@@ -3,6 +3,7 @@ Evidence = {}
 local bag = Config.Evidence.bagItem
 local names = {
     casing = 'Patronenhülsen', bullet = 'Projektile', blood = 'Blutprobe', print = 'Fingerabdrücke',
+    shoe = 'Schuhabdruck', tyre = 'Reifenspur',
 }
 
 function Evidence.number(id)
@@ -43,7 +44,8 @@ lib.callback.register('ms_police:evidence:collect', function(source, id, street)
         return false, 'Du bist zu weit weg.'
     end
 
-    if not exports.ox_inventory:RemoveItem(source, bag, 1, nil, empty.slot) then
+    empty = emptyBag(source) -- noch einmal, das Inventar kann sich inzwischen geändert haben
+    if not empty or not exports.ox_inventory:RemoveItem(source, bag, 1, nil, empty.slot) then
         putBack()
         return false, 'Du hast keinen leeren Beweismittelbeutel dabei.'
     end
@@ -128,6 +130,44 @@ function Evidence.ballisticLine(trace, exceptId)
     return hits and ('Ballistik %s (auch in %s)'):format(code, hits) or ('Ballistik %s'):format(code)
 end
 
+local WHEELS = {
+    [0] = 'Sportreifen', 'Muscle-Car-Reifen', 'Lowrider-Reifen', 'SUV-Reifen', 'Geländereifen', 'Tuning-Reifen', 'Motorradreifen',
+    'Luxusreifen', 'Sonderanfertigung', 'Sonderanfertigung', 'Rennreifen', 'Straßenreifen', 'Rennstreckenreifen',
+}
+local CLASSES = {
+    [0] = 'Kleinwagen', 'Limousine', 'SUV', 'Coupé', 'Muscle Car', 'Sportklassiker', 'Sportwagen', 'Supersportwagen', 'Motorrad',
+    'Geländewagen', 'Industriefahrzeug', 'Nutzfahrzeug', 'Van', 'Fahrrad', [17] = 'Dienstfahrzeug', [18] = 'Einsatzfahrzeug',
+    [19] = 'Militärfahrzeug', [20] = 'Lkw', [22] = 'Rennwagen',
+}
+
+local function withMatches(prefix, value, exceptId)
+    local code = Police.code(prefix, value)
+    local hits = Evidence.matches(code, exceptId)
+    return hits and ('%s (auch in %s)'):format(code, hits) or code
+end
+
+-- shoe = 'male:24:3'
+function Evidence.shoeLines(shoe, exceptId)
+    local sex, drawable, texture = shoe:match('^(.-):(%-?%d+):(%-?%d+)$')
+    local names = Config.Tracks.shoeNames[sex]
+    local name = names and names[tonumber(drawable)]
+    return {
+        ('Sohle %s'):format(withMatches('SP', shoe, exceptId)),
+        ('Schuh: %s, %s'):format(name or ('Modell %s, Farbe %s'):format(drawable, texture),
+            sex == 'male' and 'Herren' or sex == 'female' and 'Damen' or 'Sondergröße'),
+    }
+end
+
+-- tyre = 'Felgenart:Felge:Fahrzeugklasse:Modell'
+function Evidence.tyreLines(tyre, exceptId)
+    local wheel, profile, class = tyre:match('^(%-?%d+):(%-?%d+):(%-?%d+)')
+    return {
+        ('Profil %s'):format(withMatches('RP', tyre, exceptId)),
+        ('Reifentyp: %s, %s'):format(WHEELS[tonumber(wheel)] or 'unbekannt', profile == '-1' and 'Serienfelge' or ('Zubehörfelge Nr. %s'):format(profile)),
+        ('Fahrzeugklasse: %s'):format(CLASSES[tonumber(class)] or 'unbekannt'),
+    }
+end
+
 -- Laborbericht zu einem Eintrag aus ms_police_evidence. Immer frisch, damit neue Treffer und Namen erscheinen.
 function Evidence.report(id, kind, data)
     local lines = {}
@@ -136,6 +176,10 @@ function Evidence.report(id, kind, data)
     elseif kind == 'print' then
         lines = Evidence.printLines(data.prints, id)
         if data.weapon then lines[#lines + 1] = Evidence.ballisticLine(data.weapon, id) end
+    elseif kind == 'shoe' then
+        lines = Evidence.shoeLines(data.shoe, id)
+    elseif kind == 'tyre' then
+        lines = Evidence.tyreLines(data.tyre, id)
     else
         lines[1] = Evidence.ballisticLine(data.weapon, id)
         if kind == 'bullet' then

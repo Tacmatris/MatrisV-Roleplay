@@ -8,6 +8,8 @@ local LOOK = {
     casing = { colour = { 255, 196, 60 }, text = 'Patronenhülsen', action = 'Hülsen sichern' },
     bullet = { colour = { 235, 235, 235 }, text = 'Einschussloch', action = 'Projektil sichern' },
     blood = { colour = { 210, 25, 25 }, text = 'Blutspur', action = 'Blutprobe nehmen' },
+    shoe = { colour = { 190, 150, 90 }, text = 'Schuhabdruck', action = 'Schuhabdruck gipsen' },
+    tyre = { colour = { 150, 150, 160 }, text = 'Reifenspur', action = 'Reifenspur gipsen' },
     print = { colour = { 70, 200, 255 }, text = 'Fingerabdruck', action = 'Fingerabdruck sichern' },
 }
 local BONES = { [-1] = 'handle_dside_f', [0] = 'handle_pside_f', [1] = 'handle_dside_r', [2] = 'handle_pside_r', boot = 'boot' }
@@ -67,6 +69,24 @@ local function drawText(coords, text)
     ClearDrawOrigin()
 end
 
+-- Richtung am Boden: Schuhabdruck als Pfeil, Reifenspur als zwei Linien
+local function drawTrack(trace, pos, colour, alpha)
+    local rad = math.rad(trace.heading or 0.0)
+    local fx, fy = -math.sin(rad), math.cos(rad)
+    local z = pos.z + 0.03
+    local function line(x1, y1, x2, y2) -- x = seitlich, y = nach vorn
+        DrawLine(pos.x + fy * x1 + fx * y1, pos.y - fx * x1 + fy * y1, z, pos.x + fy * x2 + fx * y2, pos.y - fx * x2 + fy * y2, z,
+            colour[1], colour[2], colour[3], alpha)
+    end
+    if trace.type == 'tyre' then
+        for _, side in ipairs({ -0.8, -0.65, 0.65, 0.8 }) do line(side, -1.4, side, 1.4) end
+    else
+        line(0.0, -0.18, 0.0, 0.18)
+        line(-0.07, 0.08, 0.0, 0.18)
+        line(0.07, 0.08, 0.0, 0.18)
+    end
+end
+
 local function collect(trace)
     collecting = true
     Police.hint(nil)
@@ -115,11 +135,13 @@ local function run()
                     local distance = pos and #(pos - here)
                     if distance and distance <= cfg.viewDistance then
                         local colour = LOOK[trace.type].colour
-                        local size = trace.type == 'blood' and (trace.pool and 0.6 or 0.28) or trace.type == 'casing' and 0.22 or trace.type == 'bullet' and 0.05 or 0.1
+                        local size = trace.type == 'blood' and (trace.pool and 0.6 or 0.28) or trace.type == 'casing' and 0.22 or trace.type == 'bullet' and 0.05
+                            or trace.type == 'shoe' and 0.2 or trace.type == 'tyre' and 0.3 or 0.1
                         local alpha = math.floor(200 * (1.0 - distance / (cfg.viewDistance * 1.3)))
                         local flat = not raised(trace)
                         DrawMarker(flat and 25 or 28, pos.x, pos.y, pos.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                             size, size, size, colour[1], colour[2], colour[3], alpha, false, false, 2, false, nil, nil, false)
+                        if trace.type == 'shoe' or trace.type == 'tyre' then drawTrack(trace, pos, colour, alpha) end
                         if distance < 4.0 then drawText(pos, describe(trace)) end
 
                         -- Am Boden und bei hohen Einschüssen zählt der waagerechte Abstand, sonst käme man nie nah genug heran
@@ -150,11 +172,16 @@ local function run()
     end)
 end
 
-AddEventHandler('ox_inventory:currentWeapon', function(weapon)
-    holding = weapon ~= nil and weapon.name == cfg.flashlight and Police.isOfficer()
+local lamp = false
+local function update()
+    holding = lamp and Police.isOfficer()
     if holding and not session then run() end
+end
+
+AddEventHandler('ox_inventory:currentWeapon', function(weapon)
+    lamp = weapon ~= nil and weapon.name == cfg.flashlight
+    update()
 end)
 
-AddEventHandler('ms_police:jobChanged', function()
-    if holding and not Police.isOfficer() then holding = false end
-end)
+-- Auch wer mit der Lampe in der Hand den Dienst beginnt, sieht sofort etwas
+AddEventHandler('ms_police:jobChanged', update)

@@ -2,6 +2,14 @@
 -- von GTA. Das benutzen die meisten Türscripts, deshalb muss ms_police sie nicht kennen.
 local cfg = Config.Ram
 
+local function oxDoors()
+    return GetResourceState('ox_doorlock') == 'started' and exports.ox_doorlock:getAllDoors() or {}
+end
+
+local function doorCoords(door)
+    return door.coords and vec3(door.coords.x, door.coords.y, door.coords.z)
+end
+
 local function protected(coords, name)
     for _, entry in ipairs(cfg.protected) do
         if type(entry) == 'string' then
@@ -14,14 +22,24 @@ local function protected(coords, name)
 end
 
 local function oxDoor(coords)
-    if GetResourceState('ox_doorlock') ~= 'started' then return nil end
     local best, distance = nil, cfg.distance
-    for _, door in pairs(exports.ox_doorlock:getAllDoors()) do
-        local c = door.state == 1 and door.coords and vec3(door.coords.x, door.coords.y, door.coords.z)
+    for _, door in pairs(oxDoors()) do
+        local c = door.state == 1 and doorCoords(door)
         local gap = c and #(c - coords)
         if gap and gap <= distance and not protected(c, door.name) then best, distance = door, gap end
     end
     return best and function() return exports.ox_doorlock:setDoorState(best.id, 0) end
+end
+
+-- Türen aus ox_doorlock stehen auch im Türsystem von GTA, dort aber ohne Namen
+local function oxName(coords)
+    local name, distance = nil, 2.0
+    for _, door in pairs(oxDoors()) do
+        local c = doorCoords(door)
+        local gap = c and #(c - coords)
+        if gap and gap < distance then name, distance = door.name, gap end
+    end
+    return name
 end
 
 -- Der Server kennt das Türsystem nicht. Der Client nennt die Türen, der Server prüft den Abstand.
@@ -31,7 +49,7 @@ local function gameDoor(source, coords)
     for i = 1, type(found) == 'table' and math.min(#found, 2) or 0 do -- zwei Flügel einer Tür
         local door = type(found[i]) == 'table' and found[i] or {}
         if math.type(door.hash) == 'integer' and type(door.coords) == 'vector3' and #(door.coords - coords) <= 6.0
-            and not protected(door.coords) then
+            and not protected(door.coords, oxName(door.coords)) then
             hashes[#hashes + 1] = door.hash
         end
     end

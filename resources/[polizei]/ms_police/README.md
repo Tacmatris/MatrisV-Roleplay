@@ -12,20 +12,28 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    ```cfg
    ensure ms_police
    ```
-3. Drei Items fehlen noch. In `ox_inventory/data/items.lua` ergänzen:
+3. Sechs Items fehlen noch. In `ox_inventory/data/items.lua` ergänzen:
 
    ```lua
    ['gsr_test'] = { label = 'Schmauchspurentest', weight = 50, stack = true, close = true },
    ['cleaning_cloth'] = { label = 'Putzlappen', weight = 50, stack = true, close = true },
+   ['wheel_clamp'] = { label = 'Parkkralle', weight = 3000, stack = true, close = true },
+   ['flashbang'] = { label = 'Blendgranate', weight = 400, stack = true, close = true },
+   ['door_camera'] = { label = 'Tür-Kamera', weight = 500, stack = true, close = true },
    ['cone'] = { label = 'Leitkegel', weight = 100, stack = true, close = true },
    ```
    `cone` steht schon in den Polizeishops, das Item dazu gibt es aber noch nicht.
+   Die Hundepfeife `k9_whistle` gibt es schon.
 4. In `ox_inventory/data/shops.lua` bei den Polizeishops ergänzen:
 
    ```lua
    { name = 'evidence_bag', price = 5 },
    { name = 'gsr_test', price = 25 },
    { name = 'police_raidram', price = 500 },
+   { name = 'k9_whistle', price = 50 },
+   { name = 'wheel_clamp', price = 150 },
+   { name = 'flashbang', price = 200 },
+   { name = 'door_camera', price = 400 },
    ```
    Putzlappen und Bleiche für alle, zum Beispiel im 24/7:
 
@@ -56,6 +64,12 @@ Die Tabellen legt das Script selbst an.
 | Absperrung, Kegel, Scheinwerfer aufstellen | Item `barrier`, `cone` oder `worklight` benutzen |
 | wieder abbauen | mit `ox_target` anklicken |
 | Tür auframmen | Item `police_raidram` vor der verschlossenen Tür benutzen |
+| Spürhund rufen / wegschicken | Item `k9_whistle` benutzen |
+| Spürhund ansetzen | Fahrzeug oder Person mit `ox_target` anklicken, „Spürhund ansetzen“ |
+| Parkkralle anlegen | Item `wheel_clamp` am stehenden Fahrzeug benutzen |
+| Parkkralle lösen, abschleppen lassen | Fahrzeug mit Kralle mit `ox_target` anklicken |
+| Blendgranate werfen | Item `flashbang` benutzen (ohne Waffe in der Hand), sie fliegt in Blickrichtung |
+| Unter der Tür durchschauen | Item `door_camera` vor der Tür benutzen, Maus zum Umsehen, **E** beendet |
 | Tatort reinigen (jeder) | Item `cleaning_cloth` oder `bleach` benutzen |
 
 ## Spuren
@@ -67,19 +81,40 @@ Die Tabellen legt das Script selbst an.
 | Blut | bei Treffern, danach 25 Sekunden Tropfspur, beim Tod eine Lache | DNA-Code |
 | Abdruck an Waffen | wer sie in der Hand hatte | Fingerabdruck-Codes und Ballistik |
 | Abdruck am Auto | an der Tür des benutzten Sitzes, am Kofferraum | Fingerabdruck-Codes |
+| Schuhabdruck | auf Gras, Sand, Erde, Schlamm und Schnee, nach einem Schuss oder Treffer 40 Sekunden lang überall | Schuhmodell, Farbe und Sohlen-Code |
+| Reifenspur | beim Driften, Bremsen und Durchdrehen, auf weichem Boden immer | Reifentyp, Fahrzeugklasse und Profil-Code |
 | Abdruck an Gegenständen | Geldautomat, Kasse, Tresor, Lager, Müllcontainer | Fingerabdruck-Codes |
 
-- **Reinigen:** Der Putzlappen wischt im Umkreis von 2 m Blut und Abdrücke weg, Bleiche im Umkreis von 4,5 m und dazu den Schmauch
-  an den eigenen Händen. Das gilt auch für das Auto daneben, die eigenen Waffen und Waffen am Boden. Hülsen und Projektile bleiben.
+- **Reinigen:** Der Putzlappen wischt im Umkreis von 2 m Blut, Finger- und Schuhabdrücke weg, Bleiche im Umkreis von 4,5 m und dazu den Schmauch
+  an den eigenen Händen. Das gilt auch für das Auto daneben, die eigenen Waffen und Waffen am Boden. Hülsen, Projektile und Reifenspuren bleiben.
   Ob überhaupt etwas da war, erfährt der Täter nicht. `rag` benutzt das Script nicht, der Lappen bleibt frei für Graffiti.
 - **Schmauchspuren** bleiben 45 Minuten nach dem letzten Schuss an den Händen, im ersten Drittel deutlich, danach schwach.
   Fünf Sekunden Schwimmen wäscht sie ab.
+- **Schuhe:** Der Scanner vergleicht auch die Schuhe, die jemand gerade trägt, mit den ausgewerteten Abdrücken. Eigene Namen für
+  Schuhmodelle kommen in `Config.Tracks.shoeNames`. Beamte im Dienst hinterlassen keine Schuh- und Reifenspuren.
 - **Handschuhe** verhindern Fingerabdrücke. Welche Arme als nackt gelten, steht in `Config.BareHands`.
 - **Namen** nennt das Labor nur, wenn die Person vorher mit dem Scanner erfasst wurde. Sonst steht dort nur der Code.
   Alte Beutel lassen sich jederzeit neu mit der Kartei abgleichen.
 - Gleiche Codes in mehreren Beweisen verknüpft das Labor von selbst („auch in B-00012“).
 - Eine Waffe am Boden zeigt ihre Abdrücke unter der Taschenlampe. Wer sie ohne Handschuhe in die Hand nimmt, hinterlässt eigene.
 - Abdrücke an Waffen und gesicherte Beweise überstehen einen Neustart, Spuren in der Welt nicht.
+
+## Spürhund
+
+Sucht neun Sekunden und zeigt dann Drogen, Waffen oder beides an, aber nicht welche und wie viel. Er riecht Inventar, Taschen im Inventar,
+Kofferraum und Handschuhfach. Steigt der Beamte ein, fährt der Hund unsichtbar mit. Was nach Drogen riecht, steht in `Config.Dog`:
+Wörter im Item-Namen (`weed`, `joint`, …), einzelne Items und Ausnahmen.
+
+## Parkkralle und Abschleppen
+
+Das Fahrzeug springt nicht an, bis ein Beamter die Kralle löst. Abschleppen geht nur mit Kralle und ohne Insassen, die Kralle kommt zurück.
+Mit `esx_garage` steht das Fahrzeug danach auf dem Hof Los Santos. Bei jeder anderen Garage verschwindet es nur von der Straße,
+bis der passende Eintrag in `Config.Tow.impound` steht.
+
+## Blendgranate und Tür-Kamera
+
+Die Blendgranate blendet bis 14 m bei freier Sicht, auch Kollegen und den Werfer selbst. Wer wegschaut, ist deutlich kürzer geblendet, hinter einer
+Wand hört man nur den Knall. Die Tür-Kamera braucht keine verschlossene Tür und wird nicht verbraucht.
 
 ## Alkoholtest
 
@@ -102,6 +137,7 @@ exports.ms_police:LeavePrint(source, coords, 'Tresor') -- false, wenn der Spiele
 exports.ms_police:LeaveBlood(source, true)             -- true = Lache, sonst Tropfen
 
 AddEventHandler('ms_police:doorRammed', function(source, coords) end)
+AddEventHandler('ms_police:vehicleTowed', function(source, plate) end)
 ```
 
 ## Neue Garage

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  #flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="flash"></div>
+<script>
+// Blendgranate: weißer Bildschirm, Knall und Pfeifen im Ohr. Der Ton entsteht hier, es braucht keine Sounddatei.
+const flash = document.getElementById('flash');
+let audio, fade;
+
+function bang(volume) {
+  const length = audio.sampleRate * 0.9;
+  const buffer = audio.createBuffer(1, length, audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audio.sampleRate * 0.09));
+  const source = audio.createBufferSource();
+  const filter = audio.createBiquadFilter();
+  const gain = audio.createGain();
+  source.buffer = buffer;
+  filter.type = 'lowpass';
+  filter.frequency.value = 500 + 7000 * volume;   // weit weg klingt es dumpf
+  gain.gain.value = volume * 0.7;
+  source.connect(filter).connect(gain).connect(audio.destination);
+  source.start();
+}
+
+function ring(strength, seconds) {
+  const now = audio.currentTime;
+  const tone = audio.createOscillator();
+  const gain = audio.createGain();
+  tone.frequency.value = 3800;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.09 * strength, now + 0.15);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + seconds + 1.5);
+  tone.connect(gain).connect(audio.destination);
+  tone.start(now);
+  tone.stop(now + seconds + 1.6);
+}
+
+window.addEventListener('message', ({ data }) => {
+  if (data.action !== 'bang') return;
+  if (data.flash > 0) {
+    if (fade) fade.cancel();
+    const top = Math.min(1, 0.5 + data.flash);
+    fade = flash.animate([{ opacity: top }, { opacity: top, offset: 0.35 }, { opacity: 0 }], { duration: data.seconds * 1000, easing: 'ease-out' });
+  }
+  try {
+    audio = audio || new AudioContext();
+    if (audio.state === 'suspended') audio.resume();
+    if (data.volume > 0) bang(data.volume);
+    if (data.flash > 0) ring(data.flash, data.seconds);
+  } catch (error) {
+    console.log('ms_police: kein Ton,', error.message);
+  }
+});
+</script>
+</body>
+</html>
