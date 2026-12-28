@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS `matrisv_tablet_links` (
+  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `job` VARCHAR(50) NOT NULL,
+  `label` VARCHAR(100) NOT NULL,
+  `title` VARCHAR(40) NOT NULL,
+  `url` VARCHAR(300) NOT NULL,
+  `created_by` VARCHAR(60) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `job` (`job`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
