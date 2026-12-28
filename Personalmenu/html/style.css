@@ -21,8 +21,8 @@
 	--dusk: linear-gradient(102deg, var(--night), var(--aubergine) 24%, var(--plum) 47%, var(--magenta) 60%, var(--coral) 80%, var(--apricot));
 	--light: linear-gradient(102deg, var(--coral), var(--apricot));
 
-	/* Größe des ganzen Menüs: 10px bei 1080p, wächst mit der Auflösung. 1rem = 10px */
-	font-size: clamp(7.8px, .92593vh, 27px);
+	/* Größe des ganzen Menüs: 11.5px bei 1080p, wächst mit der Auflösung. Größerer Wert = größeres Menü */
+	font-size: clamp(9px, 1.0648vh, 31px);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
