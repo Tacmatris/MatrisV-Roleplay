@@ -192,3 +192,14 @@ CreateThread(function()
         end
     end
 end)
+
+-- ---------------------------------------------------------------------------
+-- Alkohol: ox_inventory und andere Scripts melden jedes Getränk mit diesen Ereignissen, auch ohne esx_status
+-- ---------------------------------------------------------------------------
+RegisterNetEvent('esx_status:add', function(name, amount)
+    if name == 'drunk' then TriggerServerEvent('ms_police:drank', amount) end
+end)
+
+RegisterNetEvent('esx_status:remove', function(name, amount)
+    if name == 'drunk' and tonumber(amount) then TriggerServerEvent('ms_police:drank', -amount) end
+end)

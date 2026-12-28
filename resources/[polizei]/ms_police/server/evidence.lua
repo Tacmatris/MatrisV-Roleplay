@@ -3,9 +3,7 @@ Evidence = {}
 local bag = Config.Evidence.bagItem
 local names = {
     casing = 'Patronenhülsen', bullet = 'Projektile', blood = 'Blutprobe', print = 'Fingerabdrücke',
-    gsr = 'Schmauchspurentest', alcohol = 'Alkoholtest',
 }
-Evidence.names = names
 
 function Evidence.number(id)
     return ('B-%05d'):format(id)
@@ -133,9 +131,7 @@ end
 -- Laborbericht zu einem Eintrag aus ms_police_evidence. Immer frisch, damit neue Treffer und Namen erscheinen.
 function Evidence.report(id, kind, data)
     local lines = {}
-    if kind == 'gsr' or kind == 'alcohol' then
-        return { data.text, ('Person: %s'):format(Evidence.known({ data.person })[data.person] or 'nicht in der Kartei') }
-    elseif kind == 'blood' then
+    if kind == 'blood' then
         lines[1] = personLine('DNA', data.person, Evidence.known({ data.person }), id)
     elseif kind == 'print' then
         lines = Evidence.printLines(data.prints, id)
@@ -152,12 +148,4 @@ function Evidence.report(id, kind, data)
     end
     lines[#lines + 1] = ('Spur entstanden: ca. %s Uhr'):format(os.date('%d.%m. %H:%M', data.time - data.time % 900))
     return lines
-end
-
--- Testprotokoll ohne Beutel, zum Beispiel vom Alkoholtest. Gibt die Beweisnummer zurück.
-function Evidence.protocol(kind, person, text, officer, place)
-    local data = { person = person, text = text, place = place, time = os.time(), collected = os.time() }
-    local id = MySQL.insert.await('INSERT INTO `ms_police_evidence` (`type`, `data`, `officer`, `result`) VALUES (?, ?, ?, ?)',
-        { kind, json.encode(data), officer, text })
-    return Evidence.number(id)
 end

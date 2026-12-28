@@ -32,25 +32,6 @@ CreateThread(function()
             PRIMARY KEY (`trace`, `identifier`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]])
-    MySQL.query.await([[
-        CREATE TABLE IF NOT EXISTS `ms_police_cases` (
-            `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-            `title` VARCHAR(120) NOT NULL,
-            `note` TEXT NOT NULL,
-            `officer` VARCHAR(100) NOT NULL,
-            `closed` TINYINT(1) NOT NULL DEFAULT 0,
-            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (`id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]])
-    MySQL.query.await([[
-        CREATE TABLE IF NOT EXISTS `ms_police_case_evidence` (
-            `evidence_id` INT UNSIGNED NOT NULL,
-            `case_id` INT UNSIGNED NOT NULL,
-            PRIMARY KEY (`evidence_id`),
-            KEY `case_id` (`case_id`)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-    ]])
     MySQL.query.await('DELETE FROM `ms_police_weapon_prints` WHERE `held_at` < ?', { os.time() - Config.Prints.weaponDays * 86400 })
     ready = true
 end)

@@ -1,19 +1,46 @@
--- Ramme: öffnet die nächste verschlossene Tür aus ox_doorlock oder aus Config.Ram.findDoor
+-- Ramme: öffnet die nächste verschlossene Tür. Reihenfolge: Config.Ram.findDoor, ox_doorlock, sonst das Türsystem
+-- von GTA. Das benutzen die meisten Türscripts, deshalb muss ms_police sie nicht kennen.
 local cfg = Config.Ram
+
+local function protected(coords, name)
+    for _, entry in ipairs(cfg.protected) do
+        if type(entry) == 'string' then
+            if entry == name then return true end
+        elseif #(vec3(entry.x, entry.y, entry.z) - coords) < 2.0 then
+            return true
+        end
+    end
+    return false
+end
+
+local function oxDoor(coords)
+    if GetResourceState('ox_doorlock') ~= 'started' then return nil end
+    local best, distance = nil, cfg.distance
+    for _, door in pairs(exports.ox_doorlock:getAllDoors()) do
+        local c = door.state == 1 and door.coords and vec3(door.coords.x, door.coords.y, door.coords.z)
+        local gap = c and #(c - coords)
+        if gap and gap <= distance and not protected(c, door.name) then best, distance = door, gap end
+    end
+    return best and function() return exports.ox_doorlock:setDoorState(best.id, 0) end
+end
+
+-- Der Server kennt das Türsystem nicht. Der Client nennt die Türen, der Server prüft den Abstand.
+local function gameDoor(source, coords)
+    local found = lib.callback.await('ms_police:ram:find', source)
+    local hashes = {}
+    for i = 1, type(found) == 'table' and math.min(#found, 2) or 0 do -- zwei Flügel einer Tür
+        local door = type(found[i]) == 'table' and found[i] or {}
+        if math.type(door.hash) == 'integer' and type(door.coords) == 'vector3' and #(door.coords - coords) <= 6.0
+            and not protected(door.coords) then
+            hashes[#hashes + 1] = door.hash
+        end
+    end
+    return #hashes > 0 and function() TriggerClientEvent('ms_police:ram:open', -1, hashes, cfg.openTime) end or nil
+end
 
 -- Gibt eine Funktion zurück, die die Tür öffnet, sonst nil
 local function lockedDoor(source, coords)
-    local open = cfg.findDoor(source, coords)
-    if open then return open end
-    if GetResourceState('ox_doorlock') ~= 'started' then return nil end
-
-    local best, distance = nil, cfg.distance
-    for _, door in pairs(exports.ox_doorlock:getAllDoors()) do
-        local c = door.state == 1 and door.coords
-        local gap = c and #(vec3(c.x, c.y, c.z) - coords)
-        if gap and gap <= distance and not Util.has(cfg.protected, door.name) then best, distance = door, gap end
-    end
-    return best and function() return exports.ox_doorlock:setDoorState(best.id, 0) end
+    return cfg.findDoor(source, coords) or oxDoor(coords) or gameDoor(source, coords)
 end
 
 ESX.RegisterUsableItem(cfg.item, function(source)

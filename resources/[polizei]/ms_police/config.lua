@@ -218,7 +218,7 @@ Config.Prints = {
 -- Tatort reinigen: Item benutzen, das kann jeder. Wischt alles im Umkreis weg, auch Abdrücke am Auto daneben,
 -- an den eigenen Waffen und an Waffen am Boden.
 Config.Clean = {
-    rag = {
+    cleaning_cloth = {   -- eigenes Item, "rag" bleibt frei für Graffiti
         label = 'Spuren abwischen', done = 'Alles abgewischt.', prop = 'rag',
         radius = 2.0, time = 9000, consume = true,
         removes = { blood = true, print = true },
@@ -280,15 +280,8 @@ Config.Breathalyzer = {
     distance = 2.0,
     time = 4000,               -- ms
     limit = 0.5,               -- Promille
-    maxPromille = 3.0,         -- Anzeige bei vollem Alkoholpegel
-    -- Alkoholpegel von 0.0 bis 1.0, nil = kein Wert. Läuft auf dem Server.
-    level = function(source)
-        local share
-        TriggerEvent('esx_status:getStatus', source, 'drunk', function(status)
-            share = status and status.val and status.val / 1000000
-        end)
-        return share
-    end,
+    maxPromille = 3.0,         -- Anzeige bei vollem Alkoholpegel (drunk = 1000000 in der items.lua)
+    soberMinutes = 60,         -- so lange dauert es, bis ein voller Pegel abgebaut ist
 }
 
 -- ---------------------------------------------------------------------------
@@ -316,8 +309,10 @@ Config.Ram = {
     jobs = nil,                -- nur bestimmte Jobs oder Ränge: { police = 3 }, nil = alle aus Config.Jobs
     distance = 2.0,
     time = 6000,               -- ms
-    protected = {},            -- Namen von Türen aus ox_doorlock, die nicht nachgeben
-    -- Türen aus anderen Scripts (Wohnungen, Labore). Läuft auf dem Server. Gib eine Funktion zurück, die die Tür öffnet.
+    openTime = 300,            -- Sekunden, danach ist die Tür wieder zu (bei ox_doorlock gilt dessen autolock)
+    protected = {},            -- geben nie nach: Position (vec3) oder Name aus ox_doorlock
+    -- Nur nötig für Türen, die von selbst nicht erkannt werden. Läuft auf dem Server.
+    -- Gib eine Funktion zurück, die die Tür öffnet.
     findDoor = function(source, coords)
         return nil
     end,

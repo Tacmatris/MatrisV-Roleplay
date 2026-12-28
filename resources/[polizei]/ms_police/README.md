@@ -12,10 +12,11 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    ```cfg
    ensure ms_police
    ```
-3. Zwei Items fehlen noch. In `ox_inventory/data/items.lua` ergänzen:
+3. Drei Items fehlen noch. In `ox_inventory/data/items.lua` ergänzen:
 
    ```lua
    ['gsr_test'] = { label = 'Schmauchspurentest', weight = 50, stack = true, close = true },
+   ['cleaning_cloth'] = { label = 'Putzlappen', weight = 50, stack = true, close = true },
    ['cone'] = { label = 'Leitkegel', weight = 100, stack = true, close = true },
    ```
    `cone` steht schon in den Polizeishops, das Item dazu gibt es aber noch nicht.
@@ -26,10 +27,10 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    { name = 'gsr_test', price = 25 },
    { name = 'police_raidram', price = 500 },
    ```
-   Lappen und Bleiche für alle, zum Beispiel im 24/7:
+   Putzlappen und Bleiche für alle, zum Beispiel im 24/7:
 
    ```lua
-   { name = 'rag', price = 10 },
+   { name = 'cleaning_cloth', price = 10 },
    { name = 'bleach', price = 40 },
    ```
 5. ElectronAC: Oben in die `fxmanifest.lua` dieselben ElectronAC-Zeilen setzen wie in den anderen Scripts auf dem Server.
@@ -55,8 +56,7 @@ Die Tabellen legt das Script selbst an.
 | Absperrung, Kegel, Scheinwerfer aufstellen | Item `barrier`, `cone` oder `worklight` benutzen |
 | wieder abbauen | mit `ox_target` anklicken |
 | Tür auframmen | Item `police_raidram` vor der verschlossenen Tür benutzen |
-| Tatort reinigen (jeder) | Item `rag` oder `bleach` benutzen |
-| Beweise und Fälle ansehen | Tablet, MDT, „Beweise“ und „Fälle“ |
+| Tatort reinigen (jeder) | Item `cleaning_cloth` oder `bleach` benutzen |
 
 ## Spuren
 
@@ -69,9 +69,9 @@ Die Tabellen legt das Script selbst an.
 | Abdruck am Auto | an der Tür des benutzten Sitzes, am Kofferraum | Fingerabdruck-Codes |
 | Abdruck an Gegenständen | Geldautomat, Kasse, Tresor, Lager, Müllcontainer | Fingerabdruck-Codes |
 
-- **Reinigen:** Der Lappen wischt im Umkreis von 2 m Blut und Abdrücke weg, Bleiche im Umkreis von 4,5 m und dazu den Schmauch
+- **Reinigen:** Der Putzlappen wischt im Umkreis von 2 m Blut und Abdrücke weg, Bleiche im Umkreis von 4,5 m und dazu den Schmauch
   an den eigenen Händen. Das gilt auch für das Auto daneben, die eigenen Waffen und Waffen am Boden. Hülsen und Projektile bleiben.
-  Ob überhaupt etwas da war, erfährt der Täter nicht.
+  Ob überhaupt etwas da war, erfährt der Täter nicht. `rag` benutzt das Script nicht, der Lappen bleibt frei für Graffiti.
 - **Schmauchspuren** bleiben 45 Minuten nach dem letzten Schuss an den Händen, im ersten Drittel deutlich, danach schwach.
   Fünf Sekunden Schwimmen wäscht sie ab.
 - **Handschuhe** verhindern Fingerabdrücke. Welche Arme als nackt gelten, steht in `Config.BareHands`.
@@ -83,20 +83,17 @@ Die Tabellen legt das Script selbst an.
 
 ## Alkoholtest
 
-Der Wert kommt aus dem Status `drunk` von `esx_status`. Eure Getränke setzen ihn schon in der `items.lua`. Der Client meldet ihn
-nur in Abständen an den Server, direkt nach dem Trinken kann das Gerät deshalb noch einen alten Wert zeigen.
-Zeigt es gar keinen, kennt `esx_status` den Status nicht. Eine andere Quelle trägst du in `Config.Breathalyzer.level` ein.
+`ms_police` zählt selbst mit, was jemand trinkt: Jedes Getränk mit `status = { drunk = … }` in der `items.lua` hebt den Pegel,
+150000 sind 0,45 ‰. Ein voller Pegel (3,0 ‰) ist nach 60 Minuten abgebaut. `esx_status` braucht es dafür nicht.
+Nach einem Neustart des Scripts sind alle wieder nüchtern. Grenze und Abbau stehen in `Config.Breathalyzer`.
 
 ## Ramme
 
-Funktioniert mit Türen aus `ox_doorlock`. Türen aus anderen Scripts bindest du über `Config.Ram.findDoor` an, Türen in
-`Config.Ram.protected` geben nie nach. `police_ram` bleibt frei, das Item ist laut Beschreibung für die Labore gedacht.
-
-## Tablet
-
-`matrisv_tablet` ab Version 1.2.0 zeigt im MDT der Polizei die Reiter „Beweise“ und „Fälle“, dazu die Beweise in der Akte jeder Person,
-die mit dem Scanner erfasst wurde. Welche Jobs das Polizei-MDT sehen, steht im Tablet unter `Config.Base.kinds`.
-Ohne Tablet läuft `ms_police` unverändert.
+Öffnet Türen aus `ox_doorlock` und alle Türen, die ein Script über das Türsystem von GTA abschließt. Das zweite gilt für die meisten
+Türscripts, einzutragen ist nichts. Solche Türen stehen fünf Minuten offen (`Config.Ram.openTime`) und sind dann wieder zu.
+Türen, die nie nachgeben sollen, kommen in `Config.Ram.protected`. Nur wenn ein Script seine Türen anders festhält und die Ramme
+„Hier ist keine verschlossene Tür“ meldet, braucht es `Config.Ram.findDoor`.
+`police_ram` bleibt frei, das Item ist laut Beschreibung für die Labore gedacht.
 
 ## Andere Scripts anbinden (Server)
 
