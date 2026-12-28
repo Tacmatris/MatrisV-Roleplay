@@ -24,20 +24,23 @@ local function detect()
     return framework
 end
 
---- Liefert die Fraktion und den Charakternamen eines Spielers.
+--- Liefert Fraktion, Charakternamen und Bodycam-Angaben eines Spielers.
 --- @return string|nil faction  Schluessel aus Config.Factions, sonst nil
---- @return string|nil name
+--- @return string|nil name  'Vorname Nachname'
+--- @return table|nil badge  { rank = 'Sergeant', name = 'Nachname, Vorname' }
 function GetOfficer(src)
     local fw = detect()
     if not fw then return nil end
 
-    local job, name, onDuty
+    local job, name, onDuty, rank, first, last
 
     if fw == 'esx' then
         local player = core.GetPlayerFromId(src)
         if not player or not player.job then return nil end
         job = player.job
         name = player.getName()
+        rank = job.grade_label
+        if player.get then first, last = player.get('firstName'), player.get('lastName') end
         onDuty = job.onDuty ~= false -- aeltere ESX-Versionen kennen onDuty nicht
     else
         local player
@@ -49,7 +52,9 @@ function GetOfficer(src)
         if not player or not player.PlayerData.job then return nil end
         job = player.PlayerData.job
         local info = player.PlayerData.charinfo or {}
-        name = ('%s %s'):format(info.firstname or '', info.lastname or '')
+        first, last = info.firstname, info.lastname
+        name = ('%s %s'):format(first or '', last or '')
+        rank = type(job.grade) == 'table' and job.grade.name or nil
         onDuty = job.onduty ~= false
     end
 
@@ -57,7 +62,13 @@ function GetOfficer(src)
     if Config.RequireDuty and not onDuty then return nil end
 
     if not name or not name:find('%S') then name = GetPlayerName(src) or ('ID ' .. src) end
-    return job.name, name
+
+    -- ohne getrennte Namen (z.B. ESX ohne esx_identity) am ersten Leerzeichen teilen
+    if (first or '') == '' or (last or '') == '' then first, last = name:match('^(%S+)%s+(.+)$') end
+    return job.name, name, {
+        rank = rank or '',
+        name = last and ('%s, %s'):format(last, first) or name,
+    }
 end
 
 --- Ruft cb(src) auf, sobald sich Job oder Dienststatus geaendert haben koennte.

@@ -21,20 +21,13 @@ local function apiUrl()
     return ('%s/%s'):format((base:gsub('/+$', '')), RESOURCE)
 end
 
-local function streetAt(coords)
-    local street, crossing = GetStreetNameAtCoord(coords.x, coords.y, coords.z)
-    local text = GetStreetNameFromHashKey(street)
-    if crossing ~= 0 then text = ('%s / %s'):format(text, GetStreetNameFromHashKey(crossing)) end
-    return text
-end
-
 ---------------------------------------------------------------------------
 -- Tasten
 ---------------------------------------------------------------------------
 
 local function sendAlert(kind)
     if not myFaction or IsPauseMenuActive() then return end
-    TriggerServerEvent('matris_bodycam:alert', kind, streetAt(GetEntityCoords(PlayerPedId())))
+    TriggerServerEvent('matris_bodycam:alert', kind)
 end
 
 RegisterCommand('matris_panic', function() sendAlert('panic') end, false)
@@ -60,9 +53,8 @@ RegisterNetEvent('matris_bodycam:start', function(data)
         api = apiUrl(),
         token = data.token,
         name = data.name,
-        label = info.label,
+        rank = data.rank,
         short = info.short,
-        color = info.color,
         recording = Config.Recording,
         live = Config.Live,
     })
@@ -90,23 +82,35 @@ RegisterNetEvent('matris_bodycam:notify', toast)
 -- Panik und Standort empfangen
 ---------------------------------------------------------------------------
 
-RegisterNetEvent('matris_bodycam:alert', function(alert)
-    local isPanic = alert.kind == 'panic'
-    local settings = isPanic and Config.Panic or Config.Location
-    local info = Config.Factions[alert.faction]
+local HUD_COLOUR_RED = 6
+local pendingPanic = nil -- { name, coords, expires }
+local confirmedAt = -1000
 
+AddTextEntry('MBC_LOCATION', '~a~ hat seinen Standort durchgegeben')
+AddTextEntry('MBC_PANIC', '~a~ ist in Gefahr, bestätige mit ~h~[E]~h~ um ihm zu helfen')
+AddTextEntry('MBC_PANIC_SELF', 'Du hast deinen Panikbutton ausgelöst')
+AddTextEntry('MBC_PANIC_CONFIRMED', 'Wegpunkt zu ~a~ gesetzt')
+
+--- Native GTA-Benachrichtigung mit Titel. colour faerbt den Hintergrund.
+local function nativeMessage(title, entry, name, colour)
+    if colour then ThefeedSetNextPostBackgroundColor(colour) end
+    BeginTextCommandThefeedPost(entry)
+    if name then AddTextComponentSubstringPlayerName(name) end
+    EndTextCommandThefeedPostMessagetext('CHAR_CALL911', 'CHAR_CALL911', colour ~= nil, 0, title, '')
+    EndTextCommandThefeedPostTicker(false, true)
+end
+
+local function showBlip(key, title, settings, coords, colour)
     -- pro Spieler und Art nur ein Blip, ein neuer ersetzt den alten
-    local key = alert.kind .. alert.sender
     if blips[key] then RemoveBlip(blips[key]) end
 
-    local blip = AddBlipForCoord(alert.coords.x, alert.coords.y, alert.coords.z)
+    local blip = AddBlipForCoord(coords.x, coords.y, coords.z)
     SetBlipSprite(blip, settings.blipSprite)
-    SetBlipColour(blip, settings.blipColor or info.blipColor)
+    SetBlipColour(blip, colour)
     SetBlipScale(blip, settings.blipScale)
     SetBlipAsShortRange(blip, false)
-    SetBlipFlashes(blip, isPanic)
     BeginTextCommandSetBlipName('STRING')
-    AddTextComponentSubstringPlayerName(('%s: %s %s'):format(isPanic and 'PANIK' or 'Standort', info.short, alert.name))
+    AddTextComponentSubstringPlayerName(title)
     EndTextCommandSetBlipName(blip)
 
     blips[key] = blip
@@ -116,15 +120,72 @@ RegisterNetEvent('matris_bodycam:alert', function(alert)
             blips[key] = nil
         end
     end)
+    return blip
+end
 
-    send('alert', {
-        kind = alert.kind,
-        name = alert.name,
-        short = info.short,
-        color = info.color,
-        street = alert.street,
-        volume = settings.volume,
-    })
+local function clearPendingPanic()
+    pendingPanic = nil
+    send('terminalPanic')
+end
+
+local function confirmPanic()
+    local panic = pendingPanic
+    if not panic then return end
+    clearPendingPanic()
+    confirmedAt = GetGameTimer()
+    SetNewWaypoint(panic.coords.x, panic.coords.y)
+    nativeMessage('PANIK', 'MBC_PANIC_CONFIRMED', panic.name)
+end
+
+--- Wartet auf E, bis bestaetigt wurde, die Zeit um ist oder ein neuerer Alarm kommt.
+local function waitForConfirm(panic)
+    CreateThread(function()
+        while pendingPanic == panic do
+            if GetGameTimer() > panic.expires then
+                clearPendingPanic()
+            elseif IsControlJustPressed(0, 38) then
+                confirmPanic()
+            end
+            Wait(0)
+        end
+    end)
+end
+
+local function receivePanic(alert, name)
+    local blip = showBlip('panic' .. alert.sender, 'PANIK: ' .. name, Config.Panic, alert.coords, Config.Panic.blipColor)
+    CreateThread(function()
+        while blips['panic' .. alert.sender] == blip do
+            PulseBlip(blip)
+            Wait(1000)
+        end
+    end)
+    send('beep', { volume = Config.Panic.volume })
+
+    if alert.sender == GetPlayerServerId(PlayerId()) then
+        nativeMessage('PANIK', 'MBC_PANIC_SELF', nil, HUD_COLOUR_RED)
+        return
+    end
+
+    nativeMessage('PANIK', 'MBC_PANIC', name, HUD_COLOUR_RED)
+    pendingPanic = {
+        name = name,
+        coords = alert.coords,
+        expires = GetGameTimer() + Config.Panic.duration * 1000,
+    }
+    -- das offene Terminal verdeckt native Nachrichten, deshalb dort zusaetzlich anzeigen
+    if terminalOpen then send('terminalPanic', { name = name }) end
+    waitForConfirm(pendingPanic)
+end
+
+RegisterNetEvent('matris_bodycam:alert', function(alert)
+    local name = alert.name:gsub('~', '') -- ~ wuerde in GTA-Texten als Formatierung gelten
+    if alert.kind == 'panic' then
+        receivePanic(alert, name)
+    else
+        showBlip('location' .. alert.sender, '10-28: ' .. name, Config.Location, alert.coords,
+            Config.Factions[alert.faction].blipColor)
+        nativeMessage('Meldung 10-28', 'MBC_LOCATION', name)
+    end
 end)
 
 ---------------------------------------------------------------------------
@@ -141,6 +202,7 @@ RegisterNetEvent('matris_bodycam:terminalOpened', function(faction, coords, cams
     terminalCoords = coords
     SetNuiFocus(true, true)
     send('terminalOpen', { api = apiUrl(), label = info.label, short = info.short, color = info.color, cams = cams })
+    if pendingPanic then send('terminalPanic', { name = pendingPanic.name }) end
 end)
 
 RegisterNetEvent('matris_bodycam:terminalList', function(cams)
@@ -162,15 +224,25 @@ RegisterNUICallback('close', function(_, cb)
     cb('ok')
 end)
 
+-- E im offenen Terminal: dort kommen Spieltasten nicht im Spiel an
+RegisterNUICallback('confirmPanic', function(_, cb)
+    confirmPanic()
+    cb('ok')
+end)
+
 RegisterNUICallback('watch', function(data, cb)
     TriggerServerEvent('matris_bodycam:watch', tonumber(data.id))
     cb('ok')
 end)
 
-local function helpText(text)
-    BeginTextCommandDisplayHelp('STRING')
-    AddTextComponentSubstringPlayerName(text)
-    EndTextCommandDisplayHelp(0, false, true, -1)
+AddTextEntry('MBC_TERMINAL', 'Drücke ~INPUT_CONTEXT~ für das Bodycam-Terminal')
+
+--- Hinweis direkt am Terminal, denn oben links sitzt die Bodycam-Anzeige.
+local function terminalHint(coords)
+    SetFloatingHelpTextWorldPosition(1, coords.x, coords.y, coords.z + 0.4)
+    SetFloatingHelpTextStyle(1, 1, 2, -1, 3, 0)
+    BeginTextCommandDisplayHelp('MBC_TERMINAL')
+    EndTextCommandDisplayHelp(2, false, false, -1)
 end
 
 CreateThread(function()
@@ -191,8 +263,9 @@ CreateThread(function()
                     wait = 0
                     DrawMarker(27, coords.x, coords.y, coords.z - 0.95, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                         0.8, 0.8, 0.8, 76, 141, 255, 140, false, false, 2, false, nil, nil, false)
-                    if distance < Config.Terminal.distance then
-                        helpText('Drücke ~INPUT_CONTEXT~ für das Bodycam-Terminal')
+                    -- bei offenem Panikalarm gehoert E der Bestaetigung
+                    if distance < Config.Terminal.distance and not pendingPanic and GetGameTimer() - confirmedAt > 1000 then
+                        terminalHint(coords)
                         if IsControlJustReleased(0, 38) then
                             TriggerServerEvent('matris_bodycam:terminalOpen')
                         end

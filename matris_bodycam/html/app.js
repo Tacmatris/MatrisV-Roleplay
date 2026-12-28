@@ -38,14 +38,13 @@ function beep(notes, volume) {
 }
 
 const SOUNDS = {
-    panic: Array(4).fill([[1150, 0.16], [780, 0.16]]).flat(),
-    location: [[880, 0.09], [1180, 0.12]],
+    panic: [[1150, 0.12]],
     start: [[1000, 0.09], [1000, 0.09]],
     stop: [[1000, 0.09], [700, 0.14]],
 };
 
 // ---------------------------------------------------------------------------
-// Meldungen
+// Meldungen (Panik und Standort laufen als native GTA-Nachrichten, siehe client/main.lua)
 // ---------------------------------------------------------------------------
 
 function element(tag, className, text) {
@@ -59,18 +58,6 @@ function toast({ text, kind }) {
     const node = element('div', `toast ${kind}`, text);
     $('toasts').append(node);
     setTimeout(() => node.remove(), 5000);
-}
-
-function alertCard({ kind, name, short, color, street, volume }) {
-    const node = element('div', `alert ${kind}`);
-    node.style.setProperty('--accent', color);
-    const who = element('div');
-    who.append(element('span', 'unit', short), ` ${name}`);
-    node.append(element('strong', '', kind === 'panic' ? 'PANIKBUTTON' : 'Standort gesendet'), who);
-    if (street) node.append(element('div', 'street', street));
-    $('alerts').prepend(node);
-    setTimeout(() => node.remove(), kind === 'panic' ? 12000 : 7000);
-    beep(SOUNDS[kind], volume);
 }
 
 // ---------------------------------------------------------------------------
@@ -89,10 +76,8 @@ function recordStart(options) {
         toast({ text: 'Bodycam kann auf diesem PC nicht aufnehmen.', kind: 'error' });
         return;
     }
-    const started = Date.now();
-    const tick = () => { $('hud-time').textContent = clock((Date.now() - started) / 1000); };
-    $('hud-unit').textContent = options.short;
-    $('hud-name').textContent = options.name;
+    const tick = () => { $('hud-time').textContent = timestamp(); };
+    $('hud-officer').textContent = officerLine(options);
     $('hud').hidden = false;
     tick();
     hudTimer = setInterval(tick, 1000);
@@ -218,22 +203,30 @@ setInterval(() => {
     }
 }, 1000);
 
+function terminalPanic({ name }) {
+    $('terminal-panic').hidden = !name;
+    $('terminal-panic').textContent = name ? `PANIK: ${name} ist in Gefahr, bestätige mit [E] um ihm zu helfen` : '';
+}
+
 $('terminal-close').onclick = () => callback('close');
 window.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && terminal.open) callback('close');
+    if (!terminal.open) return;
+    if (event.key === 'Escape') callback('close');
+    if (event.key.toLowerCase() === 'e' && !event.repeat && !$('terminal-panic').hidden) callback('confirmPanic');
 });
 
 // ---------------------------------------------------------------------------
 
 const handlers = {
     toast,
-    alert: alertCard,
+    beep: ({ volume }) => beep(SOUNDS.panic, volume),
     recordStart,
     recordStop,
     recordLive: ({ active }) => recorder?.setLive(active),
     terminalOpen,
     terminalList: ({ cams }) => setCams(cams),
     terminalWatch: watch,
+    terminalPanic,
     terminalClose,
 };
 

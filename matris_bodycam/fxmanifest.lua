@@ -24,4 +24,5 @@ files {
     'html/style.css',
     'html/recorder.js',
     'html/app.js',
+    'html/logo.png',
 }

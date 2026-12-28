@@ -7,15 +7,12 @@
 </head>
 <body>
     <div id="hud" hidden>
-        <span class="rec-dot"></span>
-        <span class="hud-text">
-            <b id="hud-unit"></b>
-            <span id="hud-name"></span>
-        </span>
-        <time id="hud-time">00:00</time>
+        <img src="logo.png" alt="">
+        <b>AVION BODYCAM</b>
+        <p id="hud-officer"></p>
+        <time id="hud-time"></time>
     </div>
 
-    <div id="alerts" aria-live="assertive"></div>
     <div id="toasts" aria-live="polite"></div>
 
     <main id="terminal" hidden>
@@ -26,6 +23,7 @@
             </div>
             <button id="terminal-close" type="button">Schließen <kbd>Esc</kbd></button>
         </header>
+        <p id="terminal-panic" role="alert" hidden></p>
         <nav>
             <h2>Aktive Bodycams <span id="cam-count">0</span></h2>
             <ul id="cam-list"></ul>

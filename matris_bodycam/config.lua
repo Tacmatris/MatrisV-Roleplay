@@ -64,9 +64,9 @@ Config.Terminal = {
 Config.Panic = {
     scope = 'own',
     cooldown = 15,  -- Sekunden
-    duration = 120, -- so lange bleibt der Blip
-    blipSprite = 161, blipColor = 1, blipScale = 1.6,
-    volume = 0.35,
+    duration = 30,  -- so lange pulsiert der Blip und so lange kann man mit E bestaetigen
+    blipSprite = 161, blipColor = 1, blipScale = 2.5, -- 161 = pulsierender Kreis, 1 = rot
+    volume = 0.35,  -- Lautstaerke des kurzen Pieptons
 }
 
 Config.Location = {
@@ -74,7 +74,6 @@ Config.Location = {
     cooldown = 5,
     duration = 60,
     blipSprite = 1, blipScale = 1.0, -- Farbe = blipColor der Fraktion
-    volume = 0.25,
 }
 
 Config.Recording = {

@@ -4,6 +4,19 @@ const CHUNK_MS = 4000; // so viel geht bei einem Absturz hoechstens verloren
 const MAX_CHUNK = 2 * 1024 * 1024;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+const logo = new Image();
+logo.src = 'logo.png';
+
+function timestamp() {
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} / `
+        + `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+
+/** z.B. "LSPD - Sergeant  Müller, Max" */
+const officerLine = ({ short, rank, name }) => `${rank ? `${short} - ${rank}` : short}  ${name}`;
+
 /** Zeichnet das Spielbild (ohne UI) auf ein WebGL-Canvas. */
 class GameView {
     constructor(width, height) {
@@ -101,25 +114,16 @@ class BodycamRecorder {
         this.view.draw();
         c.drawImage(this.view.canvas, 0, 0);
 
+        // gleiche Angaben wie in der Anzeige des Spielers, fest ins Video geschrieben
         const size = Math.round(canvas.height / 28);
-        const now = new Date();
-        const pad = (n) => String(n).padStart(2, '0');
-        const stamp = `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} `
-            + `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-
-        c.font = `600 ${size}px Consolas, monospace`;
+        const lines = ['AVION BODYCAM', officerLine(options), timestamp()];
+        if (logo.naturalWidth) c.drawImage(logo, size * 0.8, size * 0.8, size * 3.6, size * 3.6);
+        c.font = `600 ${size}px "Segoe UI", sans-serif`;
         c.textBaseline = 'top';
         c.shadowColor = '#000';
         c.shadowBlur = 4;
-        c.fillStyle = '#ff3b30';
-        c.beginPath();
-        c.arc(size * 1.5, size * 1.5, size * 0.4, 0, Math.PI * 2);
-        c.fill();
         c.fillStyle = '#fff';
-        c.textAlign = 'left';
-        c.fillText(`${options.short}  ${options.name}`, size * 2.4, size);
-        c.textAlign = 'right';
-        c.fillText(stamp, canvas.width - size, size);
+        lines.forEach((line, i) => c.fillText(line, size * 5, size * (0.8 + i * 1.25)));
         c.shadowBlur = 0;
     }
 

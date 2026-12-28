@@ -11,40 +11,22 @@ body {
     user-select: none;
 }
 
-/* Bodycam-Anzeige oben rechts */
+/* Bodycam-Anzeige oben links */
 #hud {
-    position: fixed; top: 2.4vh; right: 2.4vh;
-    display: flex; align-items: center; gap: 1.1vh;
-    padding: .9vh 1.4vh;
-    background: rgba(12, 14, 17, .78);
+    position: fixed; top: 2vh; left: 2vh;
+    display: grid; grid-template-columns: auto auto; column-gap: 1.1vh; align-items: center;
+    padding: .9vh 1.5vh .9vh 1vh;
+    background: rgba(12, 14, 17, .72);
     border-radius: .5vh;
 }
-.rec-dot { width: 1.1vh; height: 1.1vh; border-radius: 50%; background: #ff3b30; animation: blink 1.6s steps(2, jump-none) infinite; }
-.hud-text { display: flex; gap: .7vh; }
-#hud-time, .cam-time { font-family: Consolas, "Courier New", monospace; font-variant-numeric: tabular-nums; }
-@keyframes blink { to { opacity: .2; } }
-
-/* Panik und Standort: muss auch ueber dem offenen Terminal sichtbar sein */
-#alerts, #toasts { z-index: 1; }
-#alerts {
-    position: fixed; top: 9vh; right: 2.4vh; width: 34vh;
-    display: flex; flex-direction: column; gap: 1vh;
-}
-.alert {
-    padding: 1.3vh 1.6vh;
-    background: rgba(12, 14, 17, .9);
-    border-radius: .5vh;
-    animation: arrive .22s ease-out;
-}
-.alert strong { display: block; font-size: 1.9vh; }
-.alert .unit { color: var(--accent); font-weight: 600; }
-.alert .street { color: #b4bac3; }
-.alert.panic { background: #b3140c; }
-.alert.panic .unit, .alert.panic .street { color: #ffe3e0; }
-.alert.panic strong { font-size: 2.4vh; letter-spacing: .04em; }
-@keyframes arrive { from { transform: translateX(3vh); opacity: 0; } }
+#hud img { width: 5.2vh; height: 5.2vh; grid-row: 1 / 4; }
+#hud p { white-space: pre; }
+#hud b { font-size: 1.7vh; letter-spacing: .06em; }
+#hud time, .cam-time { font-family: Consolas, "Courier New", monospace; font-variant-numeric: tabular-nums; }
+#hud time { color: #b4bac3; }
 
 #toasts {
+    z-index: 1; /* auch ueber dem offenen Terminal */
     position: fixed; bottom: 20vh; left: 50%; transform: translateX(-50%);
     display: flex; flex-direction: column; align-items: center; gap: .8vh;
 }
@@ -56,7 +38,7 @@ body {
 #terminal {
     position: fixed; inset: 0; margin: auto;
     width: min(150vh, 92vw); height: 82vh;
-    display: grid; grid-template: auto 1fr / 38vh 1fr;
+    display: grid; grid-template: auto auto 1fr / 38vh 1fr;
     background: #14171b;
     border: .15vh solid #2b3037;
     border-radius: .8vh;
@@ -68,6 +50,7 @@ body {
     padding: 1.6vh 2.2vh;
     border-bottom: .3vh solid var(--accent);
 }
+#terminal-panic { grid-column: 1 / -1; padding: 1.2vh 2.2vh; background: #b3140c; font-weight: 600; }
 #terminal h1 { font-size: 2.2vh; font-weight: 600; }
 #terminal header p { color: #98a0ab; }
 
@@ -77,7 +60,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 kbd { margin-left: .6vh; font: inherit; color: #98a0ab; }
 button:focus-visible { outline: .2vh solid var(--accent); outline-offset: -.2vh; }
 
-#terminal nav { display: flex; flex-direction: column; min-height: 0; border-right: .1vh solid #2b3037; }
+#terminal nav { grid-row: 3; display: flex; flex-direction: column; min-height: 0; border-right: .1vh solid #2b3037; }
 #terminal h2 { padding: 1.6vh 2.2vh 1vh; font-size: 1.5vh; font-weight: 600; color: #98a0ab; }
 #cam-count { float: right; }
 #cam-list { flex: 1; padding: 0; list-style: none; overflow-y: auto; }
@@ -89,7 +72,7 @@ button:focus-visible { outline: .2vh solid var(--accent); outline-offset: -.2vh;
 #cam-list button[aria-pressed="true"] { background: var(--accent); color: #0d0f12; font-weight: 600; }
 .cam-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-#screen { position: relative; display: grid; place-items: center; background: #08090b; overflow: hidden; }
+#screen { grid-row: 3; position: relative; display: grid; place-items: center; background: #08090b; overflow: hidden; }
 #feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #screen-text { position: relative; max-width: 45vh; padding: 1vh 1.6vh; text-align: center; color: #98a0ab; background: rgba(8, 9, 11, .8); border-radius: .4vh; }
 #screen-text:empty { display: none; }

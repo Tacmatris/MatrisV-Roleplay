@@ -89,7 +89,7 @@ end
 -- Bodycam
 ---------------------------------------------------------------------------
 
-local function startCam(src, faction, name)
+local function startCam(src, faction, name, badge)
     nextCamId = nextCamId + 1
     local info = Config.Factions[faction]
     local cam = { id = nextCamId, faction = faction, name = name, started = os.time(), live = false }
@@ -113,7 +113,7 @@ local function startCam(src, faction, name)
     end
 
     cams[src] = cam
-    TriggerClientEvent('matris_bodycam:start', src, { token = token, name = name, faction = faction })
+    TriggerClientEvent('matris_bodycam:start', src, { token = token, faction = faction, rank = badge.rank, name = badge.name })
     pushCamList(faction)
 end
 
@@ -140,10 +140,10 @@ RegisterNetEvent('matris_bodycam:toggle', function()
         return
     end
 
-    local faction, name = GetOfficer(src)
+    local faction, name, badge = GetOfficer(src)
     if not faction then return end
     if not checkCooldown(src, 'bodycam', 3) then return end
-    startCam(src, faction, name)
+    startCam(src, faction, name, badge)
 end)
 
 -- kommt aus media.js, sobald ein Video fertig bei Discord liegt (oder nicht)
@@ -264,7 +264,7 @@ end)
 
 local alertSettings = { panic = Config.Panic, location = Config.Location }
 
-RegisterNetEvent('matris_bodycam:alert', function(kind, street)
+RegisterNetEvent('matris_bodycam:alert', function(kind)
     local src = source
     local settings = type(kind) == 'string' and alertSettings[kind]
     if not settings then return end
@@ -287,7 +287,6 @@ RegisterNetEvent('matris_bodycam:alert', function(kind, street)
         sender = src,
         name = name,
         faction = faction,
-        street = type(street) == 'string' and street:sub(1, 80) or '',
         coords = pos,
     }
     for target, targetFaction in pairs(officers) do
