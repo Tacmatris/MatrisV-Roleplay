@@ -24,10 +24,14 @@ Config.EnableAccessories = true
 -- Befehle hinter den Knöpfen unter "Einstellungen", ohne Schrägstrich, z.B. 'fixskin'.
 -- Leer = der Knopf meldet nur, dass er noch nicht eingerichtet ist.
 Config.SettingsCommands = {
-	skin = '',
+	skin = 'reloadskin', -- illenium-appearance: lädt das gespeicherte Aussehen, ändert daran nichts
 	phone = '',
 	reloadMap = 'reloadmap'
 }
+
+-- Befehl hinter "Skin-Menü öffnen" unter Administration. /pedmenu von illenium-appearance startet mit dem
+-- aktuellen Aussehen und speichert erst, wenn man dort bestätigt.
+Config.AdminSkinCommand = 'pedmenu'
 
 -- Offene Rechnungen in der Brieftasche. Braucht das Script esx_billing, sonst fehlt die Zeile im Menü.
 Config.EnableBilling = true

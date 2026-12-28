@@ -475,14 +475,15 @@ function admin_tp_marker()
 	ESX.ShowNotification(_U('admin_tpmarker'))
 end
 
-local function changer_skin()
-	UI.Close()
-	Citizen.Wait(100)
-	TriggerEvent('esx_skin:openSaveableMenu')
-end
+-- Führt einen Befehl aus config.lua aus, als hätte ihn der Spieler im Chat getippt
+local function runCommand(command)
+	if command == nil or command == '' then
+		ESX.ShowNotification(_U('settings_not_configured'))
+		return
+	end
 
-local function save_skin()
-	TriggerEvent('esx_skin:requestSaveSkin')
+	UI.Close()
+	ExecuteCommand(command)
 end
 
 -- Handy und andere Gegenstände, die am Körper hängen geblieben sind. Kleidung, Hut und Brille gehören nicht dazu.
@@ -519,49 +520,72 @@ local function removeAttachedProps()
 end
 
 -- Zubehör --
-local function SetUnsetAccessory(accessory)
-	ESX.TriggerServerCallback('esx_accessories:get', function(hasAccessory, accessorySkin)
-		local _accessory = string.lower(accessory)
+-- Ändert nur, was die Figur gerade trägt, und speichert nie etwas. Das gespeicherte Aussehen gehört allein
+-- illenium-appearance: "Skin neu laden" oder ein neuer Login holt es unverändert zurück.
+local ACCESSORIES = {
+	{name = 'ears', prop = 2},
+	{name = 'glasses', prop = 1, dict = 'clothingspecs', anim = 'try_glasses_positive_a', wait = 1000},
+	{name = 'helmet', prop = 0, dict = 'missfbi4', anim = 'takeoff_mask', wait = 1000},
+	{name = 'mask', component = 1, dict = 'missfbi4', anim = 'takeoff_mask', wait = 850}
+}
 
-		if not hasAccessory then
-			ESX.ShowNotification(_U('accessories_no_' .. _accessory))
-			return
-		end
+-- Abgesetzte Teile, damit sie wieder aufgesetzt werden können: takenOff[name] = {drawable, texture, model}
+local takenOff = {}
 
-		TriggerEvent('skinchanger:getSkin', function(skin)
-			local mAccessory = -1
-			local mColor = 0
+-- Ein anderer Charakter hat andere Sachen
+RegisterNetEvent('esx:playerLoaded')
+AddEventHandler('esx:playerLoaded', function()
+	takenOff = {}
+end)
 
-			if _accessory == 'glasses' then
-				mAccessory = 0
-				startAnimAction('clothingspecs', 'try_glasses_positive_a')
-				Citizen.Wait(1000)
-				handsup, pointing = false, false
-				ClearPedTasks(plyPed)
-			elseif _accessory == 'helmet' then
-				startAnimAction('missfbi4', 'takeoff_mask')
-				Citizen.Wait(1000)
-				handsup, pointing = false, false
-				ClearPedTasks(plyPed)
-			elseif _accessory == 'mask' then
-				mAccessory = 0
-				startAnimAction('missfbi4', 'takeoff_mask')
-				Citizen.Wait(850)
-				handsup, pointing = false, false
-				ClearPedTasks(plyPed)
-			end
+-- Gibt nil zurück, wenn an der Stelle nichts getragen wird
+local function getAccessory(accessory)
+	if accessory.prop ~= nil then
+		local drawable = GetPedPropIndex(plyPed, accessory.prop)
+		if drawable < 0 then return nil end
+		return {drawable = drawable, texture = GetPedPropTextureIndex(plyPed, accessory.prop), model = GetEntityModel(plyPed)}
+	end
 
-			if skin[_accessory .. '_1'] == mAccessory then
-				mAccessory = accessorySkin[_accessory .. '_1']
-				mColor = accessorySkin[_accessory .. '_2']
-			end
+	local drawable = GetPedDrawableVariation(plyPed, accessory.component)
+	if drawable <= 0 then return nil end
+	return {drawable = drawable, texture = GetPedTextureVariation(plyPed, accessory.component), model = GetEntityModel(plyPed)}
+end
 
-			TriggerEvent('skinchanger:loadClothes', skin, {
-				[_accessory .. '_1'] = mAccessory,
-				[_accessory .. '_2'] = mColor
-			})
-		end)
-	end, accessory)
+local function setAccessory(accessory, item)
+	if accessory.component ~= nil then
+		SetPedComponentVariation(plyPed, accessory.component, item and item.drawable or 0, item and item.texture or 0, 0)
+	elseif item ~= nil then
+		SetPedPropIndex(plyPed, accessory.prop, item.drawable, item.texture, true)
+	else
+		ClearPedProp(plyPed, accessory.prop)
+	end
+end
+
+local function toggleAccessory(accessory)
+	local stored = takenOff[accessory.name]
+
+	if getAccessory(accessory) == nil and (stored == nil or stored.model ~= GetEntityModel(plyPed)) then
+		ESX.ShowNotification(_U('accessories_no_' .. accessory.name))
+		return
+	end
+
+	if accessory.dict ~= nil then
+		startAnimAction(accessory.dict, accessory.anim)
+		Citizen.Wait(accessory.wait)
+		handsup, pointing = false, false
+		ClearPedTasks(plyPed)
+	end
+
+	-- Erst jetzt lesen: während der Animation kann sich das Aussehen geändert haben
+	local worn = getAccessory(accessory)
+
+	if worn ~= nil then
+		takenOff[accessory.name] = worn
+		setAccessory(accessory, nil)
+	elseif takenOff[accessory.name] ~= nil and takenOff[accessory.name].model == GetEntityModel(plyPed) then
+		setAccessory(accessory, takenOff[accessory.name])
+		takenOff[accessory.name] = nil
+	end
 end
 
 -- Fahrzeug --
@@ -1042,8 +1066,11 @@ local function addAdmin(root)
 	admin.action('admin_repair', _U('admin_repairveh_button'), nil, admin_vehicle_repair)
 	admin.toggle('admin_coords', _U('admin_showxyz_button'), nil, showcoord, function() showcoord = not showcoord end)
 	admin.toggle('admin_names', _U('admin_showname_button'), nil, showname, modo_showname)
-	admin.action('admin_skin', _U('admin_changeskin_button'), nil, changer_skin)
-	admin.action('admin_saveskin', _U('admin_saveskin_button'), nil, save_skin)
+	-- Nie esx_skin:openSaveableMenu benutzen: illenium-appearance startet damit die Charaktererstellung, setzt die
+	-- Figur auf den Standard zurück und speichert über den vorhandenen Charakter.
+	admin.action('admin_skin', _U('admin_changeskin_button'), _U('admin_changeskin_desc'), function()
+		runCommand(Config.AdminSkinCommand)
+	end)
 end
 
 local function BuildMenu()
@@ -1063,9 +1090,9 @@ local function BuildMenu()
 	if Config.EnableAccessories then
 		local accessories = root.submenu('accessories', _U('accessories_title'), _U('accessories_desc'), 'accessories')
 
-		for _, accessory in ipairs({'Ears', 'Glasses', 'Helmet', 'Mask'}) do
-			accessories.action('accessory_' .. accessory, _U('accessories_' .. string.lower(accessory)), nil, function()
-				SetUnsetAccessory(accessory)
+		for _, accessory in ipairs(ACCESSORIES) do
+			accessories.action('accessory_' .. accessory.name, _U('accessories_' .. accessory.name), _U('accessories_row_desc'), function()
+				toggleAccessory(accessory)
 			end)
 		end
 	end
@@ -1079,19 +1106,11 @@ local function BuildMenu()
 
 	local function commandHandler(name)
 		return function()
-			local command = Config.SettingsCommands[name]
-
-			if command == nil or command == '' then
-				ESX.ShowNotification(_U('settings_not_configured'))
-				return
-			end
-
-			UI.Close()
-			ExecuteCommand(command)
+			runCommand(Config.SettingsCommands[name])
 		end
 	end
 
-	settings.action('settings_skin', _U('settings_skin'), nil, commandHandler('skin'))
+	settings.action('settings_skin', _U('settings_skin'), _U('settings_skin_desc'), commandHandler('skin'))
 	settings.action('settings_phone', _U('settings_phone'), nil, commandHandler('phone'))
 	settings.action('settings_phoneprop', _U('settings_phoneprop'), _U('settings_phoneprop_desc'), removeAttachedProps)
 	settings.action('settings_reloadmap', _U('settings_reloadmap'), _U('settings_reloadmap_desc'), commandHandler('reloadMap'))

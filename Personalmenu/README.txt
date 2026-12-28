@@ -29,6 +29,13 @@ Rechnungen, Spielerinfo und Anzeige
 - "Handy und Props entfernen" löscht alle Gegenstände, die am Körper hängen.
 - "Karte neu laden" führt /reloadmap aus. Der Befehl steht in config.lua bei Config.SettingsCommands.reloadMap.
 
+Skin (illenium-appearance)
+- Das Menü selbst speichert nie ein Aussehen. Das macht nur illenium-appearance.
+- "Skin neu laden" führt /reloadskin aus, "Skin-Menü öffnen" (Administration) führt /pedmenu aus.
+- Zubehör setzt nur ab und auf, was die Figur trägt. esx_accessories, esx_skin und skinchanger sind nicht nötig.
+- Nicht das Event esx_skin:openSaveableMenu benutzen. illenium-appearance startet damit die Charaktererstellung
+  und überschreibt den vorhandenen Charakter.
+
 Durchsage
 - Wer die Geschäftsführung öffnen darf, kann alle Mitarbeiter im eigenen Job anschreiben, die online sind.
 - Höchstens 150 Zeichen und eine Durchsage alle 30 Sekunden (server/main.lua, bei MAX_ANNOUNCEMENT).
