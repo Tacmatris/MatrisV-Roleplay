@@ -12,15 +12,30 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    ```cfg
    ensure ms_police
    ```
-3. Beweisbeutel verkaufen, sonst kommt niemand an welche. In `ox_inventory/data/shops.lua` bei `PoliceArmoury2` ergänzen:
+3. Zwei Items fehlen noch. In `ox_inventory/data/items.lua` ergänzen:
+
+   ```lua
+   ['gsr_test'] = { label = 'Schmauchspurentest', weight = 50, stack = true, close = true },
+   ['cone'] = { label = 'Leitkegel', weight = 100, stack = true, close = true },
+   ```
+   `cone` steht schon in den Polizeishops, das Item dazu gibt es aber noch nicht.
+4. In `ox_inventory/data/shops.lua` bei den Polizeishops ergänzen:
 
    ```lua
    { name = 'evidence_bag', price = 5 },
+   { name = 'gsr_test', price = 25 },
+   { name = 'police_raidram', price = 500 },
    ```
-4. ElectronAC: Oben in die `fxmanifest.lua` dieselben ElectronAC-Zeilen setzen wie in den anderen Scripts auf dem Server.
-5. Server neu starten.
+   Lappen und Bleiche für alle, zum Beispiel im 24/7:
 
-Die Tabellen legt das Script selbst an. Die `items.lua` bleibt unverändert, alle Items gibt es dort schon.
+   ```lua
+   { name = 'rag', price = 10 },
+   { name = 'bleach', price = 40 },
+   ```
+5. ElectronAC: Oben in die `fxmanifest.lua` dieselben ElectronAC-Zeilen setzen wie in den anderen Scripts auf dem Server.
+6. Server neu starten.
+
+Die Tabellen legt das Script selbst an.
 
 ## Bedienung
 
@@ -35,17 +50,30 @@ Die Tabellen legt das Script selbst an. Die `items.lua` bleibt unverändert, all
 | Spur sichern | nah heran, **E** (braucht einen leeren `evidence_bag`) |
 | Spuren auswerten | im Labor mit `ox_target` „Spuren auswerten“ |
 | Fingerabdruck und DNA einer Person aufnehmen | Item `fingerprint_scanner` benutzen, nimmt die nächste Person |
+| Auf Schmauchspuren testen | Item `gsr_test` benutzen, nimmt die nächste Person |
+| Alkoholtest | Item `breathalyzer` benutzen, nimmt die nächste Person |
+| Absperrung, Kegel, Scheinwerfer aufstellen | Item `barrier`, `cone` oder `worklight` benutzen |
+| wieder abbauen | mit `ox_target` anklicken |
+| Tür auframmen | Item `police_raidram` vor der verschlossenen Tür benutzen |
+| Tatort reinigen (jeder) | Item `rag` oder `bleach` benutzen |
+| Beweise und Fälle ansehen | Tablet, MDT, „Beweise“ und „Fälle“ |
 
 ## Spuren
 
 | Spur | Entsteht | Das Labor verrät |
 |---|---|---|
 | Patronenhülsen | beim Schießen, Revolver werfen keine aus | Ballistik-Code, bei registrierten Waffen Nummer und Halter |
+| Einschusslöcher | wo die Kugel eine Wand oder ein Fahrzeug trifft, auch bei Revolvern | Kaliber und Ballistik-Code, also auch Treffer zu Hülsen und Waffen |
 | Blut | bei Treffern, danach 25 Sekunden Tropfspur, beim Tod eine Lache | DNA-Code |
 | Abdruck an Waffen | wer sie in der Hand hatte | Fingerabdruck-Codes und Ballistik |
 | Abdruck am Auto | an der Tür des benutzten Sitzes, am Kofferraum | Fingerabdruck-Codes |
 | Abdruck an Gegenständen | Geldautomat, Kasse, Tresor, Lager, Müllcontainer | Fingerabdruck-Codes |
 
+- **Reinigen:** Der Lappen wischt im Umkreis von 2 m Blut und Abdrücke weg, Bleiche im Umkreis von 4,5 m und dazu den Schmauch
+  an den eigenen Händen. Das gilt auch für das Auto daneben, die eigenen Waffen und Waffen am Boden. Hülsen und Projektile bleiben.
+  Ob überhaupt etwas da war, erfährt der Täter nicht.
+- **Schmauchspuren** bleiben 45 Minuten nach dem letzten Schuss an den Händen, im ersten Drittel deutlich, danach schwach.
+  Fünf Sekunden Schwimmen wäscht sie ab.
 - **Handschuhe** verhindern Fingerabdrücke. Welche Arme als nackt gelten, steht in `Config.BareHands`.
 - **Namen** nennt das Labor nur, wenn die Person vorher mit dem Scanner erfasst wurde. Sonst steht dort nur der Code.
   Alte Beutel lassen sich jederzeit neu mit der Kartei abgleichen.
@@ -53,11 +81,30 @@ Die Tabellen legt das Script selbst an. Die `items.lua` bleibt unverändert, all
 - Eine Waffe am Boden zeigt ihre Abdrücke unter der Taschenlampe. Wer sie ohne Handschuhe in die Hand nimmt, hinterlässt eigene.
 - Abdrücke an Waffen und gesicherte Beweise überstehen einen Neustart, Spuren in der Welt nicht.
 
+## Alkoholtest
+
+Der Wert kommt aus dem Status `drunk` von `esx_status`. Eure Getränke setzen ihn schon in der `items.lua`. Der Client meldet ihn
+nur in Abständen an den Server, direkt nach dem Trinken kann das Gerät deshalb noch einen alten Wert zeigen.
+Zeigt es gar keinen, kennt `esx_status` den Status nicht. Eine andere Quelle trägst du in `Config.Breathalyzer.level` ein.
+
+## Ramme
+
+Funktioniert mit Türen aus `ox_doorlock`. Türen aus anderen Scripts bindest du über `Config.Ram.findDoor` an, Türen in
+`Config.Ram.protected` geben nie nach. `police_ram` bleibt frei, das Item ist laut Beschreibung für die Labore gedacht.
+
+## Tablet
+
+`matrisv_tablet` ab Version 1.2.0 zeigt im MDT der Polizei die Reiter „Beweise“ und „Fälle“, dazu die Beweise in der Akte jeder Person,
+die mit dem Scanner erfasst wurde. Welche Jobs das Polizei-MDT sehen, steht im Tablet unter `Config.Base.kinds`.
+Ohne Tablet läuft `ms_police` unverändert.
+
 ## Andere Scripts anbinden (Server)
 
 ```lua
 exports.ms_police:LeavePrint(source, coords, 'Tresor') -- false, wenn der Spieler Handschuhe trägt
 exports.ms_police:LeaveBlood(source, true)             -- true = Lache, sonst Tropfen
+
+AddEventHandler('ms_police:doorRammed', function(source, coords) end)
 ```
 
 ## Neue Garage

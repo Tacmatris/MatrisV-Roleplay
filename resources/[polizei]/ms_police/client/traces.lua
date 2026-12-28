@@ -20,28 +20,67 @@ local function updateGloves()
 end
 
 -- ---------------------------------------------------------------------------
--- Waffen: Abdrücke und Hülsen
+-- Waffen: Abdrücke, Hülsen und Einschüsse
 -- ---------------------------------------------------------------------------
 local held          -- Kennung der Waffe in der Hand, damit Munitions-Updates nicht jedes Mal zählen
 local shooting = false
 
+-- Was hat die Kugel an dieser Stelle getroffen? Nur Wände, Gegenstände und Fahrzeuge zählen, keine Personen.
+local function impactAt(coords)
+    local direction = coords - GetEntityCoords(cache.ped)
+    local length = #direction
+    if length < 0.3 then return nil end
+    direction = direction / length
+    local from, to = coords - direction * math.min(0.4, length * 0.9), coords + direction * 0.4
+    -- 31 = Welt, Fahrzeuge, Personen und Gegenstände
+    local test = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 31, cache.ped, 4)
+    local _, hit, _, _, entity = GetShapeTestResult(test)
+    if hit ~= true and hit ~= 1 then return nil end
+
+    local kind = entity ~= 0 and GetEntityType(entity) or 0
+    if kind == 1 then return nil end
+    if kind == 2 then
+        if not NetworkGetEntityIsNetworked(entity) then return nil end
+        return {
+            net = NetworkGetNetworkIdFromEntity(entity),
+            pos = GetOffsetFromEntityGivenWorldCoords(entity, coords.x, coords.y, coords.z),
+        }
+    end
+    return { pos = coords }
+end
+
 local function watchShots()
     shooting = true
     CreateThread(function()
-        local count, due = 0, 0
+        local count, due, impacts = 0, nil, {}
+        local lookUntil, lastImpact = 0, nil
+        local function report()
+            TriggerServerEvent('ms_police:shots', count, impacts)
+            count, due, impacts = 0, nil, {}
+        end
+
         while held do
+            local now = GetGameTimer()
             if IsPedShooting(cache.ped) then
-                if count == 0 then due = GetGameTimer() + 300 end
+                due = due or now + 300
                 count = count + 1
+                lookUntil = now + 500
+            end
+            if now < lookUntil and #impacts < 5 then
+                local hit, coords = GetPedLastWeaponImpactCoord(cache.ped)
+                if hit and not (lastImpact and #(coords - lastImpact) < 0.01) then
+                    lastImpact = coords
+                    impacts[#impacts + 1] = impactAt(coords)
+                    due = due or now + 300
+                end
             end
             -- Schnell melden: Wer direkt nach dem Schuss wegsteckt, hat auf dem Server keine Waffe mehr in der Hand
-            if count > 0 and GetGameTimer() > due then
-                TriggerServerEvent('ms_police:shots', count)
-                count = 0
+            if due and now > due then
+                if count > 0 or #impacts > 0 then report() else due = nil end
             end
             Wait(0)
         end
-        if count > 0 then TriggerServerEvent('ms_police:shots', count) end
+        if count > 0 or #impacts > 0 then report() end
         shooting = false
     end)
 end
@@ -127,11 +166,15 @@ local function nearestObject()
     end
 end
 
+local swimming = 0
+
 CreateThread(function()
     while true do
         Wait(1000)
         health = GetEntityHealth(cache.ped)
         updateGloves()
+        swimming = IsPedSwimming(cache.ped) and swimming + 1 or 0
+        if swimming == 5 then TriggerServerEvent('ms_police:washed') end
 
         local object, model
         if not cache.vehicle and not gloves then object, model = nearestObject() end

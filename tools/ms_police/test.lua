@@ -83,7 +83,8 @@ local kvp = {}
 function GetResourceKvpString(k) return kvp[k] end
 function SetResourceKvp(k, v) kvp[k] = v end
 function GetCurrentResourceName() return 'ms_police' end
-function GetResourceState(name) return name == 'ms_carkeys' and 'started' or 'missing' end
+local started = { ms_carkeys = true }
+function GetResourceState(name) return started[name] and 'started' or 'missing' end
 
 -- Welt --------------------------------------------------------------------------
 local players, entities, states = {}, {}, {}
@@ -112,6 +113,10 @@ end
 function SetVehicleNumberPlateText(e, plate) SetPlate = function() entities[e].plate = plate end end -- FiveM setzt es verzögert
 function GetVehicleNumberPlateText(e) return entities[e].plate .. ' ' end
 function NetworkGetNetworkIdFromEntity(e) return e end
+function NetworkGetEntityFromNetworkId(e) return entities[e] and e or byPed(e) and e or 0 end
+function GetEntityType(e) return byPed(e) and 1 or entities[e].type or 2 end
+function GetEntityModel(e) return entities[e].model or 1 end
+GlobalState = {}
 local function bag(key)
     states[key] = states[key] or {}
     return { state = setmetatable({}, { __index = function(_, k)
@@ -125,7 +130,7 @@ function Player(id) return bag('p' .. tonumber(id)) end
 -- ox_inventory --------------------------------------------------------------------
 local ITEMS = {
     WEAPON_PISTOL = { label = 'Pistole', ammoname = 'ammo-9' }, WEAPON_REVOLVER = { label = 'Revolver', ammoname = 'ammo-44' },
-    WEAPON_FLASHLIGHT = { label = 'Taschenlampe' }, WEAPON_GRENADE = { label = 'Granate', throwable = true }, ['ammo-9'] = { label = '9mm' },
+    WEAPON_FLASHLIGHT = { label = 'Taschenlampe' }, WEAPON_GRENADE = { label = 'Granate', throwable = true }, ['ammo-9'] = { label = '9mm' }, ['ammo-44'] = { label = '.44' },
 }
 local ox, hooks, keys, stash = {}, {}, {}, {}
 local function inventory(id) return players[id] and players[id].inv or stash[id] end
@@ -163,13 +168,14 @@ exports = setmetatable({
     es_extended = { getSharedObject = function() return {
         GetPlayerFromId = function(id) return players[id] and players[id].x end,
         RegisterUsableItem = function(item, cb) usable[item] = cb end,
+        GetUsableItems = function() return { rag = true } end,
     } end },
     ox_inventory = ox,
     ms_carkeys = { GiveTempKey = function(_, src, plate) keys[plate] = src end },
 }, { __call = function(t, name, fn) t[name] = fn end })
 
 -- Datenbank -------------------------------------------------------------------------
-local db = { evidence = {}, persons = {}, prints = {} }
+local db = { evidence = {}, persons = {}, prints = {}, cases = {}, links = {} }
 local function sql(q, p)
     p = p or {}
     if q:find('SELECT `identifier`, `held_at`') then
@@ -177,12 +183,40 @@ local function sql(q, p)
         for key, at in pairs(db.prints) do local t, id = key:match('^(%w+)|(.+)$'); if t == p[1] then l[#l + 1] = { identifier = id, held_at = at } end end
         return l
     elseif q:find('INTO `ms_police_weapon_prints`') then db.prints[p[1] .. '|' .. p[2]] = p[3]
-    elseif q:find('INTO `ms_police_evidence`') then db.evidence[#db.evidence + 1] = { type = p[1], data = p[2], officer = p[3] }; return #db.evidence
+    elseif q:find('DELETE FROM `ms_police_weapon_prints` WHERE `trace`') then
+        for key in pairs(db.prints) do if key:match('^%w+') == p[1] then db.prints[key] = nil end end
+    elseif q:find('INTO `ms_police_evidence`') then
+        db.evidence[#db.evidence + 1] = { id = #db.evidence + 1, type = p[1], data = p[2], officer = p[3], result = p[4] }
+        return #db.evidence
     elseif q:find('INTO `ms_police_persons`') then db.persons[p[1]] = p[2]
     elseif q:find('SELECT `identifier`, `name`') then
         local l = {}
         for _, id in ipairs(p[1]) do if db.persons[id] then l[#l + 1] = { identifier = id, name = db.persons[id] } end end
         return l
+    elseif q:find('SELECT e%.') then
+        local l = {}
+        for id = #db.evidence, 1, -1 do
+            local e, hit = db.evidence[id], q:find('1 = 1', 1, true)
+            if q:find('WHERE e.`id` = ?', 1, true) then hit = id == p[1]
+            elseif q:find('e.`id` IN (?)', 1, true) then hit = Util.has(p[1], id)
+            elseif q:find('l.`case_id` = ?', 1, true) then hit = db.links[id] == p[1]
+            elseif not hit then -- PersonEvidence
+                local function has(i) return e.result and e.result:find(p[i]:gsub('%%', ''), 1, true) end
+                hit = has(1) or has(2) or (e.type == 'gsr' or e.type == 'alcohol') and p[3]:find(json.decode(e.data).person, 1, true)
+            end
+            if hit then
+                local case = db.links[id]
+                l[#l + 1] = { id = id, type = e.type, data = e.data, officer = e.officer, result = e.result, case_id = case, case_title = case and db.cases[case].title }
+            end
+        end
+        return q:find('WHERE e.`id` = ?', 1, true) and l[1] or l
+    elseif q:find('INTO `ms_police_cases`') then db.cases[#db.cases + 1] = { id = #db.cases + 1, title = p[1], note = p[2], officer = p[3], closed = 0, created_at = 1 }; return #db.cases
+    elseif q:find('UPDATE `ms_police_cases`') then local c = db.cases[p[4]]; c.title, c.note, c.closed = p[1], p[2], p[3]
+    elseif q:find('SELECT c%.') then return db.cases
+    elseif q:find('FROM `ms_police_cases` WHERE') then return db.cases[p[1]]
+    elseif q:find('SELECT 1 FROM `ms_police_evidence`') then return db.evidence[p[1]] and 1
+    elseif q:find('INTO `ms_police_case_evidence`') then db.links[p[1]] = p[2]
+    elseif q:find('DELETE FROM `ms_police_case_evidence`') then db.links[p[1]] = nil
     elseif q:find('LIKE') then
         local l = {}
         for id = #db.evidence, 1, -1 do
@@ -195,19 +229,29 @@ local function sql(q, p)
     end
 end
 local function method() return setmetatable({ await = function(...) Wait(1); return sql(...) end }, { __call = function(_, ...) return sql(...) end }) end
-MySQL = { query = method(), single = method(), insert = method(), update = method(), prepare = method() }
+MySQL = { query = method(), scalar = method(), single = method(), insert = method(), update = method(), prepare = method() }
 
 lib = { callback = { register = function(name, fn) callbacks[name] = fn end }, addCommand = function(name, _, fn) commands[name] = fn end }
 
 -- Server laden ------------------------------------------------------------------------
 newPlayer(1, 'Olaf Streife', 'police', 4, vec3(454.6, -1017.4, 28.4))
 newPlayer(2, 'Toni Täter', 'unemployed', 0, vec3(0.0, 0.0, 30.0))
-for _, f in ipairs({ 'config', 'shared/util', 'server/main', 'server/garage', 'server/spikes', 'server/shield', 'server/traces', 'server/evidence', 'server/lab' }) do
+for _, f in ipairs({ 'config', 'shared/util', 'server/main', 'server/garage', 'server/spikes', 'server/shield', 'server/traces', 'server/evidence', 'server/lab',
+    'server/clean', 'server/tests', 'server/props', 'server/ram', 'server/files' }) do
     dofile(ROOT .. f .. '.lua')
 end
 run(100)
 local cop, crook = players[1], players[2]
 local function give(p, slot, name, metadata, count) p.inv[slot] = { name = name, slot = slot, count = count or 1, metadata = metadata or {}, label = ITEMS[name] and ITEMS[name].label or name } end
+
+-- Item benutzen und den Fortschritt abwarten. wait = 0 bricht zu früh ab.
+local function use(src, item, wait)
+    usable[item](src)
+    local started = sent[#sent]
+    if started.name ~= 'ms_police:action' then return nil, lastNotify(src) end
+    run(wait or started.args[3])
+    return call('ms_police:action:finish', src, started.args[1])
+end
 
 -- Hilfsfunktionen
 check('Strecke kreuzt Band', Util.segmentHitsBox(-5, 0, 5, 0, -0.3, -2, 0.3, 2))
@@ -299,7 +343,7 @@ check('Zivilist mit Taschenlampe sieht nichts', call('ms_police:evidence:scan', 
 crook.weapon = 1
 
 local function scan()
-    local by = { casing = {}, blood = {}, print = {} }
+    local by = { casing = {}, bullet = {}, blood = {}, print = {} }
     for _, t in ipairs(call('ms_police:evidence:scan', 1)) do table.insert(by[t.type], t) end
     return by
 end
@@ -356,14 +400,12 @@ check('registrierte Waffe erkannt', text:find('123POL456') ~= nil)
 check('Querverweis zwischen Spuren', text:find('auch in B%-') ~= nil)
 
 -- Erkennungsdienst
-usable.fingerprint_scanner(1)
-check('niemand in der Nähe', lastNotify(1) == 'Es steht niemand nah genug bei dir.')
+local ok2, why = use(1, 'fingerprint_scanner')
+check('niemand in der Nähe', not ok2 and why == 'Es steht niemand nah genug bei dir.')
 crook.coords = cop.coords + vec3(1.0, 0.0, 0.0)
-usable.fingerprint_scanner(1)
-check('Abkürzen geht nicht', not call('ms_police:scanner:finish', 1))
-usable.fingerprint_scanner(1); run(5000)
-local good, lines, name = call('ms_police:scanner:finish', 1)
-check('Person erfasst mit Treffern', good and name == 'Toni Täter' and lines[1]:find('Treffer in B%-') and lines[2]:find('Treffer in B%-'))
+check('Abkürzen geht nicht', not use(1, 'fingerprint_scanner', 0) and next(db.persons) == nil)
+local good, lines, name = use(1, 'fingerprint_scanner')
+check('Person erfasst mit Treffern', good and name == 'Erfasst: Toni Täter' and lines[1]:find('Treffer in B%-') and lines[2]:find('Treffer in B%-'))
 text = ''
 for _, it in ipairs(items) do text = text .. analyse(it.slot) end
 check('jetzt nennt das Labor den Namen', text:find('Toni Täter') and not text:find('nicht in der Kartei'))
@@ -378,6 +420,154 @@ os.time = function(t) return t and realTime(t) or realTime() + Config.Blood.life
 run(60500)
 check('Spur verschwindet nach Ablauf', #scan().blood == 0)
 os.time = realTime
+
+-- Einschüsse und Schmauch
+local function shoot(count, impacts) run(300); net(2, 'ms_police:shots', count, impacts); run(50) end
+crook.inv[1] = { name = 'WEAPON_PISTOL', slot = 1, count = 1, metadata = stash['drop-1'][1].metadata, label = 'Pistole' }
+drops, stash['drop-1'] = {}, nil
+cop.coords, crook.coords, crook.weapon = vec3(200.0, 0.0, 30.0), vec3(200.0, 0.0, 30.0), 1
+entities[78] = { coords = vec3(204.0, 0.0, 30.0), heading = 0.0, plate = 'OPFER1', model = 5 }
+shoot(3, { { pos = vec3(205.0, 3.0, 31.0) }, { pos = vec3(205.1, 3.0, 31.0) }, { net = 78, pos = vec3(1.0, 0.5, 0.2) } })
+seen = scan()
+local wall, car = seen.bullet[1], seen.bullet[2]
+if wall and wall.net then wall, car = car, wall end
+check('zwei Treffer in der Wand sind eine Spur, einer steckt im Auto', #seen.bullet == 2 and wall.count == 2 and car.net == 78 and car.offset.x == 1.0)
+entities[80] = { coords = vec3(203.0, 0.0, 30.0), plate = '', type = 3 }
+shoot(1, { { pos = vec3(900.0, 0.0, 30.0) }, { net = 999, pos = vec3(0, 0, 0) }, { net = 78, pos = vec3(90.0, 0, 0) }, { net = 80, pos = vec3(0, 0, 0) }, { pos = 'x' } })
+shoot(1, 'x')
+check('erfundene Einschläge zählen nicht', #scan().bullet == 2)
+cop.coords = vec3(900.0, 0.0, 30.0)
+check('Einschlag außer Reichweite zählt nicht', #scan().bullet == 0)
+entities[78].coords = vec3(190.0, 0.0, 30.0)
+cop.coords = vec3(191.0, 0.0, 30.0)
+check('Projektil fährt mit dem Auto mit', collect(car.id) == true and #scan().bullet == 1)
+cop.coords = vec3(204.0, 2.0, 30.0)
+check('Projektil aus der Wand', collect(wall.id) == true and #scan().bullet == 0)
+crook.weapon = 2
+shoot(1, { { pos = vec3(205.0, -3.0, 31.0) } })
+seen = scan()
+check('Revolver: Projektil, aber keine neue Hülse', #seen.bullet == 1 and seen.bullet[1].ammo == '.44' and #seen.casing == 1)
+collect(seen.casing[1].id)
+entities[78] = nil
+cop.coords = Config.Lab.locations[1].coords
+text = ''
+for _, it in ipairs(call('ms_police:lab:list', 1)) do text = text .. analyse(it.slot) .. '\n' end
+check('Projektil: Kaliber und Treffer zur Hülse', text:find('Kaliber: 9mm') and text:find('Ballistik BAL%-%w+ %(auch in B%-'))
+
+give(cop, 20, 'gsr_test', nil, 5)
+check('Schmauchtest braucht eine Person', not use(1, 'gsr_test') and cop.inv[20].count == 5)
+crook.coords = cop.coords
+local gsr
+good, gsr, name = use(1, 'gsr_test')
+check('Schütze positiv, Test verbraucht', good and gsr[1] == 'Positiv: deutliche Schmauchspuren' and name == 'Schmauchspurentest' and cop.inv[20].count == 4)
+os.time = function(t) return t and realTime(t) or realTime() + 30 * 60 end
+good, gsr = use(1, 'gsr_test')
+check('nach 30 Minuten nur noch schwach', gsr[1] == 'Positiv: schwache Schmauchspuren')
+os.time = function(t) return t and realTime(t) or realTime() + 46 * 60 end
+good, gsr = use(1, 'gsr_test')
+check('nach 46 Minuten negativ', gsr[1] == 'Negativ: keine Schmauchspuren')
+os.time = realTime
+net(2, 'ms_police:washed')
+good, gsr = use(1, 'gsr_test')
+check('Schwimmen wäscht Schmauch ab', gsr[1] == 'Negativ: keine Schmauchspuren')
+check('Zivilist kann nicht testen', select(2, use(2, 'gsr_test')) == 'Damit kannst du nicht umgehen.')
+
+-- Alkoholtest
+check('ohne Messwert kein Protokoll', select(2, use(1, 'breathalyzer')) == 'Das Gerät zeigt keinen Wert an.')
+local drunk = 300000
+AddEventHandler('esx_status:getStatus', function(src, status, cb) if src == 2 and status == 'drunk' then cb({ name = status, val = drunk }) end end)
+good, gsr = use(1, 'breathalyzer')
+check('0,90 Promille über der Grenze', good and gsr[1] == '0,90 ‰: über der Grenze')
+drunk = 0
+good, gsr = use(1, 'breathalyzer')
+check('nüchtern', gsr[1] == '0,00 ‰: nüchtern')
+
+-- Reinigen
+cop.coords, crook.coords = vec3(300.0, 0.0, 30.0), vec3(300.0, 0.0, 30.0)
+entities[79] = { coords = vec3(302.0, 0.0, 30.0), heading = 0.0, plate = 'FLUCHT', model = 6 }
+crook.weapon = 1
+net(2, 'ms_police:weaponHeld')
+local function mess()
+    run(800)
+    net(2, 'ms_police:bleed')
+    crook.vehicle, crook.seat = 79, -1; net(2, 'ms_police:vehicleEntered'); crook.vehicle = 0
+    run(1600)
+    net(2, 'ms_police:touch', joaat('prop_till_01'), vec3(300.5, 0.5, 30.0))
+end
+mess()
+shoot(1)
+exports.LeavePrint(2, vec3(308.0, 0.0, 30.0), 'Tresor')
+seen = scan()
+check('Tatort vor dem Putzen', #seen.blood == 1 and #seen.print == 3 and #seen.casing == 1)
+give(crook, 21, 'rag', nil, 2)
+give(crook, 22, 'bleach')
+check('zu früh fertig wischt nichts weg', not use(2, 'rag', 0) and #scan().blood == 1 and crook.inv[21].count == 2)
+check('Lappen verbraucht, ohne Hinweis auf Spuren', use(2, 'rag') == true and crook.inv[21].count == 1)
+seen = scan()
+check('Blut, Kasse und Auto sauber, Hülse und Tresor weiter weg bleiben', #seen.blood == 0 and #seen.print == 1 and #seen.casing == 1)
+local wiped = true
+for key in pairs(db.prints) do if key:match('^%w+') == crook.inv[1].metadata.trace then wiped = false end end
+check('eigene Waffe abgewischt', wiped and #Traces.weaponPrints(crook.inv[1].metadata.trace) == 0)
+use(2, 'bleach')
+cop.coords = crook.coords
+good, gsr = use(1, 'gsr_test')
+check('Bleiche wäscht auch die Hände', gsr[1] == 'Negativ: keine Schmauchspuren' and not crook.inv[22])
+
+-- Absperrungen
+give(cop, 23, 'barrier', nil, 2)
+check('Zivilist stellt nichts auf', select(2, use(2, 'barrier')) == 'Damit kannst du nicht umgehen.')
+check('Absperrung steht', use(1, 'barrier') == true and cop.inv[23].count == 1)
+local placed = call('ms_police:props:list', 1)
+check('steht vor dem Beamten', #placed == 1 and placed[1].item == 'barrier' and math.abs(#(placed[1].coords - cop.coords) - Config.Props.gap) < 0.01)
+check('Zivilist baut nichts ab', not call('ms_police:props:pickup', 2, placed[1].id))
+check('Abbauen gibt das Item zurück, nur einmal', call('ms_police:props:pickup', 1, placed[1].id) and not call('ms_police:props:pickup', 1, placed[1].id) and cop.inv[23].count == 2)
+
+-- Ramme
+check('ohne Türsystem keine Tür', select(2, use(1, 'police_raidram')) == 'Hier ist keine verschlossene Tür.')
+local doors = {
+    { id = 1, name = 'offen', state = 0, coords = cop.coords }, { id = 2, name = 'razzia', state = 1, coords = cop.coords + vec3(1.0, 0, 0) },
+    { id = 3, name = 'tresor', state = 1, coords = cop.coords + vec3(0.5, 0, 0) }, { id = 4, name = 'weit', state = 1, coords = cop.coords + vec3(9.0, 0, 0) },
+}
+exports.ox_doorlock = { getAllDoors = function() return doors end, setDoorState = function(_, id, state) doors[id].state = state; return true end }
+started.ox_doorlock = true
+Config.Ram.protected = { 'tresor' }
+check('Zivilist rammt nicht', select(2, use(2, 'police_raidram')) == 'Damit kannst du nicht umgehen.')
+check('nächste erlaubte Tür geht auf', use(1, 'police_raidram') == true and doors[2].state == 0 and doors[3].state == 1 and doors[4].state == 1)
+Config.Ram.findDoor = function() return function() doors.custom = true end end
+check('eigene Türen über die Config', use(1, 'police_raidram') == true and doors.custom)
+
+-- Beweise und Fälle fürs Tablet
+local function export(...)
+    local args, out = table.pack(...), nil
+    CreateThread(function() out = table.pack(exports[args[1]](table.unpack(args, 2, args.n))) end)
+    run(100)
+    return table.unpack(out, 1, out.n)
+end
+local listed = export('EvidenceList', '')
+local function hasIdentifier(value)
+    if rawtype(value) == 'string' then return value:find('char1:', 1, true) ~= nil end
+    if rawtype(value) == 'table' then for _, v in pairs(value) do if hasIdentifier(v) then return true end end end
+    return false
+end
+check('Liste enthält alle Beweise und keine Identifier', #listed == #db.evidence and not hasIdentifier(listed))
+local bullet
+for _, e in ipairs(listed) do if e.kind == 'bullet' and e.label:find('9mm') then bullet = e end end
+local item = export('EvidenceGet', bullet.id)
+check('Beweis mit Treffern', item.done and #item.hits > 0 and item.hits[1].no:find('^B%-') and not item.lines[1]:find('auch in'))
+local bloodItem
+for _, e in ipairs(listed) do if e.kind == 'blood' then bloodItem = export('EvidenceGet', e.id) end end
+check('Blutspur nennt die erfasste Person', bloodItem.persons[1].name == 'Toni Täter')
+local kinds = {}
+for _, e in ipairs(export('PersonEvidence', crook.x.identifier)) do kinds[e.kind] = true end
+check('Personenakte: Blut, Abdrücke und Tests, keine Hülsen', kinds.blood and kinds.print and kinds.gsr and kinds.alcohol and not kinds.casing)
+check('nicht erfasste Person hat keine Beweise', export('PersonEvidence', cop.x.identifier) == nil)
+local case = export('CaseSave', nil, 'Überfall Grove Street', '', false, 'Olaf Streife')
+check('Beweis dem Fall zuordnen', export('CaseAssign', bullet.id, case) == true and #export('CaseGet', case).evidence == 1 and export('EvidenceGet', bullet.id).case.no == 'F-0001')
+check('unbekannter Fall wird abgelehnt', export('CaseAssign', bullet.id, 99) == false)
+export('CaseSave', case, 'Überfall Grove Street', 'Geständnis', true, 'Olaf Streife')
+check('Fall geschlossen', export('CaseList')[1].closed == true)
+export('CaseAssign', bullet.id, nil)
+check('Beweis wieder herausgenommen', #export('CaseGet', case).evidence == 0)
 
 -- Client: Reifen über Nagelband --------------------------------------------------------
 threads, events = {}, {}

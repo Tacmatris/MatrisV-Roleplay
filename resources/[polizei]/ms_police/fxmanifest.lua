@@ -4,8 +4,8 @@ lua54 'yes'
 
 name 'ms_police'
 author 'MatrisV Roleplay'
-description 'Polizeijob ohne Menü: Dienstgaragen, Nagelband, ballistischer Schild und Spurensicherung mit der Taschenlampe'
-version '1.0.0'
+description 'Polizeijob ohne Menü: Dienstgaragen, Nagelband, ballistischer Schild, Spurensicherung, Tests, Absperrungen und Ramme'
+version '1.1.0'
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -21,6 +21,7 @@ client_scripts {
     'client/traces.lua',
     'client/evidence.lua',
     'client/lab.lua',
+    'client/props.lua',
 }
 
 server_scripts {
@@ -32,6 +33,11 @@ server_scripts {
     'server/traces.lua',
     'server/evidence.lua',
     'server/lab.lua',
+    'server/clean.lua',
+    'server/tests.lua',
+    'server/props.lua',
+    'server/ram.lua',
+    'server/files.lua',
 }
 
 dependencies {

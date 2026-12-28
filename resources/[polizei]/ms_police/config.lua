@@ -167,6 +167,15 @@ Config.Casings = {
     },
 }
 
+-- Projektile in Wänden und Fahrzeugen
+Config.Bullets = {
+    lifetime = 60,             -- Minuten
+    mergeDistance = 0.5,       -- Treffer derselben Waffe in diesem Umkreis sind eine Spur
+    range = 250.0,             -- weiter entfernte Einschläge zählen nicht
+    -- Werfen keine Hülsen aus, hinterlassen aber Projektile und Schmauch
+    withoutCasings = { 'WEAPON_REVOLVER', 'WEAPON_REVOLVER_MK2', 'WEAPON_DOUBLEACTION', 'WEAPON_NAVYREVOLVER', 'WEAPON_MUSKET' },
+}
+
 Config.Blood = {
     lifetime = 40,             -- Minuten
     minDamage = 5,             -- Lebenspunkte, ab denen es blutet
@@ -206,6 +215,21 @@ Config.Prints = {
     },
 }
 
+-- Tatort reinigen: Item benutzen, das kann jeder. Wischt alles im Umkreis weg, auch Abdrücke am Auto daneben,
+-- an den eigenen Waffen und an Waffen am Boden.
+Config.Clean = {
+    rag = {
+        label = 'Spuren abwischen', done = 'Alles abgewischt.', prop = 'rag',
+        radius = 2.0, time = 9000, consume = true,
+        removes = { blood = true, print = true },
+    },
+    bleach = {
+        label = 'Mit Bleiche putzen', done = 'Alles geputzt, auch deine Hände.', prop = 'bleach',
+        radius = 4.5, time = 12000, consume = true, washesHands = true,   -- entfernt auch Schmauch an den Händen
+        removes = { blood = true, print = true },
+    },
+}
+
 -- Handschuhe: Diese Arme (Kleidung, Komponente 3) sind OHNE Handschuhe, alle anderen hinterlassen keine Abdrücke.
 -- Eigene Kleidung mit nackten Händen hier ergänzen.
 Config.BareHands = {
@@ -236,4 +260,65 @@ Config.Scanner = {
     item = 'fingerprint_scanner',
     distance = 2.5,
     time = 5000,               -- ms
+}
+
+-- ---------------------------------------------------------------------------
+-- Tests an der nächsten Person
+-- ---------------------------------------------------------------------------
+-- Schmauchspuren. Das Item gibt es noch nicht, siehe README.
+Config.Residue = {
+    item = 'gsr_test',
+    consume = true,
+    distance = 2.0,
+    time = 5000,               -- ms
+    lifetime = 45,             -- Minuten nach dem letzten Schuss, im ersten Drittel deutlich, danach schwach
+    swimmingWashes = true,     -- fünf Sekunden schwimmen wäscht sie ab
+}
+
+Config.Breathalyzer = {
+    item = 'breathalyzer',
+    distance = 2.0,
+    time = 4000,               -- ms
+    limit = 0.5,               -- Promille
+    maxPromille = 3.0,         -- Anzeige bei vollem Alkoholpegel
+    -- Alkoholpegel von 0.0 bis 1.0, nil = kein Wert. Läuft auf dem Server.
+    level = function(source)
+        local share
+        TriggerEvent('esx_status:getStatus', source, 'drunk', function(status)
+            share = status and status.val and status.val / 1000000
+        end)
+        return share
+    end,
+}
+
+-- ---------------------------------------------------------------------------
+-- Absperrungen: Item benutzen = aufstellen, abbauen mit ox_target
+-- ---------------------------------------------------------------------------
+Config.Props = {
+    policeOnly = true,
+    maxPerOfficer = 15,
+    lifetime = 120,            -- Minuten, danach verschwinden sie (ohne Item zurück)
+    placeTime = 1500,          -- ms
+    pickupTime = 1500,         -- ms
+    gap = 1.2,                 -- Meter vor dem Beamten
+    items = {
+        barrier = { label = 'Absperrung', model = 'prop_barrier_work05' },
+        cone = { label = 'Leitkegel', model = 'prop_roadcone02a' },
+        worklight = { label = 'Scheinwerfer', model = 'prop_worklight_03a' },
+    },
+}
+
+-- ---------------------------------------------------------------------------
+-- Ramme: Item vor einer verschlossenen Tür benutzen
+-- ---------------------------------------------------------------------------
+Config.Ram = {
+    item = 'police_raidram',
+    jobs = nil,                -- nur bestimmte Jobs oder Ränge: { police = 3 }, nil = alle aus Config.Jobs
+    distance = 2.0,
+    time = 6000,               -- ms
+    protected = {},            -- Namen von Türen aus ox_doorlock, die nicht nachgeben
+    -- Türen aus anderen Scripts (Wohnungen, Labore). Läuft auf dem Server. Gib eine Funktion zurück, die die Tür öffnet.
+    findDoor = function(source, coords)
+        return nil
+    end,
 }

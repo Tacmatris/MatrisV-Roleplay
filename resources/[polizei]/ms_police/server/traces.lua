@@ -7,9 +7,11 @@ local vehiclePrints = {}   -- [Kennzeichen] = { entity, seats = { [Sitz] = { exp
 local weaponPrints = {}    -- [Waffenspur] = { { id, time } }, Kopie der Datenbank
 local weaponLifted = {}    -- [Waffenspur] = Zeitpunkt der letzten Sicherung
 local gloves = {}          -- [Spieler] = true, solange er Handschuhe trägt
+local fired = {}           -- [Identifier] = Zeitpunkt des letzten Schusses, für den Schmauchspurentest
 
-local noCasings, printModels = {}, {}
+local noCasings, printModels, revolvers = {}, {}, {}
 for _, name in ipairs(Config.Casings.noCasings) do noCasings[name] = true end
+for _, name in ipairs(Config.Bullets.withoutCasings) do revolvers[name] = true end
 for model, label in pairs(Config.Prints.models) do printModels[joaat(model) & 0xFFFFFFFF] = label end
 
 local function drop(id)
@@ -41,6 +43,12 @@ function Traces.restore(trace)
         traces[trace.id] = trace
         traceCount = traceCount + 1
     end
+end
+
+-- Wo ist die Spur jetzt? Projektile in Fahrzeugen fahren mit. nil, wenn es das Fahrzeug nicht mehr gibt.
+local function place(trace)
+    if not trace.entity then return trace.coords end
+    if DoesEntityExist(trace.entity) and GetEntityModel(trace.entity) == trace.model then return GetEntityCoords(trace.entity) end
 end
 
 local function findNear(kind, coords, bucket, distance, match)
@@ -107,33 +115,90 @@ end)
 -- ---------------------------------------------------------------------------
 -- Patronenhülsen und Blut. Ort und Waffe bestimmt der Server, der Client meldet nur, dass etwas passiert ist.
 -- ---------------------------------------------------------------------------
-RegisterNetEvent('ms_police:shots', function(count)
+-- impacts = { { pos = Weltposition } oder { net = Netzwerk-ID, pos = Lage am Fahrzeug } }
+local function leaveBullets(source, impacts, weapon, ammo)
+    local cfg, bucket, own = Config.Bullets, GetPlayerRoutingBucket(source), Police.coords(source)
+    for i = 1, math.min(#impacts, 5) do
+        local impact = type(impacts[i]) == 'table' and impacts[i] or {}
+        local pos, entity, coords = impact.pos, nil, impact.pos
+        local ok = type(pos) == 'vector3'
+        if ok and impact.net then
+            entity = math.type(impact.net) == 'integer' and NetworkGetEntityFromNetworkId(impact.net) or 0
+            ok = entity ~= 0 and DoesEntityExist(entity) and GetEntityType(entity) == 2
+                and GetEntityRoutingBucket(entity) == bucket and #pos <= 12.0
+            coords = ok and GetEntityCoords(entity)
+        end
+        if ok and #(coords - own) <= cfg.range then
+            local found
+            for _, trace in pairs(traces) do
+                if trace.type == 'bullet' and trace.weapon == weapon and trace.bucket == bucket and trace.entity == entity
+                    and #((trace.offset or trace.coords) - pos) <= cfg.mergeDistance then
+                    found = trace
+                    break
+                end
+            end
+            if found then
+                found.count = found.count + 1
+                extend(found, cfg.lifetime)
+            else
+                add('bullet', coords, bucket, cfg.lifetime, {
+                    weapon = weapon, ammo = ammo, count = 1, entity = entity, offset = entity and pos,
+                    model = entity and GetEntityModel(entity),
+                    label = entity and ('Fahrzeug %s'):format(Util.trim(GetVehicleNumberPlateText(entity))),
+                })
+            end
+        end
+    end
+end
+
+RegisterNetEvent('ms_police:shots', function(count, impacts)
     local source = source
     count = math.min(math.floor(tonumber(count) or 0), 40)
-    if count < 1 or not Police.throttle(source, 'shots', 200) then return end
+    impacts = type(impacts) == 'table' and impacts or {}
+    if count < 1 and #impacts == 0 or not Police.throttle(source, 'shots', 200) then return end
 
     local weapon = exports.ox_inventory:GetCurrentWeapon(source)
-    if not weapon or noCasings[weapon.name] then return end
+    if not weapon or noCasings[weapon.name] and not revolvers[weapon.name] then return end
     local item = exports.ox_inventory:Items(weapon.name)
-    if not item or not item.ammoname then return end
+    local id = identifier(source)
+    if not id or not item or not item.ammoname then return end
 
+    fired[id] = os.time()
+    local ammo = exports.ox_inventory:Items(item.ammoname)
+    ammo = ammo and ammo.label or item.ammoname
     local coords = Police.coords(source)
     local bucket = GetPlayerRoutingBucket(source)
     local trace = Traces.weaponTrace(source, weapon)
+    leaveBullets(source, impacts, trace, ammo)
+    if count < 1 or noCasings[weapon.name] then return end
+
     local found = findNear('casing', coords, bucket, Config.Casings.mergeDistance, function(t) return t.weapon == trace end)
     if found then
         found.count = found.count + count
         return extend(found, Config.Casings.lifetime)
     end
 
-    local ammo = exports.ox_inventory:Items(item.ammoname)
     add('casing', coords, bucket, Config.Casings.lifetime, {
         weapon = trace,
-        ammo = ammo and ammo.label or item.ammoname,
+        ammo = ammo,
         serial = weapon.metadata.serial,
         registered = weapon.metadata.registered,
         count = count,
     })
+end)
+
+-- Sekunden seit dem letzten Schuss, nil ohne Schmauchspuren an den Händen
+function Traces.lastShot(id)
+    return fired[id] and os.time() - fired[id]
+end
+
+function Traces.washHands(source)
+    local id = identifier(source)
+    if id then fired[id] = nil end
+end
+
+RegisterNetEvent('ms_police:washed', function()
+    if Config.Residue.swimmingWashes then Traces.washHands(source) end
 end)
 
 local function leaveBlood(source, pool)
@@ -261,20 +326,59 @@ local function weaponDrops()
     return dropCache
 end
 
+-- Alle Waffen mit Kennung in einem Inventar: { { trace, label }, ... }
+local function weaponsIn(inventory)
+    local list = {}
+    local ok, items = pcall(function() return exports.ox_inventory:GetInventoryItems(inventory) end)
+    for _, slot in pairs(ok and type(items) == 'table' and items or {}) do
+        local trace = type(slot) == 'table' and slot.metadata and slot.metadata.trace
+        if trace then list[#list + 1] = { trace = trace, label = slot.label or slot.name } end
+    end
+    return list
+end
+
 -- Waffen mit frischen Abdrücken, die in einem Drop am Boden liegen
 local function dropWeapons(dropId)
     local list = {}
-    local ok, items = pcall(function() return exports.ox_inventory:GetInventoryItems(dropId) end)
-    for _, slot in pairs(ok and type(items) == 'table' and items or {}) do
-        local trace = type(slot) == 'table' and slot.metadata and slot.metadata.trace
-        if trace then
-            local prints = Traces.weaponPrints(trace)
-            if prints[1] and prints[1].time > (weaponLifted[trace] or 0) then
-                list[#list + 1] = { trace = trace, label = slot.label or slot.name, list = prints }
-            end
-        end
+    for _, weapon in ipairs(weaponsIn(dropId)) do
+        weapon.list = Traces.weaponPrints(weapon.trace)
+        if weapon.list[1] and weapon.list[1].time > (weaponLifted[weapon.trace] or 0) then list[#list + 1] = weapon end
     end
     return list
+end
+
+-- ---------------------------------------------------------------------------
+-- Tatort reinigen. removes = { blood = true, print = true }
+-- ---------------------------------------------------------------------------
+function Traces.clean(source, radius, removes)
+    local coords, ped = Police.coords(source)
+    if not coords then return end
+    local bucket = GetPlayerRoutingBucket(source)
+    for id, trace in pairs(traces) do
+        if removes[trace.type] and trace.bucket == bucket and #(trace.coords - coords) <= radius then drop(id) end
+    end
+    if not removes.print then return end
+
+    local inside = GetVehiclePedIsIn(ped, false)
+    for plate, entry in pairs(vehiclePrints) do
+        if DoesEntityExist(entry.entity) and GetEntityRoutingBucket(entry.entity) == bucket
+            and (entry.entity == inside or #(GetEntityCoords(entry.entity) - coords) <= radius + 2.5) then
+            vehiclePrints[plate] = nil
+        end
+    end
+
+    -- Eigene Waffen und solche, die daneben am Boden liegen
+    local weapons = weaponsIn(source)
+    for dropId, record in pairs(weaponDrops()) do
+        local c = type(record) == 'table' and record.coords
+        if c and #(vec3(c.x, c.y, c.z) - coords) <= radius then
+            for _, weapon in ipairs(weaponsIn(dropId)) do weapons[#weapons + 1] = weapon end
+        end
+    end
+    for _, weapon in ipairs(weapons) do
+        weaponPrints[weapon.trace] = {}
+        MySQL.prepare('DELETE FROM `ms_police_weapon_prints` WHERE `trace` = ?', { weapon.trace })
+    end
 end
 
 function Traces.canSee(source)
@@ -290,9 +394,11 @@ function Traces.visible(source)
     local bucket, range = GetPlayerRoutingBucket(source), Config.Evidence.viewDistance + 6.0
 
     for id, trace in pairs(traces) do
-        if trace.bucket == bucket and #(trace.coords - coords) <= range then
+        local at = trace.bucket == bucket and place(trace)
+        if at and #(at - coords) <= range then
             list[#list + 1] = {
-                id = id, type = trace.type, coords = trace.coords, label = trace.label,
+                id = id, type = trace.type, coords = at, label = trace.label,
+                net = trace.entity and NetworkGetNetworkIdFromEntity(trace.entity), offset = trace.offset,
                 count = trace.count or trace.list and #trace.list, ammo = trace.ammo, pool = trace.pool,
             }
         end
@@ -337,13 +443,15 @@ function Traces.take(source, id)
 
     if type(id) == 'number' then
         local trace = traces[id]
-        if not trace or trace.bucket ~= bucket then return nil end
+        local at = trace and trace.bucket == bucket and place(trace)
+        if not at then return nil end
         drop(id)
         local data = trace.type == 'print' and { label = trace.label, prints = trace.list }
             or trace.type == 'blood' and { person = trace.person }
+            or trace.type == 'bullet' and { weapon = trace.weapon, ammo = trace.ammo, count = trace.count, label = trace.label }
             or { weapon = trace.weapon, ammo = trace.ammo, serial = trace.serial, registered = trace.registered, count = trace.count }
         data.time = trace.time
-        return { type = trace.type, coords = trace.coords, data = data }, function() Traces.restore(trace) end
+        return { type = trace.type, coords = at, reach = trace.entity and 7.0, data = data }, function() Traces.restore(trace) end
     end
 
     local plate, seat = tostring(id):match('^veh:(.+):([^:]+)$')
@@ -380,13 +488,16 @@ CreateThread(function()
         Wait(60000)
         local now = os.time()
         for id, trace in pairs(traces) do
-            if trace.expires <= now then drop(id) end
+            if trace.expires <= now or not place(trace) then drop(id) end
         end
         for plate, entry in pairs(vehiclePrints) do
             for seat, surface in pairs(entry.seats) do
                 if surface.expires <= now then entry.seats[seat] = nil end
             end
             if not next(entry.seats) then vehiclePrints[plate] = nil end
+        end
+        for id, time in pairs(fired) do
+            if now - time > Config.Residue.lifetime * 60 then fired[id] = nil end
         end
     end
 end)

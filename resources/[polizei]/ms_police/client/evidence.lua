@@ -6,6 +6,7 @@ local session            -- der laufende Durchgang, damit nie zwei gleichzeitig 
 
 local LOOK = {
     casing = { colour = { 255, 196, 60 }, text = 'Patronenhülsen', action = 'Hülsen sichern' },
+    bullet = { colour = { 235, 235, 235 }, text = 'Einschussloch', action = 'Projektil sichern' },
     blood = { colour = { 210, 25, 25 }, text = 'Blutspur', action = 'Blutprobe nehmen' },
     print = { colour = { 70, 200, 255 }, text = 'Fingerabdruck', action = 'Fingerabdruck sichern' },
 }
@@ -19,11 +20,17 @@ end
 
 local grounds = {}   -- Höhe des Bodens je Spur, einmal berechnet
 
+-- An Wand, Tür oder Gegenstand statt am Boden
+local function raised(trace)
+    return trace.type == 'bullet' or trace.type == 'print' and not trace.ground
+end
+
 local function position(trace)
     if trace.net then
         if not NetworkDoesEntityExistWithNetworkId(trace.net) then return nil end
         local vehicle = NetworkGetEntityFromNetworkId(trace.net)
         if vehicle == 0 then return nil end
+        if trace.offset then return GetOffsetFromEntityInWorldCoords(vehicle, trace.offset.x, trace.offset.y, trace.offset.z) end
         local bone = BONES[trace.seat] and GetEntityBoneIndexByName(vehicle, BONES[trace.seat]) or -1
         if bone ~= -1 then return GetWorldPositionOfEntityBone(vehicle, bone) end
         local offset = FALLBACK[trace.seat]
@@ -34,7 +41,7 @@ local function position(trace)
         offset = offset or vec3(0.0, 0.0, 0.5)
         return GetOffsetFromEntityInWorldCoords(vehicle, offset.x, offset.y, offset.z)
     end
-    if trace.type == 'print' and not trace.ground then return trace.coords end
+    if raised(trace) then return trace.coords end
     if not grounds[trace.id] then grounds[trace.id] = groundZ(trace.coords) end
     return vec3(trace.coords.x, trace.coords.y, grounds[trace.id] + 0.03)
 end
@@ -42,6 +49,7 @@ end
 local function describe(trace)
     local look = LOOK[trace.type]
     if trace.type == 'casing' then return ('%d × %s'):format(trace.count, trace.ammo) end
+    if trace.type == 'bullet' then return trace.count > 1 and ('%d × %s'):format(trace.count, look.text) or look.text end
     if trace.type == 'blood' then return trace.pool and 'Blutlache' or look.text end
     return trace.label and ('%s: %s'):format(look.text, trace.label) or look.text
 end
@@ -64,7 +72,7 @@ local function collect(trace)
     Police.hint(nil)
     local ok, message = lib.callback.await('ms_police:evidence:canCollect', false)
     if ok then
-        local kneel = trace.type ~= 'print' or trace.ground
+        local kneel = not raised(trace)
         local anim = kneel and { dict = 'amb@medic@standing@kneel@base', clip = 'base', flag = 1 }
             or { dict = 'anim@gangops@facility@servers@bodysearch@', clip = 'player_search', flag = 49 }
         if Police.progress(LOOK[trace.type].action, cfg.collectTime, anim) then
@@ -107,15 +115,15 @@ local function run()
                     local distance = pos and #(pos - here)
                     if distance and distance <= cfg.viewDistance then
                         local colour = LOOK[trace.type].colour
-                        local size = trace.type == 'blood' and (trace.pool and 0.6 or 0.28) or trace.type == 'casing' and 0.22 or 0.1
+                        local size = trace.type == 'blood' and (trace.pool and 0.6 or 0.28) or trace.type == 'casing' and 0.22 or trace.type == 'bullet' and 0.05 or 0.1
                         local alpha = math.floor(200 * (1.0 - distance / (cfg.viewDistance * 1.3)))
-                        local flat = trace.type ~= 'print' or trace.ground
+                        local flat = not raised(trace)
                         DrawMarker(flat and 25 or 28, pos.x, pos.y, pos.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                             size, size, size, colour[1], colour[2], colour[3], alpha, false, false, 2, false, nil, nil, false)
                         if distance < 4.0 then drawText(pos, describe(trace)) end
 
-                        -- Bei Bodenspuren zählt der waagerechte Abstand, sonst käme man stehend nie nah genug heran
-                        local reach = flat and math.abs(pos.z - here.z) < 2.5 and #(pos.xy - here.xy) or distance
+                        -- Am Boden und bei hohen Einschüssen zählt der waagerechte Abstand, sonst käme man nie nah genug heran
+                        local reach = (flat or trace.type == 'bullet') and math.abs(pos.z - here.z) < 2.5 and #(pos.xy - here.xy) or distance
                         if reach <= cfg.collectDistance and (not nearestDistance or reach < nearestDistance) then
                             nearest, nearestDistance = trace, reach
                         end

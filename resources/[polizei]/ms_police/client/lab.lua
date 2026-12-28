@@ -1,22 +1,12 @@
 local cfg = Config.Lab
 
-local function showResult(title, lines)
-    lib.alertDialog({
-        header = title,
-        content = table.concat(lines, '  \n'),
-        centered = true,
-        size = 'md',
-        labels = { confirm = 'Schließen' },
-    })
-end
-
 local function analyse(entry)
     if not Police.progress('Probe wird ausgewertet', cfg.analyseTime, { dict = 'anim@gangops@facility@servers@bodysearch@', clip = 'player_search', flag = 1 }) then
         return
     end
     local ok, result, title = lib.callback.await('ms_police:lab:analyse', false, entry.slot)
     if not ok then return Police.notify('error', result or 'Das hat nicht geklappt.', 'Labor') end
-    showResult(title, result)
+    Police.result(title, result)
 end
 
 local function openLab()
@@ -57,13 +47,4 @@ CreateThread(function()
             },
         })
     end
-end)
-
-RegisterNetEvent('ms_police:scanner:start', function()
-    if not Police.progress('Fingerabdruck und DNA aufnehmen', Config.Scanner.time, { dict = 'mp_common', clip = 'givetake1_a', flag = 49 }) then
-        return
-    end
-    local ok, result, name = lib.callback.await('ms_police:scanner:finish', false)
-    if not ok then return Police.notify('error', result, 'Erkennungsdienst') end
-    showResult(('Erfasst: %s'):format(name), result)
 end)

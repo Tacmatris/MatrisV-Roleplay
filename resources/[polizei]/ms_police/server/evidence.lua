@@ -1,7 +1,11 @@
 Evidence = {}
 
 local bag = Config.Evidence.bagItem
-local names = { casing = 'Patronenhülsen', blood = 'Blutprobe', print = 'Fingerabdrücke' }
+local names = {
+    casing = 'Patronenhülsen', bullet = 'Projektile', blood = 'Blutprobe', print = 'Fingerabdrücke',
+    gsr = 'Schmauchspurentest', alcohol = 'Alkoholtest',
+}
+Evidence.names = names
 
 function Evidence.number(id)
     return ('B-%05d'):format(id)
@@ -74,10 +78,86 @@ function Evidence.describe(kind, data, officer)
     local lines = {}
     if kind == 'casing' then
         lines[#lines + 1] = ('Hülsen: %d × %s'):format(data.count, data.ammo)
+    elseif kind == 'bullet' then
+        lines[#lines + 1] = ('Projektile: %d × %s'):format(data.count, data.ammo)
+        if data.label then lines[#lines + 1] = ('Aus: %s'):format(data.label) end
     elseif kind == 'print' then
         lines[#lines + 1] = ('Von: %s'):format(data.label)
     end
     lines[#lines + 1] = ('Fundort: %s'):format(data.place)
     lines[#lines + 1] = ('Gesichert: %s von %s'):format(os.date('%d.%m.%Y %H:%M', data.collected), officer)
     return table.concat(lines, '  \n')
+end
+
+-- [Identifier] = Name, nur erkennungsdienstlich erfasste Personen
+function Evidence.known(ids)
+    local known = {}
+    if #ids == 0 then return known end
+    local rows = MySQL.query.await('SELECT `identifier`, `name` FROM `ms_police_persons` WHERE `identifier` IN (?)', { ids }) or {}
+    for _, row in ipairs(rows) do known[row.identifier] = row.name end
+    return known
+end
+
+-- Andere, bereits ausgewertete Beweise mit demselben Code
+function Evidence.matches(code, exceptId)
+    local rows = MySQL.query.await(
+        'SELECT `id` FROM `ms_police_evidence` WHERE `result` LIKE ? AND `id` <> ? ORDER BY `id` DESC LIMIT 5',
+        { '%' .. code .. '%', exceptId or 0 }) or {}
+    local list = {}
+    for i, row in ipairs(rows) do list[i] = Evidence.number(row.id) end
+    return #list > 0 and table.concat(list, ', ') or nil
+end
+
+local function personLine(prefix, id, known, exceptId)
+    local code = Police.code(prefix, id)
+    local line = ('%s: %s'):format(code, known[id] or 'nicht in der Kartei')
+    local hits = Evidence.matches(code, exceptId)
+    return hits and ('%s (auch in %s)'):format(line, hits) or line
+end
+
+function Evidence.printLines(prints, exceptId)
+    local ids, lines = {}, {}
+    for i, entry in ipairs(prints or {}) do ids[i] = entry.id end
+    local known = Evidence.known(ids)
+    for i, id in ipairs(ids) do lines[i] = personLine('FP', id, known, exceptId) end
+    if #lines == 0 then lines[1] = 'Keine verwertbaren Fingerabdrücke' end
+    return lines
+end
+
+function Evidence.ballisticLine(trace, exceptId)
+    local code = Police.code('BAL', trace)
+    local hits = Evidence.matches(code, exceptId)
+    return hits and ('Ballistik %s (auch in %s)'):format(code, hits) or ('Ballistik %s'):format(code)
+end
+
+-- Laborbericht zu einem Eintrag aus ms_police_evidence. Immer frisch, damit neue Treffer und Namen erscheinen.
+function Evidence.report(id, kind, data)
+    local lines = {}
+    if kind == 'gsr' or kind == 'alcohol' then
+        return { data.text, ('Person: %s'):format(Evidence.known({ data.person })[data.person] or 'nicht in der Kartei') }
+    elseif kind == 'blood' then
+        lines[1] = personLine('DNA', data.person, Evidence.known({ data.person }), id)
+    elseif kind == 'print' then
+        lines = Evidence.printLines(data.prints, id)
+        if data.weapon then lines[#lines + 1] = Evidence.ballisticLine(data.weapon, id) end
+    else
+        lines[1] = Evidence.ballisticLine(data.weapon, id)
+        if kind == 'bullet' then
+            lines[2] = ('Kaliber: %s'):format(data.ammo)
+        elseif Config.Lab.showRegistration and data.serial then
+            lines[2] = ('Registrierte Waffe: Nr. %s, %s'):format(data.serial, type(data.registered) == 'string' and data.registered or 'ohne Halter')
+        else
+            lines[2] = 'Waffe nicht registriert'
+        end
+    end
+    lines[#lines + 1] = ('Spur entstanden: ca. %s Uhr'):format(os.date('%d.%m. %H:%M', data.time - data.time % 900))
+    return lines
+end
+
+-- Testprotokoll ohne Beutel, zum Beispiel vom Alkoholtest. Gibt die Beweisnummer zurück.
+function Evidence.protocol(kind, person, text, officer, place)
+    local data = { person = person, text = text, place = place, time = os.time(), collected = os.time() }
+    local id = MySQL.insert.await('INSERT INTO `ms_police_evidence` (`type`, `data`, `officer`, `result`) VALUES (?, ?, ?, ?)',
+        { kind, json.encode(data), officer, text })
+    return Evidence.number(id)
 end

@@ -35,7 +35,7 @@ function Police.hint(text)
     if text then lib.showTextUI(text) else lib.hideTextUI() end
 end
 
-function Police.progress(label, duration, anim, disable)
+function Police.progress(label, duration, anim, disable, prop)
     return lib.progressCircle({
         duration = duration,
         label = label,
@@ -43,8 +43,53 @@ function Police.progress(label, duration, anim, disable)
         canCancel = true,
         anim = anim,
         disable = disable or { move = true, car = true, combat = true },
+        prop = prop,
     })
 end
+
+function Police.result(title, lines)
+    lib.alertDialog({
+        header = title,
+        content = table.concat(lines, '  \n'),
+        centered = true,
+        size = 'md',
+        labels = { confirm = 'Schließen' },
+    })
+end
+
+-- ---------------------------------------------------------------------------
+-- Handlungen, die der Server startet (Police.action in server/main.lua)
+-- ---------------------------------------------------------------------------
+local ANIMS = {
+    hand = { dict = 'mp_common', clip = 'givetake1_a', flag = 49 },
+    putdown = { dict = 'pickup_object', clip = 'putdown_low', flag = 1 },
+    wipe = { dict = 'amb@world_human_bum_wash@male@low@idle_a', clip = 'idle_a', flag = 1 },
+    ram = { dict = 'melee@large_wpn@streamed_core', clip = 'ground_attack_on_spot', flag = 1 },
+}
+local PROPS = { -- 57005 = rechte Hand
+    rag = { model = 'prop_rag_01', bone = 57005, pos = vec3(0.12, 0.03, -0.03), rot = vec3(0.0, 0.0, 0.0) },
+    bleach = { model = 'prop_detergent_01a', bone = 57005, pos = vec3(0.12, 0.03, -0.03), rot = vec3(-90.0, 0.0, 0.0) },
+    ram = { model = 'prop_tool_mallet', bone = 57005, pos = vec3(0.12, 0.02, -0.02), rot = vec3(-90.0, 0.0, 0.0) },
+}
+
+RegisterNetEvent('ms_police:action', function(id, label, time, anim, prop)
+    if lib.progressActive() or IsEntityDead(cache.ped) or IsPedSwimming(cache.ped) then
+        return TriggerServerEvent('ms_police:action:cancel', id)
+    end
+    exports.ox_inventory:closeInventory() -- nicht jedes Item schließt das Inventar selbst
+
+    -- Im Auto nur der Fortschritt, die Bewegungen passen dort nicht
+    local onFoot = not cache.vehicle
+    if not Police.progress(label, time, onFoot and ANIMS[anim] or nil, nil, onFoot and PROPS[prop] or nil) then
+        return TriggerServerEvent('ms_police:action:cancel', id)
+    end
+    local ok, message, title = lib.callback.await('ms_police:action:finish', false, id)
+    if type(message) == 'table' then
+        Police.result(title, message)
+    elseif message then
+        Police.notify(ok and 'success' or 'error', message, title)
+    end
+end)
 
 RegisterNetEvent('ms_police:clipboard', function(text)
     lib.setClipboard(text)
