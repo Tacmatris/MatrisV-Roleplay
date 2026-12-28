@@ -18,7 +18,7 @@
     profile: { name: '', firstname: '', lastname: '', dob: '', height: 0, sex: '', nationality: '', id: '', phone: '', mail: '', job: { name: '', label: '', gradeLabel: '' }, accounts: { bank: 0, money: 0, black: 0 }, licenses: [] },
     nearby: [], devices: [], bills: [], offers: [], invoicing: {}, warnings: [], events: [], traffic: { fines: [], tolls: [], jams: [], toll: false }, rescue: { units: [], job: null },
     finance: { months: [], budget: [], tx: [], loans: [] }, bank: { account: '', recent: [], max: 0 }, links: { canAdd: false, list: [] }, checkin: { passes: [], log: [] }, notes: [], calendar: [], mails: [], photos: [], files: [], cars: [], cameras: [],
-    business: { balance: 0, account: false, staff: [], grades: [], week: [], log: [] }, logistics: { stock: [], orders: [], canOrder: false }, dispatch: [], mdt: { people: [], wanted: [], fines: [], issued: [], objections: [], quotes: [] },
+    business: { balance: 0, account: false, staff: [], grades: [], week: [], log: [] }, logistics: { stock: [], orders: [], canOrder: false }, dispatch: [], mdt: { people: [], wanted: [], fines: [], issued: [], objections: [], quotes: [], evidence: false },
     news: [], newsroom: { reporter: false, live: null }, market: T.market({}), races: [], ranks: [], heists: [], racer: { alias: '' }, ads: [], chat: [], scores: [], notifications: [], store: [], waypoint: null,
   });
 

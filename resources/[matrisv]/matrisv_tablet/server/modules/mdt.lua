@@ -77,6 +77,7 @@ local function person(kind, id)
     else
         for _, c in ipairs(MySQL.query.await('SELECT plate FROM owned_vehicles WHERE owner = ? LIMIT 50', { id }) or {}) do p.cars[#p.cars + 1] = Util.trim(c.plate) end
         for _, l in ipairs(MySQL.query.await('SELECT type FROM user_licenses WHERE owner = ?', { id }) or {}) do p.licenses = (p.licenses and p.licenses .. ', ' or '') .. l.type end
+        p.evidence = kind == 'police' and Proof.person(id) or nil
     end
     return p
 end
@@ -88,6 +89,7 @@ Router.provide('mdt', function(_, ctx)
     if kind == 'police' then
         out.wanted, out.fines, out.issued = wanted(), fines(), issued[job.name] or {}
         out.objections = Fines and Fines.objections() or {}
+        out.evidence = Proof.ready()
     elseif kind == 'mechanic' then out.quotes = quotes(job.name) end
     return out
 end)

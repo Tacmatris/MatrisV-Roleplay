@@ -7,7 +7,7 @@
   const book = (who, amount) => { D.profile.accounts.bank += amount; D.finance.tx.unshift({ who, amount, date: now() }); return D.profile.accounts.bank; };
   const firm = (who, what, amount) => { D.business.balance += amount; D.business.log.unshift({ who, what, amount, date: now() }); };
   const img = p => { const x = by(D.photos, p); return x ? { img: x.img, scene: x.scene, t: x.t } : {}; };
-  const person = id => { const p = by(T.demoPeople, id); return p && { ...p, records: D.profile.job.kind === 'ambulance' ? p.treats : p.records }; };
+  const person = id => { const p = by(T.demoPeople, id); return p && { ...p, records: D.profile.job.kind === 'ambulance' ? p.treats : p.records, evidence: ((l) => l.length ? l.map(evShort) : null)(T.demoEvidence.filter(e => e.who === p.id)) }; };
   const note = (id, what, info) => { const p = by(T.demoPeople, id); (D.profile.job.kind === 'ambulance' ? p.treats : p.records).unshift({ id: uid(), what, info, by: me(), date: now() }); return { person: person(id) }; };
   T.demoSay = (room, name, text) => { const m = { id: uid(), name, text, date: now() }; (T.demoChat[room] = T.demoChat[room] || []).push(m); T.emit('message', { room, m }); T.notify({ app: 'chat', icon: 'chat-circle', color: '#1c7a3c', title: name, text, param: { sel: room } }); };
   const help = () => { // Die Helferin fährt auf dich zu
@@ -15,6 +15,11 @@
     T.notify({ app: 'rescue', icon: 'truck', color: '#a9730f', title: `${u.name} ist unterwegs`, text: u.firm }); let n = 0; const step = [(D.me[0] - u.x) / 40, (D.me[1] - u.y) / 40];
     const tm = setInterval(() => { if (D.rescue.job !== j) return clearInterval(tm); j.unit.x += step[0]; j.unit.y += step[1]; if (++n === 40) { j.done = true; clearInterval(tm); T.notify({ app: 'rescue', icon: 'check-circle', color: '#13803f', title: 'Hilfe ist da', text: u.name }); } T.emit('rescue'); }, 900);
   };
+
+  // Beweise in der Form, die server/modules/evidence.lua liefert
+  const evShort = ({ lines, hits, who, caseId, ...e }) => { const k = by(T.demoCases, caseId); return { ...e, case: k && { id: k.id, no: k.no, title: k.title } }; };
+  const evItem = id => { const e = by(T.demoEvidence, id), p = by(T.demoPeople, e.who); return { ...evShort(e), lines: e.lines, hits: e.hits.map(i => evShort(by(T.demoEvidence, i))), persons: p ? [{ id: p.id, name: p.name }] : [] }; };
+  const evCase = id => ({ ...by(T.demoCases, id), evidence: T.demoEvidence.filter(e => e.caseId === String(id)).map(evShort) });
 
   T.demo = {
     'bank:lookup': p => { const r = D.bank.recent.find(x => x.account === p.account.replace(/\s/g, '').toUpperCase()); return r ? { name: r.name } : fail('Dieses Konto gibt es nicht.'); },
@@ -41,6 +46,9 @@
 
     'mdt:search': p => { const q = p.q.toLowerCase(); return { people: T.demoPeople.filter(x => (x.name + x.no + x.cars.join()).toLowerCase().includes(q)) }; }, 'mdt:person': p => ({ person: person(p.id) }), 'mdt:record': p => note(p.id, p.what, p.info),
     'mdt:unrecord': p => { const x = by(T.demoPeople, p.person); cut(x.records, p.id); cut(x.treats, p.id); return { person: person(p.person) }; }, 'mdt:medical': p => { by(T.demoPeople, p.id).med = { blood: p.blood, allergy: p.allergy }; return { person: person(p.id) }; },
+    'mdt:evidence': p => { const q = p.q.toLowerCase(); return { list: T.demoEvidence.filter(e => [e.no, e.title, e.label, e.place, e.officer, ...e.lines].join(' ').toLowerCase().includes(q)).map(evShort) }; }, 'mdt:evidenceItem': p => ({ item: evItem(p.id) }), 'mdt:evidenceCase': p => { by(T.demoEvidence, p.id).caseId = p.case; return { item: evItem(p.id) }; },
+    'mdt:cases': () => ({ list: T.demoCases.map(k => ({ ...k, count: evCase(k.id).evidence.length })) }), 'mdt:case': p => ({ case: evCase(p.id) }),
+    'mdt:caseSave': p => { let k = p.id && by(T.demoCases, p.id); if (!k) { const n = T.demoCases.length + 1; T.demoCases.unshift(k = { id: String(n), no: 'F-' + String(n).padStart(4, '0'), officer: me(), date: now() }); } Object.assign(k, { title: p.title, note: p.note, closed: p.closed }); return { case: evCase(k.id) }; },
     'mdt:take': p => { const d = by(D.dispatch, p.id); d.mine = true; d.units.push(me()); T.emit('dispatch'); }, 'mdt:leave': p => { const d = by(D.dispatch, p.id); d.mine = false; d.units = d.units.filter(u => u !== me()); T.emit('dispatch'); }, 'mdt:finish': p => { cut(D.dispatch, p.id); T.emit('dispatch'); },
     'mdt:wanted': p => { D.mdt.wanted.unshift({ ...p, id: uid(), seen: 'Unbekannt', by: me(), date: now() }); push(); }, 'mdt:unwanted': p => { cut(D.mdt.wanted, p.id); push(); }, 'mdt:objection': p => { cut(D.mdt.objections, p.id); push(); },
     'mdt:fine': p => { const l = p.fines.map(i => D.mdt.fines[i]), sum = l.reduce((s, f) => s + f[1], 0), what = l.map(f => f[0]).join(', '); by(T.demoPeople, p.person)?.records.unshift({ id: uid(), what, info: `Bußgeld ${T.money(sum)}`, by: me(), date: now() }); D.mdt.issued.unshift({ id: uid(), who: by(T.demoPeople, p.person)?.name, what, sum, date: now() }); push(); return { sum }; },

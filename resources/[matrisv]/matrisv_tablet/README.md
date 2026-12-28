@@ -77,7 +77,7 @@ matrisv_tablet/
 | Ausweis, Bank, Finanzen | `users`, `jobs`, `user_licenses`, jede Kontobewegung über die ESX-Ereignisse |
 | Rechnungen | `billing` (esx_billing), Firmen- und Privatrechnungen, Kostenvoranschläge |
 | Business | Firmenkasse (`esx_addonaccount`), Mitarbeiter und Ränge aus `users` und `job_grades` |
-| MDT, Dispatch, Pannenhilfe | eigene Akten, Fahndungen und Einsätze, Personen und Fahrzeuge aus ESX |
+| MDT, Dispatch, Pannenhilfe | eigene Akten, Fahndungen und Einsätze, Personen und Fahrzeuge aus ESX, Beweise und Fälle aus `ms_police` (nur wenn das Script läuft) |
 | Verkehr | Blitzer und Maut aus `config/server.lua`, Meldungen der Spieler |
 | MyCar | `owned_vehicles` und Fahrzeuge auf der Karte |
 | Kameras, Fotos | echtes Bild aus dem Spiel, Fotos liegen in der Datenbank |
