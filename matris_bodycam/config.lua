@@ -62,7 +62,7 @@ Config.Terminal = {
 -- scope: 'all' = alle Fraktionen aus Config.Factions bekommen es
 --        'own' = nur die eigene Fraktion bekommt es
 Config.Panic = {
-    scope = 'all',
+    scope = 'own',
     cooldown = 15,  -- Sekunden
     duration = 120, -- so lange bleibt der Blip
     blipSprite = 161, blipColor = 1, blipScale = 1.6,
