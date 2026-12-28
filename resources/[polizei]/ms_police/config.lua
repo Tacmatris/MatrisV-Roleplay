@@ -1,0 +1,239 @@
+Config = {}
+
+-- Jobs, die als Polizei zählen: [Jobname] = niedrigster Rang
+Config.Jobs = {
+    police = 0,
+    lssd = 0,
+    sahp = 0,
+    bp = 0,
+    usms = 0,
+    hls = 0,
+}
+
+-- true = nur im Dienst. Braucht ESX ab 1.11 (job.onDuty). Ältere Versionen gelten immer als im Dienst.
+Config.RequireDuty = true
+
+-- ---------------------------------------------------------------------------
+-- Dienstgaragen
+-- Neue Position: im Spiel hinstellen (oder ins Auto setzen) und /polpos eingeben (nur Admins).
+-- Die fertige vec4 liegt dann in der Zwischenablage.
+-- ---------------------------------------------------------------------------
+Config.Garage = {
+    maxPerOfficer = 1,       -- so viele Dienstfahrzeuge darf ein Beamter gleichzeitig draußen haben
+    platePrefix = 'POL',     -- Kennzeichen: Präfix + Zahlen, zusammen 8 Zeichen
+    returnRadius = 4.0,      -- Umkreis um den Einparkpunkt
+    warpIntoVehicle = true,  -- nach dem Ausparken direkt ans Steuer setzen
+}
+
+-- jobs:     [Jobname] = niedrigster Rang
+-- ped:      NPC, an dem man mit ox_target die Garage öffnet (w = Blickrichtung). model = false: nur Zielpunkt ohne NPC
+-- spawns:   Stellplätze, der erste freie wird genommen
+-- returns:  hier parkt man am Steuer mit [E] ein
+-- vehicles: model, label, grade (ab Rang), type ('automobile' | 'bike' | 'heli' | 'boat', Standard 'automobile'),
+--           livery, extras = { [1] = true, [2] = false }
+-- Modelle, die auf dem Server fehlen, werden im Menü ausgeblendet.
+Config.Garages = {
+    {
+        id = 'missionrow',
+        label = 'Fuhrpark Mission Row',
+        jobs = { police = 0 },
+        ped = { model = 's_m_y_cop_01', coords = vec4(454.6, -1017.4, 28.43, 90.0) },
+        blip = { sprite = 357, colour = 38, scale = 0.7 },
+        spawns = {
+            vec4(438.42, -1018.30, 27.75, 90.0),
+            vec4(441.08, -1024.23, 28.30, 90.0),
+            vec4(453.53, -1022.20, 28.02, 90.0),
+            vec4(450.97, -1016.55, 28.10, 90.0),
+        },
+        returns = { vec3(462.74, -1014.40, 28.07), vec3(462.40, -1019.70, 28.10) },
+        vehicles = {
+            { model = 'polpassat', label = 'VW Passat Streifenwagen', grade = 0 },
+            { model = 'police', label = 'Streifenwagen', grade = 0 },
+            { model = 'police2', label = 'Streifenwagen Buffalo', grade = 1 },
+            { model = 'police3', label = 'Streifenwagen Interceptor', grade = 2 },
+            { model = 'policeb', label = 'Motorrad', grade = 2, type = 'bike' },
+            { model = 'policet', label = 'Transporter', grade = 3 },
+            { model = 'police4', label = 'Zivilstreife', grade = 5 },
+            { model = 'riot', label = 'SWAT Riot', grade = 7 },
+        },
+    },
+    {
+        id = 'missionrow_heli',
+        label = 'Flugstaffel Mission Row',
+        jobs = { police = 3 },
+        ped = { model = 's_m_y_pilot_01', coords = vec4(461.1, -981.5, 43.69, 90.0) },
+        spawns = { vec4(449.17, -981.33, 43.69, 87.2) },
+        returns = { vec3(449.17, -981.33, 43.69) },
+        vehicles = {
+            { model = 'polmav', label = 'Polizeihubschrauber', grade = 3, type = 'heli', livery = 0 },
+        },
+    },
+
+    -- Vorlage für eine weitere Behörde: Koordinaten mit /polpos holen und die Kommentare entfernen
+    -- {
+    --     id = 'lssd',
+    --     label = 'Fuhrpark Sheriff',
+    --     jobs = { lssd = 0 },
+    --     ped = { model = 's_m_y_sheriff_01', coords = vec4(0.0, 0.0, 0.0, 0.0) },
+    --     spawns = { vec4(0.0, 0.0, 0.0, 0.0) },
+    --     returns = { vec3(0.0, 0.0, 0.0) },
+    --     vehicles = { { model = 'sheriff', label = 'Streifenwagen', grade = 0 } },
+    -- },
+}
+
+-- Schlüssel beim Ausparken (Server). Erkennt ms_carkeys / nx_carkeys und qbx_vehiclekeys.
+Config.GiveKeysServer = function(source, vehicle, plate)
+    for _, name in ipairs({ 'ms_carkeys', 'nx_carkeys' }) do
+        if GetResourceState(name) == 'started' then
+            return exports[name]:GiveTempKey(source, plate)
+        end
+    end
+    if GetResourceState('qbx_vehiclekeys') == 'started' then
+        exports.qbx_vehiclekeys:GiveKeys(source, vehicle)
+    end
+end
+
+-- Schlüssel und Tank beim Ausparken (Client)
+Config.OnVehicleSpawned = function(vehicle, plate)
+    if GetResourceState('wasabi_carlock') == 'started' then
+        exports.wasabi_carlock:GiveKey(plate)
+    elseif GetResourceState('MrNewbVehicleKeys') == 'started' then
+        exports.MrNewbVehicleKeys:GiveKeys(vehicle)
+    end
+
+    SetVehicleFuelLevel(vehicle, 100.0)
+    Entity(vehicle).state:set('fuel', 100.0, true) -- ox_fuel
+    if GetResourceState('LegacyFuel') == 'started' then
+        exports.LegacyFuel:SetFuel(vehicle, 100.0)
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- Nagelband: Item benutzen, Einrollen mit ox_target
+-- ---------------------------------------------------------------------------
+Config.Spikes = {
+    item = 'spike_strips',
+    policeOnly = true,
+    model = 'p_ld_stinger_s',
+    segments = 2,            -- so viele Teile werden hintereinander ausgelegt
+    gap = 1.0,               -- Abstand vom Beamten zum ersten Teil in Metern
+    maxPerOfficer = 2,
+    lifetime = 30,           -- Minuten, danach verschwindet es (ohne Item zurück)
+    deployTime = 2500,       -- ms
+    pickupTime = 2000,       -- ms
+    onRim = false,           -- true = Reifen sofort komplett weg, false = platt, aber noch fahrbar
+    affectNpcs = true,       -- auch Fahrzeuge von NPCs
+}
+
+-- ---------------------------------------------------------------------------
+-- Schild: Item benutzen = hochnehmen, nochmal benutzen = wegstecken
+-- ---------------------------------------------------------------------------
+Config.Shield = {
+    policeOnly = true,
+    items = {
+        -- offset und rot: Lage am linken Handgelenk
+        metal_riot_shield = { model = 'prop_ballistic_shield', offset = vec3(0.0, -0.05, -0.10), rot = vec3(-30.0, 180.0, 40.0) },
+        glass_riot_shield = { model = 'prop_riot_shield', offset = vec3(0.0, -0.05, -0.10), rot = vec3(-30.0, 180.0, 40.0) },
+    },
+    -- Mit Schild nur einhändige Waffen
+    weaponGroups = { 'GROUP_PISTOL', 'GROUP_STUNGUN', 'GROUP_MELEE' },
+    allowSprint = false,
+}
+
+-- ---------------------------------------------------------------------------
+-- Spuren
+-- ---------------------------------------------------------------------------
+Config.Evidence = {
+    flashlight = 'WEAPON_FLASHLIGHT',
+    onlyWhileAiming = false,   -- true = Spuren nur sehen, solange man mit der Lampe zielt (Lichtkegel an)
+    viewDistance = 9.0,        -- so weit sieht man Spuren mit der Taschenlampe
+    collectDistance = 1.7,
+    collectTime = 3500,        -- ms
+    bagItem = 'evidence_bag',  -- leerer Beutel wird verbraucht, der volle ist dasselbe Item mit Inhalt
+    maxTraces = 1500,          -- auf der ganzen Karte, danach verschwinden die ältesten zuerst
+}
+
+Config.Casings = {
+    lifetime = 45,             -- Minuten
+    mergeDistance = 1.5,       -- Hülsen derselben Waffe in diesem Umkreis sind eine Spur
+    -- Werfen keine Hülsen aus
+    noCasings = {
+        'WEAPON_REVOLVER', 'WEAPON_REVOLVER_MK2', 'WEAPON_DOUBLEACTION', 'WEAPON_NAVYREVOLVER',
+        'WEAPON_MUSKET', 'WEAPON_FLAREGUN', 'WEAPON_FIREWORK', 'WEAPON_RAILGUN', 'WEAPON_RAYPISTOL',
+        'WEAPON_RAYCARBINE', 'WEAPON_RAYMINIGUN', 'WEAPON_STUNGUN', 'WEAPON_STUNGUN_MP',
+        'WEAPON_RPG', 'WEAPON_HOMINGLAUNCHER', 'WEAPON_COMPACTLAUNCHER', 'WEAPON_GRENADELAUNCHER',
+        'WEAPON_EMPLAUNCHER', 'WEAPON_SNOWLAUNCHER', 'WEAPON_PETROLCAN', 'WEAPON_HAZARDCAN',
+        'WEAPON_FERTILIZERCAN', 'WEAPON_FIREEXTINGUISHER',
+    },
+}
+
+Config.Blood = {
+    lifetime = 40,             -- Minuten
+    minDamage = 5,             -- Lebenspunkte, ab denen es blutet
+    bleedTime = 25,            -- Sekunden, die man danach eine Tropfspur hinterlässt
+    dropDistance = 3.0,        -- Meter zwischen zwei Tropfen
+    -- Machen keine blutende Wunde
+    bluntWeapons = {
+        'WEAPON_UNARMED', 'WEAPON_NIGHTSTICK', 'WEAPON_FLASHLIGHT', 'WEAPON_SNOWBALL', 'WEAPON_BALL',
+        'WEAPON_BZGAS', 'WEAPON_SMOKEGRENADE',
+    },
+}
+
+Config.Prints = {
+    lifetime = 60,             -- Minuten, Abdrücke an Fahrzeugen und Gegenständen
+    perSurface = 3,            -- so viele Personen je Waffe, Sitz oder Gegenstand (die ältesten fallen raus)
+    weaponDays = 14,           -- Tage, Abdrücke an Waffen (überstehen einen Neustart)
+
+    -- ox_inventory: Wer diese Inventare öffnet, hinterlässt Abdrücke
+    inventories = { trunk = 'Kofferraum', stash = 'Lager', dumpster = 'Müllcontainer' },
+
+    -- Gegenstände in der Welt. Es zählt als Anfassen, wenn man davor steht und E drückt oder ox_target öffnet.
+    -- Eigene Scripts (Raub, Türen, ...): exports.ms_police:LeavePrint(source, coords, 'Tresor')
+    models = {
+        prop_atm_01 = 'Geldautomat',
+        prop_atm_02 = 'Geldautomat',
+        prop_atm_03 = 'Geldautomat',
+        prop_fleeca_atm = 'Geldautomat',
+        prop_till_01 = 'Kasse',
+        prop_till_02 = 'Kasse',
+        prop_till_03 = 'Kasse',
+        v_ilev_gangsafedoor = 'Tresor',
+        prop_ld_int_safe_01 = 'Tresor',
+        p_v_43_safe_s = 'Tresor',
+        prop_vend_soda_01 = 'Getränkeautomat',
+        prop_vend_soda_02 = 'Getränkeautomat',
+        prop_phonebox_01a = 'Telefonzelle',
+    },
+}
+
+-- Handschuhe: Diese Arme (Kleidung, Komponente 3) sind OHNE Handschuhe, alle anderen hinterlassen keine Abdrücke.
+-- Eigene Kleidung mit nackten Händen hier ergänzen.
+Config.BareHands = {
+    male = {
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 18, 26, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62,
+        112, 113, 114, 118, 125, 132,
+    },
+    female = {
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 19, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71,
+        129, 130, 131, 135, 142, 149, 153, 157, 161, 165,
+    },
+}
+
+-- ---------------------------------------------------------------------------
+-- Labor und Erkennungsdienst
+-- ---------------------------------------------------------------------------
+Config.Lab = {
+    analyseTime = 8000,        -- ms je Auswertung
+    showRegistration = true,   -- registrierte Waffe: Seriennummer und eingetragener Name erscheinen beim Hülsenabgleich
+    locations = {
+        { coords = vec3(479.15, -996.36, 30.69), radius = 1.2 },    -- Mission Row, bei den Einsatzmitteln
+        { coords = vec3(-1068.57, -853.24, 14.86), radius = 1.2 },  -- Asservatenkammer
+    },
+}
+
+-- Item benutzen: nimmt Fingerabdruck und DNA der nächsten Person auf. Erst dann nennt das Labor Namen.
+Config.Scanner = {
+    item = 'fingerprint_scanner',
+    distance = 2.5,
+    time = 5000,               -- ms
+}

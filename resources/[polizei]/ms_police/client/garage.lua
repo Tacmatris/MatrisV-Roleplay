@@ -1,0 +1,217 @@
+local peds, blips = {}, {}
+local storing = false
+
+local function spawn(garage, index)
+    local vehicle = garage.vehicles[index]
+    local result, err = lib.callback.await('ms_police:garage:spawn', false, garage.id, index)
+    if not result then return Police.notify('error', err or 'Das hat nicht geklappt.', garage.label) end
+
+    local found, entity = pcall(lib.waitFor, function()
+        if NetworkDoesEntityExistWithNetworkId(result.netId) then
+            local vehicleEntity = NetworkGetEntityFromNetworkId(result.netId)
+            if vehicleEntity ~= 0 and DoesEntityExist(vehicleEntity) then return vehicleEntity end
+        end
+    end, 'Dienstfahrzeug nicht gefunden', 8000)
+    if not found then
+        return Police.notify('error', 'Dein Fahrzeug steht bereit, konnte aber nicht geladen werden.', garage.label)
+    end
+
+    if Config.Garage.warpIntoVehicle then
+        DoScreenFadeOut(300)
+        Wait(350)
+        TaskWarpPedIntoVehicle(cache.ped, entity, -1)
+        Wait(250)
+        DoScreenFadeIn(300)
+    end
+
+    local tries = 0
+    while not NetworkHasControlOfEntity(entity) and tries < 30 do
+        NetworkRequestControlOfEntity(entity)
+        tries = tries + 1
+        Wait(50)
+    end
+
+    SetVehicleOnGroundProperly(entity)
+    SetVehicleNumberPlateText(entity, result.plate)
+    SetVehicleDirtLevel(entity, 0.0)
+    if vehicle.livery then SetVehicleLivery(entity, vehicle.livery) end
+    for extra, on in pairs(vehicle.extras or {}) do
+        SetVehicleExtra(entity, extra, not on)
+    end
+
+    local ok, message = pcall(Config.OnVehicleSpawned, entity, result.plate)
+    if not ok then print(('[ms_police] Config.OnVehicleSpawned: %s'):format(message)) end
+    Police.notify('success', ('%s, Kennzeichen %s'):format(vehicle.label, result.plate), garage.label)
+end
+
+local function openGarage(garage)
+    if not Police.isOfficer(garage.jobs) then return end
+    local options = {}
+
+    for _, unit in ipairs(lib.callback.await('ms_police:garage:out', false, garage.id) or {}) do
+        options[#options + 1] = {
+            title = ('Im Einsatz: %s'):format(unit.label),
+            description = ('%s · auf der Karte markieren'):format(unit.plate),
+            icon = 'location-dot',
+            onSelect = function() SetNewWaypoint(unit.x, unit.y) end,
+        }
+        options[#options + 1] = {
+            title = 'Als verloren melden',
+            description = ('%s abschreiben, damit du ein neues Fahrzeug bekommst'):format(unit.plate),
+            icon = 'triangle-exclamation',
+            onSelect = function()
+                local ok, err = lib.callback.await('ms_police:garage:lost', false, garage.id, unit.plate)
+                Police.notify(ok and 'success' or 'error', ok and ('%s ist abgemeldet.'):format(unit.plate) or err, garage.label)
+            end,
+        }
+    end
+
+    for index, vehicle in ipairs(garage.vehicles) do
+        if IsModelInCdimage(joaat(vehicle.model)) then
+            local locked = Police.grade() < (vehicle.grade or 0)
+            options[#options + 1] = {
+                title = vehicle.label,
+                description = locked and ('Ab Rang %d'):format(vehicle.grade) or nil,
+                icon = vehicle.type == 'heli' and 'helicopter' or vehicle.type == 'bike' and 'motorcycle'
+                    or vehicle.type == 'boat' and 'ship' or 'car-side',
+                disabled = locked,
+                onSelect = function() spawn(garage, index) end,
+            }
+        end
+    end
+
+    lib.registerContext({ id = 'ms_police_garage', title = garage.label, options = options })
+    lib.showContext('ms_police_garage')
+end
+
+local function store(garage, force)
+    local ok, reason = lib.callback.await('ms_police:garage:store', false, garage.id, force)
+    if ok then return Police.notify('success', 'Fahrzeug eingeparkt.', garage.label) end
+    if reason ~= 'items' then return Police.notify('error', reason or 'Das hat nicht geklappt.', garage.label) end
+
+    local answer = lib.alertDialog({
+        header = 'Fahrzeug nicht leer',
+        content = 'Im Kofferraum oder Handschuhfach liegen noch Gegenstände. Beim Einparken gehen sie verloren.',
+        centered = true,
+        cancel = true,
+        labels = { confirm = 'Trotzdem einparken', cancel = 'Abbrechen' },
+    })
+    if answer == 'confirm' then store(garage, true) end
+end
+
+local function targetOption(garage)
+    return {
+        {
+            name = 'ms_police_garage_' .. garage.id,
+            icon = 'fa-solid fa-warehouse',
+            label = garage.label,
+            distance = 2.5,
+            canInteract = function() return Police.isOfficer(garage.jobs) end,
+            onSelect = function() openGarage(garage) end,
+        },
+    }
+end
+
+local function setupPed(garage)
+    local c = garage.ped.coords
+    if not garage.ped.model then
+        return exports.ox_target:addSphereZone({ coords = vec3(c.x, c.y, c.z), radius = 1.2, options = targetOption(garage) })
+    end
+
+    local point = lib.points.new({ coords = vec3(c.x, c.y, c.z), distance = 60.0 })
+
+    function point:onEnter()
+        local model = lib.requestModel(garage.ped.model, 10000)
+        local ped = CreatePed(4, model, c.x, c.y, c.z - 1.0, c.w, false, false)
+        SetModelAsNoLongerNeeded(model)
+        SetEntityInvincible(ped, true)
+        SetBlockingOfNonTemporaryEvents(ped, true)
+        FreezeEntityPosition(ped, true)
+        TaskStartScenarioInPlace(ped, 'WORLD_HUMAN_CLIPBOARD', 0, true)
+        exports.ox_target:addLocalEntity(ped, targetOption(garage))
+        peds[garage.id] = ped
+    end
+
+    function point:onExit()
+        local ped = peds[garage.id]
+        if not ped then return end
+        exports.ox_target:removeLocalEntity(ped, 'ms_police_garage_' .. garage.id)
+        DeleteEntity(ped)
+        peds[garage.id] = nil
+    end
+end
+
+local function setupReturn(garage, coords)
+    local radius = Config.Garage.returnRadius
+    local point = lib.points.new({ coords = coords, distance = 25.0 })
+    local shown = false
+
+    local function hide()
+        if shown then
+            shown = false
+            Police.hint(nil)
+        end
+    end
+
+    function point:nearby()
+        local vehicle = cache.vehicle
+        if storing or not vehicle or cache.seat ~= -1 or not Entity(vehicle).state.ms_police_plate
+            or not Police.isOfficer(garage.jobs) then
+            return hide()
+        end
+
+        DrawMarker(1, coords.x, coords.y, coords.z - 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+            radius * 1.5, radius * 1.5, 0.4, 40, 110, 220, 90, false, false, 2, false, nil, nil, false)
+
+        if self.currentDistance > radius then return hide() end
+        shown = true
+        Police.hint('[E] Einparken')
+
+        if IsControlJustPressed(0, 38) then
+            storing = true
+            hide()
+            CreateThread(function()
+                store(garage)
+                storing = false
+            end)
+        end
+    end
+
+    point.onExit = hide
+end
+
+local function refreshBlips()
+    for _, garage in ipairs(Config.Garages) do
+        local show = garage.blip and Police.isOfficer(garage.jobs)
+        if show and not blips[garage.id] then
+            local c = garage.ped.coords
+            local blip = AddBlipForCoord(c.x, c.y, c.z)
+            SetBlipSprite(blip, garage.blip.sprite)
+            SetBlipColour(blip, garage.blip.colour)
+            SetBlipScale(blip, garage.blip.scale)
+            SetBlipAsShortRange(blip, true)
+            BeginTextCommandSetBlipName('STRING')
+            AddTextComponentSubstringPlayerName(garage.label)
+            EndTextCommandSetBlipName(blip)
+            blips[garage.id] = blip
+        elseif not show and blips[garage.id] then
+            RemoveBlip(blips[garage.id])
+            blips[garage.id] = nil
+        end
+    end
+end
+
+CreateThread(function()
+    for _, garage in ipairs(Config.Garages) do
+        setupPed(garage)
+        for _, coords in ipairs(garage.returns) do setupReturn(garage, coords) end
+    end
+    refreshBlips()
+end)
+
+AddEventHandler('ms_police:jobChanged', refreshBlips)
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    for _, ped in pairs(peds) do DeleteEntity(ped) end
+end)
