@@ -15,7 +15,8 @@ local bills = nil
 local playerInfo = nil
 
 -- Einstellungen unter "Anzeige", gelten bis zum Verlassen des Servers
-local display = {hideHud = false, hideMap = false, cinema = false}
+local display = {hud = false, minimap = false, cinematic = false}
+local hudConnected = false
 local hudHidden = false
 local restoreRadar = false
 
@@ -216,6 +217,19 @@ end
 local HUD_COMPONENTS = {1, 2, 3, 4, 6, 7, 8, 9, 13}
 local RETICLE = 14
 
+-- Fragt den Stand direkt bei ms_hud ab. So zeigt das Menü auch an, was jemand mit /hudtoggle, /minimap
+-- oder /cinematic umgeschaltet hat. Ohne ms_hud schaltet das Menü selbst.
+local function syncDisplay()
+	hudConnected = false
+	if GetResourceState('ms_hud') ~= 'started' then return end
+
+	local ok, state = pcall(function() return exports['ms_hud']:getDisplayState() end)
+	if ok and state then
+		display = {hud = state.hud, minimap = state.minimap, cinematic = state.cinematic}
+		hudConnected = true
+	end
+end
+
 local function setHudHidden(hidden)
 	if hudHidden == hidden then return end
 
@@ -224,40 +238,60 @@ local function setHudHidden(hidden)
 end
 
 local function toggleDisplay(name)
+	syncDisplay()
+
+	if hudConnected then
+		exports['ms_hud']:setDisplayState(name, not display[name])
+		syncDisplay()
+		return
+	end
+
 	display[name] = not display[name]
 
 	-- Kinobalken blenden HUD und Minimap immer mit aus
-	setHudHidden(display.hideHud or display.cinema)
+	setHudHidden(display.hud or display.cinematic)
 
-	if restoreRadar and not (display.hideMap or display.cinema) then
+	if restoreRadar and not (display.minimap or display.cinematic) then
 		restoreRadar = false
 		DisplayRadar(true)
 	end
 end
 
+for _, event in ipairs({'visibilityChanged', 'minimapChanged', 'cinematicChanged'}) do
+	AddEventHandler('ms_hud:' .. event, function()
+		syncDisplay()
+		RefreshPersonalMenu()
+	end)
+end
+
 -- Läuft in jedem Frame
 local function drawDisplay()
-	if display.hideMap or display.cinema then
+	-- Die Kinobalken zeichnet ms_hud selbst, wenn es verbunden ist
+	local ownCinema = display.cinematic and not hudConnected
+
+	if display.minimap or ownCinema then
 		-- Andere Scripts schalten die Karte wieder ein, z.B. beim Einsteigen. Das merken und später zurückgeben.
 		if not isTrue(IsRadarHidden()) then
-			restoreRadar = true
+			restoreRadar = not hudConnected
 			DisplayRadar(false)
 		end
 	end
 
-	if hudHidden then
+	if display.hud or ownCinema then
 		for i = 1, #HUD_COMPONENTS do
 			HideHudComponentThisFrame(HUD_COMPONENTS[i])
 		end
 	end
 
-	if display.cinema then
+	if ownCinema then
 		local height = Config.CinemaBarHeight
 		HideHudComponentThisFrame(RETICLE)
 		DrawRect(0.5, height / 2, 1.0, height, 0, 0, 0, 255)
 		DrawRect(0.5, 1.0 - height / 2, 1.0, height, 0, 0, 0, 255)
 	end
 end
+
+Citizen.CreateThread(syncDisplay)
 
 -- ESX schaltet sein HUD nach dem Pausemenü selbst wieder ein. Kurz danach noch einmal ausblenden.
 Citizen.CreateThread(function()
@@ -277,6 +311,14 @@ Citizen.CreateThread(function()
 end)
 
 AddEventHandler('onResourceStop', function(resource)
+	-- ms_hud startet immer mit sichtbarem HUD, also hier auch zurücksetzen
+	if resource == 'ms_hud' and hudConnected then
+		display = {hud = false, minimap = false, cinematic = false}
+		hudConnected = false
+		DisplayRadar(true)
+		RefreshPersonalMenu()
+	end
+
 	if resource ~= GetCurrentResourceName() then return end
 
 	if restoreRadar then DisplayRadar(true) end
@@ -441,6 +483,34 @@ end
 
 local function save_skin()
 	TriggerEvent('esx_skin:requestSaveSkin')
+end
+
+-- Handy und andere Gegenstände, die am Körper hängen geblieben sind. Kleidung, Hut und Brille gehören nicht dazu.
+local function removeAttachedProps()
+	-- Der offene Fallschirm ist auch so ein Gegenstand
+	if GetPedParachuteState(plyPed) > 0 then return end
+
+	local weapon = GetCurrentPedWeaponEntityIndex(plyPed)
+
+	for _, object in ipairs(GetGamePool('CObject')) do
+		if object ~= weapon and isTrue(IsEntityAttachedToEntity(object, plyPed)) then
+			-- Löschen darf nur, wem das Objekt im Netzwerk gehört. Kurz darum bitten, höchstens eine halbe Sekunde.
+			if isTrue(NetworkGetEntityIsNetworked(object)) then
+				local timeout = GetGameTimer() + 500
+
+				while not isTrue(NetworkHasControlOfEntity(object)) and GetGameTimer() < timeout do
+					NetworkRequestControlOfEntity(object)
+					Citizen.Wait(0)
+				end
+			end
+
+			if isTrue(DoesEntityExist(object)) then
+				DetachEntity(object, true, true)
+				SetEntityAsMissionEntity(object, true, true)
+				DeleteEntity(object)
+			end
+		end
+	end
 end
 
 -- Zubehör --
@@ -665,11 +735,12 @@ local function addInfo(root)
 end
 
 local function addDisplay(settings)
+	syncDisplay()
 	local menu = settings.submenu('display', _U('display_title'), _U('display_desc'))
 
-	menu.toggle('display_hud', _U('display_hud'), _U('display_hud_desc'), display.hideHud, function() toggleDisplay('hideHud') end)
-	menu.toggle('display_map', _U('display_map'), nil, display.hideMap, function() toggleDisplay('hideMap') end)
-	menu.toggle('display_cinema', _U('display_cinema'), _U('display_cinema_desc'), display.cinema, function() toggleDisplay('cinema') end)
+	menu.toggle('display_hud', _U('display_hud'), _U('display_hud_desc'), display.hud, function() toggleDisplay('hud') end)
+	menu.toggle('display_map', _U('display_map'), nil, display.minimap, function() toggleDisplay('minimap') end)
+	menu.toggle('display_cinema', _U('display_cinema'), _U('display_cinema_desc'), display.cinematic, function() toggleDisplay('cinematic') end)
 end
 
 local function addWallet(root)
@@ -1001,8 +1072,10 @@ local function BuildMenu()
 
 	addDisplay(settings)
 
-	local function commandHandler(name)
+	local function commandHandler(name, before)
 		return function()
+			if before ~= nil then before() end
+
 			local command = Config.SettingsCommands[name]
 
 			if command == nil or command == '' then
@@ -1017,7 +1090,7 @@ local function BuildMenu()
 
 	settings.action('settings_skin', _U('settings_skin'), nil, commandHandler('skin'))
 	settings.action('settings_phone', _U('settings_phone'), nil, commandHandler('phone'))
-	settings.action('settings_phoneprop', _U('settings_phoneprop'), nil, commandHandler('phoneProp'))
+	settings.action('settings_phoneprop', _U('settings_phoneprop'), _U('settings_phoneprop_desc'), commandHandler('phoneProp', removeAttachedProps))
 
 	addAdmin(root)
 

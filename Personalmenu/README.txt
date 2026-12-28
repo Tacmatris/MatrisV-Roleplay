@@ -24,8 +24,10 @@ Rechnungen, Spielerinfo und Anzeige
 - Rechnungen (in der Brieftasche) brauchen esx_billing. Das Bezahlen läuft komplett über esx_billing.
 - Die Telefonnummer kommt von roadphone oder lb-phone, sonst aus der Spalte phone_number in der Tabelle users.
 - Die Spielzeit zählt ab dem ersten Start dieser Version. Tabelle: personalmenu_playtime, wird selbst angelegt.
-- Einstellungen > Anzeige blendet das HUD von GTA und ESX aus. Ein eigenes HUD-Script muss in config.lua
-  bei Config.SetHudVisible eingetragen werden.
+- Einstellungen > Anzeige ist mit ms_hud verbunden (Version mit getDisplayState). Das Menü und die Befehle
+  /hudtoggle, /minimap und /cinematic schalten dasselbe um.
+- "Handy und Props entfernen" löscht alle Gegenstände am Körper und führt dann /reloadmap aus.
+  Der Befehl steht in config.lua bei Config.SettingsCommands.phoneProp.
 
 Durchsage
 - Wer die Geschäftsführung öffnen darf, kann alle Mitarbeiter im eigenen Job anschreiben, die online sind.

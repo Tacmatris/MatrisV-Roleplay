@@ -143,7 +143,8 @@ Locales['de'] = {
 	['display_cinema_desc'] = 'Schwarze Balken oben und unten. Blendet HUD und Minimap mit aus.',
 	['settings_skin'] = 'Skin neu laden',
 	['settings_phone'] = 'Handy reparieren',
-	['settings_phoneprop'] = 'Handy aus der Hand entfernen',
+	['settings_phoneprop'] = 'Handy und Props entfernen',
+	['settings_phoneprop_desc'] = 'Entfernt alles, was an deinem Körper hängt, und lädt die Karte neu.',
 	['settings_not_configured'] = 'Diese Funktion ist noch nicht eingerichtet',
 
 	-- Administration
