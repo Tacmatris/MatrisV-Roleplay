@@ -2,8 +2,8 @@
    Akten liegen auf dem Server und werden erst bei der Suche geladen. */
 (() => {
   const U = T.ui, D = T.data, PR = { 1: ['Prio 1', 'bad'], 2: ['Prio 2', 'warn'], 3: ['Prio 3', 'info'] };
-  const J = { police: ['Dispatch', [['people', 'Akten', 'folder'], ['evidence', 'Beweise', 'fingerprint'], ['cases', 'Fälle', 'archive'], ['wanted', 'Fahndungen', 'crosshair'], ['fine', 'Strafzettel', 'receipt']]], ambulance: ['Dispatch', [['people', 'Patienten', 'heartbeat']]], mechanic: ['Aufträge', [['quotes', 'Kostenvoranschläge', 'file-text']]] };
-  const kind = () => J[D.profile.job.kind] ? D.profile.job.kind : 'police', tabs = () => { const j = J[kind()]; return [['dispatch', j[0], kind() === 'mechanic' ? 'truck' : 'siren'], ...j[1].filter(t => D.mdt.evidence || t[0] !== 'evidence' && t[0] !== 'cases')]; };
+  const J = { police: ['Dispatch', [['people', 'Akten', 'folder'], ['wanted', 'Fahndungen', 'crosshair'], ['fine', 'Strafzettel', 'receipt']]], ambulance: ['Dispatch', [['people', 'Patienten', 'heartbeat']]], mechanic: ['Aufträge', [['quotes', 'Kostenvoranschläge', 'file-text']]] };
+  const kind = () => J[D.profile.job.kind] ? D.profile.job.kind : 'police', tabs = () => { const j = J[kind()]; return [['dispatch', j[0], kind() === 'mechanic' ? 'truck' : 'siren'], ...j[1]]; };
   const QS = { Offen: 'warn', Angenommen: 'good', Abgelehnt: 'bad', Berechnet: 'info' }, BLOOD = ['0+', 'A+', 'B+', '0−', 'A−', 'AB+', 'B−', 'AB−'];
   const LIC = { drive: 'Führerschein', drive_bike: 'Motorrad', drive_truck: 'Lkw', weapon: 'Waffenschein', boat: 'Boot', aircraft: 'Flug', dmv: 'Theorie' };
 
@@ -18,13 +18,6 @@
     });
   };
 
-  // Beweise aus ms_police. act öffnet den Beweis, set wählt ihn in der Liste aus.
-  const EV = { casing: ['crosshair', '#a9730f'], bullet: ['crosshair', '#59636e'], blood: ['heartbeat', '#c62832'], print: ['fingerprint', '#2867a8'], gsr: ['fire', '#a3542a'], alcohol: ['wind', '#3c7148'] };
-  const evRow = (e, data, sel) => U.row({ icon: (EV[e.kind] || EV.print)[0], tint: (EV[e.kind] || EV.print)[1], title: `${e.no} ${e.title}`, sub: [e.label, e.place].filter(Boolean).join(', ') || e.officer, right: e.done ? null : U.chip('Neu', 'warn'), chev: !!data.act, sel, data });
-  const openEv = id => ({ act: 'openEvidence', id });
-  // Lädt einen Eintrag nach, sobald er ausgewählt ist. key = Ablage in c, r = Feld der Antwort
-  const fetchSel = (c, action, key, r) => { const id = c.s.sel; if (!id || c._want === id) return; c._want = id; T.run(action, { id }).then(x => { if (c.dead || c._want !== id) return; if (x) { c[key] = x[r]; c.render(); } else c._want = ''; }); };
-
   const views = {
     dispatch: c => {
       const l = T.myDispatch(), d = l.find(x => x.id === c.s.sel) || l[0];
@@ -36,19 +29,7 @@
       return { search: 'Name, Ausweisnummer oder Kennzeichen', side: l.length ? html`${!(c.s.q.trim().length > 1) && html`<p class="muted small" style="padding:0 .6rem .6rem">Zuletzt geöffnet</p>`}<div class="list">${l.map(x => U.row({ lead: U.avatar(x.name), title: x.name, sub: x.no, right: x.wanted && !med && U.chip('Gesucht', 'bad'), sel: x.id === c.s.sel, data: { set: 'sel', val: x.id } }))}</div>` : c.s.q.trim().length > 1 && c._people ? U.empty('user', 'Keine Treffer', 'Prüfe Schreibweise oder Kennzeichen.') : U.empty(med ? 'heartbeat' : 'folder', med ? 'Patienten suchen' : 'Akten suchen', 'Gib oben mindestens zwei Zeichen ein.'),
         title: p ? p.name : '', acts: p && html`${!med && U.btn('Strafzettel', { act: 'ticket', id: p.id, name: p.name }, { icon: 'receipt' })}${U.btn(med ? 'Behandlung eintragen' : 'Eintrag hinzufügen', { act: 'record', id: p.id }, { icon: 'ui:plus' })}`,
         main: p && html`${p.wanted && !med && html`<div class="warnbox l2">${T.icon('warning')}<div><b>Zur Fahndung ausgeschrieben</b><p>${p.note}</p></div></div>`}${U.group('Person', html`${U.row({ title: 'Ausweisnummer', val: p.no })}${U.row({ title: 'Geburtsdatum', val: p.dob || 'Unbekannt' })}${U.row({ title: 'Beruf', val: p.job })}${med ? html`${U.row({ title: 'Blutgruppe', val: p.med.blood })}${U.row({ title: 'Allergien', val: p.med.allergy })}${U.row({ title: 'Angaben ändern', chev: true, data: { act: 'medical', id: p.id } })}` : html`${U.row({ title: 'Lizenzen', val: p.licenses ? p.licenses.split(', ').map(k => LIC[k] || k).join(', ') : 'Keine' })}${U.row({ title: 'Fahrzeuge', val: p.cars.length ? p.cars.map(k => U.plate(k)) : 'Keine' })}`}`)}
-          ${U.table(med ? [['Behandlung'], ['Von'], ['Datum', 1]] : [['Vergehen'], ['Details'], ['Von'], ['Datum', 1]], p.records.map(x => ({ data: boss ? { act: 'entry', id: x.id } : null, cells: med ? [x.what, x.by, T.date(x.date)] : [x.what, x.info, x.by, T.date(x.date)] })), med ? 'Noch keine Behandlungen' : 'Keine Einträge')}${!med && D.mdt.evidence && html`<div style="margin-top:1.4rem">${U.group('Beweise', !p.evidence ? html`<div class="row"><span class="t muted">Noch nicht mit dem Scanner erfasst</span></div>` : p.evidence.length ? p.evidence.map(e => evRow(e, openEv(e.id))) : html`<div class="row"><span class="t muted">Keine Treffer</span></div>`)}</div>`}${p.files.length > 0 && html`<div style="margin-top:1.4rem">${U.group('Anhänge', p.files.map((f, i) => U.row({ icon: T.hasImage(f) ? 'image' : 'file-text', title: f.name, sub: `${f.by}, ${T.date(f.date)}`, chev: true, data: { act: 'attachment', n: i } })))}</div>`}${T.allowed(F) && html`<p class="muted small" style="margin-top:1rem">Fotos und Dokumente legst du über die App Dateien in diese Akte.</p>`}` };
-    },
-    evidence: c => {
-      const l = c._ev || [], e = c._item?.id === c.s.sel ? c._item : null;
-      return { search: 'Nummer, Ort, Kennzeichen oder Code', side: l.length ? html`<div class="list">${l.map(x => evRow(x, { set: 'sel', val: x.id }, x.id === c.s.sel))}</div>` : U.empty('fingerprint', !c._ev ? 'Beweise laden' : c.s.q ? 'Keine Treffer' : 'Noch keine Beweise', c.s.q ? 'Prüfe Nummer oder Schreibweise.' : 'Gesicherte Spuren und Tests erscheinen hier.'), title: e ? e.no : '', acts: e && U.btn(e.case ? 'Fall ändern' : 'Zu Fall hinzufügen', { act: 'pickCase' }, { icon: 'archive' }),
-        main: e && html`${U.group(e.title, html`${e.label && U.row({ title: e.kind === 'print' ? 'Von' : 'Inhalt', val: e.label })}${e.place && U.row({ title: 'Fundort', val: e.place })}${U.row({ title: 'Gesichert', val: `${e.officer}, ${T.date(e.date)} ${T.time(e.date)}` })}${e.case && U.row({ title: 'Fall', val: `${e.case.no} ${e.case.title}`, chev: true, data: { act: 'openCase', id: e.case.id } })}`)}
-          ${U.group('Ergebnis', e.done ? e.lines.map(x => U.row({ title: x })) : html`<div class="row"><span class="t muted">Noch nicht im Labor ausgewertet</span></div>`)}
-          ${e.persons.length > 0 && U.group('Personen', e.persons.map(p => U.row({ lead: U.avatar(p.name), title: p.name, chev: true, data: { act: 'openPerson', id: p.id } })))}${e.hits.length > 0 && U.group('Treffer in anderen Beweisen', e.hits.map(x => evRow(x, openEv(x.id))))}` };
-    },
-    cases: c => {
-      const l = c._cases || [], f = c._case?.id === c.s.sel ? c._case : null;
-      return { side: l.length ? html`<div class="list">${l.map(x => U.row({ title: x.title, sub: `${x.no}, ${x.count === 1 ? '1 Beweis' : `${x.count} Beweise`}`, right: x.closed && U.chip('Geschlossen'), sel: x.id === c.s.sel, data: { set: 'sel', val: x.id } }))}</div>` : U.empty('archive', c._cases ? 'Noch keine Fälle' : 'Fälle laden', 'Ein Fall fasst Beweise zusammen.'), sideActs: U.ibtn('ui:plus', 'Neuer Fall', { act: 'newCase' }), title: f ? f.no : '', acts: f && U.btn('Bearbeiten', { act: 'editCase' }, { icon: 'ui:pencil-simple' }),
-        main: f && html`<h2>${f.title}</h2><div class="btns" style="margin:.6rem 0 1.1rem">${f.closed ? U.chip('Geschlossen') : U.chip('Offen', 'good')}</div>${f.note && html`<p class="text" style="margin-bottom:1.2rem">${f.note}</p>`}${U.group('Beweise', f.evidence.length ? f.evidence.map(e => evRow(e, openEv(e.id))) : html`<div class="row"><span class="t muted">Beweise ordnest du im Reiter Beweise zu.</span></div>`)}<p class="muted small">Angelegt von ${f.officer}, ${T.date(f.date)}</p>` };
+          ${U.table(med ? [['Behandlung'], ['Von'], ['Datum', 1]] : [['Vergehen'], ['Details'], ['Von'], ['Datum', 1]], p.records.map(x => ({ data: boss ? { act: 'entry', id: x.id } : null, cells: med ? [x.what, x.by, T.date(x.date)] : [x.what, x.info, x.by, T.date(x.date)] })), med ? 'Noch keine Behandlungen' : 'Keine Einträge')}${p.files.length > 0 && html`<div style="margin-top:1.4rem">${U.group('Anhänge', p.files.map((f, i) => U.row({ icon: T.hasImage(f) ? 'image' : 'file-text', title: f.name, sub: `${f.by}, ${T.date(f.date)}`, chev: true, data: { act: 'attachment', n: i } })))}</div>`}${T.allowed(F) && html`<p class="muted small" style="margin-top:1rem">Fotos und Dokumente legst du über die App Dateien in diese Akte.</p>`}` };
     },
     wanted: c => {
       const l = D.mdt.wanted, w = l.find(x => x.id === c.s.sel) || l[0];
@@ -72,32 +53,15 @@
     view: c => {
       const s = c.s, tb = tabs(); if (!tb.some(t => t[0] === s.tab)) { s.tab = 'dispatch'; s.sel = ''; }
       const r = views[s.tab](c);
-      return U.split({ title: D.profile.job.label || 'MDT', sideActions: r.sideActs, sideSub: html`<div class="mdt-tabs ${tb.length === 6 ? 'six' : ''}">${tb.map(([k, l, i]) => html`<button class="${s.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${T.icon(i)}<span>${l}</span></button>`)}</div>${r.search && U.search('q', s.q, r.search)}`, side: r.side, mainTitle: r.title, mainActions: r.acts, main: r.main || U.empty('shield-check', 'Nichts ausgewählt', 'Wähle links einen Eintrag.'), open: !!s.sel || s.tab === 'fine', back: s.tab === 'fine' ? 'tab' : 'sel', key: s.tab + s.sel });
+      return U.split({ title: D.profile.job.label || 'MDT', sideSub: html`<div class="mdt-tabs">${tb.map(([k, l, i]) => html`<button class="${s.tab === k ? 'on' : ''}" data-act="tab" data-t="${k}">${T.icon(i)}<span>${l}</span></button>`)}</div>${r.search && U.search('q', s.q, r.search)}`, side: r.side, mainTitle: r.title, mainActions: r.acts, main: r.main || U.empty('shield-check', 'Nichts ausgewählt', 'Wähle links einen Eintrag.'), open: !!s.sel || s.tab === 'fine', back: s.tab === 'fine' ? 'tab' : 'sel', key: s.tab + s.sel });
     },
     after: c => {
-      if (c.s.tab === 'evidence') {
-        if (c._evq !== c.s.q) { const q = c._evq = c.s.q; clearTimeout(c._et); c._et = setTimeout(async () => { const r = await T.run('mdt:evidence', { q: q.trim() }); if (r && !c.dead && c._evq === q) { c._ev = r.list; c.render(); } }, T.inGame && q ? 350 : 0); }
-        return fetchSel(c, 'mdt:evidenceItem', '_item', 'item');
-      }
-      if (c.s.tab === 'cases') { if (!c._casesOk) { c._casesOk = true; c.def.actions.loadCases(c); } return fetchSel(c, 'mdt:case', '_case', 'case'); }
       if (c.s.tab !== 'people') return;
       if (c._q !== c.s.q) { c._q = c.s.q; search(c, c.s.q, l => { c._people = l; c.render(); }); }
       if (c.s.sel && c._want !== c.s.sel) { const id = c._want = c.s.sel; T.run('mdt:person', { id }).then(r => { if (c.dead || c._want !== id) return; if (r) { c._person = r.person; c._recent = [r.person, ...(c._recent || []).filter(x => x.id !== id)].slice(0, 12); c.render(); } else c._want = ''; }); }
     },
     actions: {
-      tab: (c, d) => { c._want = ''; c._evq = null; c._casesOk = false; c.set({ tab: d.t, sel: '', q: '' }); },
-      go: (c, tab, sel) => { c.closeSheet(); c.def.actions.tab(c, { t: tab }); c.set({ sel }); },
-      openEvidence: (c, d) => c.def.actions.go(c, 'evidence', d.id), openCase: (c, d) => c.def.actions.go(c, 'cases', d.id), openPerson: (c, d) => c.def.actions.go(c, 'people', d.id),
-      loadCases: async c => { const r = await T.run('mdt:cases'); if (r && !c.dead) { c._cases = r.list; c.render(); } },
-      pickCase: async c => { await c.def.actions.loadCases(c); const e = c._item; if (!e || c.dead) return; c.sheet(`Fall für ${e.no}`, () => html`<div class="list">${U.row({ icon: 'ui:plus', title: 'Neuer Fall', chev: true, data: { act: 'newCase', evidence: e.id } })}${(c._cases || []).filter(x => !x.closed && x.id !== e.case?.id).map(x => U.row({ title: x.title, sub: x.no, data: { act: 'assign', id: x.id } }))}${e.case && U.row({ icon: 'ui:x', title: `Aus ${e.case.no} herausnehmen`, data: { act: 'assign' } })}</div>`); },
-      assign: async (c, d) => { const r = await T.run('mdt:evidenceCase', { id: c._item.id, case: d.id || null }, d.id ? 'Dem Fall zugeordnet' : 'Aus dem Fall genommen'); if (r) { c._item = r.item; c.closeSheet(); c.render(); } },
-      caseForm: (c, title, f, evidence) => c.sheet(title, () => html`<form data-submit="saveCase" data-id="${f.id || ''}" data-evidence="${evidence || ''}">${U.field('Titel', 'title', { req: true, max: 100, value: f.title || '' })}${U.field('Notizen', 'note', { area: true, value: f.note || '' })}${f.id && html`<div class="list" style="margin-bottom:1rem">${U.check('Fall ist geschlossen', 'closed', null, f.closed)}</div>`}${U.btn('Speichern', {}, { type: 'submit', kind: 'pri block' })}</form>`),
-      newCase: (c, d) => c.def.actions.caseForm(c, 'Neuer Fall', {}, d.evidence), editCase: c => c.def.actions.caseForm(c, 'Fall bearbeiten', c._case),
-      saveCase: async (c, d) => {
-        const r = await T.run('mdt:caseSave', { id: d.id || null, title: d.title, note: d.note, closed: !!d.closed }, 'Fall gespeichert'); if (!r) return;
-        if (d.evidence) return c.def.actions.assign(c, { id: r.case.id });
-        c.closeSheet(); c._case = r.case; c._want = r.case.id; c.set({ sel: r.case.id }); c.def.actions.loadCases(c);
-      },
+      tab: (c, d) => { c._want = ''; c.set({ tab: d.t, sel: '', q: '' }); },
       take: async (c, d) => { const x = D.dispatch.find(i => i.id === d.id); if (await T.run('mdt:take', { id: x.id }, 'Einsatz angenommen')) { T.waypoint(x.x, x.y, x.title); T.island.activity('dispatch', { icon: 'siren', color: '#ff7272', left: x.id, right: () => 'Im Einsatz', app: 'mdt' }); } },
       leave: async (c, d) => { if (await T.run('mdt:leave', { id: d.id }, 'Einsatz abgegeben')) T.island.activity('dispatch', null); },
       finish: async (c, d) => { if (await T.run('mdt:finish', { id: d.id }, 'Einsatz abgeschlossen')) { T.island.activity('dispatch', null); c.set({ sel: '' }); } }, route: (c, d) => { const x = D.dispatch.find(i => i.id === d.id); T.waypoint(x.x, x.y, x.title); },

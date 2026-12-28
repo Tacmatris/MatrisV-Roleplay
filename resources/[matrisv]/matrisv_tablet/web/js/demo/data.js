@@ -67,20 +67,7 @@
     who('SA-19877', 'Teo Marin', '17.01.1991', 'LSPD', ['KMO 554'], 'drive, drive_bike, weapon', rec(['Falschparken', 'Bußgeld 80 $', 100]), ['B+', 'Keine bekannt'], []),
     who('SA-21102', 'Yara Lindholm', '30.09.1995', 'Taxi Downtown', ['BNN 031'], 'drive', rec(['Geschwindigkeit', 'Bußgeld 240 $', 6]), ['AB+', 'Pollen'], rec(['Prellung Rippen', '', 3, 'Dr. Ina Falk'])),
   ];
-  // Beweise und Fälle, im Spiel aus ms_police
-  const ev = (id, kind, title, label, place, d, lines, hits = [], who = '', k = null) => ({ id: String(id), no: 'B-' + String(id).padStart(5, '0'), kind, title, label, place, officer: 'Kim Adler', date: now - d * h, done: lines.length > 0, lines, hits, who, caseId: k });
-  T.demoEvidence = [
-    ev(19, 'print', 'Fingerabdrücke', 'Kasse', 'Strawberry Ave', 1, []),
-    ev(18, 'alcohol', 'Alkoholtest', '0,90 ‰: über der Grenze', '', 3, ['0,90 ‰: über der Grenze', 'Person: Yara Lindholm'], [], 'SA-21102'),
-    ev(17, 'gsr', 'Schmauchspurentest', 'Positiv: deutliche Schmauchspuren', '', 20, ['Positiv: deutliche Schmauchspuren', 'Person: Dario Kessler'], [], 'SA-20933', '1'),
-    ev(16, 'print', 'Fingerabdrücke', 'Fahrzeug XR7 119, Fahrertür', 'Route 68', 21, ['FP-7K2MQ9A: Dario Kessler', 'FP-H4XW28C: nicht in der Kartei'], [], 'SA-20933', '1'),
-    ev(15, 'blood', 'Blutprobe', '', 'Portola Dr', 22, ['DNA-Q8TTR3E: Dario Kessler', 'Spur entstanden: ca. 26.12. 14:15 Uhr'], [], 'SA-20933', '1'),
-    ev(14, 'bullet', 'Projektile', '2 × 9mm', 'Portola Dr', 22, ['Ballistik BAL-M3KZ7PD', 'Kaliber: 9mm'], [13], '', '1'),
-    ev(13, 'casing', 'Patronenhülsen', '5 × 9mm', 'Portola Dr', 22, ['Ballistik BAL-M3KZ7PD', 'Waffe nicht registriert'], [14], '', '1'),
-  ];
-  T.demoCases = [{ id: '1', no: 'F-0001', title: 'Überfall Juwelier Vangelico', note: 'Zwei Maskierte, einer mit Pistole. Ein Täter am Eingang verletzt.', officer: 'Kim Adler', closed: false, date: now - 21 * h }];
   D.mdt = {
-    evidence: true,
     people: [], rate: 120, wanted: [{ id: 'w1', name: 'Dario Kessler', crime: 'Bewaffneter Raub Vangelico', danger: 'hoch', reward: 5000, seen: 'Davis, vor 2 Std.', by: 'Kim Adler', date: now - 3 * h }, { id: 'w2', name: 'XR7 119', crime: 'Fluchtfahrzeug Vangelico', danger: 'mittel', reward: 0, seen: 'Route 68, vor 6 Min.', by: 'Teo Marin', date: now - 2 * h }],
     fines: [['Geschwindigkeit bis 20 km/h', 120], ['Geschwindigkeit über 30 km/h', 480], ['Rotlichtverstoß', 260], ['Fahren ohne Führerschein', 1200], ['Falschparken', 80], ['Widerstand', 1800]],
     issued: [{ id: 's1', who: 'Yara Lindholm', what: 'Geschwindigkeit bis 20 km/h', sum: 120, date: now - 4 * h }], objections: [{ id: 'o1', who: 'Yara Lindholm', plate: 'BNN 031', speed: 71, limit: 50, place: 'Strawberry Ave', amount: 240, date: now - day, text: 'Ich hatte eine hochschwangere Frau im Taxi und war auf dem Weg ins Pillbox.' }],
