@@ -1,0 +1,27 @@
+-- NICHT auf 'cerulean' oder neuer stellen! Ab cerulean laeuft die UI unter https://
+-- und der Browser blockiert dann jeden Video-Upload an http://server-ip:port.
+fx_version 'bodacious'
+game 'gta5'
+lua54 'yes'
+
+name 'matris_bodycam'
+description 'Bodycam mit Fraktions-Terminals, Discord-Archiv, Panik- und Standort-Button'
+version '1.0.0'
+
+shared_script 'config.lua'
+client_script 'client/main.lua'
+
+server_scripts {
+    'server/media.js',
+    'server/framework.lua',
+    'server/main.lua',
+}
+
+ui_page 'html/index.html'
+
+files {
+    'html/index.html',
+    'html/style.css',
+    'html/recorder.js',
+    'html/app.js',
+}

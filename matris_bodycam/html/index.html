@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>Matris Bodycam</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="hud" hidden>
+        <span class="rec-dot"></span>
+        <span class="hud-text">
+            <b id="hud-unit"></b>
+            <span id="hud-name"></span>
+        </span>
+        <time id="hud-time">00:00</time>
+    </div>
+
+    <div id="alerts" aria-live="assertive"></div>
+    <div id="toasts" aria-live="polite"></div>
+
+    <main id="terminal" hidden>
+        <header>
+            <div>
+                <h1 id="terminal-label"></h1>
+                <p>Bodycam-Terminal</p>
+            </div>
+            <button id="terminal-close" type="button">Schließen <kbd>Esc</kbd></button>
+        </header>
+        <nav>
+            <h2>Aktive Bodycams <span id="cam-count">0</span></h2>
+            <ul id="cam-list"></ul>
+        </nav>
+        <section id="screen">
+            <img id="feed" alt="" hidden>
+            <p id="screen-text"></p>
+        </section>
+    </main>
+
+    <script src="recorder.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
