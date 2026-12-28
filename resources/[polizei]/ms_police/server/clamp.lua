@@ -68,6 +68,31 @@ local function giveBack(source)
     if exports.ox_inventory:CanCarryItem(source, cfg.item, 1) then exports.ox_inventory:AddItem(source, cfg.item, 1) end
 end
 
+local function towed(source, plate)
+    if ESX.GetPlayerFromId(source) then giveBack(source) end
+    TriggerEvent('ms_police:vehicleTowed', source, plate)
+end
+
+-- Das Formular von jg holt das Fahrzeug selbst ab. Bis dahin bleibt die Kralle dran, bricht der Beamter ab, ist nichts passiert.
+local forms = {}   -- [Fahrzeug] = { source, till }
+local function waitForForm(source, vehicle, plate)
+    local running = forms[vehicle]
+    forms[vehicle] = { source = source, till = GetGameTimer() + 180000 }
+    if running then return end
+    CreateThread(function()
+        while GetGameTimer() < forms[vehicle].till do
+            Wait(500)
+            if not DoesEntityExist(vehicle) or plateOf(vehicle) ~= plate then
+                towed(forms[vehicle].source, plate)
+                break
+            elseif not clamped(vehicle) then
+                break -- jemand hat die Kralle gelöst und schon zurückbekommen
+            end
+        end
+        forms[vehicle] = nil
+    end)
+end
+
 RegisterNetEvent('ms_police:clamp:remove', function(net)
     local source = source
     if not target(source, net) then return end
@@ -91,15 +116,20 @@ RegisterNetEvent('ms_police:clamp:tow', function(net)
         if occupied(vehicle) then return false, 'Es sitzt noch jemand im Fahrzeug.' end
 
         local plate = plateOf(vehicle)
-        local ok, err = pcall(Config.Tow.impound, source, plate)
+        local ok, result = pcall(Config.Tow.impound, source, plate)
         if not ok then
-            print(('[ms_police] Config.Tow.impound: %s'):format(err))
+            print(('[ms_police] Config.Tow.impound: %s'):format(result))
             return false, 'Der Abschleppdienst kommt gerade nicht.'
         end
-        -- Während der Datenbank antwortet, kann das Fahrzeug verschwunden sein
-        if DoesEntityExist(vehicle) and plateOf(vehicle) == plate then DeleteEntity(vehicle) end
-        giveBack(source)
-        TriggerEvent('ms_police:vehicleTowed', source, plate)
+        -- Während die Datenbank antwortet, kann sich alles geändert haben
+        if target(source, net) ~= vehicle or plateOf(vehicle) ~= plate then return false, 'Das Fahrzeug ist nicht mehr da.' end
+        if result == 'form' then
+            waitForForm(source, vehicle, plate)
+            TriggerClientEvent('ms_police:clamp:form', source)
+            return true, 'Fülle das Formular aus. Erscheint keins, darf dein Job in der Garage nichts verwahren.'
+        end
+        DeleteEntity(vehicle)
+        towed(source, plate)
         return true, ('%s wurde abgeschleppt.'):format(plate)
     end })
 end)

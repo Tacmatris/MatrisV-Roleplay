@@ -116,6 +116,7 @@ function NetworkGetNetworkIdFromEntity(e) return e end
 function NetworkGetEntityFromNetworkId(e) return entities[e] and e or byPed(e) and e or 0 end
 function GetEntityType(e) return byPed(e) and 1 or entities[e].type or 2 end
 function GetEntityModel(e) return entities[e].model or 1 end
+function GetEntityVelocity(e) return entities[e].velocity or vec3(0.0, 0.0, 0.0) end
 function GetEntitySpeed(e) return entities[e].speed or 0.0 end
 function GetVehicleType(e) return entities[e].kind or 'automobile' end
 function GetResourceMetadata() return '2.0.0' end
@@ -173,6 +174,7 @@ function ox:GetDrops() return drops end
 exports = setmetatable({
     es_extended = { getSharedObject = function() return {
         GetPlayerFromId = function(id) return players[id] and players[id].x end,
+        GetPlayerFromIdentifier = function(id) for _, p in pairs(players) do if p.x.identifier == id then return p.x end end end,
         RegisterUsableItem = function(item, cb) usable[item] = cb end,
     } end },
     ox_inventory = ox,
@@ -206,12 +208,15 @@ local function sql(q, p)
         end
         return l
     elseif q:find('SELECT `type`') then return db.evidence[p[1]]
+    elseif q:find('FROM `owned_vehicles`') then return (db.owned or {})[p[1]]
+    elseif q:find('FROM `users`') then return p[1]:find('^char') and 1 or nil
+    elseif q:find('INTO `billing`') then db.bills[#db.bills + 1] = p
     elseif q:find('`owned_vehicles`') then db.towed = { q, p[1], p[2] }
     elseif q:find('SET `result`') then db.evidence[p[2]].result = p[1]
     end
 end
 local function method() return setmetatable({ await = function(...) Wait(1); return sql(...) end }, { __call = function(_, ...) return sql(...) end }) end
-MySQL = { query = method(), single = method(), insert = method(), update = method(), prepare = method() }
+MySQL = { query = method(), single = method(), insert = method(), update = method(), prepare = method(), scalar = method() }
 
 local gameDoors = {}
 lib = { callback = { register = function(name, fn) callbacks[name] = fn end, await = function(name) assert(name == 'ms_police:ram:find'); return gameDoors end }, addCommand = function(name, _, fn) commands[name] = fn end }
@@ -220,10 +225,14 @@ lib = { callback = { register = function(name, fn) callbacks[name] = fn end, awa
 newPlayer(1, 'Olaf Streife', 'police', 4, vec3(454.6, -1017.4, 28.4))
 newPlayer(2, 'Toni Täter', 'unemployed', 0, vec3(0.0, 0.0, 30.0))
 for _, f in ipairs({ 'config', 'shared/util', 'server/main', 'server/garage', 'server/spikes', 'server/shield', 'server/traces', 'server/evidence', 'server/lab',
-    'server/clean', 'server/tests', 'server/props', 'server/ram', 'server/dog', 'server/clamp', 'server/flashbang' }) do
+    'server/clean', 'server/tests', 'server/props', 'server/ram', 'server/dog', 'server/clamp', 'server/flashbang', 'server/speedcam', 'server/items' }) do
     dofile(ROOT .. f .. '.lua')
 end
 run(100)
+local printed, realPrint = '', print
+print = function(...) printed = printed .. table.concat({ ... }, ' ') end
+run(3100)
+print = realPrint
 local cop, crook = players[1], players[2]
 local function give(p, slot, name, metadata, count) p.inv[slot] = { name = name, slot = slot, count = count or 1, metadata = metadata or {}, label = ITEMS[name] and ITEMS[name].label or name } end
 
@@ -688,6 +697,82 @@ check('ohne bekannte Garage verschwindet nur das Fahrzeug', act(1, 'ms_police:cl
 entities[96], started.esx_garage = { coords = vec3(802.0, 0.0, 30.0), plate = 'PARKER', model = 3 }, true
 use(1, 'wheel_clamp')
 check('esx_garage: steht auf dem Hof', act(1, 'ms_police:clamp:tow', 96) == true and db.towed[2] == 'los_santos' and db.towed[3] == 'PARKER')
+
+-- jg-advancedgarages: Das Formular holt das Fahrzeug ab, die Kralle kommt erst dann zurück
+started['jg-advancedgarages'], db.towed = true, nil
+local function forms() local n = 0; for _, e in ipairs(sent) do if e.name == 'ms_police:clamp:form' then n = n + 1 end end; return n end
+entities[97] = { coords = vec3(802.0, 0.0, 30.0), plate = 'JGAUTO', model = 3 }
+db.owned = { JGAUTO = 'char:zivi' }
+use(1, 'wheel_clamp')
+local before = cop.inv[30].count
+check('jg: Formular geht auf, Auto und Kralle bleiben', act(1, 'ms_police:clamp:tow', 97) == true and forms() == 1 and entities[97] ~= nil
+    and Entity(97).state.ms_police_clamp == true and cop.inv[30].count == before and not db.towed)
+run(2000); act(1, 'ms_police:clamp:tow', 97)
+entities[97] = nil; run(1100)
+check('jg holt das Auto: Kralle kommt einmal zurück', forms() == 2 and cop.inv[30].count == before + 1)
+entities[98] = { coords = vec3(802.0, 0.0, 30.0), plate = 'JGAUTO', model = 3 }
+use(1, 'wheel_clamp'); act(1, 'ms_police:clamp:tow', 98); act(1, 'ms_police:clamp:remove', 98); run(1100)
+entities[98] = nil; run(1100)
+check('jg abgebrochen und Kralle gelöst: nur eine zurück', cop.inv[30].count == before + 1)
+entities[99] = { coords = vec3(802.0, 0.0, 30.0), plate = 'NPCAUTO', model = 3 }
+use(1, 'wheel_clamp')
+check('jg: Auto ohne Besitzer verschwindet einfach', act(1, 'ms_police:clamp:tow', 99) == true and forms() == 3 and entities[99] == nil and cop.inv[30].count == before + 1)
+started['jg-advancedgarages'] = nil
+
+check('fehlende Items stehen in der Konsole', printed:find('wheel_clamp', 1, true) and printed:find('items.lua fehlen', 1, true) and not printed:find('bread', 1, true))
+
+-- Blitzer
+local SC, startClock = Config.SpeedCamera, clock
+os.time = function(t) return t and realTime(t) or realTime() + (clock - startClock) // 1000 end
+give(cop, 32, 'speed_camera', nil, 2)
+usable.speed_camera(2)
+check('Zivilist stellt keinen Blitzer auf', lastNotify(2) == 'Damit kannst du nicht umgehen.' and call('ms_police:speed:place', 2, 80, 'X') == false)
+usable.speed_camera(1)
+check('Blitzer: Client fragt nach dem Tempo', sent[#sent].name == 'ms_police:speed:deploy')
+check('Unsinn als Tempo', call('ms_police:speed:place', 1, 5, 'X') == false and call('ms_police:speed:place', 1, 'x', 'X') == false and cop.inv[32].count == 2)
+check('Blitzer steht', call('ms_police:speed:place', 1, 80.0, 'Route 68') == true and cop.inv[32].count == 1)
+check('nur einer je Beamter', call('ms_police:speed:place', 1, 80, 'Route 68') == false and cop.inv[32].count == 1)
+local cam = call('ms_police:speed:list', 1)[1]
+check('Client bekommt keinen Besitzer', cam.limit == 80 and cam.owner == nil and cam.fixed == false and #(cam.coords - (cop.coords + vec3(0.0, 1.0, 0.0))) < 0.01)
+entities[94] = { coords = cam.coords + vec3(0.0, 10.0, 0.0), plate = 'RASER 1 ', model = 3, velocity = vec3(0.0, 33.0, 0.0) }
+db.owned['RASER 1'], db.bills = 'char:cop', {}
+local function pass(speed, wait) run((wait or SC.cooldown + 1) * 1000); net(2, 'ms_police:speed:pass', cam.id, speed); run(50) end
+pass(120)
+check('zu Fuß blitzt es nicht', #db.bills == 0)
+crook.vehicle, crook.seat = 94, 0
+pass(120)
+check('Beifahrer zahlt nicht', #db.bills == 0)
+crook.seat = -1
+entities[94].velocity = vec3(0.0, 23.0, 0.0)
+pass(85)
+check('Toleranz wird abgezogen', #db.bills == 0)
+entities[94].velocity = vec3(0.0, 33.0, 0.0)
+pass(120)
+check('Rechnung geht an den Halter', #db.bills == 1 and db.bills[1][1] == 'char:cop' and db.bills[1][4] == 'society_police'
+    and db.bills[1][6] == 480 and db.bills[1][5] == 'Blitzer Route 68: 120 statt 80 km/h, RASER 1')
+pass(120, 5)
+check('nicht zweimal hintereinander', #db.bills == 1)
+pass(10)
+check('zu wenig gemeldet: Server misst selbst', #db.bills == 2 and db.bills[2][5]:find('119 statt 80', 1, true))
+db.owned['RASER 1'] = 'police'
+pass(120)
+check('Firmenwagen: Fahrer zahlt', db.bills[3][1] == crook.x.identifier)
+entities[94].coords = cam.coords + vec3(300.0, 0.0, 0.0)
+pass(120)
+check('weit weg blitzt nichts', #db.bills == 3)
+entities[94].coords = cam.coords + vec3(0.0, 10.0, 0.0)
+crook.x.job = { name = 'ambulance', grade = 0 }
+pass(120)
+check('Rettungsdienst darf', #db.bills == 3)
+crook.x.job = { name = 'unemployed', grade = 0 }
+local hits = call('ms_police:speed:hits', 1, cam.id)
+check('Messungen am Gerät', #hits == 4 and hits[2]:find('RASER 1 mit 120 km/h', 1, true) and call('ms_police:speed:hits', 2, cam.id) == nil)
+crook.vehicle = 0
+check('Zivilist baut nicht ab', call('ms_police:speed:pickup', 2, cam.id) == false)
+check('Beamter baut ab', call('ms_police:speed:pickup', 1, cam.id) == true and cop.inv[32].count == 2 and #call('ms_police:speed:list', 1) == 0)
+call('ms_police:speed:place', 1, 80, 'Route 68'); run((SC.lifetime + 2) * 60000)
+check('Blitzer läuft ab', #call('ms_police:speed:list', 1) == 0)
+os.time = realTime
 
 -- Blendgranate und Tür-Kamera
 local function count(name) local n = 0; for _, e in ipairs(sent) do if e.name == name then n = n + 1 end end; return n end

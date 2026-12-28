@@ -25,6 +25,8 @@ Config.Garage = {
     warpIntoVehicle = true,  -- nach dem Ausparken direkt ans Steuer setzen
 }
 
+-- jg:       { id = 'Name der Garage in jg-advancedgarages', type = 'car' | 'air' | 'sea' }. Dann öffnen NPC und Einparkpunkt
+--           die Garage von jg, spawns und vehicles entfallen. Der NPC muss dafür nah an der Garage von jg stehen.
 -- jobs:     [Jobname] = niedrigster Rang
 -- ped:      NPC, an dem man mit ox_target die Garage öffnet (w = Blickrichtung). model = false: nur Zielpunkt ohne NPC
 -- spawns:   Stellplätze, der erste freie wird genommen
@@ -372,9 +374,14 @@ Config.Clamp = {
 
 Config.Tow = {
     time = 10000,              -- ms
-    -- Trägt das Fahrzeug beim Abschleppen auf dem Hof ein. Läuft auf dem Server, plate ohne Leerzeichen am Rand.
-    -- Erkennt esx_garage. Andere Garagen hier eintragen, sonst verschwindet nur das Fahrzeug von der Straße.
+    -- Bringt das Fahrzeug auf den Hof. Läuft auf dem Server, plate ohne Leerzeichen am Rand.
+    -- Erkennt jg-advancedgarages und esx_garage. Andere Garagen hier eintragen, sonst verschwindet das Fahrzeug nur von der Straße.
+    -- return 'form' = jg öffnet sein Formular (Grund, Gebühr, Wartezeit) und holt das Fahrzeug selbst ab
     impound = function(source, plate)
+        if GetResourceState('jg-advancedgarages') == 'started' then
+            local owned = MySQL.scalar.await('SELECT 1 FROM `owned_vehicles` WHERE TRIM(`plate`) = ? LIMIT 1', { plate })
+            return owned and 'form' or nil -- Autos ohne Besitzer kennt jg nicht, die verschwinden einfach
+        end
         if GetResourceState('esx_garage') ~= 'started' then return end
         local version = tostring(GetResourceMetadata('esx_garage', 'version', 0) or '1')
         if (tonumber(version:match('%d+')) or 1) >= 2 then
@@ -407,4 +414,37 @@ Config.DoorCam = {
     distance = 1.6,
     maxTime = 45,              -- Sekunden
     turn = 75.0,               -- Grad nach links und rechts
+}
+
+-- ---------------------------------------------------------------------------
+-- Blitzer: Item benutzen = in Blickrichtung aufstellen, Messungen und Abbau mit ox_target
+-- ---------------------------------------------------------------------------
+Config.SpeedCamera = {
+    item = 'speed_camera',
+    jobs = nil,                -- wie bei der Ramme
+    model = 'prop_tv_cam_02',
+    turn = 0.0,                -- Grad, falls das Modell in die falsche Richtung schaut. Gemessen wird immer in Blickrichtung des Beamten
+    maxPerOfficer = 1,
+    lifetime = 60,             -- Minuten, danach verschwindet er (ohne Item zurück)
+    placeTime = 4000,          -- ms
+    pickupTime = 3000,         -- ms
+    range = 25.0,              -- Meter vor dem Gerät
+    limit = 80,                -- Vorschlag beim Aufstellen in km/h
+    minLimit = 30,
+    maxLimit = 250,
+    tolerance = 5,             -- km/h, die abgezogen werden
+    cooldown = 45,             -- Sekunden, bis derselbe Blitzer dasselbe Fahrzeug wieder erfasst
+    exempt = { 'ambulance' },  -- Beamte im Dienst werden nie geblitzt
+    fines = { { 10, 60 }, { 20, 120 }, { 30, 260 }, { 40, 480 }, { 60, 900 }, { 999, 1800 } }, -- { bis km/h zu schnell, Bußgeld }
+    society = 'police',        -- diese Firmenkasse bekommt das Geld
+
+    -- Feste Blitzer. Euer Tablet hat schon eigene (Config.Traffic), hier keine an denselben Stellen eintragen.
+    -- { name = 'Route 68', coords = vec4(0.0, 0.0, 0.0, 0.0), limit = 100 },   -- Position mit /polpos, w = Messrichtung
+    fixed = {},
+
+    -- Schreibt das Bußgeld als Rechnung (esx_billing). Läuft auf dem Server, owner ist der Halter und kann offline sein.
+    fine = function(owner, sender, society, label, amount)
+        MySQL.insert.await('INSERT INTO `billing` (`identifier`, `sender`, `target_type`, `target`, `label`, `amount`) VALUES (?, ?, ?, ?, ?, ?)',
+            { owner, sender, 'society', 'society_' .. society, label, amount })
+    end,
 }

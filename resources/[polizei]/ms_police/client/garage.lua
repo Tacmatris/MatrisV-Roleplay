@@ -46,6 +46,7 @@ end
 
 local function openGarage(garage)
     if not Police.isOfficer(garage.jobs) then return end
+    if garage.jg then return TriggerEvent('jg-advancedgarages:client:open-garage', garage.jg.id, garage.jg.type or 'car') end
     local options = {}
 
     for _, unit in ipairs(lib.callback.await('ms_police:garage:out', false, garage.id) or {}) do
@@ -85,6 +86,7 @@ local function openGarage(garage)
 end
 
 local function store(garage, force)
+    if garage.jg then return TriggerEvent('jg-advancedgarages:client:store-vehicle', garage.jg.id, garage.jg.type or 'car') end
     local ok, reason = lib.callback.await('ms_police:garage:store', false, garage.id, force)
     if ok then return Police.notify('success', 'Fahrzeug eingeparkt.', garage.label) end
     if reason ~= 'items' then return Police.notify('error', reason or 'Das hat nicht geklappt.', garage.label) end
@@ -164,7 +166,7 @@ local function setupReturn(garage, coords)
 
     function point:nearby()
         local vehicle = cache.vehicle
-        if storing or not vehicle or cache.seat ~= -1 or not Entity(vehicle).state.ms_police_plate
+        if storing or not vehicle or cache.seat ~= -1 or not (garage.jg or Entity(vehicle).state.ms_police_plate)
             or not Police.isOfficer(garage.jobs) then
             return hide()
         end

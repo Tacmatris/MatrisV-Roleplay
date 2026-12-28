@@ -4,11 +4,14 @@ lua54 'yes'
 
 name 'ms_police'
 author 'MatrisV Roleplay'
-description 'Polizeijob ohne Menü: Dienstgaragen, Spurensicherung, Spürhund, Parkkralle, Nagelband, Schild, Blendgranate und Ramme'
-version '1.3.0'
+description 'Polizeijob ohne Menü: Dienstgaragen, Spurensicherung, Spürhund, Parkkralle, Blitzer, Nagelband, Schild, Blendgranate und Ramme'
+version '1.4.0'
 
 ui_page 'web/index.html'
-files { 'web/index.html' }
+files {
+    'web/index.html',
+    'web/items/*.png',
+}
 
 shared_scripts {
     '@ox_lib/init.lua',
@@ -31,6 +34,7 @@ client_scripts {
     'client/clamp.lua',
     'client/flashbang.lua',
     'client/doorcam.lua',
+    'client/speedcam.lua',
 }
 
 server_scripts {
@@ -49,6 +53,8 @@ server_scripts {
     'server/dog.lua',
     'server/clamp.lua',
     'server/flashbang.lua',
+    'server/speedcam.lua',
+    'server/items.lua',
 }
 
 dependencies {

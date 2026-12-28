@@ -81,6 +81,11 @@ exports.ox_target:addGlobalVehicle({
     },
 })
 
+-- Formular von jg-advancedgarages, wie /iv
+RegisterNetEvent('ms_police:clamp:form', function()
+    TriggerEvent('jg-advancedgarages:client:show-impound-form')
+end)
+
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
     for vehicle in pairs(shown) do hide(vehicle) end

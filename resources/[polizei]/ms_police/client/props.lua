@@ -1,6 +1,62 @@
--- Absperrungen, Kegel und Scheinwerfer: Jeder Client stellt sie selbst auf, keine Netzwerk-Objekte
+-- Aufgestellte Gegenstände: Jeder Client stellt sie selbst auf, keine Netzwerk-Objekte
+
+-- Stellt ein Modell auf, sobald man in die Nähe kommt, und hängt die ox_target-Optionen daran.
+-- Gibt eine Funktion zurück, die alles wieder entfernt.
+local standing = {}
+function Police.stand(modelName, coords, heading, options)
+    local entry = {}
+    standing[entry] = true
+
+    local function delete()
+        if not entry.object then return end
+        exports.ox_target:removeLocalEntity(entry.object)
+        DeleteEntity(entry.object)
+        entry.object = nil
+    end
+
+    local function create()
+        local model = Police.model(modelName)
+        if not model or not standing[entry] or not entry.inside or entry.object then return end
+        local object = CreateObjectNoOffset(model, coords.x, coords.y, coords.z - 0.98, false, false, false)
+        entry.object = object
+        SetEntityHeading(object, heading)
+        FreezeEntityPosition(object, true)
+        SetModelAsNoLongerNeeded(model)
+        exports.ox_target:addLocalEntity(object, options)
+        -- Weit weg fehlt noch die Kollision der Straße, dann klappt es erst beim Näherkommen
+        while entry.object == object and not PlaceObjectOnGroundProperly(object) do Wait(500) end
+        if entry.object == object then FreezeEntityPosition(object, true) end
+    end
+
+    local point = lib.points.new({ coords = vec3(coords.x, coords.y, coords.z), distance = 120.0 })
+    function point:onEnter()
+        entry.inside = true
+        CreateThread(create)
+    end
+    function point:onExit()
+        entry.inside = false
+        delete()
+    end
+
+    return function()
+        standing[entry] = nil
+        point:remove()
+        delete()
+    end
+end
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource ~= GetCurrentResourceName() then return end
+    for entry in pairs(standing) do
+        if entry.object then DeleteEntity(entry.object) end
+    end
+end)
+
+-- ---------------------------------------------------------------------------
+-- Absperrungen, Kegel und Scheinwerfer
+-- ---------------------------------------------------------------------------
 local cfg = Config.Props
-local props = {}   -- [id] = { point, object }
+local props = {}   -- [id] = Funktion zum Entfernen
 
 local function pickup(id, label)
     if not Police.progress(('%s abbauen'):format(label), cfg.pickupTime, { dict = 'pickup_object', clip = 'pickup_low', flag = 1 }) then return end
@@ -8,24 +64,10 @@ local function pickup(id, label)
     if not ok then Police.notify('error', message) end
 end
 
-local function delete(prop)
-    if not prop.object then return end
-    exports.ox_target:removeLocalEntity(prop.object)
-    DeleteEntity(prop.object)
-    prop.object = nil
-end
-
-local function create(prop, data)
+local function add(data)
     local look = cfg.items[data.item]
-    local model = Police.model(look.model)
-    if not model or props[data.id] ~= prop or not prop.inside or prop.object then return end
-
-    local object = CreateObjectNoOffset(model, data.coords.x, data.coords.y, data.coords.z - 0.98, false, false, false)
-    prop.object = object
-    SetEntityHeading(object, data.heading)
-    FreezeEntityPosition(object, true)
-    SetModelAsNoLongerNeeded(model)
-    exports.ox_target:addLocalEntity(object, {
+    if props[data.id] or not look then return end
+    props[data.id] = Police.stand(look.model, data.coords, data.heading, {
         {
             name = 'ms_police_prop',
             icon = 'fa-solid fa-road-barrier',
@@ -35,43 +77,14 @@ local function create(prop, data)
             onSelect = function() pickup(data.id, look.label) end,
         },
     })
-
-    -- Weit weg fehlt noch die Kollision der Straße, dann klappt es erst beim Näherkommen
-    while prop.object == object and not PlaceObjectOnGroundProperly(object) do Wait(500) end
-    if prop.object == object then FreezeEntityPosition(object, true) end
-end
-
-local function add(data)
-    if props[data.id] or not cfg.items[data.item] then return end
-    local prop = {}
-    props[data.id] = prop
-    prop.point = lib.points.new({ coords = data.coords, distance = 120.0 })
-    function prop.point:onEnter()
-        prop.inside = true
-        CreateThread(function() create(prop, data) end)
-    end
-    function prop.point:onExit()
-        prop.inside = false
-        delete(prop)
-    end
 end
 
 RegisterNetEvent('ms_police:props:add', add)
 RegisterNetEvent('ms_police:props:remove', function(id)
-    local prop = props[id]
-    if not prop then return end
+    if props[id] then props[id]() end
     props[id] = nil
-    prop.point:remove()
-    delete(prop)
 end)
 
 CreateThread(function()
     for _, data in ipairs(lib.callback.await('ms_police:props:list', false) or {}) do add(data) end
-end)
-
-AddEventHandler('onResourceStop', function(resource)
-    if resource ~= GetCurrentResourceName() then return end
-    for _, prop in pairs(props) do
-        if prop.object then DeleteEntity(prop.object) end
-    end
 end)

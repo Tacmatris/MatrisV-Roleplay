@@ -15,15 +15,15 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
 3. Sechs Items fehlen noch. In `ox_inventory/data/items.lua` ergänzen:
 
    ```lua
-   ['gsr_test'] = { label = 'Schmauchspurentest', weight = 50, stack = true, close = true },
-   ['cleaning_cloth'] = { label = 'Putzlappen', weight = 50, stack = true, close = true },
-   ['wheel_clamp'] = { label = 'Parkkralle', weight = 3000, stack = true, close = true },
-   ['flashbang'] = { label = 'Blendgranate', weight = 400, stack = true, close = true },
-   ['door_camera'] = { label = 'Tür-Kamera', weight = 500, stack = true, close = true },
-   ['cone'] = { label = 'Leitkegel', weight = 100, stack = true, close = true },
+   ['gsr_test'] = { label = 'Schmauchspurentest', weight = 50, stack = true, close = true, client = { image = 'nui://ms_police/web/items/gsr_test.png' } },
+   ['cleaning_cloth'] = { label = 'Putzlappen', weight = 50, stack = true, close = true, client = { image = 'nui://ms_police/web/items/cleaning_cloth.png' } },
+   ['wheel_clamp'] = { label = 'Parkkralle', weight = 3000, stack = true, close = true, client = { image = 'nui://ms_police/web/items/wheel_clamp.png' } },
+   ['flashbang'] = { label = 'Blendgranate', weight = 400, stack = true, close = true, client = { image = 'nui://ms_police/web/items/flashbang.png' } },
+   ['door_camera'] = { label = 'Tür-Kamera', weight = 500, stack = true, close = true, client = { image = 'nui://ms_police/web/items/door_camera.png' } },
+   ['cone'] = { label = 'Leitkegel', weight = 100, stack = true, close = true, client = { image = 'nui://ms_police/web/items/cone.png' } },
    ```
    `cone` steht schon in den Polizeishops, das Item dazu gibt es aber noch nicht.
-   Die Hundepfeife `k9_whistle` gibt es schon.
+   Die Hundepfeife `k9_whistle` und der Blitzer `speed_camera` sind schon da. Fehlt ein Item, meldet ms_police das beim Start in der Konsole.
 4. In `ox_inventory/data/shops.lua` bei den Polizeishops ergänzen:
 
    ```lua
@@ -34,6 +34,7 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    { name = 'wheel_clamp', price = 150 },
    { name = 'flashbang', price = 200 },
    { name = 'door_camera', price = 400 },
+   { name = 'speed_camera', price = 10 },
    ```
    Putzlappen und Bleiche für alle, zum Beispiel im 24/7:
 
@@ -68,6 +69,8 @@ Die Tabellen legt das Script selbst an.
 | Spürhund ansetzen | Fahrzeug oder Person mit `ox_target` anklicken, „Spürhund ansetzen“ |
 | Parkkralle anlegen | Item `wheel_clamp` am stehenden Fahrzeug benutzen |
 | Parkkralle lösen, abschleppen lassen | Fahrzeug mit Kralle mit `ox_target` anklicken |
+| Blitzer aufstellen | Item `speed_camera` benutzen, erlaubtes Tempo eingeben, er misst in Blickrichtung |
+| Messungen ansehen, Blitzer abbauen | Blitzer mit `ox_target` anklicken |
 | Blendgranate werfen | Item `flashbang` benutzen (ohne Waffe in der Hand), sie fliegt in Blickrichtung |
 | Unter der Tür durchschauen | Item `door_camera` vor der Tür benutzen, Maus zum Umsehen, **E** beendet |
 | Tatort reinigen (jeder) | Item `cleaning_cloth` oder `bleach` benutzen |
@@ -108,8 +111,28 @@ Wörter im Item-Namen (`weed`, `joint`, …), einzelne Items und Ausnahmen.
 ## Parkkralle und Abschleppen
 
 Das Fahrzeug springt nicht an, bis ein Beamter die Kralle löst. Abschleppen geht nur mit Kralle und ohne Insassen, die Kralle kommt zurück.
-Mit `esx_garage` steht das Fahrzeug danach auf dem Hof Los Santos. Bei jeder anderen Garage verschwindet es nur von der Straße,
-bis der passende Eintrag in `Config.Tow.impound` steht.
+Mit `jg-advancedgarages` öffnet sich dessen Formular (Grund, Gebühr, Wartezeit), jg holt das Fahrzeug dann selbst ab. Mit `esx_garage`
+steht es danach auf dem Hof Los Santos. Bei jeder anderen Garage verschwindet es nur von der Straße, bis der passende Eintrag in
+`Config.Tow.impound` steht.
+
+## jg-advancedgarages
+
+- **Abschleppen** ist ohne Einstellung verbunden. Wer verwahren darf, steht bei jg: Dort alle Polizeijobs eintragen, ab Werk darf es nur
+  `police`. Außerdem muss es mindestens einen Verwahrplatz geben. Autos ohne Besitzer verschwinden ohne Formular.
+- **Dienstgaragen** laufen weiter über ms_police. Soll eine davon die Jobgarage von jg öffnen, in `Config.Garages` ergänzen:
+
+  ```lua
+  jg = { id = 'Name der Garage bei jg', type = 'car' }, -- 'car', 'air' oder 'sea'
+  ```
+  NPC und Einparkpunkt müssen dann nah an dieser Garage liegen, jg prüft den Abstand.
+
+## Blitzer
+
+Er misst Fahrzeuge, die bis 25 m vor ihm vorbeifahren, und verschwindet nach einer Stunde. Das Bußgeld geht als Rechnung (`esx_billing`,
+Tabelle `billing`) an den Halter, bei Fahrzeugen ohne Halter und bei Firmenwagen an den Fahrer. Das Geld bekommt `society_police`. Beamte im Dienst
+und der Rettungsdienst werden nicht geblitzt. Beträge, Toleranz und feste Blitzer stehen in `Config.SpeedCamera`.
+
+`matrisv_tablet` hat eigene feste Blitzer. Den mobilen nicht direkt daneben aufstellen, sonst zahlt man zweimal.
 
 ## Blendgranate und Tür-Kamera
 
@@ -138,6 +161,7 @@ exports.ms_police:LeaveBlood(source, true)             -- true = Lache, sonst Tr
 
 AddEventHandler('ms_police:doorRammed', function(source, coords) end)
 AddEventHandler('ms_police:vehicleTowed', function(source, plate) end)
+AddEventHandler('ms_police:speeding', function(source, plate, speed, limit, amount) end)
 ```
 
 ## Neue Garage
