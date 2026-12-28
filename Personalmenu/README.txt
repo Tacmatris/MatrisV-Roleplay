@@ -26,8 +26,8 @@ Rechnungen, Spielerinfo und Anzeige
 - Die Spielzeit zählt ab dem ersten Start dieser Version. Tabelle: personalmenu_playtime, wird selbst angelegt.
 - Einstellungen > Anzeige ist mit ms_hud verbunden (Version mit getDisplayState). Das Menü und die Befehle
   /hudtoggle, /minimap und /cinematic schalten dasselbe um.
-- "Handy und Props entfernen" löscht alle Gegenstände am Körper und führt dann /reloadmap aus.
-  Der Befehl steht in config.lua bei Config.SettingsCommands.phoneProp.
+- "Handy und Props entfernen" löscht alle Gegenstände, die am Körper hängen.
+- "Karte neu laden" führt /reloadmap aus. Der Befehl steht in config.lua bei Config.SettingsCommands.reloadMap.
 
 Durchsage
 - Wer die Geschäftsführung öffnen darf, kann alle Mitarbeiter im eigenen Job anschreiben, die online sind.

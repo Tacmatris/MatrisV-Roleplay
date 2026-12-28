@@ -26,7 +26,7 @@ Config.EnableAccessories = true
 Config.SettingsCommands = {
 	skin = '',
 	phone = '',
-	phoneProp = 'reloadmap' -- läuft, nachdem alle Gegenstände am Körper entfernt sind
+	reloadMap = 'reloadmap'
 }
 
 -- Offene Rechnungen in der Brieftasche. Braucht das Script esx_billing, sonst fehlt die Zeile im Menü.

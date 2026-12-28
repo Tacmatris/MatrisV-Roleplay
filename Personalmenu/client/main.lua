@@ -488,7 +488,10 @@ end
 -- Handy und andere Gegenstände, die am Körper hängen geblieben sind. Kleidung, Hut und Brille gehören nicht dazu.
 local function removeAttachedProps()
 	-- Der offene Fallschirm ist auch so ein Gegenstand
-	if GetPedParachuteState(plyPed) > 0 then return end
+	if GetPedParachuteState(plyPed) > 0 then
+		ESX.ShowNotification(_U('settings_phoneprop_parachute'))
+		return
+	end
 
 	local weapon = GetCurrentPedWeaponEntityIndex(plyPed)
 
@@ -511,6 +514,8 @@ local function removeAttachedProps()
 			end
 		end
 	end
+
+	ESX.ShowNotification(_U('settings_phoneprop_done'))
 end
 
 -- Zubehör --
@@ -1072,10 +1077,8 @@ local function BuildMenu()
 
 	addDisplay(settings)
 
-	local function commandHandler(name, before)
+	local function commandHandler(name)
 		return function()
-			if before ~= nil then before() end
-
 			local command = Config.SettingsCommands[name]
 
 			if command == nil or command == '' then
@@ -1090,7 +1093,8 @@ local function BuildMenu()
 
 	settings.action('settings_skin', _U('settings_skin'), nil, commandHandler('skin'))
 	settings.action('settings_phone', _U('settings_phone'), nil, commandHandler('phone'))
-	settings.action('settings_phoneprop', _U('settings_phoneprop'), _U('settings_phoneprop_desc'), commandHandler('phoneProp', removeAttachedProps))
+	settings.action('settings_phoneprop', _U('settings_phoneprop'), _U('settings_phoneprop_desc'), removeAttachedProps)
+	settings.action('settings_reloadmap', _U('settings_reloadmap'), _U('settings_reloadmap_desc'), commandHandler('reloadMap'))
 
 	addAdmin(root)
 
