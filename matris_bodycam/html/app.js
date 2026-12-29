@@ -191,7 +191,7 @@ async function receiveFrames(token) {
                 }
                 if (terminal.enlarged === only) terminal.seen = body.seq;
             } else if (response.status !== 204) {
-                await sleep(500);
+                await sleep(1500);
             }
         } catch (_) {
             if (request.signal.aborted) continue;

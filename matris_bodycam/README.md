@@ -33,6 +33,10 @@ Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* änder
    set matris_bodycam_webhook_police "https://discord.com/api/webhooks/..."
    set matris_bodycam_webhook_lssd "https://discord.com/api/webhooks/..."
 
+   # mehr Anfragen erlauben, falls mehrere Spieler über denselben Internetanschluss spielen
+   set rateLimiter_http_matris_bodycam_rate 40
+   set rateLimiter_http_matris_bodycam_burst 80
+
    ensure matris_bodycam
    ```
 
@@ -73,7 +77,7 @@ Gibt jemand das Item während der Aufnahme ab, endet die Bodycam automatisch und
 |---|---|
 | „Es kam kein Video vom Spieler an“ | Der TCP-Port des Servers (meist 30120) muss für Spieler offen sein. Hinter einem Proxy `Config.PublicUrl` setzen. |
 | HTTP 413 von Discord | `Config.Recording.maxPartMB` verkleinern. |
-| Livebild ruckelt, wenn mehrere Spieler im selben Haushalt spielen | FiveM erlaubt 10 Anfragen pro Sekunde und IP. In der `server.cfg`: `set rateLimiter_http_matris_bodycam_rate 40` und `set rateLimiter_http_matris_bodycam_burst 80` |
+| Livebild ruckelt, wenn mehrere Spieler im selben Haushalt spielen | FiveM erlaubt 10 Anfragen pro Sekunde und IP. Die beiden `rateLimiter`-Zeilen aus der Installation in die `server.cfg` eintragen. |
 | „Du hast keine Bodycam dabei“ | Der Spieler braucht das Item im Inventar, siehe Abschnitt *Bodycam-Item*. |
 | Terminal erscheint nicht oder lässt sich nicht öffnen | Stimmen die `terminals`-Koordinaten in der `config.lua` mit eurem Gebäude überein? Ist der Spieler im Dienst und heißt der Job genau wie in der Config? Läuft OneSync? Lehnt der Server das Öffnen ab, steht der Grund unten im Bild. |
 | Terminal zeigt nur „Warte auf Bild…“ | Der TCP-Port des Servers (meist 30120) muss für Spieler offen sein, für den Träger der Bodycam und den Zuschauer. |

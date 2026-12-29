@@ -204,7 +204,7 @@ class BodycamRecorder {
             try {
                 // erst nach der Antwort kommt das naechste Bild, so staut sich nichts
                 const { status } = await this.post('frame', '', this.liveCanvas.toDataURL('image/webp', quality));
-                if (status === 429) await sleep(500);
+                if (status === 429) await sleep(3000); // Limit erreicht: das Video geht vor
             } catch (_) {
                 await sleep(1000);
             }
