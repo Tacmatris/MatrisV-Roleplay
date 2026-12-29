@@ -203,16 +203,23 @@ setInterval(() => {
     }
 }, 1000);
 
-function terminalPanic({ name }) {
-    $('terminal-panic').hidden = !name;
-    $('terminal-panic').textContent = name ? `PANIK: ${name} ist in Gefahr, bestätige mit [E] um ihm zu helfen` : '';
+const ALERT_TEXTS = {
+    panic: (name) => `PANIK: ${name} ist in Gefahr, bestätige mit [E] um ihm zu helfen`,
+    location: (name) => `Meldung 10-28: ${name} hat seinen Standort durchgegeben, bestätige mit [E] um hinzufahren`,
+};
+
+function terminalAlert({ kind, name }) {
+    const bar = $('terminal-alert');
+    bar.hidden = !kind;
+    bar.className = kind || '';
+    bar.textContent = kind ? ALERT_TEXTS[kind](name) : '';
 }
 
 $('terminal-close').onclick = () => callback('close');
 window.addEventListener('keydown', (event) => {
     if (!terminal.open) return;
     if (event.key === 'Escape') callback('close');
-    if (event.key.toLowerCase() === 'e' && !event.repeat && !$('terminal-panic').hidden) callback('confirmPanic');
+    if (event.key.toLowerCase() === 'e' && !event.repeat && !$('terminal-alert').hidden) callback('confirmAlert');
 });
 
 // ---------------------------------------------------------------------------
@@ -226,7 +233,7 @@ const handlers = {
     terminalOpen,
     terminalList: ({ cams }) => setCams(cams),
     terminalWatch: watch,
-    terminalPanic,
+    terminalAlert,
     terminalClose,
 };
 

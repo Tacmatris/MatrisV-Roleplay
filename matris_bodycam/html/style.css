@@ -56,7 +56,8 @@ body {
     padding: 1.6vh 2.2vh;
     border-bottom: .3vh solid var(--accent);
 }
-#terminal-panic { grid-column: 1 / -1; padding: 1.2vh 2.2vh; background: #b3140c; font-weight: 600; }
+#terminal-alert { grid-column: 1 / -1; padding: 1.2vh 2.2vh; background: #2b3037; font-weight: 600; }
+#terminal-alert.panic { background: #b3140c; }
 #terminal h1 { font-size: 2.2vh; font-weight: 600; }
 #terminal header p { color: #98a0ab; }
 

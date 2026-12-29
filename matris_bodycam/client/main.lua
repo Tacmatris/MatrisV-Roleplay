@@ -45,7 +45,6 @@ RegisterKeyMapping('bodycam', 'Bodycam an/aus', 'keyboard', Config.Keys.bodycam)
 
 -- fuer ox_inventory, siehe _items/ox_inventory.lua
 exports('useBodycam', function() toggleBodycam() end)
-exports('usePanikbutton', function() sendAlert('panic') end)
 
 ---------------------------------------------------------------------------
 -- Bodycam
@@ -88,13 +87,15 @@ RegisterNetEvent('matris_bodycam:notify', toast)
 ---------------------------------------------------------------------------
 
 local HUD_COLOUR_RED = 6
-local pendingPanic = nil -- { name, coords, expires }
+local TITLES = { panic = 'PANIK', location = 'Meldung 10-28' }
+local pending = {} -- offene Alarme, die man mit E bestaetigen kann: [art] = { name, coords, expires }
 local confirmedAt = -1000
 
-AddTextEntry('MBC_LOCATION', '~a~ hat seinen Standort durchgegeben')
+AddTextEntry('MBC_LOCATION', '~a~ hat seinen Standort durchgegeben, bestätige mit ~h~[E]~h~ um hinzufahren')
+AddTextEntry('MBC_LOCATION_SELF', 'Du hast deinen Standort durchgegeben')
 AddTextEntry('MBC_PANIC', '~a~ ist in Gefahr, bestätige mit ~h~[E]~h~ um ihm zu helfen')
 AddTextEntry('MBC_PANIC_SELF', 'Du hast deinen Panikbutton ausgelöst')
-AddTextEntry('MBC_PANIC_CONFIRMED', 'Wegpunkt zu ~a~ gesetzt')
+AddTextEntry('MBC_CONFIRMED', 'Wegpunkt zu ~a~ gesetzt')
 
 --- Native GTA-Benachrichtigung mit Titel. colour faerbt den Hintergrund.
 local function nativeMessage(title, entry, name, colour)
@@ -128,69 +129,81 @@ local function showBlip(key, title, settings, coords, colour)
     return blip
 end
 
-local function clearPendingPanic()
-    pendingPanic = nil
-    send('terminalPanic')
+--- Der Alarm, dem E gerade gilt. Panik geht immer vor.
+local function currentAlert()
+    if pending.panic then return 'panic', pending.panic end
+    if pending.location then return 'location', pending.location end
 end
 
-local function confirmPanic()
-    local panic = pendingPanic
-    if not panic then return end
-    clearPendingPanic()
+--- Das offene Terminal verdeckt native Nachrichten, deshalb dort zusaetzlich anzeigen.
+local function updateTerminalAlert()
+    if not terminalOpen then return end
+    local kind, alert = currentAlert()
+    send('terminalAlert', { kind = kind, name = alert and alert.name })
+end
+
+local function confirmAlert()
+    local kind, alert = currentAlert()
+    if not kind then return end
+    pending[kind] = nil
     confirmedAt = GetGameTimer()
-    SetNewWaypoint(panic.coords.x, panic.coords.y)
-    nativeMessage('PANIK', 'MBC_PANIC_CONFIRMED', panic.name)
+    SetNewWaypoint(alert.coords.x, alert.coords.y)
+    nativeMessage(TITLES[kind], 'MBC_CONFIRMED', alert.name)
+    updateTerminalAlert()
 end
 
---- Wartet auf E, bis bestaetigt wurde, die Zeit um ist oder ein neuerer Alarm kommt.
-local function waitForConfirm(panic)
+local waiting = false
+
+--- Wartet auf E, solange es offene Alarme gibt.
+local function waitForConfirm()
+    if waiting then return end
+    waiting = true
     CreateThread(function()
-        while pendingPanic == panic do
-            if GetGameTimer() > panic.expires then
-                clearPendingPanic()
-            elseif IsControlJustPressed(0, 38) then
-                confirmPanic()
+        while next(pending) do
+            for kind, alert in pairs(pending) do
+                if GetGameTimer() > alert.expires then
+                    pending[kind] = nil
+                    updateTerminalAlert()
+                end
             end
+            if IsControlJustPressed(0, 38) then confirmAlert() end
             Wait(0)
         end
+        waiting = false
     end)
-end
-
-local function receivePanic(alert, name)
-    local blip = showBlip('panic' .. alert.sender, 'PANIK: ' .. name, Config.Panic, alert.coords, Config.Panic.blipColor)
-    CreateThread(function()
-        while blips['panic' .. alert.sender] == blip do
-            PulseBlip(blip)
-            Wait(1000)
-        end
-    end)
-    send('beep', { volume = Config.Panic.volume })
-
-    if alert.sender == GetPlayerServerId(PlayerId()) then
-        nativeMessage('PANIK', 'MBC_PANIC_SELF', nil, HUD_COLOUR_RED)
-        return
-    end
-
-    nativeMessage('PANIK', 'MBC_PANIC', name, HUD_COLOUR_RED)
-    pendingPanic = {
-        name = name,
-        coords = alert.coords,
-        expires = GetGameTimer() + Config.Panic.duration * 1000,
-    }
-    -- das offene Terminal verdeckt native Nachrichten, deshalb dort zusaetzlich anzeigen
-    if terminalOpen then send('terminalPanic', { name = name }) end
-    waitForConfirm(pendingPanic)
 end
 
 RegisterNetEvent('matris_bodycam:alert', function(alert)
+    local kind = alert.kind
+    local isPanic = kind == 'panic'
+    local settings = isPanic and Config.Panic or Config.Location
     local name = alert.name:gsub('~', '') -- ~ wuerde in GTA-Texten als Formatierung gelten
-    if alert.kind == 'panic' then
-        receivePanic(alert, name)
-    else
-        showBlip('location' .. alert.sender, '10-28: ' .. name, Config.Location, alert.coords,
-            Config.Factions[alert.faction].blipColor)
-        nativeMessage('Meldung 10-28', 'MBC_LOCATION', name)
+    local key = kind .. alert.sender
+
+    local blip = showBlip(key, ('%s: %s'):format(isPanic and 'PANIK' or '10-28', name), settings, alert.coords,
+        settings.blipColor or Config.Factions[alert.faction].blipColor)
+
+    if isPanic then
+        CreateThread(function()
+            while blips[key] == blip do
+                PulseBlip(blip)
+                Wait(1000)
+            end
+        end)
+        send('beep', { volume = settings.volume })
     end
+
+    local entry = isPanic and 'MBC_PANIC' or 'MBC_LOCATION'
+    local colour = isPanic and HUD_COLOUR_RED or nil
+    if alert.sender == GetPlayerServerId(PlayerId()) then
+        nativeMessage(TITLES[kind], entry .. '_SELF', nil, colour)
+        return
+    end
+
+    nativeMessage(TITLES[kind], entry, name, colour)
+    pending[kind] = { name = name, coords = alert.coords, expires = GetGameTimer() + settings.confirmTime * 1000 }
+    updateTerminalAlert()
+    waitForConfirm()
 end)
 
 ---------------------------------------------------------------------------
@@ -244,7 +257,7 @@ RegisterNetEvent('matris_bodycam:terminalOpened', function(faction, coords, cams
     terminalCoords = coords
     SetNuiFocus(true, true)
     send('terminalOpen', { api = apiUrl(), label = info.label, short = info.short, color = info.color, cams = cams })
-    if pendingPanic then send('terminalPanic', { name = pendingPanic.name }) end
+    updateTerminalAlert()
 end)
 
 RegisterNetEvent('matris_bodycam:terminalList', function(cams)
@@ -267,8 +280,8 @@ RegisterNUICallback('close', function(_, cb)
 end)
 
 -- E im offenen Terminal: dort kommen Spieltasten nicht im Spiel an
-RegisterNUICallback('confirmPanic', function(_, cb)
-    confirmPanic()
+RegisterNUICallback('confirmAlert', function(_, cb)
+    confirmAlert()
     cb('ok')
 end)
 
@@ -305,8 +318,8 @@ CreateThread(function()
                     wait = 0
                     DrawMarker(27, coords.x, coords.y, coords.z - 0.95, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
                         0.8, 0.8, 0.8, 76, 141, 255, 140, false, false, 2, false, nil, nil, false)
-                    -- bei offenem Panikalarm gehoert E der Bestaetigung
-                    if distance < Config.Terminal.distance and not pendingPanic and GetGameTimer() - confirmedAt > 1000 then
+                    -- bei offenem Alarm gehoert E der Bestaetigung
+                    if distance < Config.Terminal.distance and not next(pending) and GetGameTimer() - confirmedAt > 1000 then
                         terminalHint(coords)
                         if IsControlJustReleased(0, 38) then
                             TriggerServerEvent('matris_bodycam:terminalOpen')

@@ -9,13 +9,3 @@
     consume = 0,
     client = { image = 'bodycam.png', export = 'matris_bodycam.useBodycam' },
 },
-
-['panikbutton'] = {
-    label = 'Panikbutton',
-    description = 'Ruft Kollegen zur Hilfe',
-    weight = 100,
-    stack = false,
-    close = true,
-    consume = 0,
-    client = { image = 'panikbutton.png', export = 'matris_bodycam.usePanikbutton' },
-},

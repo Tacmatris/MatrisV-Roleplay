@@ -6,7 +6,7 @@ Läuft mit ESX, QBCore und QBox (wird automatisch erkannt).
 | Taste | Funktion |
 |---|---|
 | Bild hoch | Panikbutton |
-| E bei Panikalarm | Bestätigen und Wegpunkt zum Kollegen setzen (30 Sekunden lang) |
+| E bei Panik oder 10-28 | Bestätigen und Wegpunkt zum Kollegen setzen (Panik 30, Standort 15 Sekunden lang) |
 | Bild runter | Standort senden (10-28) |
 | Pos1 oder `/bodycam` | Bodycam an/aus |
 | Alt (ox_target) am Terminal | Bodycams der eigenen Fraktion ansehen. Ohne ox_target: Marker und E |
@@ -41,9 +41,9 @@ Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* änder
    - Die Schlüssel (`police`, `lssd`, `usms`, `bp`, `doj`, `hls`) müssen genau so heißen wie die Jobs in eurer Datenbank.
    - Die `terminals`-Koordinaten sind Vorschläge. Bitte an eure Gebäude/MLOs anpassen. Mit ox_target am besten direkt auf den Computer legen.
 
-## Items
+## Bodycam-Item
 
-Es gibt zwei Items: `bodycam` (an/aus) und `panikbutton` (löst Panik aus). Einrichten:
+Die Bodycam braucht das Item `bodycam`. Panik und Standort laufen nur über die Tasten, ohne Item. Einrichten:
 
 | Inventar | Eintrag | Bilder aus `_items/images` kopieren nach |
 |---|---|---|
@@ -53,7 +53,7 @@ Es gibt zwei Items: `bodycam` (an/aus) und `panikbutton` (löst Panik aus). Einr
 
 Danach den Server neu starten.
 
-**Die Items sind Pflicht:** Ohne `bodycam` keine Aufnahme, ohne `panikbutton` weder Panik noch Standort. Das gilt auch für die Tasten. Soll es ohne Items gehen, in der `config.lua` bei `Config.Items` den Wert `required` auf `false` stellen.
+Ohne das Item geht auch die Bodycam-Taste nicht. Soll sie ohne Item gehen, in der `config.lua` bei `Config.BodycamItem` den Wert `required` auf `false` stellen.
 
 ## Logo ändern
 
@@ -74,5 +74,5 @@ Danach den Server neu starten.
 | „Es kam kein Video vom Spieler an“ | Der TCP-Port des Servers (meist 30120) muss für Spieler offen sein. Hinter einem Proxy `Config.PublicUrl` setzen. |
 | HTTP 413 von Discord | `Config.Recording.maxPartMB` verkleinern. |
 | Livebild ruckelt, wenn mehrere Spieler im selben Haushalt spielen | FiveM erlaubt 10 Anfragen pro Sekunde und IP. In der `server.cfg`: `set rateLimiter_http_matris_bodycam_rate 40` und `set rateLimiter_http_matris_bodycam_burst 80` |
-| „Du hast keine Bodycam / keinen Panikbutton dabei“ | Der Spieler braucht das Item im Inventar, siehe Abschnitt *Items*. |
+| „Du hast keine Bodycam dabei“ | Der Spieler braucht das Item im Inventar, siehe Abschnitt *Bodycam-Item*. |
 | Tasten reagieren nicht | Ist der Spieler im Dienst (`Config.RequireDuty`)? Heißt der Job genau wie in der Config? |

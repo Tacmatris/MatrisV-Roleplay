@@ -17,15 +17,11 @@ Config.Keys = {
     bodycam  = 'HOME',     -- Pos1
 }
 
--- Inventar-Items. Einrichten: siehe Ordner _items
--- Benutzt man das Item, passiert dasselbe wie bei der Taste.
--- required = false: Tasten gehen immer, die Items sind nur eine zweite Moeglichkeit
--- required = true:  Tasten gehen nur, wenn man das passende Item dabei hat
-Config.Items = {
-    required = true,
-    bodycam  = 'bodycam',
-    panic    = 'panikbutton',
-    location = 'panikbutton', -- der Standort laeuft ueber dasselbe Geraet
+-- Bodycam-Item fuers Inventar. Einrichten: siehe Ordner _items
+-- Panik und Standort brauchen kein Item, sie laufen nur ueber die Tasten.
+Config.BodycamItem = {
+    name = 'bodycam',
+    required = true, -- false = die Bodycam-Taste geht auch ohne Item
 }
 
 -- Der Schluessel (z.B. police) muss exakt der Job-Name aus eurer Datenbank sein.
@@ -79,7 +75,8 @@ Config.Terminal = {
 Config.Panic = {
     scope = 'own',
     cooldown = 15,  -- Sekunden
-    duration = 30,  -- so lange pulsiert der Blip und so lange kann man mit E bestaetigen
+    duration = 30,  -- so lange pulsiert der Blip
+    confirmTime = 30, -- so lange kann man mit E bestaetigen und den Wegpunkt setzen
     blipSprite = 161, blipColor = 1, blipScale = 2.5, -- 161 = pulsierender Kreis, 1 = rot
     volume = 0.35,  -- Lautstaerke des kurzen Pieptons
 }
@@ -88,6 +85,7 @@ Config.Location = {
     scope = 'own',
     cooldown = 5,
     duration = 60,
+    confirmTime = 15,
     blipSprite = 1, blipScale = 1.0, -- Farbe = blipColor der Fraktion
 }
 

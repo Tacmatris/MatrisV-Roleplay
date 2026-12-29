@@ -136,10 +136,9 @@ local function stopCam(src, reason)
     pushCamList(cam.faction)
 end
 
---- Ist ein Item Pflicht und fehlt, bekommt der Spieler einen Hinweis.
-local function hasRequiredItem(src, action)
-    if not Config.Items.required or HasItem(src, Config.Items[action]) then return true end
-    notify(src, action == 'bodycam' and 'Du hast keine Bodycam dabei.' or 'Du hast keinen Panikbutton dabei.', 'error')
+local function hasBodycamItem(src)
+    if not Config.BodycamItem.required or HasItem(src, Config.BodycamItem.name) then return true end
+    notify(src, 'Du hast keine Bodycam dabei.', 'error')
     return false
 end
 
@@ -150,13 +149,13 @@ local function toggleCam(src)
     end
 
     local faction, name, badge = GetOfficer(src)
-    if not faction or not hasRequiredItem(src, 'bodycam') then return end
+    if not faction or not hasBodycamItem(src) then return end
     if not checkCooldown(src, 'bodycam', 3) then return end
     startCam(src, faction, name, badge)
 end
 
 RegisterNetEvent('matris_bodycam:toggle', function() toggleCam(source) end)
-OnItemUsed(Config.Items.bodycam, function(src) toggleCam(src) end)
+OnItemUsed(Config.BodycamItem.name, function(src) toggleCam(src) end)
 
 -- kommt aus media.js, sobald ein Video fertig bei Discord liegt (oder nicht)
 AddEventHandler('matris_bodycam:archived', function(player, ok)
@@ -276,12 +275,13 @@ end)
 
 local alertSettings = { panic = Config.Panic, location = Config.Location }
 
-local function sendAlert(src, kind)
+RegisterNetEvent('matris_bodycam:alert', function(kind)
+    local src = source
     local settings = type(kind) == 'string' and alertSettings[kind]
     if not settings then return end
 
     local faction, name = refreshOfficer(src)
-    if not faction or not hasRequiredItem(src, kind) then return end
+    if not faction then return end
 
     local ok, remaining = checkCooldown(src, kind, settings.cooldown)
     if not ok then
@@ -305,10 +305,7 @@ local function sendAlert(src, kind)
             TriggerClientEvent('matris_bodycam:alert', target, alert)
         end
     end
-end
-
-RegisterNetEvent('matris_bodycam:alert', function(kind) sendAlert(source, kind) end)
-OnItemUsed(Config.Items.panic, function(src) sendAlert(src, 'panic') end)
+end)
 
 AddEventHandler('playerDropped', function()
     local src = source
