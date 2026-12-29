@@ -30,9 +30,14 @@ local function openLab()
     lib.showContext('ms_police_lab')
 end
 
-CreateThread(function()
+local zones = {}
+
+AddEventHandler('ms_police:setupChanged', function(part)
+    if part ~= 'labs' then return end
+    for _, zone in ipairs(zones) do exports.ox_target:removeZone(zone, true) end
+    zones = {}
     for i, lab in ipairs(cfg.locations) do
-        exports.ox_target:addSphereZone({
+        zones[i] = exports.ox_target:addSphereZone({
             coords = lab.coords,
             radius = lab.radius,
             options = {

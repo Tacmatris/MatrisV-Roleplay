@@ -17,7 +17,7 @@ V.__len = function(a) return math.sqrt(a.x ^ 2 + a.y ^ 2 + a.z ^ 2) end
 function vec3(x, y, z) return setmetatable({ x = x, y = y, z = z }, V) end
 function vec4(x, y, z, w) return setmetatable({ x = x, y = y, z = z, w = w }, V) end
 local rawtype = type
-function type(v) return rawtype(v) == 'table' and getmetatable(v) == V and 'vector3' or rawtype(v) end
+function type(v) return rawtype(v) == 'table' and getmetatable(v) == V and (rawget(v, 'w') and 'vector4' or 'vector3') or rawtype(v) end
 function joaat(text)
     local h = 0
     for i = 1, #text do
@@ -171,8 +171,22 @@ function ox:registerHook(name, fn) hooks[name] = fn end
 function ox:GetContainerFromSlot(id, slot) local c = inventory(id)[slot].metadata.container; return { id = c, items = stash[c] } end
 local drops = {}
 function ox:GetDrops() return drops end
+local jobs = { police = { label = 'Polizei', grades = { ['0'] = { grade = 0, label = 'Anwärter', salary = 100 }, ['1'] = { grade = 1, label = 'Officer', salary = 200 } } },
+    mechanic = { label = 'Mechaniker', grades = { ['0'] = { grade = 0, label = 'Azubi', salary = 100 } } } }
+local pendingGrades = {}
+local admins = {}
+function IsPlayerAceAllowed(src, ace) return ace == 'command.policecreator' and admins[src] == true end
+function GetPlayerName(id) return 'Spieler ' .. id end
+function SetEntityCoords(e, x, y, z) local p = byPed(e); if p then p.coords = vec3(x, y, z) else entities[e].coords = vec3(x, y, z) end end
 exports = setmetatable({
     es_extended = { getSharedObject = function() return {
+        GetJobs = function() return jobs end,
+        CreateJob = function(name, label, grades)
+            local list = {}
+            for _, g in ipairs(grades) do list[tostring(g.grade)] = g end
+            jobs[name] = { label = label, grades = list }
+        end,
+        RefreshJobs = function() for _, apply in ipairs(pendingGrades) do apply() end pendingGrades = {} end,
         GetPlayerFromId = function(id) return players[id] and players[id].x end,
         GetPlayerFromIdentifier = function(id) for _, p in pairs(players) do if p.x.identifier == id then return p.x end end end,
         RegisterUsableItem = function(item, cb) usable[item] = cb end,
@@ -182,10 +196,18 @@ exports = setmetatable({
 }, { __call = function(t, name, fn) t[name] = fn end })
 
 -- Datenbank -------------------------------------------------------------------------
-local db = { evidence = {}, persons = {}, prints = {} }
+local db = { setup = nil, evidence = {}, persons = {}, prints = {} }
 local function sql(q, p)
     p = p or {}
-    if q:find('SELECT `identifier`, `held_at`') then
+    if q:find('ms_police_setup') then
+        if db.down then error('Datenbank weg') end
+        if q:find('^SELECT') then return db.setup and { data = db.setup } end
+        if q:find('^INSERT') then db.setup = p[1] elseif q:find('^DELETE') then db.setup = nil end
+    elseif q:find('UPDATE `job_grades`') then
+        pendingGrades[1] = function() local g = jobs[p[3]].grades[tostring(p[4])]; g.label, g.salary = p[1], p[2] end
+    elseif q:find('INTO `job_grades`') then
+        pendingGrades[1] = function() jobs[p[1]].grades[tostring(p[2])] = { grade = p[2], label = p[4], salary = p[5] } end
+    elseif q:find('SELECT `identifier`, `held_at`') then
         local l = {}
         for key, at in pairs(db.prints) do local t, id = key:match('^(%w+)|(.+)$'); if t == p[1] then l[#l + 1] = { identifier = id, held_at = at } end end
         return l
@@ -224,7 +246,7 @@ lib = { callback = { register = function(name, fn) callbacks[name] = fn end, awa
 -- Server laden ------------------------------------------------------------------------
 newPlayer(1, 'Olaf Streife', 'police', 4, vec3(454.6, -1017.4, 28.4))
 newPlayer(2, 'Toni Täter', 'unemployed', 0, vec3(0.0, 0.0, 30.0))
-for _, f in ipairs({ 'config', 'shared/util', 'server/main', 'server/garage', 'server/spikes', 'server/shield', 'server/traces', 'server/evidence', 'server/lab',
+for _, f in ipairs({ 'config', 'shared/util', 'server/main', 'server/setup', 'server/garage', 'server/spikes', 'server/shield', 'server/traces', 'server/evidence', 'server/lab',
     'server/clean', 'server/tests', 'server/props', 'server/ram', 'server/dog', 'server/clamp', 'server/flashbang', 'server/speedcam', 'server/items' }) do
     dofile(ROOT .. f .. '.lua')
 end
@@ -255,7 +277,7 @@ check('Code hat 7 Zeichen', #Util.code(4294967295) == 7 and #Util.code(0) == 7)
 -- Garage
 local _, err = call('ms_police:garage:spawn', 2, 'missionrow', 1)
 check('Zivilist bekommt kein Fahrzeug', err ~= nil and next(entities) == nil)
-_, err = call('ms_police:garage:spawn', 1, 'missionrow', 8)
+_, err = call('ms_police:garage:spawn', 1, 'missionrow', 7)
 check('Rang zu niedrig', err == 'Dein Rang reicht dafür nicht.')
 cop.x.job.onDuty = false
 _, err = call('ms_police:garage:spawn', 1, 'missionrow', 1)
@@ -804,6 +826,193 @@ usable.door_camera(2)
 check('Tür-Kamera nur für Beamte', count('ms_police:doorcam') == 0)
 usable.door_camera(1)
 check('Tür-Kamera', count('ms_police:doorcam') == 1)
+
+-- Police Creator: Server --------------------------------------------------------------
+local function creator(src, action, data) return call('ms_police:creator', src, action, data) end
+-- Was JSON nicht kann: Schlüssel, die weder Text noch 1..n sind, und Vektoren
+local function jsonSafe(t)
+    if type(t) == 'vector3' or type(t) == 'vector4' then return false end
+    if type(t) ~= 'table' then return true end
+    for k, v in pairs(t) do
+        if rawtype(k) ~= 'string' and not (#t > 0 and k <= #t) or not jsonSafe(v) then return false end
+    end
+    return true
+end
+local garagesBefore, jobsTable, fleetSize = #Config.Garages, Config.Jobs, #Config.Garages[1].vehicles
+check('Creator ohne Rechte', creator(1, 'saveJob', { name = 'mechanic', grade = 0 }) == false and creator(1, 'data') == false and Config.Jobs.mechanic == nil)
+admins[1] = true
+local ok2, _, st = creator(1, 'data')
+check('Creator lädt den Stand der config.lua', ok2 and #st.garages == garagesBefore and st.jobs.police == 0 and st.esx.police.grades[2].label == 'Officer' and not st.stored)
+check('unbekannte Aktion', creator(1, 'gibtsnicht') == false and creator(1, nil) == false)
+check('vorhandenen Job hinzufügen', creator(1, 'saveJob', { name = 'mechanic', grade = 1 }) and Config.Jobs.mechanic == 1 and Config.Jobs == jobsTable)
+check('alle Clients bekommen den Job', sent[#sent].name == 'ms_police:setup' and sent[#sent].target == -1 and sent[#sent].args[1].jobs.mechanic == 1)
+check('unbekannter Job', creator(1, 'saveJob', { name = 'gibtsnicht', grade = 0 }) == false)
+check('neuer Job', creator(1, 'createJob', { name = 'lspd', label = 'LSPD', grades = { { label = 'Officer', salary = 500 }, { label = 'Chief', salary = 900 } } })
+    and Config.Jobs.lspd == 0 and jobs.lspd.grades['1'].label == 'Chief')
+check('neuer Job: falscher Name, doppelt, ohne Rang', creator(1, 'createJob', { name = 'LS PD', label = 'X', grades = { { label = 'A', salary = 1 } } }) == false
+    and creator(1, 'createJob', { name = 'lspd', label = 'X', grades = { { label = 'A', salary = 1 } } }) == false
+    and creator(1, 'createJob', { name = 'fib', label = 'FIB', grades = {} }) == false and jobs.fib == nil)
+check('Rang ändern', creator(1, 'saveGrade', { job = 'lspd', grade = 1, label = 'Commander', salary = 950 }) and jobs.lspd.grades['1'].label == 'Commander')
+check('Rang anhängen', creator(1, 'saveGrade', { job = 'lspd', label = 'Boss', salary = 1500 }) and jobs.lspd.grades['2'].label == 'Boss')
+check('Rang: Gehalt muss stimmen, nur Polizeijobs', creator(1, 'saveGrade', { job = 'lspd', grade = 1, label = 'X', salary = -5 }) == false
+    and creator(1, 'saveGrade', { job = 'unemployed', label = 'X', salary = 5 }) == false)
+
+local okG, gid = creator(1, 'saveGarage', { label = 'LSPD Nord', jobs = { lspd = 0 }, ped = { model = 's_m_y_cop_01', coords = vec4(10.0, 20.0, 30.0, 400.0) },
+    spawns = { vec4(1.0, 2.0, 3.0, 90.0), 'Unsinn', { x = 1 / 0, y = 0, z = 0 } }, returns = { vec3(5.0, 6.0, 7.0) },
+    vehicles = { { model = 'onx_polbuff', label = 'Buffalo', grade = 1, type = 'panzer', category = 'Zivil', livery = 2, extras = { [1] = true, [5] = false }, colours = { 0, 12 } }, { label = 'ohne Modell' } } })
+local g = Config.Garages[#Config.Garages]
+check('neue Garage', okG and g.id == gid and #Config.Garages == garagesBefore + 1 and g.ped.coords.w == 40.0 and #g.spawns == 1 and #g.returns == 1)
+check('Fahrzeug aufgeräumt', #g.vehicles == 1 and g.vehicles[1].type == 'automobile' and g.vehicles[1].extras[1] == true and g.vehicles[1].extras[5] == false and g.vehicles[1].colours[2] == 12)
+check('Garage ohne NPC-Punkt', creator(1, 'saveGarage', { label = 'X', ped = {} }) == false and creator(1, 'saveGarage', { id = 'weg', label = 'X', ped = g.ped }) == false)
+check('gespeichert und JSON-tauglich', db.setup ~= nil and jsonSafe(json.decode(db.setup)))
+
+creator(1, 'saveCams', { list = { { name = 'A', coords = vec4(0.0, 0.0, 30.0, 0.0), limit = 80 }, { name = 'kaputt' } } })
+local fixedCams = call('ms_police:speed:list', 1)
+check('fester Blitzer steht', #Config.SpeedCamera.fixed == 1 and #fixedCams == 1 and fixedCams[1].fixed and fixedCams[1].limit == 80)
+creator(1, 'saveCams', { list = { { name = 'A', coords = vec4(0.0, 0.0, 30.0, 0.0), limit = 100 } } })
+fixedCams = call('ms_police:speed:list', 1)
+check('fester Blitzer geändert, nicht doppelt', #fixedCams == 1 and fixedCams[1].limit == 100)
+creator(1, 'saveLabs', { list = { { coords = vec3(1.0, 2.0, 3.0) } } })
+check('Labor', #Config.Lab.locations == 1 and Config.Lab.locations[1].radius == 1.2)
+
+-- Neustart: Die config.lua gilt nicht mehr, der Stand aus der Datenbank schon
+local function restart() dofile(ROOT .. 'config.lua'); dofile(ROOT .. 'server/setup.lua'); run(100) end
+local keepEvents, realprint2 = events, print
+events, print = {}, function() end
+restart()
+g = Config.Garages[#Config.Garages]
+check('nach Neustart alles da', Config.Jobs.lspd == 0 and Config.Jobs.mechanic == 1 and g.id == gid and type(g.ped.coords) == 'vector4' and g.ped.coords.w == 40.0
+    and type(g.returns[1]) == 'vector3' and g.vehicles[1].extras[1] == true and g.vehicles[1].extras[5] == false and #Config.Garages[1].vehicles == fleetSize)
+db.down = true
+restart()
+db.down = false -- beim Speichern ist sie wieder da
+check('Datenbank weg: config.lua gilt, Speichern gesperrt', #Config.Garages == garagesBefore and creator(1, 'saveJob', { name = 'mechanic', grade = 0 }) == false)
+restart()
+check('Stand hat den Ausfall überlebt', Config.Jobs.lspd == 0)
+check('Job entfernen', creator(1, 'removeJob', { name = 'lspd' }) and Config.Jobs.lspd == nil and Config.Garages[#Config.Garages].jobs.lspd == nil and jobs.lspd ~= nil)
+check('Garage löschen', creator(1, 'deleteGarage', { id = gid }) and #Config.Garages == garagesBefore)
+check('teleportieren', creator(1, 'teleport', { coords = vec4(100.0, 200.0, 30.0, 0.0) }) and cop.coords.x == 100.0 and creator(1, 'teleport', {}) == false)
+check('zurücksetzen', creator(1, 'reset') and Config.Jobs.mechanic == nil and #Config.Lab.locations == 2 and #Config.SpeedCamera.fixed == 0 and db.setup == nil)
+
+-- Police Creator: Menü gegen den echten Server --------------------------------------------
+do
+    local serverPolice, notes, menus, current, answers, keysDown, spawned, gone = Police, {}, {}, nil, {}, {}, {}, 0
+    local aimAt = vec3(50.0, 60.0, 30.0)
+    cache = { ped = cop.ped, vehicle = false, serverId = 1 }
+    Police = setmetatable({ hint = function() end, model = function(m) return m end,
+        notify = function(kind, text) notes[#notes + 1] = kind .. ': ' .. tostring(text) end }, { __index = serverPolice })
+    local copy
+    copy = function(v) -- über das Netz kommt immer eine Kopie an
+        if rawtype(v) ~= 'table' or getmetatable(v) == V then return v end
+        local out = {}
+        for k, x in pairs(v) do out[k] = copy(x) end
+        return out
+    end
+    lib.callback.await = function(name, _, ...)
+        local out = table.pack(callbacks[name](1, table.unpack(copy({ ... }), 1, select('#', ...))))
+        return table.unpack(copy(out), 1, out.n)
+    end
+    lib.registerContext = function(m) menus[m.id] = m end
+    lib.showContext = function(id) current = assert(menus[id], id) end
+    lib.inputDialog = function(title, rows)
+        local answer = assert(table.remove(answers, 1), 'keine Antwort für ' .. title)
+        for i, row in ipairs(rows) do assert(row.type and row.label, title .. i) end
+        return answer ~= 'cancel' and answer or nil
+    end
+    lib.alertDialog = function() return 'confirm' end
+    for _, n in ipairs({ 'DisableControlAction', 'DrawMarker', 'DrawLine', 'SetModelAsNoLongerNeeded', 'FreezeEntityPosition', 'SetEntityCollision', 'SetEntityAlpha',
+        'SetBlockingOfNonTemporaryEvents', 'SetEntityCoordsNoOffset', 'SetEntityHeading' }) do _G[n] = function() end end
+    function IsEntityDead() return false end
+    function IsDisabledControlPressed() return false end
+    function IsDisabledControlJustPressed(_, c) if keysDown[1] == c then table.remove(keysDown, 1) return true end return false end
+    function GetGameplayCamCoord() return vec3(50.0, 50.0, 32.0) end
+    function GetGameplayCamRot() return vec3(-10.0, 0.0, 0.0) end
+    function StartExpensiveSynchronousShapeTestLosProbe() return 1 end
+    function GetShapeTestResult() return 2, true, aimAt end
+    function GetModelDimensions() return vec3(-1.0, -2.0, -0.5), vec3(1.0, 2.0, 1.0) end
+    local function make(kind) return function() spawned[#spawned + 1] = kind; entities[7000 + #spawned] = { coords = vec3(0, 0, 0) }; return 7000 + #spawned end end
+    CreatePed, CreateVehicle, CreateObjectNoOffset = make('ped'), make('vehicle'), make('object')
+    local realDelete = DeleteEntity
+    DeleteEntity = function(e) gone = gone + 1; realDelete(e) end
+    function IsModelInCdimage(m) return m ~= joaat('fehlt') end
+    function IsModelAPed() return true end
+    function IsModelAVehicle() return true end
+    dofile(ROOT .. 'client/creator.lua')
+
+    local function click(title, ...)
+        answers = { ... }
+        for _, o in ipairs(current.options) do
+            if o.title == title then
+                assert(not o.disabled, title .. ' ist gesperrt')
+                CreateThread(function() o.onSelect() end)
+                run(400)
+                assert(#answers == 0 and #keysDown == 0, title .. ': nicht alles verbraucht, zuletzt ' .. tostring(notes[#notes]))
+                return
+            end
+        end
+        error(('%s fehlt in %s'):format(title, current.title))
+    end
+    local function back() assert(current.onBack)(); current = assert(menus[current.menu]) end
+
+    TriggerEvent = function() end
+    for _, fn in ipairs(events['ms_police:creator:open']) do CreateThread(fn) end
+    run(50)
+    check('Creator öffnet', current and current.title == 'Police Creator')
+    click('Jobs')
+    click('Neuen Job anlegen', { 'fib', 'FIB', 'Agent = 700\nDirektor: 5\n' })
+    check('falsche Rangzeile wird gemeldet', jobs.fib == nil and notes[#notes]:find('Direktor: 5', 1, true) ~= nil)
+    click('Neuen Job anlegen', { 'fib', 'FIB', 'Agent = 700\n\nDirektor = 1500' })
+    check('Job über das Menü', current.title == 'FIB' and Config.Jobs.fib == 0 and jobs.fib.grades['1'].salary == 1500)
+    click('1: Direktor', { 'Chef', 1600 })
+    check('Rang über das Menü', jobs.fib.grades['1'].label == 'Chef')
+    back(); back()
+    check('Zurück zeigt den neuen Stand', current.title == 'Police Creator' and current.options[1].description == '7 Polizeijobs')
+
+    click('Garagen')
+    keysDown = { 38, 38, 38, 177, 38, 177 } -- NPC, zwei Stellplätze, fertig, ein Einparkpunkt, fertig
+    click('Neue Garage', { 'FIB Zentrale', { 'fib' }, 's_m_y_cop_01', 'missionrow', true })
+    local fib = Config.Garages[#Config.Garages]
+    check('Garage in einem Rutsch platziert', current.title == 'FIB Zentrale' and fib.jobs.fib == 0 and #fib.spawns == 2 and #fib.returns == 1 and #fib.vehicles == fleetSize and fib.blip.sprite == 357)
+    check('Höhe wie bei /polpos', fib.ped.coords.z == 31.0 and fib.spawns[1].z == 31.0 and fib.returns[1].z == 31.0)
+    check('Vorschau wird immer gelöscht', #spawned == 4 and gone == 4 and spawned[1] == 'ped' and spawned[2] == 'vehicle')
+    click('Jobs und Ränge', { 'none', '1', 'none', 'none', '0', 'none', 'none' }) -- bp, fib, hls, lssd, police, sahp, usms
+    fib = Config.Garages[#Config.Garages]
+    check('Ränge je Job', fib.jobs.fib == 1 and fib.jobs.police == 0 and fib.jobs.bp == nil)
+    click('Fahrzeuge')
+    click('Fahrzeug hinzufügen', { 'fehlt', 'X', 0, 'automobile', '', nil })
+    check('Modell, das es nicht gibt', #Config.Garages[#Config.Garages].vehicles == fleetSize and notes[#notes]:find('fehlt', 1, true) ~= nil)
+    click('Fahrzeug hinzufügen', { 'SwatCat ', '', 2, 'automobile', 'Sonstige', nil })
+    local added = Config.Garages[#Config.Garages].vehicles[fleetSize + 1]
+    check('Fahrzeug über das Menü', added.model == 'swatcat' and added.label == 'swatcat' and added.grade == 2 and added.category == 'Sonstige')
+    click('swatcat'); click('Löschen')
+    check('Fahrzeug gelöscht', #Config.Garages[#Config.Garages].vehicles == fleetSize and current.title == 'Fahrzeuge')
+    back()
+    click('Stellplätze'); click('Stellplatz 2')
+    aimAt = vec3(70.0, 60.0, 30.0); keysDown = { 38 }
+    click('Versetzen')
+    check('Stellplatz versetzt', Config.Garages[#Config.Garages].spawns[2].x == 70.0 and Config.Garages[#Config.Garages].spawns[1].x == 50.0)
+    back(); click('Garage löschen')
+    check('Garage über das Menü gelöscht', #Config.Garages == garagesBefore and current.title == 'Garagen')
+
+    -- bestehende Garage aus der config.lua bearbeiten
+    click('Fuhrpark Mission Row')
+    click('Name und Karte', { 'Fuhrpark MRPD', false, 357, 38, 0.7 })
+    check('bestehende Garage bearbeitet', Config.Garages[1].label == 'Fuhrpark MRPD' and Config.Garages[1].blip == nil and Config.Garages[1].id == 'missionrow')
+    keysDown = { 177 }
+    click('NPC versetzen')
+    check('Abbrechen ändert nichts', Config.Garages[1].ped.coords.x == 454.6)
+    back(); back()
+    click('Feste Blitzer'); keysDown = { 38 }
+    click('Hinzufügen', { 'Highway', 120 })
+    check('Blitzer über das Menü', Config.SpeedCamera.fixed[1].limit == 120 and spawned[#spawned] == 'object')
+    back(); click('Labore'); keysDown = { 38 }
+    click('Hinzufügen', { 1.5 })
+    check('Labor sitzt genau im Visier', Config.Lab.locations[3].coords.z == 30.0 and Config.Lab.locations[3].radius == 1.5)
+    back(); click('Auf config.lua zurücksetzen')
+    check('alles zurückgesetzt', Config.Garages[1].label == 'Fuhrpark Mission Row' and Config.Jobs.fib == nil and current.options[5].disabled)
+    Police, DeleteEntity = serverPolice, realDelete
+end
+print = realprint2
 
 -- Client: Reifen über Nagelband --------------------------------------------------------
 threads, events = {}, {}

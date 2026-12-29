@@ -1,9 +1,10 @@
-local peds, blips = {}, {}
+local blips = {}
+local cleanup = {}   -- Funktionen, die Garagen wieder abbauen
 local storing = false
 
 local function spawn(garage, index)
     local vehicle = garage.vehicles[index]
-    local result, err = lib.callback.await('ms_police:garage:spawn', false, garage.id, index)
+    local result, err = lib.callback.await('ms_police:garage:spawn', false, garage.id, index, vehicle.model)
     if not result then return Police.notify('error', err or 'Das hat nicht geklappt.', garage.label) end
 
     local found, entity = pcall(lib.waitFor, function()
@@ -35,6 +36,7 @@ local function spawn(garage, index)
     SetVehicleNumberPlateText(entity, result.plate)
     SetVehicleDirtLevel(entity, 0.0)
     if vehicle.livery then SetVehicleLivery(entity, vehicle.livery) end
+    if vehicle.colours then SetVehicleColours(entity, vehicle.colours[1], vehicle.colours[2]) end
     for extra, on in pairs(vehicle.extras or {}) do
         SetVehicleExtra(entity, extra, not on)
     end
@@ -67,10 +69,22 @@ local function openGarage(garage)
         }
     end
 
+    local categories = {}
     for index, vehicle in ipairs(garage.vehicles) do
         if IsModelInCdimage(joaat(vehicle.model)) then
             local locked = Police.grade() < (vehicle.grade or 0)
-            options[#options + 1] = {
+            local group = options
+            if vehicle.category then
+                group = categories[vehicle.category]
+                if not group then
+                    group = {}
+                    categories[vehicle.category] = group
+                    local id = ('ms_police_garage_%d'):format(#options)
+                    lib.registerContext({ id = id, title = vehicle.category, menu = 'ms_police_garage', options = group })
+                    options[#options + 1] = { title = vehicle.category, icon = 'layer-group', menu = id, arrow = true }
+                end
+            end
+            group[#group + 1] = {
                 title = vehicle.label,
                 description = locked and ('Ab Rang %d'):format(vehicle.grade) or nil,
                 icon = vehicle.type == 'heli' and 'helicopter' or vehicle.type == 'bike' and 'motorcycle'
@@ -117,23 +131,24 @@ end
 local function setupPed(garage)
     local c = garage.ped.coords
     if not garage.ped.model then
-        return exports.ox_target:addSphereZone({ coords = vec3(c.x, c.y, c.z), radius = 1.2, options = targetOption(garage) })
+        local zone = exports.ox_target:addSphereZone({ coords = vec3(c.x, c.y, c.z), radius = 1.2, options = targetOption(garage) })
+        cleanup[#cleanup + 1] = function() exports.ox_target:removeZone(zone, true) end
+        return
     end
 
     local point = lib.points.new({ coords = vec3(c.x, c.y, c.z), distance = 60.0 })
 
-    local inside = false
+    local inside, ped = false, nil
     local function create()
         local model = Police.model(garage.ped.model)
-        if not model or not inside or peds[garage.id] then return end
-        local ped = CreatePed(4, model, c.x, c.y, c.z - 1.0, c.w, false, false)
+        if not model or not inside or ped then return end
+        ped = CreatePed(4, model, c.x, c.y, c.z - 1.0, c.w, false, false)
         SetModelAsNoLongerNeeded(model)
         SetEntityInvincible(ped, true)
         SetBlockingOfNonTemporaryEvents(ped, true)
         FreezeEntityPosition(ped, true)
         TaskStartScenarioInPlace(ped, 'WORLD_HUMAN_CLIPBOARD', 0, true)
         exports.ox_target:addLocalEntity(ped, targetOption(garage))
-        peds[garage.id] = ped
     end
 
     -- Eigener Thread: Ein Fehler oder langes Laden würde sonst alle Punkte des Scripts anhalten
@@ -144,11 +159,15 @@ local function setupPed(garage)
 
     function point:onExit()
         inside = false
-        local ped = peds[garage.id]
         if not ped then return end
         exports.ox_target:removeLocalEntity(ped, 'ms_police_garage_' .. garage.id)
         DeleteEntity(ped)
-        peds[garage.id] = nil
+        ped = nil
+    end
+
+    cleanup[#cleanup + 1] = function()
+        point:remove()
+        point:onExit()
     end
 end
 
@@ -189,6 +208,17 @@ local function setupReturn(garage, coords)
     end
 
     point.onExit = hide
+    cleanup[#cleanup + 1] = function()
+        point:remove()
+        hide()
+    end
+end
+
+local function clearBlips()
+    for id, blip in pairs(blips) do
+        RemoveBlip(blip)
+        blips[id] = nil
+    end
 end
 
 local function refreshBlips()
@@ -212,7 +242,15 @@ local function refreshBlips()
     end
 end
 
-CreateThread(function()
+local function clear()
+    for _, remove in ipairs(cleanup) do remove() end
+    cleanup = {}
+    clearBlips()
+end
+
+AddEventHandler('ms_police:setupChanged', function(part)
+    if part ~= 'garages' then return end
+    clear()
     for _, garage in ipairs(Config.Garages) do
         setupPed(garage)
         for _, coords in ipairs(garage.returns) do setupReturn(garage, coords) end
@@ -224,5 +262,5 @@ AddEventHandler('ms_police:jobChanged', refreshBlips)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
-    for _, ped in pairs(peds) do DeleteEntity(ped) end
+    clear()
 end)

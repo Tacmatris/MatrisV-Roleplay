@@ -27,9 +27,18 @@ local function countOwn(identifier)
     return count
 end
 
-for _, fixed in ipairs(cfg.fixed) do
-    add({ coords = vec3(fixed.coords.x, fixed.coords.y, fixed.coords.z), heading = fixed.coords.w, limit = fixed.limit, name = fixed.name })
-end
+-- Feste Blitzer neu aufstellen, nach dem Start und nach einer Änderung im /policecreator
+AddEventHandler('ms_police:setupChanged', function(part)
+    if part ~= 'cams' then return end
+    for id, cam in pairs(cams) do
+        if not cam.owner then remove(id) end
+    end
+    for _, fixed in ipairs(cfg.fixed) do
+        local c = fixed.coords
+        local cam = add({ coords = vec3(c.x, c.y, c.z), heading = c.w, limit = fixed.limit, name = fixed.name })
+        TriggerClientEvent('ms_police:speed:add', -1, public(cam))
+    end
+end)
 
 -- Darf dieser Beamte hier einen Blitzer aufstellen? Gibt den xPlayer oder nil und den Grund zurück.
 local function placeable(source)

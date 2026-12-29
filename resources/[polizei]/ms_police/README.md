@@ -164,10 +164,25 @@ AddEventHandler('ms_police:vehicleTowed', function(source, plate) end)
 AddEventHandler('ms_police:speeding', function(source, plate, speed, limit, amount) end)
 ```
 
-## Neue Garage
+## Police Creator
 
-Im Spiel hinstellen oder ins Auto setzen, `/polpos` eingeben (nur `group.admin`). Die `vec4` liegt dann in der Zwischenablage.
-Eine Vorlage steht in der `config.lua` unter `Config.Garages`.
+`/policecreator` (nur `group.admin`) richtet alles im Spiel ein. Änderungen gelten sofort für alle, ohne Neustart.
+
+- **Jobs:** vorhandene ESX-Jobs als Polizei eintragen, neue Jobs mit Rängen anlegen, Ränge und Gehälter ändern
+- **Garagen:** neue anlegen oder die vorhandenen bearbeiten: NPC, Stellplätze, Einparkpunkte, Zugriff je Job und Rang, Fahrzeuge, Kartensymbol
+- **Labore und feste Blitzer**
+
+Beim Platzieren zeigt eine Vorschau, wo etwas landet: `E` setzen, Mausrad oder Pfeiltasten drehen, `G` eigene Position nehmen, Rücktaste fertig.
+Stellplätze und Einparkpunkte setzt man beliebig viele hintereinander.
+
+Farben, Lackierung und Extras: Fahrzeug so herrichten, wie es sein soll, hineinsetzen und unter „Fahrzeuge“ übernehmen.
+
+Sobald etwas gespeichert ist, gilt der Stand aus der Tabelle `ms_police_setup` (wird automatisch angelegt) statt `Config.Jobs`,
+`Config.Garages`, `Config.Lab.locations` und `Config.SpeedCamera.fixed`. „Auf config.lua zurücksetzen“ kehrt das um.
+Alle anderen Einstellungen bleiben in der `config.lua`.
+
+Geänderte Gehälter gelten für Spieler, die gerade online sind, eventuell erst nach dem nächsten Einloggen. Firmenkasse und Bossmenü eines neuen
+Jobs legt der Creator nicht an.
 
 ## Test ohne Spiel
 

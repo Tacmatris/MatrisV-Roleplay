@@ -63,11 +63,12 @@ lib.callback.register('ms_police:garage:out', function(source, garageId)
     return list
 end)
 
-lib.callback.register('ms_police:garage:spawn', function(source, garageId, index)
+lib.callback.register('ms_police:garage:spawn', function(source, garageId, index, model)
     local garage = findGarage(garageId)
     local xPlayer = garage and Police.officer(source, garage.jobs)
     local vehicle = garage and garage.vehicles and garage.vehicles[index]
     if not xPlayer or not vehicle then return nil, 'Dafür hast du keine Berechtigung.' end
+    if model and model ~= vehicle.model then return nil, 'Die Garage wurde gerade geändert, öffne sie noch einmal.' end
     if xPlayer.job.grade < (vehicle.grade or 0) then return nil, 'Dein Rang reicht dafür nicht.' end
     if not Police.near(source, garage.ped.coords, 8.0) then return nil, 'Du bist zu weit von der Garage weg.' end
     if busy[source] then return nil, 'Einen Moment bitte.' end

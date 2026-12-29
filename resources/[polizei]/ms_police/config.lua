@@ -15,7 +15,9 @@ Config.RequireDuty = true
 
 -- ---------------------------------------------------------------------------
 -- Dienstgaragen
--- Neue Position: im Spiel hinstellen (oder ins Auto setzen) und /polpos eingeben (nur Admins).
+-- Am einfachsten im Spiel mit /policecreator (nur Admins). Sobald dort etwas gespeichert wurde, gilt der Stand aus der
+-- Datenbank statt der Jobs, Garagen, Labore und festen Blitzer in dieser Datei.
+-- Neue Position von Hand: im Spiel hinstellen (oder ins Auto setzen) und /polpos eingeben (nur Admins).
 -- Die fertige vec4 liegt dann in der Zwischenablage.
 -- ---------------------------------------------------------------------------
 Config.Garage = {
@@ -32,7 +34,7 @@ Config.Garage = {
 -- spawns:   Stellplätze, der erste freie wird genommen
 -- returns:  hier parkt man am Steuer mit [E] ein
 -- vehicles: model, label, grade (ab Rang), type ('automobile' | 'bike' | 'heli' | 'boat', Standard 'automobile'),
---           livery, extras = { [1] = true, [2] = false }
+--           livery, extras = { [1] = true, [2] = false }, colours = { 0, 0 }, category = 'Zivil' (eigene Seite im Menü)
 -- Modelle, die auf dem Server fehlen, werden im Menü ausgeblendet.
 Config.Garages = {
     {
@@ -56,7 +58,16 @@ Config.Garages = {
             { model = 'policeb', label = 'Motorrad', grade = 2, type = 'bike' },
             { model = 'policet', label = 'Transporter', grade = 3 },
             { model = 'police4', label = 'Zivilstreife', grade = 5 },
-            { model = 'riot', label = 'SWAT Riot', grade = 7 },
+            { model = 'onx_polbuff', label = 'Police Buffalo 18', grade = 0, category = 'Streifenwagen' },
+            { model = 'onx_polbuff2', label = 'Police Buffalo 04', grade = 0, category = 'Streifenwagen' },
+            { model = 'onx_polvigero', label = 'Police Vigero Interceptor', grade = 0, category = 'Streifenwagen' },
+            { model = 'onx_poldom', label = 'Police Dominator Interceptor', grade = 0, category = 'Streifenwagen' },
+            { model = 'onx_polmonar', label = 'Police Monarch', grade = 1, category = 'Streifenwagen' },
+            { model = 'onx_polbuff', label = 'Police Buffalo 18', grade = 2, category = 'Zivil' },
+            { model = 'onx_polbuff2', label = 'Police Buffalo 04', grade = 2, category = 'Zivil' },
+            { model = 'onx_polmonar', label = 'Police Monarch', grade = 2, category = 'Zivil' },
+            { model = 'swatcat', label = 'Swat Cat', grade = 2, category = 'Sonstige' },
+            { model = 'riot', label = 'Riot2', grade = 2, category = 'Sonstige' },
         },
     },
     {
