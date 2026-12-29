@@ -9,7 +9,7 @@ Läuft mit ESX, QBCore und QBox (wird automatisch erkannt).
 | E bei Panikalarm | Bestätigen und Wegpunkt zum Kollegen setzen (30 Sekunden lang) |
 | Bild runter | Standort senden (10-28) |
 | Pos1 oder `/bodycam` | Bodycam an/aus |
-| E am Terminal | Bodycams der eigenen Fraktion ansehen |
+| Alt (ox_target) am Terminal | Bodycams der eigenen Fraktion ansehen. Ohne ox_target: Marker und E |
 
 Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* ändern.
 
@@ -21,6 +21,10 @@ Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* änder
 
    ```cfg
    set onesync on
+
+   # nur falls ihr ox_target nutzt
+   ensure ox_lib
+   ensure ox_target
 
    # ein Webhook für alle Fraktionen
    set matris_bodycam_webhook "https://discord.com/api/webhooks/..."
@@ -35,7 +39,7 @@ Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* änder
    Immer `set` verwenden, nie `setr`: `setr` würde den Webhook an alle Spieler schicken.
 4. In der `config.lua` prüfen:
    - Die Schlüssel (`police`, `lssd`, `usms`, `bp`, `doj`, `hls`) müssen genau so heißen wie die Jobs in eurer Datenbank.
-   - Die `terminals`-Koordinaten sind Vorschläge. Bitte an eure Gebäude/MLOs anpassen.
+   - Die `terminals`-Koordinaten sind Vorschläge. Bitte an eure Gebäude/MLOs anpassen. Mit ox_target am besten direkt auf den Computer legen.
 
 ## Items
 

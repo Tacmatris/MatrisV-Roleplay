@@ -197,8 +197,45 @@ end)
 -- Terminal
 ---------------------------------------------------------------------------
 
+local targetZones = {} -- ox_target-Zonen der eigenen Fraktion, leer = Marker und E
+
+local function refreshTargets()
+    local running = GetResourceState('ox_target') == 'started'
+    for _, id in ipairs(targetZones) do
+        if running then exports.ox_target:removeZone(id, true) end
+    end
+    targetZones = {}
+    if not running or not Config.Terminal.oxTarget or not myFaction then return end
+
+    for i, coords in ipairs(Config.Factions[myFaction].terminals) do
+        targetZones[i] = exports.ox_target:addSphereZone({
+            coords = coords,
+            radius = Config.Terminal.targetRadius,
+            options = {
+                {
+                    name = 'matris_bodycam_terminal',
+                    icon = 'fa-solid fa-video',
+                    label = 'Bodycam-Terminal öffnen',
+                    distance = Config.Terminal.distance,
+                    canInteract = function() return not terminalOpen end,
+                    onSelect = function() TriggerServerEvent('matris_bodycam:terminalOpen') end,
+                },
+            },
+        })
+    end
+end
+
 RegisterNetEvent('matris_bodycam:faction', function(faction)
     myFaction = faction
+    refreshTargets()
+end)
+
+AddEventHandler('onClientResourceStart', function(name)
+    if name == 'ox_target' then refreshTargets() end
+end)
+
+AddEventHandler('onClientResourceStop', function(name)
+    if name == 'ox_target' then targetZones = {} end -- bis zum Neustart wieder Marker und E
 end)
 
 RegisterNetEvent('matris_bodycam:terminalOpened', function(faction, coords, cams)
@@ -257,10 +294,10 @@ CreateThread(function()
         if terminalOpen then
             wait = 250
             local ped = PlayerPedId()
-            if IsEntityDead(ped) or #(GetEntityCoords(ped) - terminalCoords) > Config.Terminal.distance + 1.0 then
+            if IsEntityDead(ped) or #(GetEntityCoords(ped) - terminalCoords) > Config.Terminal.distance + Config.Terminal.targetRadius + 0.5 then
                 TriggerServerEvent('matris_bodycam:terminalClose')
             end
-        elseif myFaction then
+        elseif myFaction and #targetZones == 0 then
             local pos = GetEntityCoords(PlayerPedId())
             for _, coords in ipairs(Config.Factions[myFaction].terminals) do
                 local distance = #(pos - coords)

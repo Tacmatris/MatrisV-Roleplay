@@ -1,6 +1,9 @@
 local RESOURCE = GetCurrentResourceName()
 local media = exports[RESOURCE] -- Funktionen aus server/media.js
 
+-- so weit darf man von der Terminal-Koordinate weg sein (Reichweite + Zone + Lag-Reserve)
+local TERMINAL_RANGE = Config.Terminal.distance + Config.Terminal.targetRadius + 0.5
+
 local officers = {}  -- [src] = Fraktion
 local cams = {}      -- [src] = { id, faction, name, started, live }
 local terminals = {} -- [src] = { faction, coords, camSrc, token }
@@ -216,7 +219,7 @@ CreateThread(function()
         local left = {}
         for src, terminal in pairs(terminals) do
             local pos = positionOf(src)
-            if not pos or #(pos - terminal.coords) > Config.Terminal.distance + 4.0 then left[#left + 1] = src end
+            if not pos or #(pos - terminal.coords) > TERMINAL_RANGE + 2.0 then left[#left + 1] = src end
         end
         for _, src in ipairs(left) do closeTerminal(src) end
     end
@@ -235,7 +238,7 @@ RegisterNetEvent('matris_bodycam:terminalOpen', function()
     if not faction or not pos then return end
 
     for _, coords in ipairs(Config.Factions[faction].terminals) do
-        if #(pos - coords) <= Config.Terminal.distance + 1.5 then
+        if #(pos - coords) <= TERMINAL_RANGE then
             terminals[src] = { faction = faction, coords = coords }
             TriggerClientEvent('matris_bodycam:terminalOpened', src, faction, coords, camListFor(faction))
             return

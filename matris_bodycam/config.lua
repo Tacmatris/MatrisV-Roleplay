@@ -67,7 +67,11 @@ Config.Factions = {
 
 Config.Terminal = {
     distance = 1.8,      -- so nah muss man stehen
-    drawDistance = 12.0, -- ab hier wird der Marker gezeichnet
+    -- Laeuft ox_target, oeffnet man das Terminal ueber das Auge (Alt).
+    -- Ohne ox_target oder mit oxTarget = false gibt es stattdessen Marker und E.
+    oxTarget = true,
+    targetRadius = 1.2,  -- Groesse der anvisierbaren Zone um die Koordinate
+    drawDistance = 12.0, -- nur ohne ox_target: ab hier wird der Marker gezeichnet
 }
 
 -- scope: 'all' = alle Fraktionen aus Config.Factions bekommen es
