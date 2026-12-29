@@ -70,6 +70,7 @@ local function vehicleOf(value)
     return {
         model = model, label = text(value.label, 60) or model, grade = int(value.grade, 0, 1000) or 0,
         type = TYPES[value.type] and value.type or 'automobile', category = text(value.category, 40),
+        price = int(value.price, 0, 100000000) or 0,
         livery = int(value.livery, 0, 200), extras = extrasOf(value.extras), colours = colours[1] and colours[2] and colours or nil,
     }
 end
@@ -101,9 +102,10 @@ local function camOf(value)
     return limit and { name = text(value.name, 60) or 'Blitzer', coords = coords, limit = limit }
 end
 
--- { jobs, garages, labs, cams }: check macht aus Rohdaten saubere Daten, where ist die Tabelle in der Config
+-- { jobs, buyers, garages, labs, cams }: check macht aus Rohdaten saubere Daten, where ist die Tabelle in der Config
 local PARTS = {
     jobs = { check = jobMap, where = Config.Jobs },
+    buyers = { check = jobMap, where = Config.Fleet.buyers },
     garages = { check = function(v) return list(v, 200, garageOf) end, where = Config.Garages },
     labs = { check = function(v) return list(v, 100, labOf) end, where = Config.Lab.locations },
     cams = { check = function(v) return list(v, 100, camOf) end, where = Config.SpeedCamera.fixed },
@@ -141,6 +143,19 @@ end
 local defaults = plain(current())
 for name in pairs(PARTS) do fill(name, defaults[name]) end
 
+-- Vor 1.7.0 gespeicherte Fahrzeuge haben noch keinen Preis: den aus der config.lua nehmen
+local function addPrices(garages)
+    local prices = {}
+    for _, garage in ipairs(defaults.garages) do
+        for _, vehicle in ipairs(garage.vehicles) do prices[vehicle.model] = vehicle.price end
+    end
+    for _, garage in ipairs(type(garages) == 'table' and garages or {}) do
+        for _, vehicle in ipairs(type(garage.vehicles) == 'table' and garage.vehicles or {}) do
+            if vehicle.price == nil then vehicle.price = prices[vehicle.model] end
+        end
+    end
+end
+
 local function load()
     MySQL.query.await([[
         CREATE TABLE IF NOT EXISTS `ms_police_setup` (
@@ -153,6 +168,7 @@ local function load()
     local row = MySQL.single.await('SELECT `data` FROM `ms_police_setup` WHERE `id` = 1')
     local data = row and json.decode(row.data)
     if type(data) == 'table' then
+        addPrices(data.garages)
         for name in pairs(PARTS) do
             if data[name] then fill(name, data[name]) end
         end
@@ -197,6 +213,7 @@ end)
 
 local function changed(name)
     if name == 'cams' then return TriggerEvent('ms_police:setupChanged', 'cams') end
+    if name == 'buyers' then return end -- prüft nur der Server
     TriggerClientEvent('ms_police:setup', -1, { [name] = PARTS[name].where })
 end
 
@@ -250,9 +267,16 @@ end
 -- Der Job selbst bleibt in ESX bestehen, er ist nur keine Polizei mehr
 function actions.removeJob(source, data)
     if not Config.Jobs[data.name or ''] then return false, 'Diesen Job gibt es nicht.' end
-    Config.Jobs[data.name] = nil
+    Config.Jobs[data.name], Config.Fleet.buyers[data.name] = nil, nil
     for _, garage in ipairs(Config.Garages) do garage.jobs[data.name] = nil end
     return save(source, 'jobs', 'garages')
+end
+
+-- Wer für den Job Dienstfahrzeuge kauft und verkauft. Ohne grade nur die Leitung.
+function actions.saveBuyer(source, data)
+    if not Config.Jobs[data.name or ''] then return false, 'Diesen Job gibt es nicht.' end
+    Config.Fleet.buyers[data.name] = int(data.grade, 0, 1000)
+    return save(source, 'buyers')
 end
 
 function actions.createJob(source, data)
@@ -354,6 +378,6 @@ lib.callback.register('ms_police:creator', function(source, action, data)
     end
     return ok, message, {
         jobs = Config.Jobs, garages = Config.Garages, labs = Config.Lab.locations, cams = Config.SpeedCamera.fixed,
-        esx = esxJobs(), stored = stored,
+        buyers = Config.Fleet.buyers, esx = esxJobs(), stored = stored,
     }
 end)

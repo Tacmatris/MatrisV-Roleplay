@@ -4,8 +4,8 @@ lua54 'yes'
 
 name 'ms_police'
 author 'MatrisV Roleplay'
-description 'Polizeijob ohne Menü: Dienstgaragen, Spurensicherung, Spürhund, Parkkralle, Blitzer, Nagelband, Schild, Blendgranate und Ramme'
-version '1.6.0'
+description 'Polizeijob ohne Menü: Fuhrpark aus der Fraktionskasse, Spurensicherung, Spürhund, Parkkralle, Blitzer, Nagelband, Schild, Blendgranate und Ramme'
+version '1.7.0'
 
 ui_page 'web/index.html'
 files {
@@ -45,6 +45,8 @@ server_scripts {
     '@oxmysql/lib/MySQL.lua',
     'server/main.lua',
     'server/setup.lua',
+    'server/treasury.lua',
+    'server/fleet.lua',
     'server/garage.lua',
     'server/spikes.lua',
     'server/shield.lua',

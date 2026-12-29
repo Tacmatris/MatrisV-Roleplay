@@ -107,7 +107,8 @@ function DoesEntityExist(e) return entities[e] ~= nil or byPed(e) ~= nil end
 function DeleteEntity(e) entities[e] = nil end
 function CreateVehicleServerSetter(model, kind, x, y, z, h)
     local e = 5000 + math.random(1, 1e6)
-    entities[e] = { coords = vec3(x, y, z), heading = h, plate = 'ALT', kind = kind }
+    local new = { coords = vec3(x, y, z), heading = h, plate = 'ALT', kind = kind }
+    if slowSpawn then CreateThread(function() Wait(60) entities[e] = new end) else entities[e] = new end
     return e
 end
 function SetVehicleNumberPlateText(e, plate) SetPlate = function() entities[e].plate = plate end end -- FiveM setzt es verzögert
@@ -174,6 +175,10 @@ function ox:GetDrops() return drops end
 local jobs = { police = { label = 'Polizei', grades = { ['0'] = { grade = 0, label = 'Anwärter', salary = 100 }, ['1'] = { grade = 1, label = 'Officer', salary = 200 } } },
     mechanic = { label = 'Mechaniker', grades = { ['0'] = { grade = 0, label = 'Azubi', salary = 100 } } } }
 local pendingGrades = {}
+local money, vault = {}, {} -- Kassen: esx_addonaccount und ms_frakkonto
+AddEventHandler('esx_addonaccount:getSharedAccount', function(name, cb)
+    cb(money[name] and { money = money[name], removeMoney = function(n) money[name] = money[name] - n end, addMoney = function(n) money[name] = money[name] + n end } or nil)
+end)
 local admins = {}
 function IsPlayerAceAllowed(src, ace) return ace == 'command.policecreator' and admins[src] == true end
 function GetPlayerName(id) return 'Spieler ' .. id end
@@ -192,17 +197,41 @@ exports = setmetatable({
         RegisterUsableItem = function(item, cb) usable[item] = cb end,
     } end },
     ox_inventory = ox,
-    ms_carkeys = { GiveTempKey = function(_, src, plate) keys[plate] = src end },
+    ms_carkeys = { GiveTempKey = function(_, src, plate) keys[plate] = src end, SetJobVehicle = function(_, entity, job) Entity(entity).state:set('keyJob', job, true) return true end },
+    ms_frakkonto = {
+        GetBalance = function(_, job) return vault[job] end,
+        RemoveMoney = function(_, job, amount) if vault[job] < amount then return false end vault[job] = vault[job] - amount return true end,
+        AddMoney = function(_, job, amount) vault[job] = vault[job] + amount return true end,
+    },
 }, { __call = function(t, name, fn) t[name] = fn end })
 
 -- Datenbank -------------------------------------------------------------------------
-local db = { setup = nil, evidence = {}, persons = {}, prints = {} }
+local db = { setup = nil, evidence = {}, persons = {}, prints = {}, fleet = {}, fleetId = 0, fleetWrites = 0 }
 local function sql(q, p)
     p = p or {}
     if q:find('ms_police_setup') then
         if db.down then error('Datenbank weg') end
         if q:find('^SELECT') then return db.setup and { data = db.setup } end
         if q:find('^INSERT') then db.setup = p[1] elseif q:find('^DELETE') then db.setup = nil end
+    elseif q:find('ms_police_vehicles') then
+        if db.fleetDown then error('Datenbank weg') end
+        if q:find('^INSERT') then
+            db.fleetId = db.fleetId + 1
+            local row = { id = db.fleetId }
+            for i, name in ipairs({ 'plate', 'job', 'garage', 'model', 'label', 'grade', 'type', 'category', 'price', 'props', 'bought_by' }) do row[name] = p[i] end
+            db.fleet[#db.fleet + 1] = row
+            return row.id
+        elseif q:find('^SELECT') then return db.fleet end
+        for i, row in ipairs(db.fleet) do
+            if row.id == p[#p] then
+                if q:find('^DELETE') then table.remove(db.fleet, i) end
+                if q:find('SET `props`') then row.props = p[1]; db.fleetWrites = db.fleetWrites + 1 end
+                if q:find('SET `label`') then row.label, row.grade = p[1], p[2] end
+                if q:find('SET `garage`') then row.garage = p[1] end
+                return 1
+            end
+        end
+        return 0
     elseif q:find('UPDATE `job_grades`') then
         pendingGrades[1] = function() local g = jobs[p[3]].grades[tostring(p[4])]; g.label, g.salary = p[1], p[2] end
     elseif q:find('INTO `job_grades`') then
@@ -246,7 +275,7 @@ lib = { callback = { register = function(name, fn) callbacks[name] = fn end, awa
 -- Server laden ------------------------------------------------------------------------
 newPlayer(1, 'Olaf Streife', 'police', 4, vec3(454.6, -1017.4, 28.4))
 newPlayer(2, 'Toni Täter', 'unemployed', 0, vec3(0.0, 0.0, 30.0))
-for _, f in ipairs({ 'config', 'shared/util', 'server/main', 'server/setup', 'server/garage', 'server/spikes', 'server/shield', 'server/traces', 'server/evidence', 'server/lab',
+for _, f in ipairs({ 'config', 'shared/util', 'server/main', 'server/setup', 'server/treasury', 'server/fleet', 'server/garage', 'server/spikes', 'server/shield', 'server/traces', 'server/evidence', 'server/lab',
     'server/clean', 'server/tests', 'server/props', 'server/ram', 'server/dog', 'server/clamp', 'server/flashbang', 'server/speedcam', 'server/items' }) do
     dofile(ROOT .. f .. '.lua')
 end
@@ -274,36 +303,178 @@ check('Strecke endet davor', not Util.segmentHitsBox(-5, 0, -1, 0, -0.3, -2, 0.3
 check('Rad steht auf Band', Util.segmentHitsBox(0, 0, 0, 0, -0.3, -2, 0.3, 2))
 check('Code hat 7 Zeichen', #Util.code(4294967295) == 7 and #Util.code(0) == 7)
 
--- Garage
-local _, err = call('ms_police:garage:spawn', 2, 'missionrow', 1)
+-- Fuhrpark: kaufen
+local police = Config.Garages[1]
+local function offer(model) for i, v in ipairs(police.vehicles) do if v.model == model then return i end end end
+local function buy(src, model, price, id) run(1000) return call('ms_police:fleet:buy', src, id or 'missionrow', offer(model), model, price) end
+local function open(src, id) return call('ms_police:garage:open', src, id or 'missionrow') end
+local function spawn(src, unit, id) return call('ms_police:garage:spawn', src, id or 'missionrow', unit) end
+
+check('Preise aus der Liste', police.vehicles[offer('riot')].price == 113000 and police.vehicles[offer('police')].price == 0)
+check('Zivilist sieht und kauft nichts', open(2) == nil and buy(2, 'police', 0) == false)
+local ok, err = buy(1, 'onx_polbuff', 56850)
+check('ohne Kasse kein Kauf', not ok and err == 'Dein Job hat keine Fraktionskasse.' and #db.fleet == 0)
+money.society_police = 60000
+check('Käufer sieht die Kasse', open(1).buyer and open(1).balance == 60000)
+check('falscher Preis vom Client', buy(1, 'onx_polbuff', 1) == false and money.society_police == 60000)
+run(1000)
+ok, err = buy(1, 'riot', 113000)
+check('zu wenig Geld', not ok and err == 'In der Fraktionskasse ist nicht genug Geld.' and money.society_police == 60000)
+cop.x.job.grade = 0
+check('niedriger Rang kauft nicht', buy(1, 'onx_polbuff', 56850) == false and open(1).buyer == false and open(1).balance == nil)
+cop.x.job.grade_name = 'boss'
+check('Chef-Rang kauft', open(1).buyer)
+cop.x.job.grade, cop.x.job.grade_name = 4, nil
+run(1000)
+ok, err = buy(1, 'onx_polbuff', 56850)
+check('Kauf aus der Kasse', ok and #err == 8 and money.society_police == 3150 and #db.fleet == 1 and db.fleet[1].job == 'police')
+run(1000)
+db.fleetDown = true
+local quiet = print
+print = function() end
+ok = buy(1, 'police2', 0)
+police.vehicles[offer('police2')].price = 3000
+run(1000)
+check('Datenbank weg: Geld zurück', buy(1, 'police2', 3000) == false and money.society_police == 3150 and #open(1).units == 1)
+db.fleetDown, print = false, quiet
+do -- zwei Käufe im selben Augenblick
+    newPlayer(3, 'Berta Boss', 'police', 4, cop.coords)
+    run(1000)
+    local a, b
+    CreateThread(function() a = callbacks['ms_police:fleet:buy'](1, 'missionrow', offer('police2'), 'police2', 3000) end)
+    CreateThread(function() b = callbacks['ms_police:fleet:buy'](3, 'missionrow', offer('police2'), 'police2', 3000) end)
+    run(100)
+    check('gleichzeitig: nur einer kauft', (a and not b or b and not a) and money.society_police == 150 and #db.fleet == 2)
+end
+police.vehicles[offer('police2')].price = 0
+
+-- ausparken
+local buff = db.fleet[1].id
+_, err = spawn(2, buff)
 check('Zivilist bekommt kein Fahrzeug', err ~= nil and next(entities) == nil)
-_, err = call('ms_police:garage:spawn', 1, 'missionrow', 7)
+check('Name und Rang ändern', call('ms_police:fleet:edit', 1, 'missionrow', buff, 'Adam 12', 5) and db.fleet[1].label == 'Adam 12')
+_, err = spawn(1, buff)
 check('Rang zu niedrig', err == 'Dein Rang reicht dafür nicht.')
+call('ms_police:fleet:edit', 1, 'missionrow', buff, 'Adam 12', 2)
+check('unsinnige Bezeichnung', call('ms_police:fleet:edit', 1, 'missionrow', buff, '  ', 2) == false and call('ms_police:fleet:edit', 1, 'missionrow', buff, 'X', 0 / 0) == false)
 cop.x.job.onDuty = false
-_, err = call('ms_police:garage:spawn', 1, 'missionrow', 1)
+_, err = spawn(1, buff)
 check('außer Dienst gesperrt', err ~= nil)
 cop.x.job.onDuty = true
-local unit = call('ms_police:garage:spawn', 1, 'missionrow', 1)
-check('Fahrzeug steht, Kennzeichen 8 Zeichen', unit and #unit.plate == 8 and entities[unit.netId] ~= nil)
-check('Schlüssel vergeben', keys[unit.plate] == 1)
-_, err = call('ms_police:garage:spawn', 1, 'missionrow', 1)
+cop.x.job.name, cop.x.job.grade_name = 'lssd', 'boss'
+police.jobs.lssd = 0
+check('anderer Job an derselben Garage', #open(1).units == 0 and spawn(1, buff) == nil and call('ms_police:fleet:sell', 1, 'missionrow', buff) == false)
+cop.x.job.name, cop.x.job.grade_name, police.jobs.lssd = 'police', nil, nil
+local unit
+do -- zwei wollen dasselbe Fahrzeug
+    local a, b
+    slowSpawn = true
+    CreateThread(function() b = callbacks['ms_police:garage:spawn'](3, 'missionrow', buff) end)
+    CreateThread(function() a = callbacks['ms_police:garage:spawn'](1, 'missionrow', buff) end) -- der letzte Thread läuft zuerst
+    run(300)
+    slowSpawn = nil
+    local count = 0
+    for _ in pairs(entities) do count = count + 1 end
+    check('ein Fahrzeug steht nur einmal draußen', count == 1 and a and not b)
+    unit = a
+end
+check('festes Kennzeichen', unit.plate == db.fleet[1].plate and entities[unit.netId] ~= nil)
+check('Schlüssel für den ganzen Job', states['e' .. unit.netId].keyJob == 'police' and keys[unit.plate] == nil)
+local other = db.fleet[2].id
+_, err = spawn(1, other)
 check('Limit greift, auch bevor das Kennzeichen da ist', err == 'Du hast schon ein Dienstfahrzeug draußen.')
 SetPlate()
-check('Liste zeigt Fahrzeug', #call('ms_police:garage:out', 1, 'missionrow') == 1)
+local list = open(1).units
+check('Liste zeigt den Fahrer', #list == 2 and list[1].out.own and list[1].out.name == 'Olaf Streife' and list[2].out == nil and open(3).units[1].out.own == false)
+check('Verkauf erst nach dem Einparken', call('ms_police:fleet:sell', 1, 'missionrow', buff) == false and #db.fleet == 2)
+
+-- Tuning
+local function tuning(src, props) return call('ms_police:fleet:tuning', src, unit.netId, props) end
+check('Aussteiger zählt nicht als Fahrer', call('ms_police:fleet:enter', 1, unit.netId) == false)
 cop.vehicle, cop.seat = unit.netId, -1
-local ok, reason = call('ms_police:garage:store', 1, 'missionrow')
+check('Tuning erst, wenn das alte dran ist', tuning(1, { modEngine = 3 }) == false)
+local known, props = call('ms_police:fleet:enter', 1, unit.netId)
+check('neuer Fahrer bekommt das gespeicherte Tuning', known and type(props) == 'table')
+check('nur der Fahrer', call('ms_police:fleet:ready', 3, unit.netId) == false and call('ms_police:fleet:ready', 1, unit.netId))
+known, props = call('ms_police:fleet:enter', 1, unit.netId)
+check('danach nicht noch einmal', known and props == nil)
+check('Fremder speichert nichts', tuning(2, { modEngine = 3 }) == false and tuning(3, { modEngine = 3 }) == false)
+tuning(1, { modEngine = 3, modTurbo = true, modAPlate = 2, color1 = { 10, 20, 30 }, color2 = 5, neonEnabled = { true, false, true, false }, wheelSize = 0.7, extras = { [1] = 0, ['5'] = 1 },
+    livery = 2, engineHealth = 100, dirtLevel = 9, plate = 'HACKER', model = 5, modXenon = { 1, {} }, modEvil = 'text', modHuge = 1 / 0, [7] = 1 })
+run(6000)
+local saved = json.decode(db.fleet[1].props)
+check('Tuning gespeichert', saved.modEngine == 3 and saved.modTurbo == true and saved.modAPlate == 2 and saved.color1[3] == 30 and saved.neonEnabled[3] == true
+    and saved.wheelSize == 0.7 and saved.extras['1'] == 0 and saved.extras['5'] == 1 and saved.livery == 2)
+check('Schaden, Kennzeichen und Unsinn nicht', saved.engineHealth == nil and saved.dirtLevel == nil and saved.plate == nil and saved.model == nil and saved.modEvil == nil
+    and saved.modHuge == nil and #saved.modXenon == 1 and saved[7] == nil)
+local writes = db.fleetWrites
+tuning(1, saved); run(6000)
+check('gleiches Tuning schreibt nicht', db.fleetWrites == writes)
+tuning(1, { modEngine = 4 }); run(6000)
+check('ohne Extras bleiben die alten', json.decode(db.fleet[1].props).extras['5'] == 1 and json.decode(db.fleet[1].props).modEngine == 4)
+db.fleetDown = true
+tuning(1, { modEngine = 2 }); run(6000)
+db.fleetDown = false
+run(6000)
+check('Tuning übersteht einen Ausfall der Datenbank', json.decode(db.fleet[1].props).modEngine == 2)
+
+-- einparken
+ok, err = call('ms_police:garage:store', 1, 'missionrow')
 check('zu weit vom Einparkpunkt', not ok)
-cop.coords = Config.Garages[1].returns[1]
+cop.coords = police.returns[1]
 stash['trunk' .. unit.plate] = { { name = 'money', count = 5 } }
 hooks.openInventory({ source = 1, inventoryType = 'trunk', inventoryId = 'trunk' .. unit.plate })
-ok, reason = call('ms_police:garage:store', 1, 'missionrow')
-check('voller Kofferraum fragt nach', not ok and reason == 'items')
+ok, err = call('ms_police:garage:store', 1, 'missionrow')
+check('voller Kofferraum fragt nach', not ok and err == 'items')
+police.jobs = { lssd = 0, police = 0 }
 check('Einparken bestätigt', call('ms_police:garage:store', 1, 'missionrow', true) == true and entities[unit.netId] == nil)
+police.jobs = { police = 0 }
 cop.vehicle = 0
 cop.coords = vec3(454.6, -1017.4, 28.4)
-unit = call('ms_police:garage:spawn', 1, 'missionrow', 1)
+unit = spawn(1, buff)
+check('kommt getunt wieder raus', unit and unit.plate == db.fleet[1].plate and unit.props.modEngine == 2)
 check('Fremder kann nicht abmelden', not call('ms_police:garage:lost', 2, 'missionrow', unit.plate))
-check('Verlust melden', call('ms_police:garage:lost', 1, 'missionrow', unit.plate) and entities[unit.netId] == nil)
+check('Verlust melden: steht wieder in der Garage', call('ms_police:garage:lost', 1, 'missionrow', unit.plate) and entities[unit.netId] == nil and open(1).units[1].out == nil)
+unit = spawn(1, buff)
+DeleteEntity(unit.netId) -- abgeschleppt
+check('abgeschleppt: wieder in der Garage', open(1).units[1].out == nil)
+do -- ms_carkeys ohne die Erweiterung
+    local new = exports.ms_carkeys.SetJobVehicle
+    exports.ms_carkeys.SetJobVehicle = nil
+    print = function() end
+    unit = spawn(1, buff)
+    print = quiet
+    exports.ms_carkeys.SetJobVehicle = new
+    check('altes ms_carkeys: Schlüssel für den Fahrer', keys[unit.plate] == 1)
+    call('ms_police:garage:lost', 1, 'missionrow', unit.plate)
+end
+
+-- verkaufen, Fraktionskasse aus ms_frakkonto
+print = function() end
+started.ms_frakkonto = true
+vault.police = 100000
+run(1000)
+check('ms_frakkonto geht vor', open(1).balance == 100000 and buy(1, 'onx_polmonar', 32000) and vault.police == 68000 and money.society_police == 150)
+check('Verkauf in die Kasse', call('ms_police:fleet:sell', 1, 'missionrow', db.fleet[3].id) and vault.police == 84000 and #db.fleet == 2)
+vault.police = nil
+check('ohne Kasse dort: society', open(1).balance == 150)
+started.ms_frakkonto = nil
+check('Verkauf nicht doppelt', call('ms_police:fleet:sell', 1, 'missionrow', other) and not call('ms_police:fleet:sell', 1, 'missionrow', other) and money.society_police == 1650 and #db.fleet == 1)
+do -- Garage gelöscht: Fahrzeuge tauchen in den anderen Garagen des Jobs auf
+    local heli = Config.Garages[2]
+    cop.coords = vec3(461.1, -981.5, 43.7)
+    check('steht nur in seiner Garage', #open(1, 'missionrow_heli').units == 0)
+    table.remove(Config.Garages, 1)
+    check('Garage weg, Fahrzeug nicht', #open(1, heli.id).units == 1)
+    table.insert(Config.Garages, 1, police)
+    cop.coords = vec3(454.6, -1017.4, 28.4)
+end
+do -- Neustart
+    dofile(ROOT .. 'server/fleet.lua'); run(100)
+    check('nach Neustart samt Tuning da', Fleet.unit(buff).plate == db.fleet[1].plate and Fleet.unit(buff).props.modEngine == 2 and Fleet.unit(buff).label == 'Adam 12')
+end
+print = quiet
+players[3] = nil
 
 -- Nagelband
 give(cop, 10, 'spike_strips', nil, 3)
@@ -886,6 +1057,7 @@ check('neuer Job: falscher Name, doppelt, ohne Rang', creator(1, 'createJob', { 
     and creator(1, 'createJob', { name = 'fib', label = 'FIB', grades = {} }) == false and jobs.fib == nil)
 check('Rang ändern', creator(1, 'saveGrade', { job = 'lspd', grade = 1, label = 'Commander', salary = 950 }) and jobs.lspd.grades['1'].label == 'Commander')
 check('Rang anhängen', creator(1, 'saveGrade', { job = 'lspd', label = 'Boss', salary = 1500 }) and jobs.lspd.grades['2'].label == 'Boss')
+check('Kaufrecht: nur Polizeijobs', creator(1, 'saveBuyer', { name = 'lspd', grade = 1 }) and Config.Fleet.buyers.lspd == 1 and creator(1, 'saveBuyer', { name = 'unemployed', grade = 1 }) == false)
 check('Rang: Gehalt muss stimmen, nur Polizeijobs', creator(1, 'saveGrade', { job = 'lspd', grade = 1, label = 'X', salary = -5 }) == false
     and creator(1, 'saveGrade', { job = 'unemployed', label = 'X', salary = 5 }) == false)
 
@@ -914,14 +1086,19 @@ events, print = {}, function() end
 restart()
 g = Config.Garages[#Config.Garages]
 check('nach Neustart alles da', Config.Jobs.lspd == 0 and Config.Jobs.mechanic == 1 and g.id == gid and type(g.ped.coords) == 'vector4' and g.ped.coords.w == 40.0
-    and type(g.returns[1]) == 'vector3' and g.vehicles[1].extras[1] == true and g.vehicles[1].extras[5] == false and #Config.Garages[1].vehicles == fleetSize)
+    and type(g.returns[1]) == 'vector3' and g.vehicles[1].extras[1] == true and g.vehicles[1].extras[5] == false and #Config.Garages[1].vehicles == fleetSize and Config.Fleet.buyers.lspd == 1)
+do -- Stand von vor 1.7.0 ohne Preise
+    for _, garage in ipairs(json.decode(db.setup).garages) do for _, v in ipairs(garage.vehicles) do v.price = nil end end
+    restart()
+    check('alte Garagen bekommen die Preise der config.lua', Config.Garages[1].vehicles[8].price == 56850 and Config.Garages[1].vehicles[1].price == 0 and Config.Garages[#Config.Garages].vehicles[1].price == 56850)
+end
 db.down = true
 restart()
 db.down = false -- beim Speichern ist sie wieder da
 check('Datenbank weg: config.lua gilt, Speichern gesperrt', #Config.Garages == garagesBefore and creator(1, 'saveJob', { name = 'mechanic', grade = 0 }) == false)
 restart()
 check('Stand hat den Ausfall überlebt', Config.Jobs.lspd == 0)
-check('Job entfernen', creator(1, 'removeJob', { name = 'lspd' }) and Config.Jobs.lspd == nil and Config.Garages[#Config.Garages].jobs.lspd == nil and jobs.lspd ~= nil)
+check('Job entfernen', creator(1, 'removeJob', { name = 'lspd' }) and Config.Jobs.lspd == nil and Config.Fleet.buyers.lspd == nil and Config.Garages[#Config.Garages].jobs.lspd == nil and jobs.lspd ~= nil)
 check('Garage löschen', creator(1, 'deleteGarage', { id = gid }) and #Config.Garages == garagesBefore)
 check('teleportieren', creator(1, 'teleport', { coords = vec4(100.0, 200.0, 30.0, 0.0) }) and cop.coords.x == 100.0 and creator(1, 'teleport', {}) == false)
 check('zurücksetzen', creator(1, 'reset') and Config.Jobs.mechanic == nil and #Config.Lab.locations == 2 and #Config.SpeedCamera.fixed == 0 and db.setup == nil)
@@ -998,6 +1175,10 @@ do
     check('Job über das Menü', current.title == 'FIB' and Config.Jobs.fib == 0 and jobs.fib.grades['1'].salary == 1500)
     click('1: Direktor', { 'Chef', 1600 })
     check('Rang über das Menü', jobs.fib.grades['1'].label == 'Chef')
+    click('Dienstfahrzeuge kaufen', { '1' })
+    check('Kaufrecht über das Menü', Config.Fleet.buyers.fib == 1 and current.options[2].description:find('Ab Rang 1', 1, true) ~= nil)
+    click('Dienstfahrzeuge kaufen', { 'none' })
+    check('Kaufrecht wieder nur für die Leitung', Config.Fleet.buyers.fib == nil)
     back(); back()
     check('Zurück zeigt den neuen Stand', current.title == 'Police Creator' and current.options[1].description == '7 Polizeijobs')
 
@@ -1012,11 +1193,11 @@ do
     fib = Config.Garages[#Config.Garages]
     check('Ränge je Job', fib.jobs.fib == 1 and fib.jobs.police == 0 and fib.jobs.bp == nil)
     click('Fahrzeuge')
-    click('Fahrzeug hinzufügen', { 'fehlt', 'X', 0, 'automobile', '', nil })
+    click('Fahrzeug hinzufügen', { 'fehlt', 'X', 0, 'automobile', '', nil, 0 })
     check('Modell, das es nicht gibt', #Config.Garages[#Config.Garages].vehicles == fleetSize and notes[#notes]:find('fehlt', 1, true) ~= nil)
-    click('Fahrzeug hinzufügen', { 'SwatCat ', '', 2, 'automobile', 'Sonstige', nil })
+    click('Fahrzeug hinzufügen', { 'SwatCat ', '', 2, 'automobile', 'Sonstige', nil, 95500 })
     local added = Config.Garages[#Config.Garages].vehicles[fleetSize + 1]
-    check('Fahrzeug über das Menü', added.model == 'swatcat' and added.label == 'swatcat' and added.grade == 2 and added.category == 'Sonstige')
+    check('Fahrzeug über das Menü', added.model == 'swatcat' and added.label == 'swatcat' and added.grade == 2 and added.category == 'Sonstige' and added.price == 95500)
     click('swatcat'); click('Löschen')
     check('Fahrzeug gelöscht', #Config.Garages[#Config.Garages].vehicles == fleetSize and current.title == 'Fahrzeuge')
     back()

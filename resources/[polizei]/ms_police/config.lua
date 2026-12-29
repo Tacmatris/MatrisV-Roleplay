@@ -27,14 +27,27 @@ Config.Garage = {
     warpIntoVehicle = true,  -- nach dem Ausparken direkt ans Steuer setzen
 }
 
+-- ---------------------------------------------------------------------------
+-- Fuhrpark: Dienstfahrzeuge werden an der Garage gekauft, die Fraktionskasse zahlt, danach gehören sie dem Job.
+-- Kennzeichen und Tuning bleiben gespeichert (Tabelle ms_police_vehicles).
+-- ---------------------------------------------------------------------------
+Config.Fleet = {
+    treasury = 'auto',        -- 'auto' = ms_frakkonto, wenn der Job dort eine Kasse hat, sonst society_<job> aus esx_addonaccount
+                              -- 'ms_frakkonto' oder 'esx' = nur diese Kasse
+    buyers = {},              -- [Jobname] = Rang, ab dem man kaufen und verkaufen darf. Fehlt der Job: Chef-Ränge und der höchste Rang.
+                              -- Auch im /policecreator beim Job einstellbar.
+    bossGrades = { 'boss' },  -- Name der Chef-Ränge in job_grades
+    sellShare = 0.5,          -- so viel vom Kaufpreis geht beim Verkauf zurück in die Kasse
+}
+
 -- jg:       { id = 'Name der Garage in jg-advancedgarages', type = 'car' | 'air' | 'sea' }. Dann öffnen NPC und Einparkpunkt
 --           die Garage von jg, spawns und vehicles entfallen. Der NPC muss dafür nah an der Garage von jg stehen.
 -- jobs:     [Jobname] = niedrigster Rang
 -- ped:      NPC, an dem man mit ox_target die Garage öffnet (w = Blickrichtung). model = false: nur Zielpunkt ohne NPC
 -- spawns:   Stellplätze, der erste freie wird genommen
 -- returns:  hier parkt man am Steuer mit [E] ein
--- vehicles: model, label, grade (ab Rang), type ('automobile' | 'bike' | 'heli' | 'boat', Standard 'automobile'),
---           livery, extras = { [1] = true, [2] = false }, colours = { 0, 0 }, category = 'Zivil' (eigene Seite im Menü)
+-- vehicles: was der Job hier kaufen kann: model, label, price (0 = kostenlos), grade (fahren ab Rang),
+--           type ('automobile' | 'bike' | 'heli' | 'boat', Standard 'automobile'), livery, extras = { [1] = true, [2] = false }, colours = { 0, 0 }, category = 'Zivil' (eigene Seite im Menü)
 -- Modelle, die auf dem Server fehlen, werden im Menü ausgeblendet.
 Config.Garages = {
     {
@@ -58,16 +71,16 @@ Config.Garages = {
             { model = 'policeb', label = 'Motorrad', grade = 2, type = 'bike' },
             { model = 'policet', label = 'Transporter', grade = 3 },
             { model = 'police4', label = 'Zivilstreife', grade = 5 },
-            { model = 'onx_polbuff', label = 'Police Buffalo 18', grade = 0, category = 'Streifenwagen' },
-            { model = 'onx_polbuff2', label = 'Police Buffalo 04', grade = 0, category = 'Streifenwagen' },
-            { model = 'onx_polvigero', label = 'Police Vigero Interceptor', grade = 0, category = 'Streifenwagen' },
-            { model = 'onx_poldom', label = 'Police Dominator Interceptor', grade = 0, category = 'Streifenwagen' },
-            { model = 'onx_polmonar', label = 'Police Monarch', grade = 1, category = 'Streifenwagen' },
-            { model = 'onx_polbuff', label = 'Police Buffalo 18', grade = 2, category = 'Zivil' },
-            { model = 'onx_polbuff2', label = 'Police Buffalo 04', grade = 2, category = 'Zivil' },
-            { model = 'onx_polmonar', label = 'Police Monarch', grade = 2, category = 'Zivil' },
-            { model = 'swatcat', label = 'Swat Cat', grade = 2, category = 'Sonstige' },
-            { model = 'riot', label = 'Riot2', grade = 2, category = 'Sonstige' },
+            { model = 'onx_polbuff', label = 'Police Buffalo 18', price = 56850, grade = 0, category = 'Streifenwagen' },
+            { model = 'onx_polbuff2', label = 'Police Buffalo 04', price = 43200, grade = 0, category = 'Streifenwagen' },
+            { model = 'onx_polvigero', label = 'Police Vigero Interceptor', price = 75000, grade = 0, category = 'Streifenwagen' },
+            { model = 'onx_poldom', label = 'Police Dominator Interceptor', price = 68500, grade = 0, category = 'Streifenwagen' },
+            { model = 'onx_polmonar', label = 'Police Monarch', price = 32000, grade = 1, category = 'Streifenwagen' },
+            { model = 'onx_polbuff', label = 'Police Buffalo 18', price = 56850, grade = 2, category = 'Zivil' },
+            { model = 'onx_polbuff2', label = 'Police Buffalo 04', price = 43200, grade = 2, category = 'Zivil' },
+            { model = 'onx_polmonar', label = 'Police Monarch', price = 32000, grade = 2, category = 'Zivil' },
+            { model = 'swatcat', label = 'Swat Cat', price = 95500, grade = 2, category = 'Sonstige' },
+            { model = 'riot', label = 'Riot2', price = 113000, grade = 2, category = 'Sonstige' },
         },
     },
     {
@@ -94,10 +107,14 @@ Config.Garages = {
     -- },
 }
 
--- Schlüssel beim Ausparken (Server). Erkennt ms_carkeys / nx_carkeys und qbx_vehiclekeys.
-Config.GiveKeysServer = function(source, vehicle, plate)
+-- Schlüssel beim Ausparken (Server). job = Job, dem das Fahrzeug gehört.
+-- Mit dem erweiterten ms_carkeys bekommt der ganze Job den Schlüssel, sonst nur, wer ausparkt.
+Config.GiveKeysServer = function(source, vehicle, plate, job)
     for _, name in ipairs({ 'ms_carkeys', 'nx_carkeys' }) do
         if GetResourceState(name) == 'started' then
+            local ok, done = pcall(function() return exports[name]:SetJobVehicle(vehicle, job) end)
+            if ok and done then return end
+            print(('[ms_police] %s kennt SetJobVehicle nicht, nur der Fahrer bekommt einen Schlüssel. Nimm die mitgelieferte Version.'):format(name))
             return exports[name]:GiveTempKey(source, plate)
         end
     end

@@ -56,8 +56,11 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    { name = 'cleaning_cloth', price = 10 },
    { name = 'bleach', price = 40 },
    ```
-5. ElectronAC: Oben in die `fxmanifest.lua` dieselben ElectronAC-Zeilen setzen wie in den anderen Scripts auf dem Server.
-6. Server neu starten.
+5. Für die Schlüssel des ganzen Jobs `ms_carkeys` durch die mitgelieferte Version 2.1.0 ersetzen. Mit der alten bekommt nur der Fahrer einen Schlüssel.
+   Eigene Änderungen an deren `config.lua` vorher sichern.
+6. Jeder Job, der Fahrzeuge kaufen soll, braucht eine Fraktionskasse, siehe „Fuhrpark“.
+7. ElectronAC: Oben in die `fxmanifest.lua` dieselben ElectronAC-Zeilen setzen wie in den anderen Scripts auf dem Server.
+8. Server neu starten.
 
 Die Tabellen legt das Script selbst an.
 
@@ -66,6 +69,8 @@ Die Tabellen legt das Script selbst an.
 | Was | Wie |
 |---|---|
 | Dienstfahrzeug holen | NPC an der Garage mit `ox_target` anklicken |
+| Dienstfahrzeuge kaufen, umbenennen, verkaufen | dort unter „Fahrzeug kaufen“ und „Fuhrpark verwalten“ (nur die Leitung) |
+| Auf- und abschließen | Fahrzeug mit `ox_target` anklicken oder den Schlüsselbund benutzen |
 | Einparken | am Steuer auf den blauen Kreis fahren, **E** |
 | Nagelband auslegen | Item `spike_strips` benutzen (ohne Waffe in der Hand), es liegt in Blickrichtung |
 | Nagelband einrollen | mit `ox_target` anklicken |
@@ -88,6 +93,25 @@ Die Tabellen legt das Script selbst an.
 | Blendgranate werfen | Item `flashbang` benutzen (ohne Waffe in der Hand), sie fliegt in Blickrichtung |
 | Unter der Tür durchschauen | Item `door_camera` vor der Tür benutzen, Maus zum Umsehen, **E** beendet |
 | Tatort reinigen (jeder) | Item `cleaning_cloth` oder `bleach` benutzen |
+
+## Fuhrpark
+
+- **Kaufen:** Ein Job startet ohne Fahrzeuge. Die Leitung kauft sie an der Garage, die Fraktionskasse zahlt den Preis aus `Config.Garages` oder dem
+  `/policecreator`. Danach gehören sie dem Job. Preis 0 heißt kostenlos, angeschafft werden müssen sie trotzdem einmal.
+- **Wer kaufen darf:** Ränge mit dem Namen `boss` und der höchste Rang. Ein anderer Rang geht im `/policecreator` beim Job unter „Dienstfahrzeuge kaufen“.
+- **Fraktionskasse:** Hat der Job eine Kasse in `ms_frakkonto` (ab 2.3.0), zahlt die. Sonst zahlt die Firmenkasse `society_<job>` aus `esx_addonaccount`.
+  Fest einstellen lässt sich das mit `Config.Fleet.treasury`. Fehlt einem Job die Firmenkasse, einmal in der Datenbank ausführen und den Server neu starten:
+
+  ```sql
+  INSERT INTO addon_account (name, label, shared) VALUES ('society_lssd', 'LSSD', 1);
+  ```
+- **Schlüssel:** Alle im Dienst können die Fahrzeuge ihres Jobs auf- und abschließen und starten, ohne eigenes Item. Dietrich und Kurzschließen gehen
+  daran nicht (`Config.JobVehicles` in `ms_carkeys`). Jobs aus `Config.AllAccessJobs` in `ms_carkeys`, ab Werk `hls`, kommen in jedes Fahrzeug.
+- **Tuning:** Motor, Anbauteile, Lack, Felgen, Neon, Scheiben, Livery und Extras werden gespeichert, sobald sich am Steuer etwas ändert, beim Aussteigen
+  und beim Einparken. Schaden, Schmutz und Tank nicht: Aus der Garage kommt das Fahrzeug repariert und vollgetankt.
+- **Verloren oder abgeschleppt:** Es steht danach wieder in der Garage. Nach einem Neustart des Servers auch.
+- **Verkaufen** bringt die Hälfte des Kaufpreises in die Kasse zurück (`Config.Fleet.sellShare`).
+- Garagen mit `jg = …` öffnen die Garage von jg. Dort gelten Kauf, Schlüssel und Tuning von jg, nicht dieser Fuhrpark.
 
 ## Spuren
 
@@ -188,8 +212,8 @@ AddEventHandler('ms_police:speeding', function(source, plate, speed, limit, amou
 
 `/policecreator` (nur `group.admin`) richtet alles im Spiel ein. Änderungen gelten sofort für alle, ohne Neustart.
 
-- **Jobs:** vorhandene ESX-Jobs als Polizei eintragen, neue Jobs mit Rängen anlegen, Ränge und Gehälter ändern
-- **Garagen:** neue anlegen oder die vorhandenen bearbeiten: NPC, Stellplätze, Einparkpunkte, Zugriff je Job und Rang, Fahrzeuge, Kartensymbol
+- **Jobs:** vorhandene ESX-Jobs als Polizei eintragen, neue Jobs mit Rängen anlegen, Ränge und Gehälter ändern, Kaufrecht für Dienstfahrzeuge
+- **Garagen:** neue anlegen oder die vorhandenen bearbeiten: NPC, Stellplätze, Einparkpunkte, Zugriff je Job und Rang, Fahrzeuge mit Preis, Kartensymbol
 - **Labore und feste Blitzer**
 
 Beim Platzieren zeigt eine Vorschau, wo etwas landet: `E` setzen, Mausrad oder Pfeiltasten drehen, `G` eigene Position nehmen, Rücktaste fertig.
@@ -202,7 +226,7 @@ Sobald etwas gespeichert ist, gilt der Stand aus der Tabelle `ms_police_setup` (
 Alle anderen Einstellungen bleiben in der `config.lua`.
 
 Geänderte Gehälter gelten für Spieler, die gerade online sind, eventuell erst nach dem nächsten Einloggen. Firmenkasse und Bossmenü eines neuen
-Jobs legt der Creator nicht an.
+Jobs legt der Creator nicht an. Ohne Kasse kann der Job nur Fahrzeuge mit Preis 0 anschaffen.
 
 ## Test ohne Spiel
 

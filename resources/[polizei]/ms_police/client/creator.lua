@@ -72,6 +72,12 @@ local function gradeOptions(name)
     return out
 end
 
+-- '56850' -> '56.850 $'
+local function money(amount)
+    local text = ('%d'):format(amount):reverse():gsub('(%d%d%d)', '%1.'):reverse()
+    return (text:gsub('^%.', '')) .. ' $'
+end
+
 local function trimmed(value)
     value = Util.trim(value)
     return value ~= '' and value or nil
@@ -185,6 +191,18 @@ function views.job(name)
             onSelect = function()
                 local input = lib.inputDialog(job.label, { { type = 'select', label = 'Niedrigster Rang', options = gradeOptions(name), default = tostring(state.jobs[name]), required = true } })
                 if input then send('saveJob', { name = name, grade = tonumber(input[1]) }, 'Gespeichert.') end
+                open('job', name)
+            end,
+        }
+        local buyer = state.buyers[name]
+        options[2] = {
+            title = 'Dienstfahrzeuge kaufen', icon = 'cart-shopping',
+            description = buyer and ('Ab Rang %d, bezahlt aus der Fraktionskasse'):format(buyer) or 'Nur die Leitung, bezahlt aus der Fraktionskasse',
+            onSelect = function()
+                local choices = gradeOptions(name)
+                table.insert(choices, 1, { value = 'none', label = 'Nur die Leitung (Chef oder höchster Rang)' })
+                local input = lib.inputDialog(job.label, { { type = 'select', label = 'Kaufen und verkaufen ab Rang', options = choices, default = buyer and tostring(buyer) or 'none', required = true } })
+                if input then send('saveBuyer', { name = name, grade = tonumber(input[1]) }, 'Gespeichert.') end
                 open('job', name)
             end,
         }
@@ -382,7 +400,7 @@ function views.garage(id)
         {
             title = 'Garage löschen', icon = 'trash', iconColor = '#e03131',
             onSelect = function()
-                if confirm(garage.label, 'Die Garage mit allen Stellplätzen und Fahrzeugen wird gelöscht.', 'Löschen') then
+                if confirm(garage.label, 'Die Garage mit allen Stellplätzen und Angeboten wird gelöscht. Gekaufte Fahrzeuge stehen danach in den anderen Garagen des Jobs.', 'Löschen') then
                     send('deleteGarage', { id = id }, 'Garage gelöscht.')
                     return open('garages')
                 end
@@ -471,6 +489,7 @@ local function editVehicle(garage, index, preset)
         { type = 'select', label = 'Art', options = VEHICLE_TYPES, default = vehicle.type or 'automobile', required = true },
         { type = 'input', label = 'Kategorie', description = 'Eigene Seite im Menü, leer lassen für die erste Seite', default = vehicle.category, max = 40 },
         { type = 'number', label = 'Lackierung (Livery)', description = 'Leer lassen für die Standardlackierung', default = vehicle.livery, min = 0 },
+        { type = 'number', label = 'Preis', description = 'Zahlt die Fraktionskasse beim Kauf, 0 = kostenlos', default = vehicle.price or 0, min = 0, required = true },
     })
     if input then
         local model = Util.trim(input[1]):lower()
@@ -479,6 +498,7 @@ local function editVehicle(garage, index, preset)
         else
             vehicle.model, vehicle.label, vehicle.grade = model, trimmed(input[2]) or model, input[3]
             vehicle.type, vehicle.category, vehicle.livery = input[4], trimmed(input[5]), tonumber(input[6])
+            vehicle.price = tonumber(input[7]) or 0
             if not index then table.insert(garage.vehicles, vehicle) end
             saveGarage(garage)
         end
@@ -520,7 +540,7 @@ function views.vehicles(id)
         },
     }
     for i, vehicle in ipairs(garage.vehicles) do
-        local text = ('%s, ab Rang %d'):format(vehicle.model, vehicle.grade)
+        local text = ('%s, ab Rang %d, %s'):format(vehicle.model, vehicle.grade, vehicle.price > 0 and money(vehicle.price) or 'kostenlos')
         if vehicle.category then text = ('%s, %s'):format(vehicle.category, text) end
         if not IsModelInCdimage(joaat(vehicle.model)) then text = text .. ', fehlt auf dem Server' end
         options[#options + 1] = {
@@ -537,7 +557,7 @@ function views.vehicle(arg)
     if not vehicle then return nil end
     local same = cache.vehicle and GetEntityModel(cache.vehicle) == joaat(vehicle.model)
     return vehicle.label, {
-        { title = 'Bearbeiten', description = 'Modell, Name, Rang, Kategorie, Lackierung', icon = 'pen', onSelect = function() editVehicle(garage, arg.index) end },
+        { title = 'Bearbeiten', description = 'Modell, Name, Rang, Kategorie, Lackierung, Preis', icon = 'pen', onSelect = function() editVehicle(garage, arg.index) end },
         {
             title = 'Aussehen übernehmen', icon = 'palette', disabled = not same,
             description = same and 'Farben, Lackierung und Extras vom Fahrzeug, in dem du sitzt' or 'Setz dich dafür in dieses Modell',
