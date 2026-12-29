@@ -212,7 +212,7 @@ AddEventHandler('ms_police:speeding', function(source, plate, speed, limit, amou
 
 `/policecreator` (nur `group.admin`) richtet alles im Spiel ein. Änderungen gelten sofort für alle, ohne Neustart.
 
-- **Jobs:** vorhandene ESX-Jobs als Polizei eintragen, neue Jobs mit Rängen anlegen, Ränge und Gehälter ändern, Kaufrecht für Dienstfahrzeuge
+- **Jobs:** vorhandene ESX-Jobs als Polizei eintragen, neue Jobs mit Rängen anlegen, Ränge umbenennen und ergänzen, Kaufrecht für Dienstfahrzeuge
 - **Garagen:** neue anlegen oder die vorhandenen bearbeiten: NPC, Stellplätze, Einparkpunkte, Zugriff je Job und Rang, Fahrzeuge mit Preis, Kartensymbol
 - **Labore und feste Blitzer**
 
@@ -225,7 +225,7 @@ Sobald etwas gespeichert ist, gilt der Stand aus der Tabelle `ms_police_setup` (
 `Config.Garages`, `Config.Lab.locations` und `Config.SpeedCamera.fixed`. „Auf config.lua zurücksetzen“ kehrt das um.
 Alle anderen Einstellungen bleiben in der `config.lua`.
 
-Geänderte Gehälter gelten für Spieler, die gerade online sind, eventuell erst nach dem nächsten Einloggen. Firmenkasse und Bossmenü eines neuen
+Gehälter verwaltet das Script nicht. Vorhandene bleiben, wie sie sind, neue Ränge stehen in ESX (`job_grades`) auf 0. Firmenkasse und Bossmenü eines neuen
 Jobs legt der Creator nicht an. Ohne Kasse kann der Job nur Fahrzeuge mit Preis 0 anschaffen.
 
 ## Test ohne Spiel

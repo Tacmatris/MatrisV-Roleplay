@@ -239,7 +239,7 @@ local function esxJobs()
     for name, job in pairs(ESX.GetJobs() or {}) do
         local grades = {}
         for _, grade in pairs(job.grades or {}) do
-            grades[#grades + 1] = { grade = tonumber(grade.grade), label = grade.label, salary = grade.salary }
+            grades[#grades + 1] = { grade = tonumber(grade.grade), label = grade.label }
         end
         table.sort(grades, function(a, b) return a.grade < b.grade end)
         out[name] = { label = job.label or name, grades = grades }
@@ -247,9 +247,8 @@ local function esxJobs()
     return out
 end
 
-local function gradeRow(value)
-    local label, salary = text(value.label, 50), int(value.salary, 0, 1000000)
-    return label and salary and { label = label, salary = salary }
+local function gradeLabel(value)
+    return text(value, 50)
 end
 
 local actions = {}
@@ -279,6 +278,7 @@ function actions.saveBuyer(source, data)
     return save(source, 'buyers')
 end
 
+-- Gehälter verwaltet der Creator nicht, neue Ränge stehen in ESX auf 0
 function actions.createJob(source, data)
     local name, label = text(data.name, 30), text(data.label, 50)
     if not name or not name:match('^[a-z][a-z0-9_]+$') then return false, 'Der Name darf nur kleine Buchstaben, Zahlen und _ enthalten.' end
@@ -287,8 +287,8 @@ function actions.createJob(source, data)
     if not ESX.CreateJob then return false, 'Deine ESX-Version kann keine Jobs anlegen.' end
 
     local grades = {}
-    for i, row in ipairs(list(data.grades, 50, gradeRow)) do
-        grades[i] = { grade = i - 1, name = ('grade_%d'):format(i - 1), label = row.label, salary = row.salary }
+    for i, rank in ipairs(list(data.grades, 50, gradeLabel)) do
+        grades[i] = { grade = i - 1, name = ('grade_%d'):format(i - 1), label = rank, salary = 0 }
     end
     if #grades == 0 then return false, 'Mindestens ein Rang fehlt.' end
     ESX.CreateJob(name, label, grades)
@@ -298,20 +298,20 @@ function actions.createJob(source, data)
     return save(source, 'jobs')
 end
 
--- Rang ändern, ohne grade ein neuer Rang über dem höchsten
+-- Rang umbenennen, ohne grade ein neuer Rang über dem höchsten
 function actions.saveGrade(_, data)
-    local job, row = type(data.job) == 'string' and esxJobs()[data.job], gradeRow(data)
+    local job, label = type(data.job) == 'string' and esxJobs()[data.job], gradeLabel(data.label)
     if not job or not Config.Jobs[data.job] then return false, 'Diesen Job gibt es nicht.' end
-    if not row then return false, 'Bezeichnung oder Gehalt stimmt nicht.' end
+    if not label then return false, 'Die Bezeichnung fehlt oder ist zu lang.' end
     if not ESX.RefreshJobs then return false, 'Deine ESX-Version kann keine Ränge ändern.' end
 
     local grade = int(data.grade, 0, 1000)
     if grade then
-        MySQL.update.await('UPDATE `job_grades` SET `label` = ?, `salary` = ? WHERE `job_name` = ? AND `grade` = ?', { row.label, row.salary, data.job, grade })
+        MySQL.update.await('UPDATE `job_grades` SET `label` = ? WHERE `job_name` = ? AND `grade` = ?', { label, data.job, grade })
     else
         grade = #job.grades > 0 and job.grades[#job.grades].grade + 1 or 0
         MySQL.insert.await('INSERT INTO `job_grades` (`job_name`, `grade`, `name`, `label`, `salary`, `skin_male`, `skin_female`) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            { data.job, grade, ('grade_%d'):format(grade), row.label, row.salary, '{}', '{}' })
+            { data.job, grade, ('grade_%d'):format(grade), label, 0, '{}', '{}' })
     end
     ESX.RefreshJobs()
     return true
