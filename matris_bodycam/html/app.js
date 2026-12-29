@@ -97,111 +97,132 @@ function recordStop() {
 // Terminal
 // ---------------------------------------------------------------------------
 
-const terminal = { open: false, api: '', cams: [], selected: null, token: null };
+// enlarged = id der gross gezeigten Bodycam, 0 = alle nebeneinander
+const terminal = { open: false, api: '', token: null, fps: 4, enlarged: 0, seen: 0, offline: false, request: null };
+const tiles = new Map(); // id -> { node, image, status, time, startedAt, lastFrame }
 
-function screen(text) { $('screen-text').textContent = text; }
+function createTile(cam) {
+    const tile = {
+        node: element('button', 'cam'),
+        image: element('img'),
+        status: element('span', 'cam-status'),
+        time: element('span', 'cam-time'),
+        startedAt: Date.now() - cam.seconds * 1000,
+        lastFrame: 0,
+    };
+    tile.node.type = 'button';
+    tile.image.alt = '';
+    tile.image.hidden = true;
+    const view = element('span', 'cam-view');
+    view.append(tile.image, tile.status);
+    const caption = element('span', 'cam-caption');
+    caption.append(element('span', 'cam-name', cam.name), tile.time);
+    tile.node.append(view, caption);
+    tile.node.onclick = () => enlarge(terminal.enlarged ? 0 : cam.id);
+    return tile;
+}
 
-function renderCams() {
-    const now = Date.now();
-    $('cam-count').textContent = terminal.cams.length;
-    $('cam-list').replaceChildren(...terminal.cams.map((cam) => {
-        const button = element('button');
-        button.type = 'button';
-        button.setAttribute('aria-pressed', cam.id === terminal.selected);
-        const time = element('span', 'cam-time', clock((now - cam.startedAt) / 1000));
-        time.dataset.started = cam.startedAt;
-        button.append(element('span', 'cam-name', cam.name), time);
-        button.onclick = () => selectCam(cam.id);
-        const item = element('li');
-        item.append(button);
-        return item;
-    }));
+function updateTile(tile) {
+    const waiting = Date.now() - tile.lastFrame > 5000;
+    tile.time.textContent = clock((Date.now() - tile.startedAt) / 1000);
+    tile.status.hidden = !waiting;
+    tile.status.textContent = terminal.offline ? 'Keine Verbindung zum Server' : 'Warte auf Bild…';
+}
+
+function layout() {
+    for (const [id, tile] of tiles) tile.node.hidden = terminal.enlarged !== 0 && terminal.enlarged !== id;
+    const visible = terminal.enlarged ? 1 : tiles.size;
+    $('cams').style.setProperty('--columns', Math.min(4, Math.ceil(Math.sqrt(visible))) || 1);
+    $('cam-count').textContent = tiles.size;
+    $('no-cams').hidden = tiles.size > 0;
+    $('terminal-back').hidden = !terminal.enlarged;
+}
+
+function enlarge(id) {
+    terminal.enlarged = id;
+    terminal.seen = 0; // die anderen Bilder wurden solange nicht abgeholt
+    terminal.request?.abort(); // wartet evtl. noch auf ein Bild der alten Ansicht
+    layout();
 }
 
 function setCams(cams) {
     // leere Lua-Tabellen kommen als Objekt an
     const list = Array.isArray(cams) ? cams : [];
-    terminal.cams = list.map((cam) => ({ ...cam, startedAt: Date.now() - cam.seconds * 1000 }));
 
-    if (terminal.selected && !terminal.cams.some((cam) => cam.id === terminal.selected)) {
-        clearFeed();
-        screen('Diese Bodycam wurde beendet.');
-    } else if (!terminal.selected) {
-        screen(terminal.cams.length ? 'Wähle links eine Bodycam aus.' : 'Zurzeit ist keine Bodycam aktiv.');
+    for (const [id, tile] of tiles) {
+        if (list.some((cam) => cam.id === id)) continue;
+        tile.node.remove();
+        tiles.delete(id);
+        if (terminal.enlarged === id) {
+            enlarge(0);
+            toast({ text: 'Diese Bodycam wurde beendet.', kind: 'info' });
+        }
     }
-    renderCams();
+    for (const cam of list) {
+        if (tiles.has(cam.id)) continue;
+        const tile = createTile(cam);
+        tiles.set(cam.id, tile);
+        updateTile(tile);
+        $('cams').append(tile.node);
+    }
+    layout();
 }
 
-function clearFeed() {
-    terminal.selected = null;
-    terminal.token = null;
-    $('feed').hidden = true;
-    $('feed').removeAttribute('src');
-}
-
-function selectCam(id) {
-    if (id === terminal.selected) return;
-    clearFeed();
-    terminal.selected = id;
-    screen('Verbindung wird aufgebaut…');
-    renderCams();
-    callback('watch', { id });
-}
-
-async function watch({ id, token }) {
-    if (!terminal.open || id !== terminal.selected) return;
-    terminal.token = token;
-    let seen = 0;
-
+/** Holt die Bilder aller Bodycams gemeinsam ab, damit das Anfrage-Limit von FiveM reicht. */
+async function receiveFrames(token) {
     while (terminal.token === token) {
+        const started = performance.now();
+        const only = terminal.enlarged;
+        const request = terminal.request = new AbortController();
         try {
-            const response = await fetch(`${terminal.api}/live/${token}/${seen}`);
-            if (terminal.token !== token) return;
+            const response = await fetch(`${terminal.api}/live/${token}/${terminal.seen}/${only}`, { signal: request.signal });
+            const body = response.status === 200 ? await response.json() : null;
+            if (terminal.token !== token || response.status === 410) return;
+            terminal.offline = false;
 
-            if (response.status === 200) {
-                const body = await response.text();
-                if (terminal.token !== token) return;
-                const split = body.indexOf('|');
-                seen = Number(body.slice(0, split));
-                $('feed').src = body.slice(split + 1);
-                $('feed').hidden = false;
-                screen('');
-            } else if (response.status === 204) {
-                screen('Warte auf Bild…');
-            } else if (response.status === 410) {
-                return; // Bodycam beendet, die neue Liste kommt vom Server
-            } else {
+            if (body) {
+                for (const [id, frame] of Object.entries(body.frames)) {
+                    const tile = tiles.get(Number(id));
+                    if (!tile) continue;
+                    tile.image.src = frame;
+                    tile.image.hidden = false;
+                    tile.lastFrame = Date.now();
+                    updateTile(tile);
+                }
+                if (terminal.enlarged === only) terminal.seen = body.seq;
+            } else if (response.status !== 204) {
                 await sleep(500);
             }
         } catch (_) {
-            screen('Keine Verbindung zum Server. Neuer Versuch…');
+            if (request.signal.aborted) continue;
+            terminal.offline = true;
             await sleep(2000);
         }
+        // viele Bodycams gleichzeitig: seltener abholen, damit die Leitung nicht ueberlaeuft
+        const pause = Math.max(1000 / terminal.fps, only ? 0 : tiles.size * 60);
+        await sleep(Math.max(0, pause - (performance.now() - started)));
     }
 }
 
-function terminalOpen({ api, label, color, cams }) {
-    terminal.open = true;
-    terminal.api = api;
-    clearFeed();
+function terminalOpen({ api, token, fps, label, color, cams }) {
+    terminalClose();
+    Object.assign(terminal, { open: true, api, token, fps });
     $('terminal').style.setProperty('--accent', color);
     $('terminal-label').textContent = label;
     $('terminal').hidden = false;
     setCams(cams);
+    receiveFrames(token);
 }
 
 function terminalClose() {
-    terminal.open = false;
-    clearFeed();
+    terminal.request?.abort();
+    Object.assign(terminal, { open: false, token: null, enlarged: 0, seen: 0, offline: false });
+    tiles.clear();
+    $('cams').replaceChildren();
     $('terminal').hidden = true;
 }
 
-setInterval(() => {
-    if (!terminal.open) return;
-    for (const node of document.querySelectorAll('.cam-time')) {
-        node.textContent = clock((Date.now() - node.dataset.started) / 1000);
-    }
-}, 1000);
+setInterval(() => { for (const tile of tiles.values()) updateTile(tile); }, 1000);
 
 const ALERT_TEXTS = {
     panic: (name) => `PANIK: ${name} ist in Gefahr, bestätige mit [E] um ihm zu helfen`,
@@ -215,10 +236,14 @@ function terminalAlert({ kind, name }) {
     bar.textContent = kind ? ALERT_TEXTS[kind](name) : '';
 }
 
+$('terminal-back').onclick = () => enlarge(0);
 $('terminal-close').onclick = () => callback('close');
 window.addEventListener('keydown', (event) => {
     if (!terminal.open) return;
-    if (event.key === 'Escape') callback('close');
+    if (event.key === 'Escape') {
+        if (terminal.enlarged) enlarge(0);
+        else callback('close');
+    }
     if (event.key.toLowerCase() === 'e' && !event.repeat && !$('terminal-alert').hidden) callback('confirmAlert');
 });
 
@@ -232,7 +257,6 @@ const handlers = {
     recordLive: ({ active }) => recorder?.setLive(active),
     terminalOpen,
     terminalList: ({ cams }) => setCams(cams),
-    terminalWatch: watch,
     terminalAlert,
     terminalClose,
 };

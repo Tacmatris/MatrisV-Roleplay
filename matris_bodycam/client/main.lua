@@ -248,21 +248,20 @@ AddEventHandler('onClientResourceStop', function(name)
     if name == 'ox_target' then targetZones = {} end -- bis zum Neustart wieder Marker und E
 end)
 
-RegisterNetEvent('matris_bodycam:terminalOpened', function(faction, coords, cams)
+RegisterNetEvent('matris_bodycam:terminalOpened', function(faction, coords, cams, token)
     local info = Config.Factions[faction]
     terminalOpen = true
     terminalCoords = coords
     SetNuiFocus(true, true)
-    send('terminalOpen', { api = apiUrl(), label = info.label, short = info.short, color = info.color, cams = cams })
+    send('terminalOpen', {
+        api = apiUrl(), token = token, fps = Config.Live.fps,
+        label = info.label, color = info.color, cams = cams,
+    })
     updateTerminalAlert()
 end)
 
 RegisterNetEvent('matris_bodycam:terminalList', function(cams)
     send('terminalList', { cams = cams })
-end)
-
-RegisterNetEvent('matris_bodycam:watching', function(camId, token)
-    send('terminalWatch', { id = camId, token = token })
 end)
 
 RegisterNetEvent('matris_bodycam:terminalClosed', function()
@@ -279,11 +278,6 @@ end)
 -- E im offenen Terminal: dort kommen Spieltasten nicht im Spiel an
 RegisterNUICallback('confirmAlert', function(_, cb)
     confirmAlert()
-    cb('ok')
-end)
-
-RegisterNUICallback('watch', function(data, cb)
-    TriggerServerEvent('matris_bodycam:watch', tonumber(data.id))
     cb('ok')
 end)
 

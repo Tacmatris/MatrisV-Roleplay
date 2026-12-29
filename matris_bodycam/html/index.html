@@ -19,19 +19,14 @@
         <header>
             <div>
                 <h1 id="terminal-label"></h1>
-                <p>Bodycam-Terminal</p>
+                <p>Bodycam-Terminal, <span id="cam-count">0</span> live</p>
             </div>
-            <button id="terminal-close" type="button">Schließen <kbd>Esc</kbd></button>
+            <button id="terminal-back" type="button" hidden>Alle Bodycams <kbd>Esc</kbd></button>
+            <button id="terminal-close" type="button">Schließen</button>
         </header>
         <p id="terminal-alert" role="alert" hidden></p>
-        <nav>
-            <h2>Aktive Bodycams <span id="cam-count">0</span></h2>
-            <ul id="cam-list"></ul>
-        </nav>
-        <section id="screen">
-            <img id="feed" alt="" hidden>
-            <p id="screen-text"></p>
-        </section>
+        <section id="cams"></section>
+        <p id="no-cams">Zurzeit ist keine Bodycam aktiv.</p>
     </main>
 
     <script src="recorder.js"></script>

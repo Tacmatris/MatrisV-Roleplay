@@ -9,7 +9,7 @@ Läuft mit ESX, QBCore und QBox (wird automatisch erkannt).
 | E bei Panik oder 10-28 | Bestätigen und Wegpunkt zum Kollegen setzen (Panik 30, Standort 5 Sekunden lang) |
 | Bild runter | Standort senden (10-28) |
 | Item `bodycam` benutzen | Bodycam an/aus |
-| Alt (ox_target) am Terminal | Bodycams der eigenen Fraktion ansehen. Ohne ox_target: Marker und E |
+| Alt (ox_target) am Terminal | Alle Bodycams der eigenen Fraktion live ansehen, Klick auf ein Bild vergrößert es. Ohne ox_target: Marker und E |
 
 Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* ändern.
 
@@ -65,7 +65,7 @@ Gibt jemand das Item während der Aufnahme ab, endet die Bodycam automatisch und
 - **Lange Aufnahmen kommen in mehreren Teilen an**, weil Discord die Dateigröße begrenzt (ungefähr alle 1,5 Minuten ein Teil). Mit Server-Boosts könnt ihr `Config.Recording.maxPartMB` erhöhen.
 - **Das Video wird schon während der Aufnahme zum Server übertragen** und nach dem Beenden zu Discord geschickt. Bei einem Absturz oder Verbindungsabbruch fehlen deshalb höchstens die letzten Sekunden.
 - Klappt der Upload zu Discord nicht, bleibt das Video in `recordings/` liegen und wird beim nächsten Start der Resource erneut gesendet.
-- Pro aktiver Bodycam lädt der Spieler ca. 0,8 Mbit/s hoch, mit Zuschauer etwas mehr.
+- Pro aktiver Bodycam lädt der Spieler ca. 0,8 Mbit/s hoch. Solange ein Terminal seiner Fraktion offen ist, kommt das Livebild dazu.
 
 ## Fehlersuche
 
@@ -75,4 +75,6 @@ Gibt jemand das Item während der Aufnahme ab, endet die Bodycam automatisch und
 | HTTP 413 von Discord | `Config.Recording.maxPartMB` verkleinern. |
 | Livebild ruckelt, wenn mehrere Spieler im selben Haushalt spielen | FiveM erlaubt 10 Anfragen pro Sekunde und IP. In der `server.cfg`: `set rateLimiter_http_matris_bodycam_rate 40` und `set rateLimiter_http_matris_bodycam_burst 80` |
 | „Du hast keine Bodycam dabei“ | Der Spieler braucht das Item im Inventar, siehe Abschnitt *Bodycam-Item*. |
+| Terminal erscheint nicht oder lässt sich nicht öffnen | Stimmen die `terminals`-Koordinaten in der `config.lua` mit eurem Gebäude überein? Ist der Spieler im Dienst und heißt der Job genau wie in der Config? Läuft OneSync? Lehnt der Server das Öffnen ab, steht der Grund unten im Bild. |
+| Terminal zeigt nur „Warte auf Bild…“ | Der TCP-Port des Servers (meist 30120) muss für Spieler offen sein, für den Träger der Bodycam und den Zuschauer. |
 | Tasten reagieren nicht | Ist der Spieler im Dienst (`Config.RequireDuty`)? Heißt der Job genau wie in der Config? |

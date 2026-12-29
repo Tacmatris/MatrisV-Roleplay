@@ -59,7 +59,7 @@ Config.Factions = {
 }
 
 Config.Terminal = {
-    distance = 1.8,      -- so nah muss man stehen
+    distance = 2.5,      -- so nah muss man stehen
     -- Laeuft ox_target, oeffnet man das Terminal ueber das Auge (Alt).
     -- Ohne ox_target oder mit oxTarget = false gibt es stattdessen Marker und E.
     oxTarget = true,
@@ -98,7 +98,7 @@ Config.Recording = {
 
 Config.Live = {
     height = 360,
-    fps = 5,       -- hoeher als 5 nur mit angepasstem Rate-Limit (siehe README)
+    fps = 4,       -- hoeher als 4 nur mit angepasstem Rate-Limit (siehe README)
     quality = 0.5,
 }
 

@@ -24,7 +24,8 @@ const LIVE_WAIT_MS = 8000;
 
 const recordings = new Map(); // id -> recording
 const uploadTokens = new Map(); // token -> recording
-const watchTokens = new Map(); // token -> { recording, waiter }
+const watchers = new Map(); // token -> { faction, waiter }, ein Eintrag pro offenem Terminal
+let frameSeq = 0; // zaehlt alle Livebilder durch, damit ein Terminal nur neue abholt
 
 const log = (text) => console.log(`[${RESOURCE}] ${text}`);
 const newToken = () => crypto.randomBytes(24).toString('hex');
@@ -50,7 +51,7 @@ exports('openRecording', (id, meta, limits) => {
             lastActivity: Date.now(),
             part: 0, partSize: 0, totalSize: 0,
             closingGrace: 0, // > 0, sobald die Bodycam aus ist
-            frame: null, frameSeq: 0, watchers: new Set(),
+            frame: null, frameSeq: 0,
         };
         writeMeta(recording);
         recordings.set(id, recording);
@@ -71,27 +72,27 @@ exports('closeRecording', (id, reason) => {
     recording.lastActivity = Date.now();
     // Der Spieler laedt noch die letzten Sekunden hoch. Ist er weg, kommt nichts mehr.
     recording.closingGrace = reason === 'disconnect' ? 5000 : 60000;
-    for (const token of [...recording.watchers]) unwatch(token);
+    recording.frame = null;
 });
 
-exports('watch', (id) => {
-    const recording = recordings.get(id);
-    if (!recording || recording.closingGrace) return null;
+const isWatched = (faction) => [...watchers.values()].some((watcher) => watcher.faction === faction);
+
+exports('watch', (faction) => {
     const token = newToken();
-    watchTokens.set(token, { recording, waiter: null });
-    recording.watchers.add(token);
+    watchers.set(token, { faction, waiter: null });
     return token;
 });
 
-function unwatch(token) {
-    const watcher = watchTokens.get(token);
+exports('unwatch', (token) => {
+    const watcher = watchers.get(token);
     if (!watcher) return;
-    watchTokens.delete(token);
-    watcher.recording.watchers.delete(token);
-    if (watcher.recording.watchers.size === 0) watcher.recording.frame = null;
+    watchers.delete(token);
     if (watcher.waiter) watcher.waiter(410, '');
-}
-exports('unwatch', unwatch);
+    if (isWatched(watcher.faction)) return;
+    for (const recording of recordings.values()) {
+        if (recording.meta.faction === watcher.faction) recording.frame = null;
+    }
+});
 
 // Beendete Aufnahmen abschliessen, wenn der Spieler sich nicht mehr meldet
 setInterval(() => {
@@ -118,7 +119,7 @@ function reply(res, status, body = '') {
 SetHttpHandler((req, res) => {
     const [, action, token, a, b, c] = req.path.split('/');
 
-    if (req.method === 'GET' && action === 'live') return handleLive(res, token, Number(a));
+    if (req.method === 'GET' && action === 'live') return handleLive(res, token, Number(a), Number(b) || 0);
     if (req.method !== 'POST') return reply(res, 404);
 
     const recording = uploadTokens.get(token);
@@ -177,34 +178,46 @@ function handleUpload(res, recording, part, offset, duration, data) {
 }
 
 function handleFrame(res, recording, frame) {
-    if (recording.watchers.size === 0) return reply(res, 204);
+    const { faction } = recording.meta;
+    if (recording.closingGrace || !isWatched(faction)) return reply(res, 204);
     if (typeof frame !== 'string' || frame.length > MAX_FRAME || !FRAME_PATTERN.test(frame)) return reply(res, 400);
 
     recording.frame = frame;
-    recording.frameSeq++;
-    for (const token of recording.watchers) {
-        const { waiter } = watchTokens.get(token);
-        if (waiter) waiter(200, `${recording.frameSeq}|${frame}`);
+    recording.frameSeq = ++frameSeq;
+    for (const watcher of watchers.values()) {
+        if (watcher.waiter && watcher.faction === faction && (!watcher.only || watcher.only === recording.id)) {
+            watcher.waiter(200, newFrames(watcher, watcher.seen));
+        }
     }
     reply(res, 204);
 }
 
-// Antwortet sofort, wenn es ein neueres Bild gibt, sonst sobald eins ankommt.
-function handleLive(res, token, seenSeq) {
-    const watcher = watchTokens.get(token);
-    if (!watcher) return reply(res, 410);
-
-    const { recording } = watcher;
-    if (recording.frame && recording.frameSeq > seenSeq) {
-        return reply(res, 200, `${recording.frameSeq}|${recording.frame}`);
+/** Alle neuen Bilder der Fraktion in einer Antwort, oder '' wenn es keine gibt. */
+function newFrames({ faction, only }, seen) {
+    const frames = {};
+    for (const { id, meta, frame, frameSeq: seq } of recordings.values()) {
+        if (frame && meta.faction === faction && seq > seen && (!only || only === id)) frames[id] = frame;
     }
+    return Object.keys(frames).length ? JSON.stringify({ seq: frameSeq, frames }) : '';
+}
 
+// Antwortet sofort, wenn es neuere Bilder gibt, sonst sobald eins ankommt.
+// only = nur diese Bodycam (Grossansicht), 0 = alle
+function handleLive(res, token, seen, only) {
+    const watcher = watchers.get(token);
+    if (!watcher) return reply(res, 410);
     if (watcher.waiter) watcher.waiter(204, '');
+
+    watcher.only = only;
+    watcher.seen = seen;
+    const body = newFrames(watcher, seen);
+    if (body) return reply(res, 200, body);
+
     const timer = setTimeout(() => watcher.waiter(204, ''), LIVE_WAIT_MS);
-    watcher.waiter = (status, body) => {
+    watcher.waiter = (status, text) => {
         clearTimeout(timer);
         watcher.waiter = null;
-        reply(res, status, body);
+        reply(res, status, text);
     };
 }
 

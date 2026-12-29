@@ -6,7 +6,7 @@ local TERMINAL_RANGE = Config.Terminal.distance + Config.Terminal.targetRadius +
 
 local officers = {}  -- [src] = Fraktion
 local cams = {}      -- [src] = { id, faction, name, started, live }
-local terminals = {} -- [src] = { faction, coords, camSrc, token }
+local terminals = {} -- [src] = { faction, coords, token }
 local cooldowns = {} -- [src] = { [aktion] = GetGameTimer() }
 local nextCamId = 0
 
@@ -56,35 +56,27 @@ local function pushCamList(faction)
     end
 end
 
---- Livebild nur senden lassen, wenn auch jemand zuschaut.
-local function updateLiveState(camSrc)
-    local cam = cams[camSrc]
-    if not cam then return end
-
+--- Livebilder nur senden lassen, solange jemand das Terminal der Fraktion offen hat.
+local function updateLiveState(faction)
     local watched = false
     for _, terminal in pairs(terminals) do
-        if terminal.camSrc == camSrc then watched = true break end
+        if terminal.faction == faction then watched = true break end
     end
 
-    if cam.live ~= watched then
-        cam.live = watched
-        TriggerClientEvent('matris_bodycam:live', camSrc, watched)
+    for camSrc, cam in pairs(cams) do
+        if cam.faction == faction and cam.live ~= watched then
+            cam.live = watched
+            TriggerClientEvent('matris_bodycam:live', camSrc, watched)
+        end
     end
-end
-
-local function stopWatching(src)
-    local terminal = terminals[src]
-    if not terminal or not terminal.token then return end
-    local camSrc = terminal.camSrc
-    media:unwatch(terminal.token)
-    terminal.token, terminal.camSrc = nil, nil
-    updateLiveState(camSrc)
 end
 
 local function closeTerminal(src)
-    if not terminals[src] then return end
-    stopWatching(src)
+    local terminal = terminals[src]
+    if not terminal then return end
     terminals[src] = nil
+    media:unwatch(terminal.token)
+    updateLiveState(terminal.faction)
     TriggerClientEvent('matris_bodycam:terminalClosed', src)
 end
 
@@ -117,6 +109,7 @@ local function startCam(src, faction, name, badge)
 
     cams[src] = cam
     TriggerClientEvent('matris_bodycam:start', src, { token = token, faction = faction, rank = badge.rank, name = badge.name })
+    updateLiveState(faction) -- ist ein Terminal offen, erscheint das Bild dort sofort
     pushCamList(faction)
 end
 
@@ -124,10 +117,6 @@ local function stopCam(src, reason)
     local cam = cams[src]
     if not cam then return end
     cams[src] = nil
-
-    for viewer, terminal in pairs(terminals) do
-        if terminal.camSrc == src then stopWatching(viewer) end
-    end
 
     media:closeRecording(cam.id, reason)
     if reason ~= 'disconnect' then
@@ -238,43 +227,35 @@ end)
 
 RegisterNetEvent('matris_bodycam:terminalOpen', function()
     local src = source
-    if terminals[src] or not checkCooldown(src, 'terminal', 1) then return end
+    if not checkCooldown(src, 'terminal', 1) then return end
+    closeTerminal(src) -- falls der Server es noch fuer offen haelt, der Spieler aber nicht
 
     local faction = refreshOfficer(src)
+    if not faction then
+        notify(src, 'Du bist nicht im Dienst oder hast keinen Zugriff auf dieses Terminal.', 'error')
+        return
+    end
     local pos = positionOf(src)
-    if not faction or not pos then return end
+    if not pos then
+        notify(src, 'Terminal nicht verfügbar. Bitte der Serverleitung melden (OneSync).', 'error')
+        return
+    end
 
     for _, coords in ipairs(Config.Factions[faction].terminals) do
         if #(pos - coords) <= TERMINAL_RANGE then
-            terminals[src] = { faction = faction, coords = coords }
-            TriggerClientEvent('matris_bodycam:terminalOpened', src, faction, coords, camListFor(faction))
+            -- das Token gilt nur fuer die Bodycams dieser Fraktion
+            local token = media:watch(faction)
+            terminals[src] = { faction = faction, coords = coords, token = token }
+            TriggerClientEvent('matris_bodycam:terminalOpened', src, faction, coords, camListFor(faction), token)
+            updateLiveState(faction)
             return
         end
     end
+    notify(src, 'Du bist zu weit vom Terminal entfernt.', 'error')
 end)
 
 RegisterNetEvent('matris_bodycam:terminalClose', function()
     closeTerminal(source)
-end)
-
-RegisterNetEvent('matris_bodycam:watch', function(camId)
-    local src = source
-    if not terminals[src] or not checkCooldown(src, 'watch', 0.25) then return end
-
-    local faction = refreshOfficer(src)
-    local terminal = terminals[src]
-    if not terminal then return end
-    stopWatching(src)
-
-    for camSrc, cam in pairs(cams) do
-        if cam.id == camId and cam.faction == faction then
-            terminal.token = media:watch(cam.id)
-            terminal.camSrc = camSrc
-            TriggerClientEvent('matris_bodycam:watching', src, cam.id, terminal.token)
-            updateLiveState(camSrc)
-            return
-        end
-    end
 end)
 
 ---------------------------------------------------------------------------
@@ -318,10 +299,7 @@ end)
 AddEventHandler('playerDropped', function()
     local src = source
     stopCam(src, 'disconnect')
-    if terminals[src] then
-        stopWatching(src)
-        terminals[src] = nil
-    end
+    closeTerminal(src)
     officers[src] = nil
     cooldowns[src] = nil
 end)
