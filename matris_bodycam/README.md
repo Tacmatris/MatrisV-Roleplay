@@ -49,7 +49,7 @@ Es gibt zwei Items: `bodycam` (an/aus) und `panikbutton` (löst Panik aus). Einr
 
 Danach den Server neu starten.
 
-Die Tasten funktionieren auch ohne Items. Sollen die Items Pflicht sein, in der `config.lua` bei `Config.Items` den Wert `required` auf `true` stellen.
+**Die Items sind Pflicht:** Ohne `bodycam` keine Aufnahme, ohne `panikbutton` weder Panik noch Standort. Das gilt auch für die Tasten. Soll es ohne Items gehen, in der `config.lua` bei `Config.Items` den Wert `required` auf `false` stellen.
 
 ## Logo ändern
 
@@ -70,4 +70,5 @@ Die Tasten funktionieren auch ohne Items. Sollen die Items Pflicht sein, in der 
 | „Es kam kein Video vom Spieler an“ | Der TCP-Port des Servers (meist 30120) muss für Spieler offen sein. Hinter einem Proxy `Config.PublicUrl` setzen. |
 | HTTP 413 von Discord | `Config.Recording.maxPartMB` verkleinern. |
 | Livebild ruckelt, wenn mehrere Spieler im selben Haushalt spielen | FiveM erlaubt 10 Anfragen pro Sekunde und IP. In der `server.cfg`: `set rateLimiter_http_matris_bodycam_rate 40` und `set rateLimiter_http_matris_bodycam_burst 80` |
+| „Du hast keine Bodycam / keinen Panikbutton dabei“ | Der Spieler braucht das Item im Inventar, siehe Abschnitt *Items*. |
 | Tasten reagieren nicht | Ist der Spieler im Dienst (`Config.RequireDuty`)? Heißt der Job genau wie in der Config? |
