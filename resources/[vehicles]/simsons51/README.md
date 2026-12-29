@@ -6,6 +6,9 @@ Eigenständig modelliertes Addon-Motorrad mit Tuningteilen. Spawnname: **`simson
 |---|---|
 | ![](preview/original.jpg) | ![](preview/retro.jpg) |
 | ![](preview/enduro_tuning.jpg) Enduro-Umbau | ![](preview/caferacer_tuning.jpg) Cafe-Racer-Umbau |
+| ![](preview/motor.jpg) Motor | ![](preview/cockpit.jpg) Instrumente |
+
+![](preview/tacho.gif)
 
 > **Stand der Prüfung:** Die Dateien wurden außerhalb des Spiels erzeugt, zurückgelesen und geprüft (Struktur, Maße, Verweise). Ein Test in GTA V/FiveM steht noch aus. Checkliste unten.
 
@@ -28,13 +31,50 @@ Für Fahrzeughändler oder Garagen-Skripte (ESX, QBCore usw.) den Modellnamen `s
 
 | Stufe | Dreiecke | sichtbar bis |
 |---|---|---|
-| `_hi` | rund 113.000 | ganz nah |
-| High | rund 54.000 | 12 m |
-| Medium | rund 12.100 | 28 m |
-| Low | rund 4.800 | 60 m |
+| `_hi` | rund 169.000 | ganz nah |
+| High | rund 63.000 | 12 m |
+| Medium | rund 13.200 | 28 m |
+| Low | rund 5.000 | 60 m |
 | VeryLow | rund 1.500 | 120 m |
 
-Zwei Sitzplätze. Sitz, Lenkergriffe und Fußrasten liegen für `LAYOUT_BIKE_DIRT`. Haupt- und Zweitfarbe sind frei wählbar.
+Zwei Sitzplätze. Sitz, Lenkergriffe und Fußrasten liegen für `LAYOUT_BIKE_DIRT`.
+
+## Bewegte Instrumente
+
+Tacho, Drehzahlmesser und fünfstelliger Kilometerzähler laufen mit. Eine kleine Seite (`html/dials.html`) zeichnet die Zeiger, `client/dials.lua` legt sie auf das Zifferblatt. Bei eingeschaltetem Licht sind die Instrumente beleuchtet.
+
+- Der Kilometerstand wird je Kennzeichen auf dem PC der Spieler gespeichert, nicht auf dem Server.
+- Die Zeiger zeigen die eigene S51, sonst die nächste im Umkreis von 5 m. Stehen mehrere S51 nebeneinander, zeigen alle denselben Wert.
+- Ohne laufendes Skript bleibt das normale Zifferblatt mit Zeigern in Ruhelage sichtbar.
+
+## Lackierung
+
+| Zone | GTA-Farbe | Farbwahl |
+|---|---|---|
+| `tank`: Tank und Seitendeckel | Primärfarbe | frei (RGB) |
+| `blech`: Schutzbleche | Sekundärfarbe | frei (RGB) |
+| `felgen` | Felgenfarbe | GTA-Palette |
+| `rahmen`: Rahmen und Schwinge | Armaturenbrettfarbe | GTA-Palette |
+| `sitz`: Sitzbank | Innenraumfarbe | GTA-Palette |
+| `perl`: Perlglanz | Perlglanzfarbe | GTA-Palette |
+
+Jedes Tuning-Skript, das diese Farben setzt, funktioniert. Zusätzlich gibt es einen Befehl für Berechtigte, auf der S51 oder direkt daneben:
+
+```
+/s51lack tank #1C4C8C metallic
+/s51lack blech silber chrom
+/s51lack rahmen rot
+```
+
+Lackarten: `normal`, `metallic`, `perl`, `matt`, `metall`, `chrom` (nur für `tank` und `blech`). `/s51lack` ohne Angaben zeigt alle Farbnamen. Freigabe in der `server.cfg`:
+
+```
+add_ace group.admin command.s51lack allow
+```
+
+Aus anderen Client-Skripten: `exports.simsons51:SetPaint(fahrzeug, 'tank', '#1C4C8C', 'metallic')`
+
+**Spiegelung:** Lack (`reflectivePower` 0.8), Chrom, Spiegel (1.0) und Instrumentengläser (0.8) spiegeln die Umgebung über die Umgebungsspiegelung von GTA. Wie stark, hängt von der Grafikeinstellung „Reflexionsqualität“ ab. Matter Lack spiegelt kaum.
 
 ## Tuningteile
 
@@ -71,11 +111,15 @@ Tuning-Skripte müssen `SetVehicleModKit(fahrzeug, 0)` aufrufen und Lackierungen
 - [ ] Aufsteigen links und rechts, Hände am Griff, Füße an den Rasten, Sozius
 - [ ] Licht, Bremslicht, Blinker, Kennzeichen
 - [ ] Jedes Tuningteil ersetzt das Serienteil
+- [ ] Zeiger und Kilometerzähler laufen beim Fahren, Beleuchtung bei Licht
+- [ ] Alle sechs Lackzonen ändern sich, auch für andere Spieler
+- [ ] Himmel und Umgebung spiegeln sich in Tank und Chrom
 - [ ] Endgeschwindigkeit und Kurvenverhalten
 
 ## Bekannte Grenzen
 
-- Tacho und Drehzahlmesser sind feste Texturen, die Nadeln bewegen sich nicht.
+- GTA berechnet Spiegelungen grob und zeigt keine exakten Spiegelbilder, auch nicht im Rückspiegel.
+- Die Skala des Drehzahlmessers unter 3000 U/min ist geschätzt, weil sie auf den Vorlagen nicht zu erkennen war.
 - Die Dateien sind im Format von GTA V Legacy, das FiveM verwendet.
 
 Quelltext und Bauanleitung: `tools/simsons51/`

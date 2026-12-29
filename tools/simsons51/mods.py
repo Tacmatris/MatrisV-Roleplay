@@ -189,8 +189,9 @@ def light_enduro(K, b):
     K.add(b, "paint", K.grid(rg, True, True, True), 4)
     d = R @ np.array([0, 1.0, 0])
     q = P((0, -.012), .016)
-    K.add(b, "plastic", K.lathe([(-.010, .066), (.016, .066), (.019, .063), (.017, .058), (.010, .058)], q, d, 36, lo=8), 3)
+    K.add(b, "plastic", K.lathe([(-.010, .066), (.016, .066), (.019, .063), (.017, .058), (.010, .0565)], q, d, 36, lo=8), 3)
     K.lens(b, q + d*.012, d, .0590, .010)
+    K.reflector(b, q + d*.006, d, .82)
     K.add(b, "decal", K.plate(np.array([(-.045, .066), (.045, .066), (.045, .096), (-.045, .096)]), .0225, .0235, 0, lambda x, z, y: P((x, z), y)), 1, tag="s51")
     for s in (-1, 1):
         K.add(b, "rubber", K.box(FK(.073*s, .60, .012), (.034, .030, .014), rotmat((1, 0, 0), RAKE), bev=.003), 1)

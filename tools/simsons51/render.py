@@ -13,7 +13,8 @@ MATS = {  # Farbe, metallisch, rauh
     "seat": ((.016, .015, .015), 0, .55), "tyre": ((.018, .018, .018), 0, .85), "rim": ((.70, .70, .70), 1, .22),
     "exhaust": ((.86, .87, .88), 1, .10), "light": ((.9, .5, .3), 0, .1), "reflector": ((.9, .9, .9), 1, .1), "dial": ((.03, .03, .03), 0, .3),
     "plate": ((.8, .8, .8), 0, .4), "decal": ((.8, .8, .8), 0, .4), "mirror": ((.8, .8, .85), 1, .02), "hose": ((.5, .35, .1), 0, .3),
-    "reflector_red": ((.55, .01, .01), 0, .15), "plate_white": ((.85, .85, .83), 0, .3), "carbon": ((.02, .02, .022), 0, .2), "darkalu": ((.06, .06, .065), .8, .35), "skin": ((.55, .35, .25), 0, .6)}
+    "reflector_red": ((.55, .01, .01), 0, .15), "plate_white": ((.85, .85, .83), 0, .3), "carbon": ((.02, .02, .022), 0, .2), "darkalu": ((.06, .06, .065), .8, .35), "skin": ((.55, .35, .25), 0, .6),
+    "frame": ((.012, .012, .013), 0, .25), "glass": ((.8, .8, .8), 0, .02), "redplug": ((.5, .01, .01), 0, .3), "brass": ((.6, .4, .12), 1, .3), "cap": ((.6, .6, .6), 1, .25), "cast": ((.10, .10, .10), 0, .6)}
 LIGHTC = {"headlight_l": (.85, .87, .88), "taillight_l": (.45, .01, .01), "brakelight_l": (.50, .01, .01)}
 
 
@@ -74,6 +75,36 @@ TEX = {"livery": ["livery"], "dial": ["simsons51_dials"], "light": ["simsons51_l
        "seat": ["simsons51_seat"], "plate": ["plate"]}
 
 
+def surroundings(w, h):
+    """Einfaches Rundumbild: Himmel mit Wolken, Haeuser- und Baumreihe, Strasse. Zeile 0 = unten."""
+    r = np.random.default_rng(4)
+    el = (np.arange(h) + .5)/h*180 - 90
+    sky = np.array([.78, .86, .95])*np.exp(-np.maximum(el, 0)/28)[:, None] + np.array([.12, .27, .60])*(1 - np.exp(-np.maximum(el, 0)/28))[:, None]
+    im = np.repeat(sky[:, None], w, 1)
+    x = np.arange(w)/w*2*math.pi
+    c = sum(r.uniform(.4, 1)/(k**.7)*np.sin(k*x[None] + r.uniform(0, 6))*np.cos(el[:, None]*k/14 + r.uniform(0, 6)) for k in range(2, 26))
+    c = np.clip((c - .5)*1.1, 0, 1)*(el > 6)[:, None]
+    im = im*(1 - c[..., None]) + 1.5*c[..., None]
+    road = np.array([.17, .17, .18])*(1 + .5*np.exp(np.minimum(el, 0)/9))[:, None]
+    im = np.where((el < 0)[:, None, None], road[:, None], im)
+    q = 0
+    while q < w:
+        b = int(r.uniform(18, 60))
+        tree = r.random() < .45
+        top = r.uniform(7, 21)
+        col = np.array([.05, .10, .035]) if tree else np.array([.42, .36, .30])*r.uniform(.4, 1.2)
+        for i in range(q, min(w, q + b)):
+            u = (i - q)/b*2 - 1
+            m = (el > 0) & (el < (top*math.sqrt(max(0, 1 - u*u)) if tree else top))
+            im[m, i] = col
+            if not tree and (i - q) % 9 in (3, 4, 5):
+                im[m & ((el % 4.5) > 2), i] = (.10, .13, .17)
+        q += b + int(r.uniform(-4, 22))
+    out = np.ones((h, w, 4), np.float32)
+    out[..., :3] = im
+    return out
+
+
 def scene(w, h, samples):
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
@@ -87,19 +118,20 @@ def scene(w, h, samples):
     wd.use_nodes = True
     nt = wd.node_tree
     bg = nt.nodes["Background"]
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    sp = nt.nodes.new("ShaderNodeSeparateXYZ")
-    cr = nt.nodes.new("ShaderNodeValToRGB")
-    nt.links.new(tc.outputs["Generated"], sp.inputs[0])
-    nt.links.new(sp.outputs[2], cr.inputs[0])
-    e = cr.color_ramp.elements
-    e[0].position, e[0].color = 0.0, (.10, .10, .11, 1)
-    e[1].position, e[1].color = 1.0, (.95, .97, 1, 1)
-    q = cr.color_ramp.elements.new(.45)
-    q.color = (.35, .37, .40, 1)
-    nt.links.new(cr.outputs[0], bg.inputs[0])
-    bg.inputs[1].default_value = .75
-    for loc, en, sz in (((-3, 2.5, 3.2), 180, 1.6), ((3, 1.5, 3), 150, 1.8), ((0, -3.5, 2.6), 110, 1.5)):
+    # Umgebung fuer Spiegelungen; die Kamera selbst sieht nur einen ruhigen Hintergrund
+    im = bpy.data.images.new("umgebung", 1024, 512, float_buffer=True)
+    im.pixels.foreach_set(surroundings(1024, 512).ravel())
+    t = nt.nodes.new("ShaderNodeTexEnvironment")
+    t.image = im
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mx = nt.nodes.new("ShaderNodeMix")
+    mx.data_type = "RGBA"
+    nt.links.new(lp.outputs["Is Camera Ray"], mx.inputs[0])
+    nt.links.new(t.outputs[0], mx.inputs[6])
+    mx.inputs[7].default_value = (.50, .53, .56, 1)
+    nt.links.new(mx.outputs[2], bg.inputs[0])
+    bg.inputs[1].default_value = .9
+    for loc, en, sz in (((-3, 2.5, 3.2), 90, 1.6), ((3, 1.5, 3), 75, 1.8), ((0, -3.5, 2.6), 55, 1.5)):
         l = bpy.data.lights.new("a", "AREA")
         l.energy, l.size = en, sz
         o = bpy.data.objects.new("a", l)
@@ -109,8 +141,9 @@ def scene(w, h, samples):
         o.rotation_euler = mathutils.Vector(d).to_track_quat("-Z", "Y").to_euler()
         bpy.context.collection.objects.link(o)
     fl = bpy.data.meshes.new("f")
-    fl.from_pydata([(-9, -9, -.5), (9, -9, -.5), (9, 9, -.5), (-9, 9, -.5)], [], [(0, 1, 2, 3)])
-    fl.materials.append(material("floor", (.42, .43, .45), 0, .6))
+    fl.from_pydata([(-80, -80, -.5), (80, -80, -.5), (80, 80, -.5), (-80, 80, -.5)], [], [(0, 1, 2, 3)])
+    fl.materials.append(material("floor", (.50, .47, .43), 0, 1))
+    bpy.data.materials["floor"].node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0
     bpy.context.collection.objects.link(bpy.data.objects.new("f", fl))
 
 
@@ -119,7 +152,7 @@ VIEWS = {"left": ((-6, 0.02, .12), (0, .02, .12), "o", 2.05), "right": ((6, .02,
          "front": ((0, 6, .12), (0, 0, .12), "o", 2.05), "rear": ((0, -6, .12), (0, 0, .12), "o", 2.05), "top": ((0, 0, 6), (0, .001, 0), "o", 2.05),
          "fl": ((-2.3, 2.1, .75), (0, .02, .02), "p", 50), "fr": ((2.3, 2.1, .75), (0, .02, .02), "p", 50), "rl": ((-2.2, -2.2, .8), (0, -.02, .02), "p", 50),
          "rr": ((2.2, -2.2, .8), (0, -.02, .02), "p", 50), "engl": ((-1.3, .35, .10), (0, .08, -.05), "p", 60), "engr": ((1.3, .35, .10), (0, .08, -.05), "p", 60),
-         "cockpit": ((-.25, -.45, 1.05), (0, .40, .38), "p", 38), "fork": ((-.55, 1.15, .12), (-.07, .53, .02), "p", 60), "tail": ((-.75, -1.55, .45), (0, -.85, .08), "p", 55), "nose": ((-.95, 1.6, .55), (0, .50, .18), "p", 50)}
+         "cockpit": ((-.25, -.45, 1.05), (0, .40, .38), "p", 38), "fork": ((-.55, 1.15, .12), (-.07, .53, .02), "p", 60), "cover": ((-.75, .15, -.12), (-.10, .04, -.20), "p", 85), "dials": ((-.02, .14, .86), (0, .47, .415), "p", 60), "tail": ((-.75, -1.55, .45), (0, -.85, .08), "p", 55), "nose": ((-.95, 1.6, .55), (0, .50, .18), "p", 50)}
 
 
 def camera(view):

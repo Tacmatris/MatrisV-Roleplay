@@ -9,7 +9,7 @@ import xml.etree.ElementTree as E
 import numpy as np
 
 VANILLA = {"vehicle_genericmud_car", "vehicle_generic_glassdirt", "vehicle_generic_smallspecmap", "plate01", "plate01_n", "vehicle_generic_plate_font", "vehicle_generic_plate_font_n"}
-SIZE = dict(Position=3, BlendWeights=4, BlendIndices=4, Normal=3, Colour0=4, TexCoord0=2, TexCoord1=2, Tangent=4)
+SIZE = dict(Position=3, BlendWeights=4, BlendIndices=4, Normal=3, Colour0=4, TexCoord0=2, TexCoord1=2, TexCoord2=2, Tangent=4)
 err = []
 
 

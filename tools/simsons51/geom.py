@@ -3,7 +3,7 @@ import math
 import numpy as np
 
 # Segment-Faktor je Detailstufe: 0=_hi, 1=High, 2=Medium, 3=Low, 4=VeryLow
-FAC = [1.0, 0.60, 0.34, 0.20, 0.12]
+FAC = [1.25, 0.60, 0.34, 0.20, 0.12]
 
 
 class Mesh:

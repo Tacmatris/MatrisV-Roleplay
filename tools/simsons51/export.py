@@ -27,13 +27,13 @@ DIRT = [("dirtColor", .231372, .223529, .203921), ("dirtLevelMod", 1, 1, 1, 1)]
 DMG = [("DamagedWheelOffsets", "A", 2), ("DamageTextureOffset", 0), ("DamageMultiplier", 0), ("BoundRadius", 0)]
 
 
-def mesh_sh(d, n, s, col=(2, 5, 5)):
+def mesh_sh(d, n, s, col=(2, 5, 5), refl=.45):
     return ("vehicle_mesh", 0, "PNCTTX", [("DiffuseSampler", d), ("DamageSampler", None), ("DirtSampler", MUD), ("BumpSampler", n), ("SpecSampler", s), *ENV,
-            ("reflectivePower", .45), ("specular2Color_DirLerp", 0, .5), *DIRT, ("matDiffuseColor", *col), *DMG])
+            ("reflectivePower", refl), ("specular2Color_DirLerp", 0, .5), *DIRT, ("matDiffuseColor", *col), *DMG])
 
 
 def paint_sh(col):
-    return ("vehicle_paint1", 0, "PNCTT", [("DiffuseSampler", WHITE), ("DamageSampler", None), ("DirtSampler", MUD), ("SpecSampler", WHITE), *ENV, ("reflectivePower", .45),
+    return ("vehicle_paint1", 0, "PNCTT", [("DiffuseSampler", WHITE), ("DamageSampler", None), ("DirtSampler", MUD), ("SpecSampler", WHITE), *ENV, ("reflectivePower", PAINT_REFL),
             ("specular2Color_DirLerp", 0, .5), ("specMapIntMask", 1), ("specularIntensityMult", .15), ("specularFalloffMult", 180), ("specularFresnel", .97), *DIRT, ("matDiffuseColor", *col), *DMG])
 
 
@@ -44,13 +44,15 @@ def tire_sh(d, n, s, col):
 
 
 FLAT = T + "flat_n"
+PAINT_REFL = .80        # Umgebungsspiegelung im Lack; Serienfahrzeuge liegen bei .45, Chrom hier bei 1
 SHADERS = {
     "livery": ("vehicle_paint3", 0, "PNCTT", [("DiffuseSampler", WHITE), ("DamageSampler", None), ("DiffuseSampler2", T + "sign_1"), ("DirtSampler", MUD), ("SpecSampler", WHITE), *ENV,
-               ("diffuse2SpecMod", 8), ("reflectivePower", .45), ("specular2Color_DirLerp", 0, .5), ("specMapIntMask", 1), ("specularIntensityMult", .15), ("specularFalloffMult", 180),
+               ("diffuse2SpecMod", 8), ("reflectivePower", PAINT_REFL), ("specular2Color_DirLerp", 0, .5), ("specMapIntMask", 1), ("specularIntensityMult", .15), ("specularFalloffMult", 180),
                ("specularFresnel", .97), *DIRT, ("matDiffuseColor2", 1, 1, 1), ("matDiffuseColor", 2, 1, 1), *DMG]),
     "paint": paint_sh((2, 1, 1)), "paint2": paint_sh((2, 2, 2)),
-    "detail": mesh_sh(T + "detail", FLAT, T + "detail_s"), "alu": mesh_sh(T + "alu", T + "alu_n", T + "alu_s"),
-    "rubber": mesh_sh(T + "rubber", T + "rubber_n", T + "rubber_s"), "seat": mesh_sh(T + "seat", T + "seat_n", T + "seat_s"),
+    "frame": paint_sh((2, 7, 7)),        # Rahmen: Armaturenbrettfarbe
+    "detail": mesh_sh(T + "detail", FLAT, T + "detail_s", refl=1), "alu": mesh_sh(T + "alu", T + "alu_n", T + "alu_s", refl=.6),
+    "rubber": mesh_sh(T + "rubber", T + "rubber_n", T + "rubber_s"), "seat": mesh_sh(T + "seat", T + "seat_n", T + "seat_s", (2, 6, 6)),        # Sitzbank: Innenraumfarbe
     "carbon": mesh_sh(T + "carbon", FLAT, T + "carbon_s"), "decal": mesh_sh(T + "decals", FLAT, T + "rubber_s"),
     "tyre": tire_sh(T + "tyre", T + "tyre_n", T + "tyre_s", (2, 5, 5)), "rim": tire_sh(WHITE, FLAT, T + "rim_s", (2, 4, 4)),
     "dial": ("vehicle_dash_emissive_opaque", 0, "PNCT", [("DiffuseSampler", T + "dials"), ("DamageSampler", None), ("SpecSampler", T + "rubber_s"), *ENV, ("reflectivePower", .5),
@@ -61,6 +63,8 @@ SHADERS = {
               ("LetterIndex1", 10, 21, 10, 23), *ENV, ("reflectivePower", .45), ("bumpiness", 5), *DIRT, ("matDiffuseColor", 1, 1, 1), *DMG]),
     "light": ("vehicle_lightsemissive", 1, "PNCTT", [("DiffuseSampler", T + "lights"), ("DamageSampler", None), ("DirtSampler", GLASS), ("SpecSampler", WHITE), *ENV, ("reflectivePower", .5),
               ("specMapIntMask", 1), *DIRT, ("dimmerSetPacked", "A", 5), ("emissiveMultiplier", 4), ("matDiffuseColor", .7058824, .7058824, .7058824), *DMG]),
+    "glass": ("vehicle_vehglass", 1, "PNCTTT", [("DiffuseSampler", T + "glass"), ("DamageSampler", None), ("DirtSampler", GLASS), ("SpecSampler", WHITE), *ENV, ("reflectivePower", .8),
+              ("specMapIntMask", 1), *DIRT, ("matDiffuseColor", .8, .8, .8), *DMG]),
 }
 ORDER = list(SHADERS)
 
@@ -276,6 +280,9 @@ def geometry_xml(k, t, tr, skinned, nb, sidx):
     if "TT" in lay:
         cols.append(fmt(t[:, 12:14], "%.6g"))
         tags.append("TexCoord1")
+    if "TTT" in lay:
+        cols.append(fmt(t[:, 12:14], "%.6g"))
+        tags.append("TexCoord2")
     if "X" in lay:
         cols.append(fmt(tangents(t, tr), "%.4g"))
         tags.append("Tangent")
@@ -287,10 +294,23 @@ def geometry_xml(k, t, tr, skinned, nb, sidx):
             + " ".join(map(str, tr.ravel().tolist())) + "\n</Data></IndexBuffer></Item>")
 
 
+def chunks(t, tr, lim=60000):
+    """Teilt grosse Netze, da ein Index nur 16 Bit hat."""
+    if len(t) <= lim:
+        return [(t, tr)]
+    c = t[tr[:, 0], 1]
+    m = c < np.median(c)
+    out = []
+    for q in (tr[m], tr[~m]):
+        u, inv = np.unique(q, return_inverse=True)
+        out += chunks(t[u], inv.reshape(-1, 3), lim)
+    return out
+
+
 def models_xml(tag, geos, skinned, nb, sidx):
     ks = [k for k in ORDER if k in geos]
     return (f'<{tag}><Item><RenderMask value="255" /><Flags value="{int(skinned)}" /><HasSkin value="{int(skinned)}" /><BoneIndex value="0" /><Unknown1 value="{nb if skinned else 0}" />'
-            "<Geometries>" + "".join(geometry_xml(k, *geos[k], skinned, nb, sidx) for k in ks) + f"</Geometries></Item></{tag}>")
+            "<Geometries>" + "".join(geometry_xml(k, t, tr, skinned, nb, sidx) for k in ks for t, tr in chunks(*geos[k])) + f"</Geometries></Item></{tag}>")
 
 
 def shader_xml(keys):

@@ -7,6 +7,7 @@ import math
 import numpy as np
 from geom import Kit, Mesh, join, rotmat, frame, inset, closed_spline, spline
 from geom import rounded as _rounded
+from letters import text, arc_text, WORD, HEAVY
 
 REAR_Y = -0.585            # Hinterachse im Fahrzeugraum
 GROUND = -0.500            # Boden im Fahrzeugraum
@@ -110,7 +111,22 @@ class Builder(Kit):
     def bolt(self, p, d, r=.0055, l=.005, mat="steel", bone="chassis"):
         if self.L <= 1:
             d = np.asarray(d, float) / np.linalg.norm(d)
-            self.parts.append(Part(bone, mat, self.lathe([(-.002, r*1.45), (.001, r*1.45), (.001, r), (l, r), (l, r*.0)], p, d, 6 if self.L else 8, lo=6)))
+            self.parts.append(Part(bone, mat, self.lathe([(-.002, r*1.45), (.001, r*1.45), (.001, r), (l, r), (l, r*.0)], p, d, 6 if self.L else 8, lo=6, cap0=True)))
+
+    def slot(self, p, d, r=.005, l=.004, mat="steel", bone="chassis"):
+        """Schlitzschraube mit Zylinderkopf."""
+        if self.L > 1:
+            return
+        d = np.asarray(d, float)/np.linalg.norm(d)
+        self.add(bone, mat, self.lathe([(0, r*1.35), (.0008, r*1.35), (.0009, r), (l*.8, r), (l, r*.86), (l, 0)], p, d, 14, lo=8, cap0=True), 1)
+        self.add(bone, "black", self.box(np.asarray(p) + d*l, (r*1.62, r*.34, .0006), frame(d)), 0)
+
+    def quad(self, bone, tag, c, ux, uy, w, h, maxL=1):
+        """Rechteckiges Schild mit Atlasbild; ux, uy = Bildrichtungen rechts/oben."""
+        c, ux, uy = np.asarray(c, float), np.asarray(ux, float), np.asarray(uy, float)
+        ux, uy = ux/np.linalg.norm(ux), uy/np.linalg.norm(uy)
+        v = [c + ux*w/2*a + uy*h/2*b for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        self.add(bone, "decal", Mesh(v, [(0, 1, 2, 3)], [[(0, 1), (1, 1), (1, 0), (0, 0)]]), maxL, tag=tag)
 
     def pair(self, fn):
         return [fn(-1), fn(1)]
@@ -178,31 +194,43 @@ class Builder(Kit):
         K, A = self, self.add
         ch = "chassis"
         # Zentralrohr, Steuerkopf
-        A(ch, "black", K.tube([W(0, 935, .775), W(0, 760, .705), W(0, 600, .650), W(0, 505, .585), W(0, 462, .490), W(0, 445, .380), W(0, 438, .255)], .0215, 16, 34))
-        A(ch, "black", K.cyl(FK(0, .537, -FORK_OFF), FK(0, .642, -FORK_OFF), .0245, 24, .002))
+        A(ch, "frame", K.tube([W(0, 935, .775), W(0, 760, .705), W(0, 600, .650), W(0, 505, .585), W(0, 462, .490), W(0, 445, .380), W(0, 438, .255)], .0215, 16, 34))
+        A(ch, "frame", K.cyl(FK(0, .537, -FORK_OFF), FK(0, .642, -FORK_OFF), .0245, 24, .002))
         A(ch, "steel", [K.cyl(FK(0, a, -FORK_OFF), FK(0, a+.008, -FORK_OFF), .0275, 24, .001) for a in (.529, .642)], 1)
-        A(ch, "black", K.plate([(935, .745), (820, .655), (800, .700), (915, .800)], -.004, .004, 0, lambda a, b, x: W(x, a, b)), 1)
+        A(ch, "frame", K.plate([(935, .745), (820, .655), (800, .700), (915, .800)], -.004, .004, 0, lambda a, b, x: W(x, a, b)), 1)
+        # Verschraubte Unterzuege vom Steuerkopf zum Motorhalter
+        for s in (-1, 1):
+            A(ch, "frame", K.tube([W(.026*s, 906, .722), W(.036*s, 860, .682), W(.040*s, 640, .488), W(.040*s, 545, .402)], [.0088, .0088, .0088, .0080], 12, 14), 3)
+            K.bolt(W(.034*s, 905, .722), (s, 0, 0), .0065, .006)
+            K.bolt(W(.046*s, 545, .396), (s, 0, 0), .0065, .006)
+        A(ch, "frame", K.box(W(0, 905, .722), (.060, .026, .030), rotmat((1, 0, 0), .75), bev=.004), 2)
+        # Zuendspule vorn unter dem Tank
+        a, b = W(-.040, 905, .660), W(-.040, 838, .612)
+        A(ch, "alu", K.lathe([(0, .013), (.002, .0185), (.006, .0200), (.066, .0200), (.069, .0215), (.073, .0215), (.076, .0185)], a, b-a, 28, lo=6, cap0=True, cap1=True), 3)
+        A(ch, "steel", [K.lathe([(z, .0202), (z, .0218), (z+.009, .0218), (z+.009, .0202)], a, b-a, 28) for z in (.020, .046)], 1)
+        A(ch, "steel", K.box(W(-.030, 872, .652), (.022, .040, .006), rotmat((1, 0, 0), .62), bev=.001), 1)
+        A(ch, "rubber", K.lathe([(0, .0105), (.010, .0095), (.018, .0050), (.024, .0040)], b, b-a, 14, cap0=True), 1)
         # Sitztraeger, Streben, Schwingenaufnahme
         for s in (-1, 1):
             x = .092*s
-            A(ch, "black", K.tube([W(.02*s, 640, .655), W(.07*s, 575, .638), W(x, 480, .632), W(x, 200, .632), W(x, -120, .634), W(.085*s, -215, .636)], .0100, 12, 22))
-            A(ch, "black", K.tube([W(x, 205, .628), W(.090*s, 330, .455), W(.080*s, 425, .322), W(.060*s, 448, .285)], .0100, 12, 14))
-            A(ch, "black", K.tube([W(.095*s, 262, .555), W(.112*s, 235, .420), W(.118*s, 195, .325)], .0075, 10, 10), 2)
-            A(ch, "black", K.tube([W(.095*s, 350, .405), W(.112*s, 262, .355), W(.118*s, 195, .325)], .0075, 10, 8), 2)
-            A(ch, "black", K.plate(rounded([(405, .235), (475, .235), (478, .330), (420, .335)], .012, 3), -.004, .004, 0, lambda a, b, y: W(.058*s+y, a, b)), 2)
+            A(ch, "frame", K.tube([W(.02*s, 640, .655), W(.07*s, 575, .638), W(x, 480, .632), W(x, 200, .632), W(x, -120, .634), W(.085*s, -215, .636)], .0100, 12, 22))
+            A(ch, "frame", K.tube([W(x, 205, .628), W(.090*s, 330, .455), W(.080*s, 425, .322), W(.060*s, 448, .285)], .0100, 12, 14))
+            A(ch, "frame", K.tube([W(.095*s, 262, .555), W(.112*s, 235, .420), W(.118*s, 195, .325)], .0075, 10, 10), 2)
+            A(ch, "frame", K.tube([W(.095*s, 350, .405), W(.112*s, 262, .355), W(.118*s, 195, .325)], .0075, 10, 8), 2)
+            A(ch, "frame", K.plate(rounded([(405, .235), (475, .235), (478, .330), (420, .335)], .012, 3), -.004, .004, 0, lambda a, b, y: W(.058*s+y, a, b)), 2)
             A(ch, "steel", K.cyl(W(.050*s, 435, .285), W(.103*s, 435, .285), .009, 12), 1)
             K.bolt(W(.103*s, 435, .285), (s, 0, 0), .009, .008)
-            A(ch, "black", K.box(W(.098*s, 165, .612), (.010, .034, .040), bev=.003), 2)
+            A(ch, "frame", K.box(W(.098*s, 165, .612), (.010, .034, .040), bev=.003), 2)
             K.bolt(W(.121*s, 165, .600), (s, 0, 0), .008, .009)
             # Sozius-Fussrasten, hochgeklappt
             A(ch, "rubber", self.ribbed(W(.130*s, 200, .345), W(.137*s, 214, .435), .0135, 8), 2)
             A(ch, "steel", K.box(W(.128*s, 198, .330), (.022, .022, .032), bev=.002), 1)
             # Fahrer-Fussrasten
-            A(ch, "black", K.tube([W(.040*s, 520, .225), W(.095*s, 528, .230), W(.135*s, 530, .262), W(.165*s, 530, .270)], .0085, 10, 10), 2)
+            A(ch, "frame", K.tube([W(.040*s, 520, .225), W(.095*s, 528, .230), W(.135*s, 530, .262), W(.165*s, 530, .270)], .0085, 10, 10), 2)
             A(ch, "rubber", self.ribbed(W(.160*s, 530, .270), W(.268*s, 530, .276), .0155, 10), 3)
         for xr, h in ((560, .640), (330, .632), (-95, .632)):
-            A(ch, "black", K.cyl(W(-.092, xr, h), W(.092, xr, h), .008, 10), 2)
-        A(ch, "black", K.box(W(0, 440, .235), (.120, .070, .050), bev=.008), 2)
+            A(ch, "frame", K.cyl(W(-.092, xr, h), W(.092, xr, h), .008, 10), 2)
+        A(ch, "frame", K.box(W(0, 440, .235), (.120, .070, .050), bev=.008), 2)
         # Hauptstaender, eingeklappt
         for s in (-1, 1):
             A(ch, "alu", K.tube([W(.045*s, 470, .205), W(.070*s, 380, .180), W(.100*s, 250, .158), W(.128*s, 205, .150)], [.012, .011, .010, .010], 10, 10, flat=.6), 2)
@@ -261,19 +289,27 @@ class Builder(Kit):
             rows[:, 4] *= 100
         k = K.n(56, 8)
         rings = []
+        band = K.L <= 1
         for xr, top, bot, hw, e in rows:
             c = bot + (top-bot)*.42
-            a = np.arange(k)/k*2*math.pi + math.pi/k
+            if band:        # Umfangspunkte so legen, dass die beiden Sicken neben dem Mittelband scharf bleiben
+                bw = min(.030 + .017*math.exp(-((xr-760)/40)**2), hw*.55)
+                xs = [bw+.0045, bw+.0022, bw, bw*.5, 0, -bw*.5, -bw, -bw-.0022, -bw-.0045]
+                dz = [0, -.0016, .0018, .0022, .0022, .0022, .0018, -.0016, 0]
+                fade = min(1, max(0, (930-xr)/45))*min(1, max(0, (xr-492)/50))
+                ta = [math.acos(np.clip(np.sign(x)*(abs(x)/hw)**(e/2), -1, 1)) for x in xs]
+                rest = np.linspace(ta[-1], 2*math.pi + ta[0], k + 1)[1:-1]
+                a = list(zip(ta, dz)) + [(t, 0) for t in rest]
+            else:
+                a = [(t, 0) for t in np.arange(k)/k*2*math.pi + math.pi/k]
+                fade = 0
             r = []
-            for t in a:
+            for t, d in a:
                 cx, sz = math.cos(t), math.sin(t)
                 x = hw*np.sign(cx)*abs(cx)**(2/e)
                 z = np.sign(sz)*abs(sz)**(2/e)
                 z = c + (top-c)*z if z > 0 else c + (c-bot)*z
-                # schmaler Mittelwulst oben wie beim Original
-                if sz > 0 and abs(x) < .034 and K.L <= 1:
-                    z += .0022*(1 - (abs(x)/.034)**6)*min(1, (top-c)/.08)
-                r.append(W(x, xr, z))
+                r.append(W(x, xr, z + d*fade))
             rings.append(r[::-1])
         A("chassis", "livery", K.grid(rings, True, True, True), 4, tag="tank")
         # Schweissfalz an der Unterkante
@@ -284,8 +320,14 @@ class Builder(Kit):
         # Tankdeckel "1:50 Mixture"
         c = W(0, 760, .811)
         A("chassis", "paint", K.lathe([(-.01, .036), (.004, .034), (.006, .031)], c, (0, .03, 1), 32), 1)
-        prof = [(.004, .0330), (.006, .0345), (.017, .0345), (.0195, .0325), (.0205, .029), (.0195, .027), (.0200, .012)]
-        A("chassis", "chrome", K.lathe(prof + [(.0290, .0115), (.0305, .0095), (.0305, 0)], c, (0, .03, 1), 40, lo=8), 2)
+        prof = [(.004, .0330), (.006, .0340), (.007, .0352), (.018, .0352), (.0200, .0340), (.0205, .0325), (.0198, .0315), (.0198, .0305), (.0204, .0300), (.0204, 0)]
+        A("chassis", "cap", K.lathe(prof, c, (0, .03, 1), 48, lo=8), 2)
+        if K.L == 0:
+            n_ = np.array([0, .03, 1.0])/np.linalg.norm([0, .03, 1])
+            fy = np.array([0, 1.0, -.03])
+            pl = lambda x, y, z: c + n_*(.0203 + z) + np.array([x, 0, 0]) + fy*y
+            A("chassis", "cap", [text(WORD, .0082, pl, w=.034, depth=.0009)] + arc_text("MIXTURE 1:50 ", .0052, .0245, 0, .235, pl, depth=.0008, res=2) + arc_text("MIXTURE 1:50 ", .0052, .0245, math.pi, .235, pl, depth=.0008, res=2), 0)
+            A("chassis", "darkalu", K.cyl(c + n_*.0202, c + n_*.0208, .0013, 8), 0)
         # Benzinhahn + Schlauch + Schauglas
         A("chassis", "alu", [K.cyl(W(-.030, 660, .592), W(-.030, 660, .555), .0085, 12), K.cyl(W(-.030, 660, .570), W(-.056, 660, .570), .006, 10),
                              K.box(W(-.060, 660, .562), (.004, .010, .026), bev=.001)], 1)
@@ -308,19 +350,48 @@ class Builder(Kit):
         cov = [(560, .222), (655, .212), (722, .230), (755, .268), (756, .308), (716, .352), (590, .362), (545, .338)]
         cr = np.array(rounded(np.array(cov)*[.001, 1], .03, K.n(6, 1)))
         A(ch, "alu", K.plate(cr, -.098, -.076, .007, lambda a, b, x: W(x, a*1000, b)), 3)
-        A(ch, "alu", K.lathe([(-.004, .066), (.006, .064), (.012, .0600), (.0145, .054), (.0150, .020), (.0165, .018)], W(-.097, 632, .287), (-1, 0, 0), 48, lo=8, cap1=True), 3)
-        A(ch, "rubber", K.lathe([(.0155, .0115), (.0190, .0110), (.0190, 0)], W(-.097, 632, .287), (-1, 0, 0), 20), 1)
-        A(ch, "alu", K.torus(W(-.1115, 668, .307), (1, 0, 0), .0105, .0013, 28, 6), 0)     # Suhl-Emblem
-        A(ch, "alu", K.tube([W(-.1115, 673, .312), W(-.1115, 668, .315), W(-.1115, 663, .309), W(-.1115, 673, .304), W(-.1115, 668, .298), W(-.1115, 662, .302)], .0012, 5, 14), 0)
-        A(ch, "steel", K.lathe([(-.002, .0085), (.004, .0085), (.004, .005), (.002, 0)], W(-.098, 577, .335), (-1, 0, 0), 12), 1)   # Oelschraube
-        for xr, h in ((575, .238), (655, .224), (742, .278), (712, .340), (600, .349)):
-            K.bolt(W(-.098, xr, h), (-1, 0, 0), .0045, .004)
+        dc = W(-.097, 620, .287)
+        A(ch, "alu", K.lathe([(-.004, .0535), (.006, .0525), (.0120, .0505), (.0140, .0480), (.0145, .0455), (.0145, .0130), (.0125, .0125), (.0125, 0)], dc, (-1, 0, 0), 56, lo=8), 3)
+        A(ch, "rubber", K.lathe([(.0120, .0118), (.0165, .0112), (.0172, .0100), (.0172, 0)], dc, (-1, 0, 0), 24), 1)
+        A(ch, "black", K.box(dc + [-.0174, 0, 0], (.0012, .0150, .0026), rotmat((1, 0, 0), .5)), 0)
+        if K.L <= 1:        # vertiefte Sichel mit Gangzahl 4
+            m_ = [(.0440*math.cos(t), .0440*math.sin(t)) for t in np.linspace(-1.12, 1.12, K.n(20, 6))]
+            m_ += [(.0190 + .0060*math.cos(t), .0400*math.sin(t)) for t in np.linspace(1.3, -1.3, K.n(14, 5))]
+            m_ = np.array(m_)
+            A(ch, "cast", K.plate(m_*.98 + [.0006, 0], .0140, .0148, 0, lambda a, b, x: dc + [-x, a, b]), 1)
+            i_ = np.stack([.0310 + (m_[:, 0] - .0310)*.84, m_[:, 1]*.94], 1)
+            t_ = lambda q, x: [dc + [-x, a, b] for a, b in q]
+            A(ch, "alu", K.grid([t_(q, x) for q, x in ((i_, .0140), (i_, .0156), (m_, .0156), (m_, .0140))], True, False, False), 1)
+            A(ch, "alu", text("4", .034, lambda a, b, z: dc + [-.0148 - z, .0325 - a, b], w=.0190, depth=.0022, res=4), 1)
+            # IFA-Raute vorn auf dem Deckel
+            q = W(-.098, 716, .292)
+            rh = lambda r: np.array([(r*1.15, 0), (0, r), (-r*1.15, 0), (0, -r)])
+            A(ch, "alu", K.plate(rh(.0165), -.001, .0012, .0004, lambda a, b, x: q + [-x, a, b]), 1)
+            A(ch, "darkalu", K.plate(rh(.0140), .0010, .0014, 0, lambda a, b, x: q + [-x, a, b]), 1)
+            A(ch, "alu", text("IFA", .0078, lambda a, b, z: q + [-.0013 - z, -a, b], w=.0150, depth=.0010, res=2), 0)
+        # Rote Oeleinfuellschraube, Kontrollschraube, Kupplungsnachsteller
+        A(ch, "redplug", K.lathe([(-.003, .0125), (.0045, .0120), (.0055, .0108), (.0055, .0100), (.0045, .0095), (.0045, 0)], W(-.097, 566, .345), (-1, 0, 0), 24), 2)
+        A(ch, "black", K.box(W(-.1018, 566, .345), (.0014, .0150, .0024), rotmat((1, 0, 0), .5)), 0)
+        A(ch, "steel", K.lathe([(-.002, .0070), (.003, .0070), (.003, .0045), (.0015, 0)], W(-.098, 688, .244), (-1, 0, 0), 14), 1)
+        for xr, h in ((560, .236), (655, .223), (742, .262), (735, .335), (668, .356), (600, .357)):
+            A(ch, "alu", K.cyl(W(-.090, xr, h), W(-.0990, xr, h), .0085, 16, .001), 1)
+            self.slot(W(-.0990, xr, h), (-1, 0, 0), .0048, .0035)
         # Lichtmaschinendeckel rechts mit Schriftfeld
         A(ch, "alu", K.lathe([(-.006, .072), (.016, .071), (.030, .068), (.034, .063), (.035, .020), (.035, 0)], W(.066, 655, .292), (1, 0, 0), 48, lo=8), 3)
-        A(ch, "decal", K.plate(np.array([(-.040, -.010), (.040, -.010), (.040, .010), (-.040, .010)]), .1012, .1016, 0, lambda a, b, x: W(x, 655 - a*1000, .292 + b)), 1, tag="engine")
+        if K.L <= 1:        # Schriftzug im abgesetzten Rahmen
+            fr = lambda w_, h_: rounded([(-w_, -h_), (w_, -h_), (w_, h_), (-w_, h_)], h_*.7, K.n(5, 2))
+            pr = lambda a, b, x: W(x, 655 + a*1000, .292 + b)
+            o_, i_ = fr(.0470, .0170), fr(.0452, .0152)
+            A(ch, "alu", K.grid([[pr(a, b, .1005) for a, b in o_], [pr(a, b, .1024) for a, b in o_], [pr(a, b, .1024) for a, b in i_], [pr(a, b, .1005) for a, b in i_]], True, False, False), 1)
+            A(ch, "alu", text("SIMSON", .0145, lambda a, b, z: W(.1006 + z, 655 + a*1000, .292 + b), w=.074, depth=.0015, res=4), 1)
         A(ch, "alu", K.plate(np.array(rounded([(.500, .240), (.590, .235), (.590, .345), (.505, .345)], .015, 3)), .064, .088, .005, lambda a, b, x: W(x, a*1000, b)), 2)
+        A(ch, "alu", K.plate(np.array(rounded([(.502, .276), (.566, .276), (.566, .312), (.502, .312)], .016, K.n(5, 2))), .086, .0950, .003, lambda a, b, x: W(x, a*1000, b)), 2)
         for xr, h in ((515, .252), (578, .246), (518, .333), (578, .334)):
-            K.bolt(W(.088, xr, h), (1, 0, 0), .0045, .004)
+            self.slot(W(.088, xr, h), (1, 0, 0), .0048, .0035)
+        for t in (.9, 2.2, 3.9, 5.4):
+            q = W(.066, 655, .292) + [0, .0775*math.cos(t), .0775*math.sin(t)]
+            A(ch, "alu", K.cyl(q - [.010, 0, 0], q + [.012, 0, 0], .0080, 14, .001), 1)
+            self.slot(q + [.012, 0, 0], (1, 0, 0), .0045, .0032)
         # Motorhalter
         for s in (-1, 1):
             A(ch, "black", K.plate(rounded([(470, .300), (515, .352), (560, .372), (545, .390), (495, .372), (452, .330)], 6, 2), -.003, .003, 0, lambda a, b, x: W(.045*s+x, a, b)), 1)
@@ -335,15 +406,26 @@ class Builder(Kit):
         A(ch, "rubber", K.box(W(.205, 680, .237), (.052, .034, .010), bev=.003), 2)
         # Vergaser BVF 16N1
         A(ch, "alu", K.lathe([(-.050, .013), (-.030, .0135), (-.028, .021), (-.014, .021), (-.012, .017), (.016, .0175), (.020, .021), (.034, .021)], W(0, 652, .452), (0, -1, .02), 20, lo=6, cap0=True, cap1=True), 2)
-        A(ch, "alu", [K.cyl(W(0, 646, .452), W(-.002, 640, .508), .0175, 18, .002), K.cyl(W(0, 648, .452), W(0, 652, .404), .0205, 18, .003),
-                      K.box(W(-.026, 652, .420), (.018, .016, .020), bev=.002)], 2)
-        A(ch, "steel", K.cyl(W(-.0175, 645, .462), W(-.028, 645, .462), .004, 8), 0)
-        A(ch, "black", K.lathe([(0, .0165), (.006, .0165), (.012, .009), (.020, .004)], W(-.002, 640, .507), (0, -.1, 1), 16), 1)
-        A(ch, "rubber", K.tube([W(-.002, 638, .526), W(.004, 640, .580), W(.012, 720, .640), W(.018, 860, .690), W(.022, 925, .720)], .0030, 6, 18), 1)
+        A(ch, "alu", [K.cyl(W(0, 646, .446), W(-.002, 640, .506), .0165, 22, .002), K.box(W(0, 648, .448), (.044, .034, .026), bev=.004)], 2)
+        bw_ = rounded([(-.0225, -.0215), (.0225, -.0215), (.0225, .0215), (-.0225, .0215)], .009, K.n(5, 1))
+        bl = lambda k_, z: [W(a*k_, 649 + b*k_*1000, z) for a, b in bw_]
+        A(ch, "alu", K.grid([bl(.70, .394), bl(.86, .396), bl(.93, .403), bl(.95, .428), bl(1.08, .430), bl(1.08, .4365)], True, True, True), 2)
+        for a, b in ((-.0185, -18), (.0185, -18), (-.0185, 18), (.0185, 18)):
+            self.slot(W(a, 649 + b, .4365), (0, 0, 1), .0034, .0045)
+        A(ch, "brass", K.cyl(W(0, 649, .395), W(0, 649, .388), .0050, 6), 0)
+        for h, y in ((.452, 640), (.462, 655)):        # Leerlaufschrauben
+            A(ch, "brass", K.lathe([(0, .0038), (.005, .0038), (.005, 0)], W(-.0220, y, h), (-1, 0, 0), 12), 1)
+            A(ch, "black", K.box(W(-.0272, y, h), (.0006, .0068, .0012)), 0)
+        A(ch, "alu", K.tube([W(-.010, 668, .456), W(-.020, 672, .458), W(-.028, 668, .456)], .0040, 10, 6), 1)
+        A(ch, "darkalu", K.lathe([(-.002, .0178), (.004, .0182), (.013, .0178), (.015, .0120), (.020, .0070), (.020, .0045)], W(-.002, 640, .506), (0, -.1, 1), 12), 2)
+        A(ch, "steel", K.lathe([(0, .0040), (.012, .0040), (.013, .0052), (.018, .0052), (.018, .0030)], W(-.002, 638, .525), (0, -.1, 1), 6, lo=6), 1)
+        A(ch, "rubber", K.tube([W(-.002, 636, .541), W(.004, 645, .590), W(.012, 720, .645), W(.018, 860, .692), W(.022, 925, .720)], .0030, 8, 22), 1)
+        A(ch, "steel", [K.lathe([(-.005, .0225), (-.005, .0242), (.005, .0242), (.005, .0225)], W(0, 622, .4525), (0, -1, .02), 26), K.box(W(-.0250, 622, .4525), (.008, .011, .012), bev=.001)], 1)
+        self.slot(W(-.0290, 622, .4525), (-1, 0, 0), .0036, .003)
         # Zuendkabel + Kerzenstecker
-        A(ch, "rubber", K.tube([W(.02, 640, .575), W(.016, 730, .590)] + [self.plug_end()], .0033, 6, 16), 1)
+        A(ch, "rubber", K.tube([W(-.040, 826, .603), W(-.040, 806, .592), W(-.022, 790, .582), self.plug_end() + [0, -.020, .010], self.plug_end()], .0036, 8, 22), 1)
         # Kupplungszug
-        A(ch, "rubber", K.tube([W(-.030, 925, .715), W(-.075, 850, .610), W(-.082, 765, .480), W(-.070, 700, .385), W(-.060, 650, .372)], .0032, 6, 20), 1)
+        A(ch, "rubber", K.tube([W(-.064, 930, .720), W(-.080, 850, .610), W(-.082, 765, .480), W(-.070, 700, .385), W(-.060, 650, .372)], .0032, 6, 20), 1)
 
     CYL_O = (712, .352)
     CYL_A = math.radians(33)
@@ -383,9 +465,11 @@ class Builder(Kit):
             for i in range(kk):
                 x = (i/(kk-1) - .5)*(w - .006)
                 th = .0036 if kk == 9 else .007
-                hh = head*(1 - .28*abs(2*i/(kk-1) - 1)**2.2)
+                edge = i in (0, kk-1)
+                hh = head*(1 - .08*abs(2*i/(kk-1) - 1)**3)
+                th *= 1.5 if edge and kk == 9 else 1
                 out = rounded([(-dp*.50, 0), (dp*.50, 0), (dp*.47, hh*.62), (dp*.34, hh*.94), (-dp*.40, hh*.94), (-dp*.48, hh*.70)], .010, K.n(3, 1))
-                A(bone, hmat, K.plate(out, x - th/2, x + th/2, 0, lambda a, b, q: T(q, a, z + .018 + b*.78)), 2)
+                A(bone, hmat, K.plate(out, x - th/2, x + th/2, .0010 if edge else 0, lambda a, b, q: T(q, a, z + .018 + b*.78)), 2)
         else:
             A(bone, hmat, slab(z+.018, z+.018+head*.62, w*.9, dp*.9, .012), 4)
         # Kerzenstecker
@@ -418,8 +502,8 @@ class Builder(Kit):
         o = np.array(self.COVER)*[.001, 1]
         c = np.array([.452, .505])
         out = closed_spline(o, K.n(56, 8))
-        lv = {0: [1.0, .995, .97, .92, .84, .72, .55, .35, .15], 1: [1, .985, .93, .82, .6, .3], 2: [1, .95, .75, .35], 3: [1, .8], 4: [1, .8]}[K.L]
-        f = lambda r: bulge*max(0, 1 - r**3.2)**.5
+        lv = {0: [1.0, .996, .985, .972, .962, .952, .940, .90, .84, .76, .66, .54, .40, .26, .12], 1: [1, .985, .962, .945, .86, .72, .5, .25], 2: [1, .95, .75, .35], 3: [1, .8], 4: [1, .8]}[K.L]
+        f = lambda r: bulge*max(0, 1 - r**3.2)**.5 - (.0032*math.exp(-((r-.962)/.008)**2) if K.L <= 1 else 0)       # umlaufende Sicke am Rand
         rings = []
         if K.L <= 2:
             rings.append([W(s*.082, p[0]*1000, p[1]) for p in out])
@@ -449,13 +533,8 @@ class Builder(Kit):
             x = surf(345, .556)
             self.add(bone, "plastic", K.lathe([(-.006, .0150), (.004, .0140), (.006, .011), (.006, 0)], W(x, 345, .556), (s, 0, .15), 20), 1)
             self.add(bone, "chrome", K.box(W(x + s*.014, 345, .556), (.016, .002, .010)), 0)
-        if K.L == 0 and mat != "carbon":
-            P = lambda a, b: W(surf(a, b) + s*.0006, a, b)
-            t = np.linspace(0, 2*math.pi, 40)
-            ring = [P(528 + 23*math.cos(q), .540 + .023*math.sin(q)) for q in t]
-            self.add(bone, mat, K.tube(ring, .0016, 5, smooth=False), 0, tag=tag)
-            q = [(540, .551), (530, .558), (519, .553), (521, .543), (535, .537), (537, .527), (526, .522), (516, .529)]
-            self.add(bone, mat, K.tube([P(528 + (a-528)*s, b) for a, b in q], .0022, 6, 30), 0, tag=tag)
+        x = surf(455, .583)
+        self.add(bone, "paint" if mat == "livery" else mat, K.torus(W(x - s*.0006, 455, .583), (s, 0, .25), .0175, .0024, 32, 8), 0)
 
     def seat(self, bone="misc_b"):
         K, A = self, self.add
@@ -550,13 +629,21 @@ class Builder(Kit):
         for s in (-1, 1):
             A(bone, "steel", K.tube([W(.060*s, 0, .622), W(.088*s, 0, .634)], .005, 8, 2), 1)
 
+    TAIL_END = (.085, -215, .636)        # Ende der oberen Rahmenrohre
+
     def rear_lights(self, bone="chassis", carrier=True):
         """Runde Ruecklichteinheit, Blinker, Kennzeichen."""
         K, A = self, self.add
         c = W(0, -372, .555)
         d = np.array([0, -1, -.05])
         if carrier:
-            A(bone, "black", K.tube([W(0, -250, .600), W(0, -300, .585), W(0, -345, .560)], .011, 10, 8), 2)
+            # Halter: zwei Rohre von den Rahmenenden zur Lampenplatte, Strebe zum Schutzblech
+            ex, ey, ez = self.TAIL_END
+            for q in (-1, 1):
+                A(bone, "black", K.tube([W(ex*q, ey + 30, ez - .010), W(ex*q*.92, ey - 25, ez - .018), W(.040*q, -315, .588), W(.016*q, -342, .562)], .0075, 10, 12), 3)
+                K.bolt(W(ex*q + .006*q, ey + 22, ez - .010), (q, 0, 0), .0060, .005)
+            A(bone, "black", K.tube([W(0, -196, .561), W(0, -225, .568), W(0, -300, .560), W(0, -342, .550)], .0070, 10, 10, flat=.6), 2)
+            K.bolt(W(0, -200, .563), (0, -.6, .8), .0060, .004)
             A(bone, "black", K.box(W(0, -338, .545), (.050, .012, .090), bev=.003), 2)
         A(bone, "plastic", K.lathe([(-.030, .022), (-.026, .040), (-.004, .058), (.020, .0605), (.024, .0605)], c, d, 40, lo=8, cap0=True), 3)
         dome = [(.022, .0590), (.050, .0585), (.055, .0560), (.0575, .045), (.0590, 0)]
@@ -577,7 +664,13 @@ class Builder(Kit):
             if n @ (m.v[m.f[0][0]] - c) < 0:
                 m = m.flipped()
             A(bone, "light", m, 4, light=lb)
-        A(bone, "chrome", K.box(c + d*.0575, (.112, .004, .006), bev=.001), 1)
+        # Rechteckiger Rueckstrahler mit Steg, zwei Schlitzschrauben
+        up = np.array([0, -.05, 1.0])/np.linalg.norm([.05, 1])
+        if K.L <= 1:
+            for q in (-1, 1):
+                A(bone, "reflector_red", K.box(c + d*.0590 + up*.0168*q, (.112, .0070, .0026), rotmat((1, 0, 0), .05), bev=.0006), 1)
+                A(bone, "reflector_red", K.box(c + d*.0580 + np.array([.0548*q, 0, 0]), (.0026, .0070, .0340), rotmat((1, 0, 0), .05), bev=.0006), 1)
+                self.slot(c + d*.0560 + np.array([.0385*q, 0, 0]) - up*.0262, d, .0030, .0040, bone=bone)
         A(bone, "chrome", K.lathe([(.020, .0600), (.020, .0622), (.026, .0622), (.026, .0600)], c, d, 40), 1)
         for s in (-1, 1):
             A(bone, "black", K.tube([W(.02*s, -335, .520), W(.105*s, -338, .515)], .0055, 8, 2), 2)
@@ -631,7 +724,7 @@ class Builder(Kit):
         K, A = self, self.add
         b = "swingarm"
         for s in (-1, 1):
-            A(b, "black", K.tube([W(.070*s, 435, .285), W(.080*s, 330, .284), W(.092*s, 200, .280), W(.094*s, 60, .275), W(.092*s, -28, .273)], [.0165, .0165, .0155, .0145, .0130], 14, 14, flat=.8), 3)
+            A(b, "frame", K.tube([W(.070*s, 435, .285), W(.080*s, 330, .284), W(.092*s, 200, .280), W(.094*s, 60, .275), W(.092*s, -28, .273)], [.0165, .0165, .0155, .0145, .0130], 14, 14, flat=.8), 3)
             A(b, "steel", K.cyl(W(.060*s, 0, .273), W(.116*s, 0, .273), .0075, 12), 2)
             K.bolt(W(.108*s, 0, .273), (s, 0, 0), .0105, .012, bone=b)
             A(b, "steel", K.box(W(.106*s, 18, .273), (.006, .050, .016), bev=.002), 1)
@@ -639,12 +732,12 @@ class Builder(Kit):
             t, e = W(.112*s, 163, .600), W(.112*s, 98, .305)
             q = lambda f: t + (e - t)*f
             A("chassis", "chrome", K.lathe([(0, .012), (.004, .0205), (.012, .0225), (.165, .0225), (.168, .0200)], t, e-t, 28, lo=6, cap0=True, cap1=True), 3)
-            A(b, "black", K.lathe([(0, .0175), (.150, .0175), (.156, .012), (.168, .010)], q(.42), e-t, 24, lo=6, cap0=True, cap1=True), 3)
+            A(b, "frame", K.lathe([(0, .0175), (.150, .0175), (.156, .012), (.168, .010)], q(.42), e-t, 24, lo=6, cap0=True, cap1=True), 3)
             A(b, "chrome", self.spring(q(.36), q(.52), .0165, .0026, 6), 0)
             A(b, "steel", K.cyl(e - [.014*s, 0, 0], e + [.014*s, 0, 0], .011, 14, .001), 2)
             K.bolt(e + [.014*s, 0, 0], (s, 0, 0), .0075, .008, bone=b)
-        A(b, "black", K.cyl(W(-.072, 435, .285), W(.072, 435, .285), .019, 18), 2)
-        A(b, "black", K.cyl(W(-.078, 325, .284), W(.078, 325, .284), .013, 14), 2)
+        A(b, "frame", K.cyl(W(-.072, 435, .285), W(.072, 435, .285), .019, 18), 2)
+        A(b, "frame", K.cyl(W(-.078, 325, .284), W(.078, 325, .284), .013, 14), 2)
         # Bremsankerplatte links mit Hebel und Bowdenzug
         A(b, "alu", K.lathe([(-.008, .072), (-.008, .076), (.006, .076), (.011, .070), (.014, .030), (.020, .022), (.020, 0)], W(-.047, 0, .273), (-1, 0, 0), 44, lo=8), 2)
         A(b, "steel", K.tube([W(-.072, 30, .222), W(-.078, 24, .190), W(-.080, 20, .165)], [.008, .006, .005], 8, 6, flat=.6), 1)
@@ -727,10 +820,17 @@ class Builder(Kit):
         A(bone, "plastic", K.lathe([(-.096, .020), (-.094, .038), (-.078, .058), (-.045, .0725), (-.012, .0775), (0, .0780)], c, d, 44, lo=8, cap0=True), 4)
         A(bone, "chrome", K.lathe([(-.012, .0785), (-.010, .0808), (.006, .0808), (.014, .0770), (.014, .0715), (.008, .0700)], c, d, 44, lo=8), 3)
         self.lens(bone, c + d*.008, d, .0705, .012)
-        # Reflektor
-        A(bone, "reflector", K.lathe([(.006, .0700), (-.012, .062), (-.030, .044), (-.040, .020), (-.041, 0)], c, d, 32).flipped(), 1)
+        self.reflector(bone, c, d)
+        A(bone, "chrome", K.box(c + d*.0165 + [0, 0, -.0745], (.012, .006, .010), bev=.001), 1)
         for s in (-1, 1):
             K.bolt(W(.078*s, 1070, .800), (s, 0, 0), .007, .006, bone=bone)
+
+    def reflector(self, bone, c, d, k=1.0):
+        """Spiegel und Gluehlampe hinter dem durchsichtigen Glas."""
+        K, A = self, self.add
+        A(bone, "reflector", K.lathe([(z*k, r*k) for z, r in ((.006, .0700), (-.012, .062), (-.030, .044), (-.040, .020), (-.041, 0))], c, d, 32), 4)
+        A(bone, "chrome", K.lathe([(-.040*k, .011), (-.030*k, .011), (-.028*k, .0085), (-.028*k, 0)], c, d, 18), 1)
+        A(bone, "plate_white", K.lathe([(-.028*k, .0050), (-.022*k, .0085), (-.014*k, .0095), (-.007*k, .0070), (-.004*k, 0)], c, d, 18), 1)
 
     def lens(self, bone, c, d, r, dome, lb="headlight_l", cell=(.25, .75), maxL=4):
         K = self
@@ -764,26 +864,46 @@ class Builder(Kit):
             d = (b-a)/np.linalg.norm(b-a)
             if K.L <= 1:
                 l = np.linalg.norm(b-a)
-                pr = [(-.004, .0120), (-.004, .0200), (.004, .0200), (.006, .0165)]
-                for i in range(9):
-                    z = .010 + (l-.018)*i/9
-                    w = (l-.018)/9
-                    pr += [(z, .0150), (z+w*.12, .0166), (z+w*.75, .0166), (z+w*.88, .0150)]
-                pr += [(l-.004, .0172), (l+.002, .0172), (l+.006, .0140), (l+.006, 0)]
-                A(bone, "rubber", K.lathe(pr, a, d, 22, cap0=True), 1)
+                A(bone, "rubber", K.lathe([(-.004, .0120), (-.004, .0200), (-.002, .0206), (.003, .0206), (.005, .0165), (.009, .0160)], a, d, 26, cap0=True), 1)
+                A(bone, "rubber", K.lathe([(l-.010, .0160), (l-.006, .0176), (l+.001, .0176), (l+.006, .0140), (l+.006, 0)], a, d, 26, cap0=True), 1)
+                nb, na = 9, 8            # Gummibloecke: laengs x umlaufend
+                Fg, w = frame(d), (l - .018)/9
+                ang = [(j + q)/na*2*math.pi for j in range(na) for q in ((.05, .17, .83, .95) if K.L == 0 else (.10, .90))]
+                hi_ = [0, 1, 1, 0] if K.L == 0 else [1, 1]
+                rg = []
+                for i in range(nb):
+                    for q, on in ((.02, 0), (.12, 1), (.80, 1), (.90, 0)):
+                        z = .008 + w*(i + q)
+                        rg.append([a + d*z + (.0150 + .0018*(on and hi_[k_ % len(hi_)]))*(math.cos(t)*Fg[:, 0] + math.sin(t)*Fg[:, 1]) for k_, t in enumerate(ang)])
+                A(bone, "rubber", K.grid(rg, True, True, True), 1)
             else:
                 A(bone, "rubber", K.cyl(a, b, .0165, 12), 4)
             # Armatur
             c = W(.205*s, 859, 1.030)
             R = frame(d, (0, 0, 1))
-            A(bone, "plastic", K.box(c, (.040, .046, .046), R, bev=.007), 3)
-            A(bone, "plastic", K.box(c + [0, -.006, .026], (.026, .024, .012), bev=.004), 1)
-            A(bone, "plastic", K.lathe([(0, .006), (.004, .0075), (.012, .006), (.013, 0)], c + [0, -.020, .012], (0, -1, .5), 12), 1)
+            A(bone, "plastic", K.box(c, (.046, .040, .044), R, bev=.005), 3)
+            A(bone, "plastic", K.lathe([(-.006, .0100), (-.006, .0235), (.006, .0235), (.006, .0100)], c + d*.027, d, 26), 2)
+            # Schalterflaeche zum Fahrer geneigt: Lichtschalter, Blinkerschieber, Hupe
+            nf = np.array([0, -.62, .78])
+            ex = d*s
+            uy = np.cross(nf, ex)
+            fc = c + nf*.0225
+            Rf = np.stack([ex, uy, nf], 1)
+            A(bone, "plastic", K.box(fc - nf*.004, (.040, .034, .012), Rf, bev=.0025), 2)
+            if K.L <= 1:
+                self.quad(bone, "sw_l" if s < 0 else "sw_r", fc + nf*.0023, ex, uy, .0360, .0300, 1)
+                A(bone, "darkalu", K.box(fc + nf*.0040 + uy*.0070, (.0130, .0070, .0050), Rf, bev=.0012), 1)
+                A(bone, "darkalu", K.box(fc + nf*.0040 - uy*.0065, (.0100, .0060, .0050), Rf, bev=.0012), 1)
+                A(bone, "darkalu" if s < 0 else "redplug", K.lathe([(0, .0078), (.005, .0078), (.007, .0066), (.0075, 0)], c + [-.004*s, -.020, -.014], (0, -1, -.25), 20, cap0=True), 1)
+                for q in (-1, 1):
+                    self.slot(c + ex*.017*q - np.array([0, 0, .0215]), (0, 0, -1), .0030, .002, bone=bone)
             # Hebel mit Kugelende
             h = [W(.195*s, 882, 1.026), W(.225*s, 896, 1.022), W(.285*s, 868, 1.010), W(.350*s, 822, .996), W(.372*s, 806, .992)]
             A(bone, "alu", K.tube(h, [.0075, .0070, .0058, .0052, .0050], 10, 18, flat=.65), 2)
             A(bone, "alu", K.lathe([(-.0075, 0), (-.005, .0060), (0, .0082), (.005, .0060), (.0075, 0)], h[-1], (s, -.5, 0), 12, lo=6), 1)
             A(bone, "alu", K.box(W(.198*s, 876, 1.028), (.022, .026, .018), R, bev=.004), 2)
+            A(bone, "steel", K.lathe([(-.0015, .0052), (.001, .0052), (.004, .0045), (.004, 0)], W(.197*s, 884, 1.037), (0, 0, 1), 6, lo=6), 1)
+            A(bone, "steel", K.lathe([(0, .0046), (.006, .0046), (.007, .0062), (.013, .0062), (.013, .0036)], W(.188*s, 884, 1.026), (-s, .25, -.25), 12), 1)
             A(bone, "rubber", K.tube([W(.182*s, 886, 1.024), W(.130*s, 930, .985), W(.080*s, 965, .930), W(.055*s, 960, .850), W(.030*s, 935, .770)], .0033, 6, 20), 1)
         # Tacho und Drehzahlmesser
         for s, g in ((-1, 0), (1, 1)):
@@ -791,7 +911,11 @@ class Builder(Kit):
             d = np.array([0, -.60, .80])
             A(bone, "plastic", K.lathe([(-.062, .014), (-.060, .026), (-.040, .0320), (.004, .0335), (.010, .0335)], c, d, 32, lo=8, cap0=True), 3)
             A(bone, "chrome", K.lathe([(.006, .0335), (.008, .0350), (.013, .0345), (.0145, .0320), (.012, .0305)], c, d, 32), 1)
-            seg = K.n(32, 8)
+            seg = K.n(48, 8)
+            A(bone, "black", K.lathe([(.0098, .0312), (.0128, .0308), (.0128, .0316)], c, d, 40).flipped(), 1)
+            A(bone, "glass", K.lathe([(.0134, .0318), (.0142, .022), (.0146, 0)], c, d, 40, lo=8), 1)
+            A(bone, "rubber", K.lathe([(-.0635, .0062), (-.060, .0140)], c, d, 16, cap0=True), 1)
+            K.bolt(W(.030*s, 936, .892), (0, -.1, 1), .0055, .004, bone=bone)
             up = np.array([0, .80, .60])
             sx = np.cross(up, d)
             q = [c + d*.0118 + .0312*(math.cos(t)*sx + math.sin(t)*up) for t in np.arange(seg)/seg*2*math.pi]
@@ -800,6 +924,17 @@ class Builder(Kit):
             n = np.cross(m.v[1]-m.v[0], m.v[2]-m.v[0])
             A(bone, "dial", m if n @ d > 0 else m.flipped(), 2)
             A(bone, "black", K.box(W(.030*s, 965, .888), (.026, .080, .005), rotmat((1, 0, 0), -.12), bev=.001), 2)
+        # Plakette ueber der Lenkerklemmung
+        nb_ = np.array([0, -.34, .94])
+        pc = W(0, 936, .9265)
+        ub = np.cross(nb_, [1.0, 0, 0])
+        Rb = np.stack([[1.0, 0, 0], ub, nb_], 1)
+        A(bone, "black", K.box(pc, (.066, .040, .008), Rb, bev=.002), 2)
+        self.quad(bone, "plaque", pc + nb_*.0043, (1, 0, 0), ub, .056, .020, 1)
+        for s in (-1, 1):
+            A(bone, "black", K.box(pc + np.array([.040*s, 0, 0]), (.017, .046, .011), Rb, bev=.002), 1)
+            for q in (-1, 1):
+                A(bone, "steel", K.lathe([(0, .0046), (.004, .0046), (.004, 0)], pc + np.array([.040*s, 0, 0]) + nb_*.0052 + ub*.0145*q, nb_, 6, lo=6), 1)
 
     def mirror_round(self, bone, s, mat="plastic", up=.150):
         K, A = self, self.add
@@ -807,7 +942,7 @@ class Builder(Kit):
         m = W(.300*s, 832, 1.050 + up)
         A(bone, "chrome", K.tube([b, b + [0, 0, .030], W(.232*s, 858, 1.052 + up*.55), m - [.010*s, -.012, .010]], .0040, 8, 14), 2)
         d = np.array([.10*s, -1, .02])
-        A(bone, mat, K.lathe([(-.022, .010), (-.020, .030), (-.010, .050), (0, .0560), (.006, .0565), (.008, .0545)], m, d, 32, lo=8, cap0=True), 3)
+        A(bone, mat, K.lathe([(-.022, .010), (-.020, .030), (-.010, .050), (0, .0560), (.006, .0565), (.008, .0535)], m, d, 32, lo=8, cap0=True), 3)
         A(bone, "mirror", K.lathe([(.0079, .0540), (.0085, .030), (.0088, 0)], m, d, 32, lo=8), 3)
 
     # ================================================================ Auspuff

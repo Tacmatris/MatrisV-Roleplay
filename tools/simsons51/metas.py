@@ -15,7 +15,8 @@ SLOTS = {"VMT_ROOF": ("Sitzbank", "Seat"), "VMT_BUMPER_F": ("Kotflügel vorne", 
          "VMT_WING_L": ("Spiegel", "Mirrors"), "VMT_BONNET": ("Zylinder", "Cylinder"), "VMT_SPOILER": ("Luftfilter", "Air Filter"), "VMT_SKIRT": ("Seitendeckel", "Side Covers"), "VMT_CHASSIS": ("Sturzbügel", "Crash Bars")}
 SLOTKEY = lambda s: f"{UP}_SLOT_{s[4:]}"
 #          Lack, Zweitfarbe, Perleffekt, Felge
-COLORS = [(28, 4, 28, 156), (88, 4, 88, 156), (53, 4, 53, 156), (70, 4, 70, 156), (38, 4, 38, 156), (111, 4, 111, 156), (90, 4, 90, 156), (0, 0, 0, 156)]
+# Primaer (Tank, Deckel), Sekundaer (Schutzbleche), Perlglanz, Felgen, Sitzbank, Rahmen
+COLORS = [(28, 4, 28, 156, 0, 0), (88, 4, 88, 156, 0, 0), (53, 4, 53, 156, 0, 0), (70, 4, 70, 156, 0, 0), (38, 4, 38, 156, 0, 0), (111, 4, 111, 156, 0, 0), (90, 4, 90, 156, 96, 0), (0, 0, 0, 156, 0, 0)]
 
 VEH = f"""<?xml version="1.0" encoding="UTF-8"?>
 <CVehicleModelInfo__InitDataList>
@@ -182,11 +183,13 @@ def variations():
             {b}
             {p}
             {w}
+            {i}
+            {d}
           </indices>
           <liveries>
 """ + "\n".join(f'            <Item value="{str(i == 0).lower()}" />' for i in range(8)) + """
           </liveries>
-        </Item>""" for a, b, p, w in COLORS)
+        </Item>""" for a, b, p, w, i, d in COLORS)
     return f"""<?xml version="1.0" encoding="UTF-8"?>
 <CVehicleModelInfoVariation>
   <variationData>
@@ -301,13 +304,15 @@ game 'gta5'
 
 name '{MODEL}'
 description 'Simson S51 B als Addon-Motorrad mit Tuningteilen'
-version '1.0.0'
+version '1.1.0'
 
 files {{
     'data/vehicles.meta',
     'data/handling.meta',
     'data/carvariations.meta',
     'data/carcols.meta',
+    'html/dials.html',
+    'html/dials.png',
 }}
 
 data_file 'HANDLING_FILE' 'data/handling.meta'
@@ -315,7 +320,13 @@ data_file 'VEHICLE_METADATA_FILE' 'data/vehicles.meta'
 data_file 'CARCOLS_FILE' 'data/carcols.meta'
 data_file 'VEHICLE_VARIATION_FILE' 'data/carvariations.meta'
 
-client_script 'client/names.lua'
+client_scripts {{
+    'client/names.lua',
+    'client/dials.lua',
+    'client/paint.lua',
+}}
+
+server_script 'server/paint.lua'
 """
 
 if __name__ == "__main__":

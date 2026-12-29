@@ -5,7 +5,8 @@ from bike import REAR_Y, GROUND
 
 #         Shader-Schluessel
 SHADER = {"livery": "livery", "paint": "paint", "paint2": "paint2", "alu": "alu", "plastic": "rubber", "rubber": "rubber", "seat": "seat",
-          "tyre": "tyre", "rim": "rim", "light": "light", "dial": "dial", "decal": "decal", "plate": "plate", "carbon": "carbon"}
+          "tyre": "tyre", "rim": "rim", "light": "light", "dial": "dial", "decal": "decal", "plate": "plate", "carbon": "carbon",
+          "frame": "frame", "glass": "glass"}
 for _k in tex.PALETTE:
     SHADER[_k] = "detail"
 
@@ -29,11 +30,13 @@ def final_uv(p):
         return out
     if p.mat == "decal":
         x0, y0, x1, y1 = tex.DECAL_UV[p.tag]
-        k = {"engine": (1, 1), "s51": (0, -1), "ifa": (0, 1)}[p.tag]
+        if p.tag in tex.MESH_UV:
+            return [[((x0 + u*(x1-x0))/512, (y0 + v*(y1-y0))/512) for u, v in f] for f in m.uv]
+        k = {"s51": (0, -1), "ifa": (0, 1)}[p.tag]
         a = m.v[:, k[0]]*k[1]
         u = (a - a.min())/(np.ptp(a) + 1e-9)
         w = (m.v[:, 2].max() - m.v[:, 2])/(np.ptp(m.v[:, 2]) + 1e-9)
-        U, V = (x0 + u*(x1-x0))/256, (y0 + w*(y1-y0))/256
+        U, V = (x0 + u*(x1-x0))/512, (y0 + w*(y1-y0))/512
         return [[(U[i], V[i]) for i in f] for f in m.f]
     if p.mat in tex.PALETTE:
         cx, cy = cell(p.mat)

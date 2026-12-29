@@ -26,7 +26,7 @@ def joaat(s):
     return (h + (h << 15)) & 0xffffffff
 
 
-for n in ("mesh", "paint1", "paint3", "tire", "lightsemissive", "licenseplate", "dash_emissive_opaque"):
+for n in ("mesh", "paint1", "paint3", "tire", "lightsemissive", "licenseplate", "dash_emissive_opaque", "vehglass"):
     JN["hash_%08X" % joaat("vehicle_" + n)] = JN["vehicle_" + n] = n
 
 
@@ -77,9 +77,10 @@ def make_mat(name, s, tex, col, livery, check):
     L.new(x.outputs[2], b.inputs["Base Color"])
     sp = ps.get("SpecSampler")
     if kind in ("paint1", "paint3"):
-        b.inputs["Roughness"].default_value = .22
-        b.inputs["Coat Weight"].default_value = .6
-        b.inputs["Coat Roughness"].default_value = .04
+        b.inputs["Roughness"].default_value = .25
+        b.inputs["Coat Weight"].default_value = 1
+        b.inputs["Coat IOR"].default_value = 1.8
+        b.inputs["Coat Roughness"].default_value = .02
     elif sp and sp.startswith("simson"):
         t = img(sp, "uv0", True)
         q = nt.nodes.new("ShaderNodeSeparateColor")
@@ -112,6 +113,25 @@ def make_mat(name, s, tex, col, livery, check):
         L.new(nm.outputs[0], b.inputs["Normal"])
     if kind == "licenseplate":
         b.inputs["Base Color"].default_value = (.85, .85, .82, 1)
+    if kind == "vehglass" or (kind == "lightsemissive"):
+        t = img(d, "uv0")
+        L.new(t.outputs[1], b.inputs["Alpha"])
+        b.inputs["Roughness"].default_value = .02
+        if kind == "vehglass":
+            gl, tr_, mx, fr = (nt.nodes.new("ShaderNode" + k) for k in ("BsdfGlossy", "BsdfTransparent", "MixShader", "Fresnel"))
+            gl.inputs["Roughness"].default_value = .01
+            L.new(fr.outputs[0], mx.inputs[0])
+            L.new(tr_.outputs[0], mx.inputs[1])
+            L.new(gl.outputs[0], mx.inputs[2])
+            L.new(mx.outputs[0], nt.nodes["Material Output"].inputs[0])
+            return m
+    if d and "seat" in d:
+        k = nt.nodes.new("ShaderNodeMix")
+        k.data_type, k.blend_type = "RGBA", "MULTIPLY"
+        k.inputs[0].default_value = 1
+        k.inputs[7].default_value = (*base, 1)
+        L.new(x.outputs[2], k.inputs[6])
+        L.new(k.outputs[2], b.inputs["Base Color"])
     if check:
         g, e, x = (nt.nodes.new("ShaderNode" + k) for k in ("NewGeometry", "Emission", "MixShader"))
         e.inputs[0].default_value = (1, 0, 1, 1)
@@ -166,7 +186,7 @@ def main():
     w = int(o.get("w", 1200))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     render.scene(w, int(w*float(o.get("asp", .68))), int(o.get("s", 24)))
-    col = {1: hexc(o.get("c1", "B0100C")), 2: hexc(o.get("c2", "B4B8BC")), 4: hexc(o.get("c4", "C8CACC"))}
+    col = {1: hexc(o.get("c1", "B0100C")), 2: hexc(o.get("c2", "B4B8BC")), 4: hexc(o.get("c4", "C8CACC")), 6: hexc(o.get("c6", "141415")), 7: hexc(o.get("c7", "0A0A0B"))}
     ms = [m for m in o.get("mods", "").split(",") if m]
     hide = [b for m in ms for b in M.MODS[m][2]]
     lod = o.get("lod", "hi")

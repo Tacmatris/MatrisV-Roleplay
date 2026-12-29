@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!-- Bewegte Rundinstrumente: links Tacho, rechts Drehzahlmesser. Wird als DUI auf die Fahrzeugtextur gelegt. -->
+<html lang="de"><head><meta charset="utf-8"><title>S51 Instrumente</title>
+<style>html,body{margin:0;background:#09090a;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c" width="1024" height="512"></canvas>
+<script>
+// Zeigerstellung in Grad (0 = oben, im Uhrzeigersinn); gleiche Tabellen wie in tools/simsons51/tex.py
+const SPEEDO = [[0, -135], [100, 135]];
+const REV = [[0, -150], [1, -141], [2, -122], [3, -103], [4, -68], [5, -32], [6, 5], [7, 42], [8, 79], [9, 116]];
+const N = 512, R = N / 2 * 0.93;
+const g = document.getElementById('c').getContext('2d');
+const face = new Image();
+const want = { speed: 0, rpm: 0, km: 0, on: 0, light: 0 };
+const show = { speed: 0, rpm: 0, light: 0 };
+let last = 0, drawn = '';
+
+function angle(table, v) {
+  const max = table[table.length - 1];
+  if (v >= max[0]) return max[1] + Math.min(6, (v - max[0]) * 0.4);       // Anschlag
+  for (let i = 1; i < table.length; i++) {
+    const [a, x] = table[i - 1], [b, y] = table[i];
+    if (v <= b) return x + (y - x) * Math.max(0, v - a) / (b - a);
+  }
+  return max[1];
+}
+
+function needle(cx, deg) {
+  g.save();
+  g.translate(cx, N / 2);
+  g.save();                                                              // Schatten auf dem Zifferblatt
+  g.translate(4, 6);
+  g.rotate(deg * Math.PI / 180);
+  shape('rgba(0,0,0,.45)');
+  g.restore();
+  g.rotate(deg * Math.PI / 180);
+  shape('#f4f4f0');
+  g.fillStyle = '#eeeeea';
+  g.beginPath(); g.arc(0, 0, 40, 0, 7); g.fill();
+  g.fillStyle = '#c4c4c0';
+  g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fill();
+  g.restore();
+}
+
+function shape(c) {
+  g.fillStyle = c;
+  g.beginPath();
+  g.moveTo(-6, 0.12 * R); g.lineTo(-5, -0.60 * R); g.lineTo(0, -0.72 * R); g.lineTo(5, -0.60 * R); g.lineTo(6, 0.12 * R);
+  g.fill();
+}
+
+function odometer(km) {
+  // letzte Walze laeuft mit, die uebrigen springen beim Uebertrag mit
+  const y = N / 2 + 0.56 * R, x = N / 2, w = 24, h = 30;
+  g.save();
+  g.beginPath(); g.rect(x - 60, y - 16, 120, 32); g.clip();
+  g.fillStyle = '#020202'; g.fillRect(x - 60, y - 16, 120, 32);
+  g.font = '600 27px "Inter","Segoe UI",Arial,sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#eeeee8';
+  let roll = km % 1;
+  for (let i = 4; i >= 0; i--) {
+    const d = Math.floor(km / Math.pow(10, 4 - i)) % 10;
+    const cx = x + (i - 2) * w;
+    g.fillText(d, cx, y + 1 - roll * h);
+    g.fillText((d + 1) % 10, cx, y + 1 + (1 - roll) * h);
+    roll = d === 9 ? roll : 0;
+  }
+  g.restore();
+}
+
+function frame(t) {
+  requestAnimationFrame(frame);
+  if (!face.complete || !face.naturalWidth) return;
+  const dt = Math.min(0.1, (t - last) / 1000 || 0);
+  last = t;
+  // Traegheit der Zeiger; im Leerlauf leichtes Zittern
+  show.speed += (want.speed - show.speed) * (1 - Math.exp(-dt * 9));
+  show.rpm += (want.rpm - show.rpm) * (1 - Math.exp(-dt * 14));
+  show.light += (want.light - show.light) * (1 - Math.exp(-dt * 12));
+  const jit = want.on ? Math.sin(t / 23) * 0.35 + Math.sin(t / 9.7) * 0.25 : 0;
+  const a = angle(SPEEDO, show.speed) + (show.speed > 2 ? jit * 0.6 : 0), b = angle(REV, show.rpm / 1000) + jit;
+  const key = a.toFixed(1) + b.toFixed(1) + want.km.toFixed(2) + show.light.toFixed(2);
+  if (key === drawn) return;                                             // Standbild nicht neu zeichnen
+  drawn = key;
+  g.globalCompositeOperation = 'source-over';
+  g.drawImage(face, 0, 0, 1024, 512);
+  odometer(want.km);
+  needle(N / 2, a);
+  needle(N * 1.5, b);
+  // Tag: gedaempft; Licht an: warme Instrumentenbeleuchtung
+  const l = show.light, c = [150 + 105 * l, 152 + 78 * l, 154 + 26 * l].map(Math.round);
+  g.globalCompositeOperation = 'multiply';
+  g.fillStyle = `rgb(${c})`;
+  g.fillRect(0, 0, 1024, 512);
+}
+
+window.addEventListener('message', (e) => {
+  const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+  for (const k in want) if (Number.isFinite(d[k])) want[k] = d[k];
+  if (d.snap) { show.speed = want.speed; show.rpm = want.rpm; show.light = want.light; }
+});
+face.src = 'dials.png';
+requestAnimationFrame(frame);
+</script></body></html>
