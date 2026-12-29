@@ -7,15 +7,18 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const logo = new Image();
 logo.src = 'logo.png';
 
+/** z.B. "2028-09-06 23:41:47 +0200" */
 function timestamp() {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
-    return `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} / `
-        + `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const offset = -now.getTimezoneOffset();
+    const zone = `${offset < 0 ? '-' : '+'}${pad(Math.floor(Math.abs(offset) / 60))}${pad(Math.abs(offset) % 60)}`;
+    return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} `
+        + `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${zone}`;
 }
 
-/** z.B. "LSPD - Sergeant  Müller, Max" */
-const officerLine = ({ short, rank, name }) => `${rank ? `${short} - ${rank}` : short}  ${name}`;
+/** z.B. "LSPD - Sergeant Müller, Max" */
+const officerLine = ({ short, rank, name }) => `${rank ? `${short} - ${rank}` : short} ${name}`;
 
 /** Zeichnet das Spielbild (ohne UI) auf ein WebGL-Canvas. */
 class GameView {
@@ -116,9 +119,9 @@ class BodycamRecorder {
 
         // gleiche Angaben wie in der Anzeige des Spielers, fest ins Video geschrieben
         const size = Math.round(canvas.height / 28);
-        const lines = ['AVION BODYCAM', officerLine(options), timestamp()];
+        const lines = ['AVION BODYCAM', officerLine(options).toUpperCase(), timestamp()];
         if (logo.naturalWidth) c.drawImage(logo, size * 0.8, size * 0.8, size * 3.6, size * 3.6);
-        c.font = `600 ${size}px "Segoe UI", sans-serif`;
+        c.font = `600 ${size}px "Bodycam Mono", Consolas, monospace`;
         c.textBaseline = 'top';
         c.shadowColor = '#000';
         c.shadowBlur = 4;

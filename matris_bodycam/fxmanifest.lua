@@ -25,4 +25,5 @@ files {
     'html/recorder.js',
     'html/app.js',
     'html/logo.png',
+    'html/fonts/*.woff2',
 }
