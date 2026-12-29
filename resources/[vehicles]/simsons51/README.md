@@ -11,7 +11,7 @@ Eigenständig modelliertes Addon-Motorrad mit Tuningteilen. Spawnname: **`simson
 
 ![](preview/tacho.gif)
 
-> **Stand der Prüfung:** Ein erster Test in FiveM mit v1.3.0 zeigte Speichen, Lack und Licht richtig, aber das Hinterrad stand beim Lenken neben dem Rahmen, und Lenkerrohr und Spiegel fehlten. v1.3.1 behebt den Skelettaufbau dahinter. Geprüft ist das bisher nur außerhalb des Spiels, die Bestätigung in FiveM steht noch aus. Checkliste unten.
+> **Stand der Prüfung:** In FiveM bestätigt sind Hinterrad, Serienlenker, Speichen, Lack und Licht (v1.3.1). Dabei schwebten Schutzbleche, Scheinwerfer und Spiegel aus dem Tuningmenü noch vor dem Motorrad. v1.3.2 behebt das für alle Teile an Gabel und Lenker; die Bestätigung in FiveM steht dafür noch aus. Checkliste unten.
 
 ## Einbau
 
@@ -109,7 +109,8 @@ Tuning-Skripte müssen `SetVehicleModKit(fahrzeug, 0)` aufrufen und Lackierungen
 ## Im Spiel prüfen
 
 - [ ] Spawnen ohne Absturz, Räder stehen auf dem Boden
-- [ ] Hinterrad bleibt beim Lenken im Rahmen, Lenkerrohr und Spiegel sind sichtbar (neu in v1.3.1)
+- [x] Hinterrad bleibt beim Lenken im Rahmen, Lenkerrohr und Spiegel sind sichtbar
+- [ ] Schutzbleche, Scheinwerfer, Spiegel und Enduro-Lenker sitzen am Motorrad und lenken mit (neu in v1.3.2)
 - [ ] Speichen und Naben sind sichtbar und drehen sich mit
 - [ ] Aufsteigen links und rechts, Hände am Griff, Füße an den Rasten, Sozius
 - [ ] Licht, Bremslicht, Blinker, Kennzeichen

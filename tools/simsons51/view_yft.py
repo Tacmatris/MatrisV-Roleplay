@@ -9,7 +9,6 @@ import numpy as np
 import bpy
 from PIL import Image
 from mathutils import Matrix, Quaternion, Vector
-import bike
 import render
 import mods as M
 from verify import geoms
@@ -144,8 +143,8 @@ def make_mat(name, s, tex, col, livery, check):
     return m
 
 
-def pose(sk, steer=0, swing=0):
-    """Stellt das Skelett wie das Spiel (Lenkung an forks_u und handlebars, Schwinge) und gibt je Bone die Verschiebung gegen die Ruhelage zurueck."""
+def pose(sk, steer=0, swing=0, full=False):
+    """Stellt das Skelett wie das Spiel (Lenkung an forks_u und handlebars, Schwinge) und gibt je Bone die Verschiebung gegen die Ruhelage zurueck, mit full die volle Matrix."""
     B = list(sk.find("Bones"))
     A = lambda b, t, k: [float(b.find(t).get(x)) for x in k]
     rest, now = [], []
@@ -155,18 +154,17 @@ def pose(sk, steer=0, swing=0):
         turn = Matrix.Rotation(math.radians(steer), 4, "Z") if n in ("forks_u", "handlebars") else Matrix.Rotation(math.radians(swing), 4, "X") if n == "swingarm" else Matrix()
         rest.append(rest[p] @ L if p >= 0 else L)
         now.append(now[p] @ L @ turn if p >= 0 else L)
-    return {b.findtext("Name"): np.array(a @ r.inverted()) for b, r, a in zip(B, rest, now)}
+    return {b.findtext("Name"): np.array(a if full else a @ r.inverted()) for b, r, a in zip(B, rest, now)}
 
 
-def load(fn, lod, tex, col, livery, check, hide=(), steer=0, swing=0, wrong=None):
+def load(fn, lod, tex, col, livery, check, hide=(), steer=0, swing=0, wrong=None, at=None):
     r = E.parse(fn).getroot()
     d = r.find("Drawable")
     names = [b.findtext("Name") for b in d.find("Skeleton/Bones")]
     mats = [make_mat(f"{fn[-20:]}{i}", s, tex, col, livery, check) for i, s in enumerate(d.find("ShaderGroup/Shaders"))]
     D = pose(d.find("Skeleton"), steer, swing)
-    if len(names) == 1 and steer:                # Anbauteil am Lenker: dreht um die Lenkachse des Motorrads
-        A = Matrix.Translation(Vector(bike.STEER)) @ Matrix.Rotation(bike.RAKE, 4, "X")
-        D = {names[0]: np.array(A @ Matrix.Rotation(math.radians(steer), 4, "Z") @ A.inverted())}
+    if at is not None:                           # Tuningteil: das Spiel setzt es mit der vollen Matrix seines Bones an
+        D = {n: at for n in names}
     if wrong:                                    # Fehlerbild nachstellen: Bone folgt einem fremden Bone
         D[wrong[0]] = D[wrong[1]]
     DM = np.array([D[n] for n in names])
@@ -185,7 +183,7 @@ def load(fn, lod, tex, col, livery, check, hide=(), steer=0, swing=0, wrong=None
                 continue
             me = bpy.data.meshes.new("m")
             pos, nor = c["Position"] + off, c["Normal"]
-            if steer or swing:
+            if steer or swing or at is not None:
                 M4 = np.repeat(D[w or names[0]][None], len(pos), 0) if w or "BlendIndices" not in c else DM[c["BlendIndices"][:, 2].astype(int)]
                 pos, nor = np.einsum("nij,nj->ni", M4[:, :3, :3], pos) + M4[:, :3, 3], np.einsum("nij,nj->ni", M4[:, :3, :3], nor)
             me.from_pydata(pos.tolist(), [], i.tolist())
@@ -221,8 +219,9 @@ def main():
     ps = dict(steer=float(o.get("steer", 0)), swing=float(o.get("swing", 0)), wrong=o["wrong"].split(":") if "wrong" in o else None)
     f = f"{rt}/simsons51_hi.yft.xml" if lod == "hi" else f"{rt}/simsons51.yft.xml"
     load(f, "High" if lod == "hi" else lod, tex, col, lv, "check" in o, hide, **ps)
+    now = pose(E.parse(f).getroot().find("Drawable/Skeleton"), ps["steer"], ps["swing"], True)
     for m in ms:
-        load(f"{rt}/simsons51_{m}.yft.xml", "High" if lod == "hi" else lod, tex, col, lv, "check" in o, steer=ps["steer"] if M.MODS[m][3] in ("forks_u", "forks_l", "handlebars") else 0)
+        load(f"{rt}/simsons51_{m}.yft.xml", "High" if lod == "hi" else lod, tex, col, lv, "check" in o, at=now[M.MODS[m][3]])
     if "man" in o:
         import mannequin
         for p in mannequin.parts():

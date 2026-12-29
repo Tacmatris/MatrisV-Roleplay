@@ -112,10 +112,29 @@ def check_skeleton(f, sk):
     return N, par, sib, tag, [int(sk.find(f"Unknown{k}").get("value")) for k in (50, 54, 58)]
 
 
+def check_mod_place(n, d, sk):
+    """Setzt das Tuningteil wie das Spiel mit der Matrix seines Bones an und vergleicht mit der geplanten Lage am Fahrzeug."""
+    B, i = list(sk.find("Bones")), mods.MODS[n][3]
+    i = next(k for k, b in enumerate(B) if b.findtext("Name") == i)
+    P = np.concatenate([c["Position"][np.unique(t)] for _, _, c, t in geoms(d.find("DrawableModelsHigh"))])
+    while i >= 0:
+        x, y, z, w = V(B[i].find("Rotation"), *"xyzw")
+        R = np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)], [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)], [2*(x*z-y*w), 2*(y*z+x*w), 1-2*(x*x+y*y)]])
+        P = P @ R.T + V(B[i].find("Translation"), *"xyz")
+        i = int(B[i].find("ParentIndex").get("value"))
+    ps = mods.build(n, 0)[1]
+    if ps:
+        Q = np.concatenate([p.mesh.v for p in ps])
+        e = max(np.abs(P.min(0) - Q.min(0)).max(), np.abs(P.max(0) - Q.max(0)).max())
+        if e > .002:
+            bad(n, f"Tuningteil sitzt {e*1000:.0f} mm neben seinem Platz")
+
+
 def main(rt, ref=None):
     tx = {x.text for x in E.parse(f"{rt}/simsons51.ytd.xml").getroot().iter("Name")}
     print("Texturen im YTD:", len(tx))
     allp, skel = set(), []
+    body = E.parse(f"{rt}/simsons51.yft.xml").getroot().find("Drawable/Skeleton")
     for n in mods.MODS:
         if not os.path.exists(f"{rt}/simsons51_{n}.yft.xml"):
             bad(n, "Modell fehlt")
@@ -131,6 +150,8 @@ def main(rt, ref=None):
                 if n and n not in tx and n not in VANILLA:
                     bad(f, "Textur fehlt", n)
         res = check_drawable(f, d, len(bones), len(sh))
+        if f[10:] in mods.MODS:
+            check_mod_place(f[10:], d, body)
         lo, hi = V(d.find("BoundingBoxMin"), *"xyz"), V(d.find("BoundingBoxMax"), *"xyz")
         ph = r.find("Physics/LOD1")
         if ph is not None:

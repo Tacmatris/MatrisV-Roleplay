@@ -38,3 +38,7 @@ GTA aktualisiert die Bones in Vierergruppen (`ChildIndices`). Regeln, die alle v
 - `simsons51.yft` und `simsons51_hi.yft` haben dasselbe Skelett.
 
 Lenkung ansehen: `python view_yft.py bild_%.png rl,front ordner texturen steer=30`
+
+## Tuningteile an Gabel und Lenker
+
+Das Spiel setzt ein Tuningteil mit Lage **und** Neigung des Bones aus `carcols.meta` an. `mods.py` baut in Fahrzeugkoordinaten, `export.py` (`to_bone`) rechnet auf den Bone um. `verify.py` meldet jedes Teil, das danach mehr als 2 mm neben seinem Platz sitzt, und `view_yft.py mods=...` setzt die Teile genauso an wie das Spiel. Leere Teile ("Ohne ...") gehören an `chassis`.

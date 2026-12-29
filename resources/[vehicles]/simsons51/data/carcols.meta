@@ -291,7 +291,7 @@
               <Item>misc_e</Item>
             </turnOffBones>
             <type>VMT_WING_L</type>
-            <bone>handlebars</bone>
+            <bone>chassis</bone>
             <collisionBone>chassis</collisionBone>
             <cameraPos>VMCP_DEFAULT</cameraPos>
             <audioApply value="1.000000" />

@@ -525,6 +525,17 @@ def stage_body(out, L):
     pickle.dump((g, w), open(f"{out}/body{L}.pkl", "wb"))
 
 
+def to_bone(t, bone):
+    """Fahrzeugkoordinaten -> Koordinaten des Bones. Das Spiel setzt ein Tuningteil mit Lage und Neigung seines Bones an."""
+    _, _, pos, rx = next(b for b in BONES if b[0] == bone)
+    c, s = math.cos(rx), math.sin(rx)
+    R = np.array([[1, 0, 0], [0, c, -s], [0, s, c]])         # Bone -> Fahrzeug
+    t = t.copy()
+    t[:, :3] = (t[:, :3] - np.asarray(pos, float)) @ R
+    t[:, 3:6] = t[:, 3:6] @ R
+    return t
+
+
 def stage_mods(out, names):
     for n in names:
         slot, fn, drop, bone, *_ = mods.MODS[n]
@@ -537,8 +548,10 @@ def stage_mods(out, names):
                 K = bike.Builder(3)          # unsichtbar kleines Platzhalterteil im Rahmenrohr
                 ps = [bike.Part(bone, "black", K.box(W(0, 442, .330), (.004, .004, .004)))]
             ps = [(p, (0, 0, 0)) for p in ps]
-            lods.append(geometry(ps, occluder(scene + ps), lambda b: 0))
+            g = geometry(ps, occluder(scene + ps), lambda b: 0)
+            lods.append({k: (to_bone(t, bone), tr) for k, (t, tr) in g.items()})
         keys = [k for k in ORDER if any(k in g for g in lods)]
+        assert bone == "chassis" or n not in mods.TAIL
         b = [(name, None, (0, 0, 0), 0)] + ([("exhaust_3", name, mods.TAIL[n], 0)] if n in mods.TAIL else [])
         open(f"{out}/{name}.yft.xml", "w").write(fragment_xml(name, lods, b, keys))
         print(name, [sum(len(t[1]) for t in g.values()) for g in lods], keys)

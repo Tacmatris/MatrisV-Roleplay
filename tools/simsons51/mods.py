@@ -304,7 +304,7 @@ MODS = {
     "bar_a": ("VMT_WING_R", bar_enduro, ["misc_d"], "handlebars", "Enduro-Lenker mit Handschutz", "Enduro Bar with Handguards"),
     "lamp_a": ("VMT_GRILL", light_enduro, ["misc_f"], "forks_u", "Enduro-Lampenmaske", "Enduro Headlight Mask"),
     "lamp_b": ("VMT_GRILL", light_led, ["misc_f"], "forks_u", "LED-Scheinwerfer", "LED Headlight"),
-    "mir_a": ("VMT_WING_L", nothing, ["misc_e"], "handlebars", "Ohne Spiegel", "No Mirrors"),
+    "mir_a": ("VMT_WING_L", nothing, ["misc_e"], "chassis", "Ohne Spiegel", "No Mirrors"),
     "mir_b": ("VMT_WING_L", mirror_dual, ["misc_e"], "handlebars", "Zwei Chromspiegel", "Dual Chrome Mirrors"),
     "cyl_a": ("VMT_BONNET", cyl_black, ["misc_j"], "chassis", "60-ccm-Zylinder schwarz", "60cc Black Cylinder"),
     "cyl_b": ("VMT_BONNET", cyl_race, ["misc_j"], "chassis", "70-ccm-Rennzylinder", "70cc Race Cylinder"),
