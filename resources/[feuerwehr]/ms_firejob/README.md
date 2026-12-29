@@ -4,8 +4,8 @@ Feuerwehrjob für FiveM (Lua 5.4): Brände, Pumpen und Schläuche, Drehleiter, A
 Ermittlung, Brandmeldeanlagen, Wachen mit `/stationcreator`, dazu Trage, Rollstuhl und Krücken für Feuerwehr und Rettungsdienst.
 Läuft mit ESX, QBCore, Qbox und ohne Framework.
 
-**Braucht:** OneSync, `ox_lib`, `ox_target`, `ox_inventory`. **Nutzt, wenn vorhanden:** `ms_police` (Fingerabdrücke, Labor), `oxmysql`
-(nur für die Laborakte), `matrisv_tablet`, `ms_carkeys`.
+**Braucht:** OneSync, `ox_lib`, `ox_target`, `ox_inventory`. **Nutzt, wenn vorhanden:** `oxmysql` (Fahrzeugkauf,
+Einsatzberichte, Laborakte), `ms_frakkonto` oder eine andere Fraktionskasse, `ms_police` (Fingerabdrücke, Labor), `matrisv_tablet`, `ms_carkeys`.
 
 ## Installation
 
@@ -25,6 +25,12 @@ Läuft mit ESX, QBCore, Qbox und ohne Framework.
 7. `/stationcreator`: Wache anlegen, danach Garage, Ausparkpunkt, Spind und Alarm-Terminal setzen.
 
 Vor dem ersten Dienst in der `config.lua` ansehen: `FireJobs`, `Outfits` (Nummern eurer Kleidung), `Vehicles`, `Garage`, `Locations`.
+Unfälle, Kasse, Berichte, Hydranten und Durchsage stehen in der `config_zusatz.lua`. Die Tabellen `ms_firejob_vehicles`,
+`ms_firejob_reports` und `ms_firejob_report_crew` legt das Script selbst an.
+
+**Update von 1.0:** Alles ersetzen außer `config.lua` und dem Ordner `data`. In der eigenen `config.lua` bei `Config.Garage.vehicles` den
+Kaufpreis ergänzen, zum Beispiel `price = 35000`. Ohne Preis ist ein Fahrzeug kostenlos. Vor dem ersten Dienst kauft die Leitung an der
+Garage die Fahrzeuge, bis dahin ist die Halle leer. Wer das nicht will, setzt `Config.Fleet.enabled = false`.
 
 ## Bedienung
 
@@ -40,6 +46,11 @@ Vor dem ersten Dienst in der `config.lua` ansehen: `FireJobs`, `Outfits` (Nummer
 | Atemschutzüberwachung | Am Löschfahrzeug oder mit dem Item `scba_board`: Tafel mit Druck, Restzeit und Trupp aller Geräte im Funkbereich. Über das Menü Trupps eintragen und den Rückzug befehlen. |
 | Totmannwarner | Steckt in jedem Atemschutzgerät. 30 Sekunden ohne Bewegung: Voralarm. 12 Sekunden später heult es, alle im Dienst sehen die Stelle auf der Karte. `J` quittiert, `/mayday` löst sofort aus. Bei Bewusstlosen stellt ihn eine andere Feuerwehrkraft am Körper ab. |
 | Unfall | Abstützen, Tür spreizen, versorgen, schneiden, befreien. Jeder Schritt braucht sein Item. |
+| Echter Unfall | Wer mit über 90 km/h schwer aufprallt, klemmt im Auto fest, solange Feuerwehr im Dienst ist. Der Alarm kommt von selbst. Abstützen, Tür aufspreizen, Karosserie aufschneiden, herausziehen. Nach 10 Minuten, oder wenn niemand mehr im Dienst ist, befreit man sich mit `X` selbst. |
+| Fuhrpark | An der **Fahrzeughalle**: ausparken, zurückholen. Die Leitung kauft und verkauft über die Fraktionskasse und ändert Name und Rang. Tuning wird gespeichert. |
+| Einsatzberichte | Entstehen von selbst mit Zeiten und Beteiligten. `/einsatzberichte` oder am Alarm-Terminal: Text ergänzen darf, wer dabei war, und die Leitung. `/einsatzstatistik` zeigt Einsätze, Ankunftszeit und Rangliste. |
+| Hydrantenkarte | `/hydranten` blendet sie ein. Wer im Dienst an einem Hydranten vorbeikommt, trägt ihn von selbst ein. Die nächsten drei stehen auch in den Einsatzdetails. |
+| Durchsage | Nach dem Gong: Löschzug, Stichwort, Priorität. Eigene Stimme: Dateien in `web/voice` ersetzen, Namen behalten. |
 | Person retten | **Person tragen**, am Rettungsfahrzeug `E`, oder mit `G` auf eine Trage und in den Rettungswagen |
 | Gefahrgut | Sperrzone aufstellen, ABC-Anzug und Atemschutz, messen, abdichten, binden. Danach im Dekon-Zelt sauber machen. |
 | Ermittlung | Nach dem Löschen mit Forensik-Koffer und leerem Beweismittelbeutel zum Brandort |
@@ -51,6 +62,7 @@ Vor dem ersten Dienst in der `config.lua` ansehen: `FireJobs`, `Outfits` (Nummer
 | `/stationcreator` | Wachen und Brandmeldeanlagen einrichten |
 | `/feuer start [art] [größe]`, `/feuer stop`, `/feuer alle` | Brand legen, nächsten Brand löschen, alle löschen |
 | `/feuereinsatz <art>` | `fire`, `rescue_fire`, `accident`, `tree`, `oil`, `hazmat`, `cat`, `crane`, `hiker`, `zufall`, `stop` |
+| `/unfall [id]` | klemmt dich oder eine andere Person im Auto ein, zum Testen |
 | `/fwcheck` | fehlende Modelle und Effekte |
 
 ## Für andere Scripts (Server)
@@ -70,12 +82,13 @@ AddEventHandler('ms_firejob:onFireExtinguished', function(id, brand, grund) end)
 | `StartFire`, `StopFire(id)`, `StopAllFires()`, `GetFire(id)`, `GetFires()`, `IsFireNear(coords, radius)` | Brände. `damage` ist die Schadenssumme für Versicherungen. |
 | `TriggerAlarm({ title, text, coords, group, prio })`, `CloseAlarm(id)` | Alarmierung. `group`: `A`, `B`, `all` oder leer für die nächste Wache |
 | `StartMission(art, coords, label)` | Einsatz starten |
+| `IsTrapped(source)`, `FreeTrapped(source)` | eingeklemmte Spieler abfragen und befreien, zum Beispiel aus einem Respawn-Script |
 | `RegisterBMA({ label, coords, radius })`, `RemoveBMA(id)`, `TriggerBMA(id, ursache)` | Brandmeldeanlagen |
 | `GetOnDutyCount(group)`, `IsFirefighter(source)`, `GetAir(source)`, `GetTruckTank(netId)` | Abfragen |
 | `SetCrutch(source, minuten)`, `SetCrutch(source, false)` | Krücken für Krankenhaus-Scripts |
 | `GetFingerprintCode(source)` | Abgleich mit `metadata.fingerprint` auf dem Beweismittelbeutel |
 
-Weitere Events: `onMayday(source, coords, grund)`, `onAlarm`, `onMissionStarted`, `onMissionEnded`, `onArsonEvidence`, `onBMA`, alle mit `ms_firejob:` davor.
+Weitere Events: `onCrash(source, netId, coords)`, `onCrashReleased(source, art)`, `onReport(id, bericht)`, `onMayday(source, coords, grund)`, `onAlarm`, `onMissionStarted`, `onMissionEnded`, `onArsonEvidence`, `onBMA`, alle mit `ms_firejob:` davor.
 
 **matrisv_tablet:** Das Tablet nimmt Einsätze für `fire` erst an, wenn der Job dort in `NAMES` und `Config.Base.kinds` steht. Bis dahin
 kommen Einsätze über Meldung, Blip und `/einsatz`. Fälle mit Verletzten gehen schon jetzt an den Rettungsdienst.
@@ -90,6 +103,8 @@ sie belasten das Netzwerk nicht. Ohne Einsatz in der Nähe schlafen die Schleife
 | --- | --- |
 | `bridge/` | `framework.lua` (ESX, QBCore, Qbox, Standalone) und `inventory.lua`, die einzigen Stellen mit fremden Schnittstellen |
 | `server/`, `client/` | je Thema eine Datei, auf beiden Seiten gleich benannt: `fires`, `water`, `ladder`, `gear`, `missions` … |
+| `data/hydrants.json` | gefundene Hydranten |
+| `web/voice/` | Durchsagen, erzeugt mit [Piper](https://github.com/OHF-Voice/piper1-gpl) und der freien Stimme „Thorsten“ |
 | `data/stations.json` | Wachen und Anlagen, geschrieben vom `/stationcreator`. Die vorige Fassung liegt in `stations.backup.json`. |
 
-Test ohne Spiel, vom Hauptordner aus: `lua5.4 tools/ms_firejob/test.lua 1` (Teile 1 bis 8).
+Test ohne Spiel, vom Hauptordner aus: `lua5.4 tools/ms_firejob/test.lua 1` (Teile 1 bis 12, 10 und 11 mit einer leeren MariaDB, siehe `tools/ms_firejob/db.lua`).

@@ -180,6 +180,11 @@ local function finish(m, success)
     TriggerEvent('ms_firejob:onMissionEnded', m.id, m.type, success == true)
 end
 
+local function help(m, source, rescued)
+    m.helpers[source] = true
+    Alarm.join('mission', m.id, source, rescued)
+end
+
 local function ready(m, needs)
     for _, id in ipairs(needs or {}) do
         if m.tasks[id] and not m.tasks[id].done then return false end
@@ -212,6 +217,7 @@ function Missions.start(kind, location, bucket)
     Alarm.create({
         title = LABELS[kind], text = location.label, coords = m.coords, place = location.label, mission = m.id, fire = m.fire, medical = medical,
         prio = medical and 1 or 2, code = (kind == 'fire' or kind == 'rescue_fire') and 'F-BRAND' or kind == 'hazmat' and 'ABC' or 'TH',
+        voice = kind,
     })
     TriggerEvent('ms_firejob:onMissionStarted', m.id, kind, m.coords)
     return m.id
@@ -288,7 +294,7 @@ FW.on('mission', {
             if t.done or not Missions.list[m.id] then return false, 'Das ist schon erledigt.' end
             if t.item and (t.consume and not Inv.remove(source, t.item, 1) or not t.consume and not Inv.has(source, t.item)) then return false, 'Das Material fehlt.' end
             t.done = true
-            m.helpers[source] = true
+            help(m, source)
             if t.apply then t.apply(m) end
             push(m)
             check(m)
@@ -309,7 +315,7 @@ FW.on('mission', {
         if not FW.near(source, victimCoords(o), 5.0) then return false, 'Du bist zu weit weg.' end
         carrying[source] = { m = m, obj = objId }
         o.carrier = { t = 'player', id = source }
-        m.helpers[source] = true
+        help(m, source)
         push(m)
         TriggerClientEvent('ms_firejob:mission:carrying', source, true)
         return true
@@ -320,7 +326,10 @@ FW.on('mission', {
         if not m then return false end
         TriggerClientEvent('ms_firejob:mission:carrying', source, false)
         local delivered = coords and FW.rescueVehicleNear(coords, 12.0)
-        if delivered then o.delivered, o.hidden = true, true end
+        if delivered then
+            o.delivered, o.hidden = true, true
+            help(m, source, 1)
+        end
         push(m)
         check(m)
         return true, delivered and 'Person an den Rettungsdienst übergeben.' or 'Zum Übergeben an ein Rettungsfahrzeug bringen.'
@@ -335,6 +344,7 @@ FW.on('mission', {
         if not m then return false end
         TriggerClientEvent('ms_firejob:mission:carrying', source, false)
         o.carrier = { t = 'net', id = net, stretcher = true }
+        o.by = source
         push(m)
         return true, 'Person liegt auf der Trage. Bring sie zum Rettungswagen.'
     end,
@@ -348,7 +358,7 @@ FW.on('mission', {
         if not basket then return false, 'Der Korb ist zu weit weg.' end
         if not ready(m, o.needs) then return false, 'Die Person muss erst versorgt und gesichert werden.' end
         o.carrier = { t = 'net', id = basket }
-        m.helpers[source] = true
+        help(m, source)
         push(m)
         return true, 'Person ist im Korb. Jetzt vorsichtig nach unten.'
     end,
@@ -384,6 +394,7 @@ CreateThread(function()
                             o.x, o.y, o.z = c.x, c.y, c.z
                             if o.carrier.stretcher and Medical.loaded(o.carrier.id) then
                                 o.carrier, o.delivered, o.hidden = nil, true, true
+                                help(m, o.by, 1)
                                 push(m)
                                 check(m)
                             end
@@ -399,7 +410,7 @@ end)
 AddEventHandler('ms_firejob:fireEnded', function(fire)
     for _, m in pairs(Missions.list) do
         if m.fire == fire.id then
-            for source in pairs(fire.helpers) do m.helpers[source] = true end
+            for source in pairs(fire.helpers) do help(m, source) end
             check(m)
         end
     end

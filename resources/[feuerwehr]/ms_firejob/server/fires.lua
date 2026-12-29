@@ -96,6 +96,7 @@ function Fires.cool(coords, radius, power, medium, source)
                         flared = true
                         if fire.wanted < fire.max and math.random() < 0.15 then fire.wanted = fire.wanted + 1 end
                     elseif source then
+                        if not fire.helpers[source] then Alarm.join('fire', fire.id, source) end
                         fire.helpers[source] = (fire.helpers[source] or 0) + amount
                     end
                     if n.hp <= 0 then removeNode(fire, id) end

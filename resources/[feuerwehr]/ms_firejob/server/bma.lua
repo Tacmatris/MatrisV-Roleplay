@@ -44,7 +44,7 @@ function BMA.trigger(id, cause, real)
     Scope.push('bma', id, { alarm = true })
     b.call = Alarm.create({
         title = ('BMA-Alarm: %s'):format(b.label), text = 'Automatische Brandmeldung. Lage erkunden, Anlage auslesen und zurückstellen.', coords = b.coords, place = b.label,
-        code = 'F-BMA', prio = 2, bma = id,
+        code = 'F-BMA', prio = 2, bma = id, voice = 'bma',
     })
     TriggerEvent('ms_firejob:onBMA', id, b.alarm.cause, b.alarm.real)
     return true
@@ -63,6 +63,7 @@ FW.on('bma', {
         local b = systems[id]
         if not b or not FW.isFire(source) or not FW.near(source, b.coords, 4.0) then return false end
         if not b.alarm then return true, 'Anlage in Betrieb, keine Meldung.' end
+        Alarm.join('bma', id, source)
         return true, ('Meldung von %s Uhr: %s'):format(os.date('%H:%M', b.alarm.time), b.alarm.cause)
     end,
 
@@ -73,6 +74,7 @@ FW.on('bma', {
         FW.action(source, { label = 'Anlage zurückstellen', time = 5000, anim = 'hand', finish = function()
             if not b.alarm then return false, 'Ist schon zurückgestellt.' end
             local real = b.alarm.real
+            Alarm.join('bma', id, source)
             b.alarm = nil
             Scope.push('bma', id, { alarm = false })
             if b.call then Alarm.close(b.call, real and 'BMA zurückgestellt' or 'Fehlalarm, BMA zurückgestellt') end

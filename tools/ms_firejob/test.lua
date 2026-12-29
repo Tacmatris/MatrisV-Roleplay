@@ -1,13 +1,14 @@
 -- Test für ms_firejob ohne Spiel. Aufruf aus dem Hauptordner der Repository:
---   lua5.4 tools/ms_firejob/test.lua <Teil 1 bis 8> [Datei mit gültigen Client-Natives, einer je Zeile]
--- Die Teile sind unabhängig und können gleichzeitig laufen.
+--   lua5.4 tools/ms_firejob/test.lua <Teil 1 bis 12> [Datei mit gültigen Client-Natives, einer je Zeile]
+-- Die Teile sind unabhängig und können gleichzeitig laufen. 10 und 11 brauchen eine leere Datenbank (siehe db.lua), je Teil eine eigene.
 local here = arg[0]:match('^(.*)/[^/]+$') or '.'
 package.path = here .. '/?.lua;' .. package.path
 local M = require('fivem')
+local DB = require('db')
 M.path = os.getenv('MS_FIREJOB') or (here .. '/../../resources/[feuerwehr]/ms_firejob')
 M.ground = 30.0
 local vec = M.vec
-local part = tonumber(arg[1]) or error('Welcher Teil? 1 bis 8')
+local part = tonumber(arg[1]) or error('Welcher Teil? 1 bis 12')
 math.randomseed(7)
 
 -- ---------------------------------------------------------------- JSON
@@ -139,11 +140,12 @@ local ESX = {
         local p = M.players[source]
         if not p then return nil end
         return {
-            identifier = 'char1:' .. source, getName = function() return p.name end, job = { name = p.job.name, label = p.job.name, grade = p.job.grade, onDuty = p.job.duty },
+            identifier = 'char1:' .. source, getName = function() return p.name end, job = { name = p.job.name, label = p.job.name, grade = p.job.grade, grade_name = p.job.gradeName, onDuty = p.job.duty },
             addAccountMoney = function(_, amount) p.money = p.money + amount end,
         }
     end,
     RegisterUsableItem = function(item, f) usable[item] = f end,
+    GetJobs = function() return { fire = { grades = { ['0'] = { grade = 0 }, ['3'] = { grade = 3 } } } } end,
 }
 for _, r in ipairs({ 'es_extended', 'ox_lib', 'ox_target', 'ox_inventory', 'ms_police', 'oxmysql', 'matrisv_tablet', 'ms_firejob_assets' }) do M.resources[r] = true end
 local NAMES = { [5] = 'QBCore', [6] = 'Qbox', [7] = 'Standalone' }
@@ -158,12 +160,27 @@ local function qbPlayer(source)
         Functions = { AddMoney = function(_, amount) p.money = p.money + amount end },
     }
 end
+local withDB = part == 10 or part == 11
+if withDB then
+    assert(DB.command, 'Dieser Teil braucht MS_FIREJOB_DB, siehe tools/ms_firejob/db.lua')
+    for _, t in ipairs({ 'vehicles', 'reports', 'report_crew' }) do assert(DB.run('query', 'DROP TABLE IF EXISTS `ms_firejob_' .. t .. '`', {})) end
+elseif part ~= 3 then
+    M.resources.oxmysql = nil
+end
+local vault = { fire = 100000 }     -- Fraktionskasse
+if part == 10 then M.resources.ms_frakkonto = true end
 local external = {
+    ms_frakkonto = {
+        GetBalance = function(_, job) return vault[job] end,
+        RemoveMoney = function(_, job, n) if vault[job] < n then return false end vault[job] = vault[job] - n return true end,
+        AddMoney = function(_, job, n) vault[job] = vault[job] + n return true end,
+    },
     ['qb-core'] = { GetCoreObject = function() return { Functions = { GetPlayer = qbPlayer, CreateUseableItem = function(item, f) usable[item] = f end } } end },
     qbx_core = { GetPlayer = function(_, source) return qbPlayer(source) end, CreateUseableItem = function(_, item, f) usable[item] = f end },
     es_extended = { getSharedObject = function() return ESX end }, ox_inventory = ox,
     ms_police = { LeavePrint = function(_, source) return not M.players[source].gloves end },
-    oxmysql = { insert = function(_, query, values, cb) evidence[#evidence + 1] = { query, values } cb(#evidence) end },
+    -- Teil 3 zählt nur Beweise mit und hat sonst eine leere Datenbank
+    oxmysql = withDB and DB or { insert = function(_, query, values, cb) if not query:find('ms_firejob_', 1, true) then evidence[#evidence + 1] = { query, values } end cb(#evidence) end, query = function(_, _, _, cb) cb({}) end, update = function(_, _, _, cb) cb(0) end },
     matrisv_tablet = { Dispatch = function(_, d) local c = {} for k, v in pairs(d) do c[k] = v end dispatched[#dispatched + 1] = c end },
 }
 
@@ -194,7 +211,10 @@ local function wait(s) M.run(s * 1000) end
 local function until_(seconds, f) local stop = M.time + seconds * 1000 while M.time < stop do if f() then return true end M.run(500) end return f() end
 
 local S = M.server({
-    exports = external, files = { ['data/stations.json'] = assert(io.open(M.path .. '/data/stations.json')):read('a') },
+    exports = external, files = { ['data/stations.json'] = (part == 10 or part == 12) and json.encode({ bma = {}, stations = { {
+        id = 'wache1', label = 'Testwache', group = 'A', x = 500.0, y = 0.0, z = 30.0, garages = { { x = 506.0, y = 0.0, z = 30.0 } }, spawnPoints = { { x = 512.0, y = 0.0, z = 30.0, h = 90.0 } },
+        lockers = {}, alarms = {},
+    } } }) or assert(io.open(M.path .. '/data/stations.json')):read('a') },
     config = function(c) c.Scenarios.enabled = false c.BMA.falseAlarm.enabled = false end,
 })
 local C, X = S.Config, S.exported
@@ -845,7 +865,7 @@ for _, s in pairs(fw.items) do if s.name == 'evidence_bag' then kept = kept + 1 
 check('zurückgelegt, Beweise bleiben', has(fw, 'hose_b') == 0 and kept == 1, last(fw))
 
 move(fw, 506.0, 1.0)
-M.choose(fw, zone(fw, 'Fahrzeug ausparken'), 'Fahrzeug ausparken')
+M.choose(fw, zone(fw, 'Fahrzeughalle'), 'Fahrzeughalle')
 menu('LF 20')
 wait(3)
 local own = M.entities[fw.ped].vehicle
@@ -868,8 +888,8 @@ fw2.nui = {}
 M.choose(fw, zone(fw, 'Alarm auslösen'), 'Alarm auslösen')
 wait(1)
 local gong, pager
-for _, x in ipairs(fw.nui) do if x.name == 'gong' then gong = true end end
-for _, x in ipairs(fw2.nui) do if x.name == 'pager' then pager = true end end
+for _, x in ipairs(fw.nui) do if x.sound == 'gong' then gong = true end end
+for _, x in ipairs(fw2.nui) do if x.sound == 'pager' then pager = true end end
 check('Gong in der Wache, Melder außerhalb', gong and pager, last(fw))
 M.await(fw2.env, fw2.commands.einsatz)
 local call = fw2.menu.options[1]
@@ -944,6 +964,341 @@ fw.env.__dead = true
 local left = 0
 for _, e in pairs(M.entities) do if e.owner == 1 and not e.net then left = left + 1 end end
 check('Client räumt alle eigenen Modelle ab', left <= 2, left)
+end
+
+if part == 9 then
+section('Echte Unfälle: wann jemand festklemmt')
+C.Crash.chance = 1
+local function sit(p, vehicle, seat) M.entities[p.ped].vehicle, M.entities[p.ped].seat, M.entities[vehicle].seats[seat] = vehicle, seat, p.ped end
+local function out(p) p.env.ClearPedTasksImmediately(p.ped) end
+local function state(e) return S.Entity(e).state end
+local function duty(on) for _, p in ipairs({ fw, fw2 }) do p.job.duty = on S.Bridge.refresh(p.source) end end
+local function trappedNow(p) return X.IsTrapped(p.source) end
+-- fährt mit `from` km/h und hat 100 ms später noch `to`
+local function hit(vehicle, from, to, damage)
+    local e = M.entities[vehicle]
+    e.speed, e.body = from / 3.6, 1000.0
+    M.run(400, 50)
+    e.speed, e.body = to / 3.6, 1000.0 - damage
+    M.run(1500, 50)
+    e.speed = 0.0
+end
+local car = M.entity(2, 'asea', 1000.0, 0.0, 31.0, 0.0, true)
+sit(civ, car, -1) sit(far, car, 0)
+wait(1)
+hit(car, 80, 0, 300)
+check('unter der Schwelle nichts', not trappedNow(civ))
+hit(car, 150, 100, 300)
+check('leichter Rempler nichts', not trappedNow(civ))
+hit(car, 150, 0, 0)
+check('Teleport oder Einfrieren ohne Schaden nichts', not trappedNow(civ))
+M.entities[car].kind = 'bike'
+hit(car, 150, 0, 300)
+check('auf dem Motorrad klemmt niemand', not trappedNow(civ))
+M.entities[car].kind = nil
+wait(4)
+duty(false)
+hit(car, 150, 0, 300)
+check('ohne Feuerwehr im Dienst nichts', not trappedNow(civ))
+duty(nil)
+wait(4)
+move(fw, 0.0, 0.0) move(fw2, 0.0, 5.0)
+events.onAlarm = nil
+hit(car, 150, 0, 300)
+check('schwerer Aufprall: alle im Auto klemmen fest', trappedNow(civ) and trappedNow(far) and state(car).ms_firejob_trapped == 2, state(car).ms_firejob_trapped)
+check('Hinweis und gesperrtes Aussteigen', civ.textui and civ.textui:find('eingeklemmt') and M.time - (civ.disabled[75] or 0) < 200 and M.entities[car].running == false, civ.textui)
+check('Türen zu', M.entities[car].lock == 2)
+wait(6)
+check('ein Alarm für beide', events.onAlarm and events.onAlarm.n == 1 and events.onAlarm[2].text:find('2 Personen'), events.onAlarm and events.onAlarm[2].text)
+local id = events.onAlarm[1]
+check('nicht selbst befreien', ask(civ, 'crash', 'escape') == false and trappedNow(civ))
+ask(fw, 'alarm', 'status', id, 'coming')
+wait(1)
+check('Eingeklemmte erfahren, dass Hilfe kommt', said(civ, 'Hilfe ist unterwegs') and said(far, 'Hilfe ist unterwegs'))
+
+section('Befreien mit Werkzeug')
+civ.env.TriggerServerEvent('ms_firejob:crash', car, 100)
+move(fw, 1001.0, 0.0) move(fw2, 1001.0, 1.0)
+wait(1)
+fw.answers.skill = true
+check('ohne Item nichts', M.options(fw, car)['Tür aufspreizen'] == nil and select(2, ask(fw, 'tools', 'spread', car, 0)) == 'Dafür brauchst du einen Spreizer.')
+give(fw, 'vehicle_stabilisers') give(fw, 'hydraulic_spreader') give(fw, 'jaws_of_life')
+wait(1)
+check('erst abstützen', select(2, ask(fw, 'tools', 'spread', car, 0)):find('Stützt') ~= nil)
+M.choose(fw, car, 'Fahrzeug abstützen')
+wait(12)
+check('steht', state(car).ms_firejob_stable == true, last(fw))
+check('Stützen bleiben, solange jemand drin ist', select(2, ask(fw, 'tools', 'stabilise', car)):find('eingeklemmt') ~= nil)
+check('erst spreizen, dann schneiden', select(2, ask(fw, 'tools', 'cut', car)):find('Tür') ~= nil)
+M.choose(fw, car, 'Tür aufspreizen')
+wait(14)
+check('Tür offen, aber niemand kann sie herauszerren', state(car).ms_firejob_open and M.entities[car].lock == 2, M.entities[car].lock)
+check('noch nicht herausziehen', select(2, ask(fw, 'tools', 'pull', car, -1)):find('klemmt noch') ~= nil)
+M.choose(fw, car, 'Karosserie aufschneiden')
+wait(16)
+check('aufgeschnitten', state(car).ms_firejob_cut == true, last(fw))
+local before = fw.money
+M.choose(fw, car, 'Person herausziehen')
+wait(8)
+check('erste Person frei', not trappedNow(civ) and M.entities[civ.ped].vehicle == nil and state(car).ms_firejob_trapped == 1 and civ.textui == nil, last(fw))
+check('Einsatz läuft weiter', fw.money == before and trappedNow(far))
+local ended
+S.AddEventHandler('ms_firejob:callEnded', function(call, text) ended = { call, text } end)
+M.choose(fw2, car, 'Person herausziehen')
+wait(8)
+check('zweite Person frei, Türen wieder normal', not trappedNow(far) and state(car).ms_firejob_trapped == nil and M.entities[car].lock == 1)
+check('Prämie für beide', fw.money == before + C.Crash.reward and fw2.money == C.Crash.reward, fw.money)
+check('Einsatz geschlossen mit Beteiligten', ended and ended[2] == 'alle Personen befreit' and ended[1].crew['char1:1'].rescued == 1 and ended[1].crew['char1:2'].rescued == 1, ended and ended[2])
+M.choose(fw, car, 'Stützen entfernen')
+wait(12)
+
+section('Abklingzeit, Selbstbefreiung, Sonderfälle')
+sit(civ, car, -1)
+M.run(2000, 50)
+hit(car, 150, 0, 300)
+check('nicht gleich noch einmal', not trappedNow(civ))
+local function test(p) S.commands.unfall.run(1, { id = p.source }) end
+move(fw, 0.0, 0.0)
+test(civ)
+wait(2)
+check('/unfall', trappedNow(civ) and state(car).ms_firejob_open == nil and state(car).ms_firejob_cut == nil)
+wait(C.Crash.maxMinutes * 60 + 3)
+check('nach zehn Minuten geht es allein', civ.textui and civ.textui:find('[X]', 1, true) ~= nil, civ.textui)
+civ.keys[73] = 'once'
+wait(2)
+check('selbst befreit', not trappedNow(civ) and ended[2] == 'niemand mehr eingeklemmt', ended[2])
+test(civ)
+wait(1)
+M.entities[car].burning = true
+wait(3)
+check('aus dem brennenden Auto kommt man heraus', not trappedNow(civ))
+M.entities[car].burning = nil
+test(civ)
+wait(2)
+duty(false)
+wait(3)
+check('keine Feuerwehr mehr da: sofort frei', civ.textui and civ.textui:find('[X]', 1, true) ~= nil)
+duty(nil)
+out(civ)
+wait(5)
+check('Respawn löst auf', not trappedNow(civ) and M.entities[car].lock == 1)
+sit(civ, car, -1)
+test(civ)
+wait(2)
+M.leave(4)
+wait(1)
+check('Verbindungsabbruch räumt auf', state(car).ms_firejob_trapped == nil and M.entities[car].lock == 1)
+check('Zivil kann niemanden melden, in dessen Auto er nicht sitzt', (function() medic.env.TriggerServerEvent('ms_firejob:crash', car, 200) wait(1) return not trappedNow(medic) end)())
+end
+
+if part == 10 then
+section('Fuhrpark: kaufen')
+local id = S.Stations.list()[1].id
+-- der Server bremst schnelle Anfragen, ein Mensch klickt langsamer
+local function open(p) wait(1) M.await(p.env, p.env.Garage.open, id, 1) return p.menu end
+local function find(menu, title) for _, o in ipairs(menu.options) do if o.title:find(title, 1, true) then return o end end end
+local function pick(p, menu, title) wait(1) return M.await(p.env, assert(find(menu, title), 'Menüpunkt fehlt: ' .. title).onSelect) end
+local function rows() return DB.run('query', 'SELECT * FROM `ms_firejob_vehicles` ORDER BY `id`', {}) end
+move(fw, 506.0, 1.0) move(fw2, 506.0, 2.0) move(civ, 506.0, 3.0)
+check('leer: Hinweis und Kaufen nur für die Leitung', open(fw).options[1].title == 'Noch keine Fahrzeuge' and find(fw.menu, 'Fahrzeug kaufen') and not find(open(fw2), 'Fahrzeug kaufen'))
+check('Zivil kommt nicht an die Garage', ask(civ, 'garage', 'open', id, 1) == false)
+open(fw)
+local shop = fw.menus.ms_firejob_shop
+check('Kontostand mit Punkten', shop.options[1].title == 'Fraktionskasse: 100.000 $', shop.options[1].title)
+check('zu teuer ist gesperrt', find(shop, 'Rettungshubschrauber').disabled == true and find(shop, 'LF 20').disabled == false)
+pick(fw, shop, 'Kommandowagen')
+check('gekauft und abgebucht', vault.fire == 65000 and #rows() == 1 and rows()[1].price == 35000 and rows()[1].plate:find('^FW%d%d%d%d%d%d$'), last(fw))
+wait(1)
+check('zu wenig Geld', select(2, ask(fw, 'garage', 'buy', id, 1, 4, 'polmav', 450000)):find('nicht genug') and vault.fire == 65000)
+wait(1)
+check('falscher Preis vom Client', select(2, ask(fw, 'garage', 'buy', id, 1, 3, 'lguard', 1)):find('geändert') and vault.fire == 65000)
+check('ohne Rang kein Kauf', ask(fw2, 'garage', 'buy', id, 1, 1, 'firetruk', 0) == false and #rows() == 1)
+wait(1)
+DB.broken = 'INSERT INTO `ms_firejob_vehicles`'
+ask(fw, 'garage', 'buy', id, 1, 3, 'lguard', 35000)
+DB.broken = nil
+check('Datenbankfehler: Geld zurück', vault.fire == 65000 and #rows() == 1, vault.fire)
+check('Fehler steht in der Konsole', #M.errors == 1 and M.errors[1]:find('Testfehler') ~= nil)
+M.errors = {}
+fw2.job.gradeName = 'boss'
+check('Chef-Rang nach Namen', S.Bridge.isBoss(2))
+fw2.job.gradeName = nil
+wait(1)
+pick(fw, fw.menus.ms_firejob_shop, 'LF 20')
+check('kostenloses Fahrzeug', #rows() == 2 and vault.fire == 65000, last(fw))
+
+section('Fuhrpark: fahren und Tuning')
+local list = open(fw2)
+check('Rang wird angezeigt und geprüft', find(list, 'Kommandowagen').disabled == true and ask(fw2, 'garage', 'spawn', id, 1, 1) == false)
+pick(fw2, list, 'LF 20')
+wait(8)
+local car = M.entities[fw2.ped].vehicle
+local plate = rows()[2].plate
+check('ausgeparkt mit festem Kennzeichen', car and M.entities[car].plate == plate, last(fw2))
+M.entities[car].props = { modEngine = 3, color1 = 27, color2 = { 1, 2, 3 }, livery = 2, plate = 'HACK', model = 5, engineHealth = 1, fuelLevel = 3, modUnsinn1 = 4 }
+wait(20)
+local saved = json.decode(rows()[2].props)
+check('Tuning gespeichert, der Rest nicht', saved.modEngine == 3 and saved.color1 == 27 and saved.color2[3] == 3 and saved.plate == nil and saved.model == nil and saved.fuelLevel == nil and saved.engineHealth == nil, rows()[2].props)
+check('nicht zweimal draußen', select(2, ask(fw, 'garage', 'spawn', id, 1, 2)):find('unterwegs') ~= nil)
+check('unterwegs steht in der Liste', find(open(fw), 'LF 20').disabled and find(fw.menu, 'zurückholen') ~= nil)
+check('Verkauf erst nach dem Einparken', find(fw.menus.ms_firejob_unit_2, 'Verkaufen').disabled == true and ask(fw, 'garage', 'sell', id, 1, 2) == false)
+check('Zurückholen nicht mit Insassen', select(2, ask(fw, 'garage', 'recall', id, 1, plate)):find('sitzt noch') ~= nil)
+check('Tuning nur vom Fahrer', ask(civ, 'fleet', 'tuning', car, { modEngine = 1 }) == false)
+fw2.env.ClearPedTasksImmediately(fw2.ped)
+M.choose(fw2, assert((function() for _, z in pairs(fw2.zones) do if M.options(fw2, z)['Fahrzeug einparken'] then return z end end end)()), 'Fahrzeug einparken')
+check('eingeparkt', M.entities[car] == nil, last(fw2))
+move(fw2, 506.0, 2.0)
+pick(fw2, open(fw2), 'LF 20')
+wait(8)
+car = M.entities[fw2.ped].vehicle
+check('Tuning ist wieder dran', car and M.entities[car].props.modEngine == 3 and M.entities[car].props.color1 == 27, last(fw2))
+fw2.env.ClearPedTasksImmediately(fw2.ped)
+move(fw2, 506.0, 2.0)
+wait(1)
+pick(fw2, open(fw2), 'zurückholen')
+check('zurückgeholt', M.entities[car] == nil and find(open(fw2), 'LF 20').disabled ~= true, last(fw2))
+
+section('Fuhrpark: verwalten')
+open(fw)
+fw.answers.input = { "Florian 1'; DROP", 2 }
+pick(fw, fw.menus.ms_firejob_unit_2, 'Name und Rang')
+check('umbenannt, Rang geändert', rows()[2].label == "Florian 1'; DROP" and rows()[2].grade == 2, rows()[2].label)
+wait(1)
+pick(fw, fw.menus.ms_firejob_unit_1, 'Verkaufen')
+check('verkauft, halber Preis zurück', #rows() == 1 and vault.fire == 65000 + 17500, vault.fire)
+wait(1)
+check('nicht zweimal verkaufen', ask(fw, 'garage', 'sell', id, 1, 1) == false and vault.fire == 82500)
+end
+
+if part == 11 then
+section('Einsatzberichte')
+local function count(t) return DB.run('query', 'SELECT COUNT(*) AS n FROM `ms_firejob_' .. t .. '`', {})[1].n end
+local truck = newTruck()
+move(fw, 0.0, 5.0)
+local fire = X.StartFire({ coords = vec(20.0, 0.0, 30.0), size = 1, max = 1, dispatch = true })
+wait(5)
+X.StopFire(fire)
+wait(2)
+check('niemand dabei: kein Bericht', count('reports') == 0)
+fire = X.StartFire({ coords = vec(20.0, 0.0, 30.0), size = 2, max = 2, dispatch = true })
+wait(4)
+M.await(fw2.env, function() return fw2.env.FW.request('alarm', 'status', events.onAlarm[1], 'there') end)
+wait(50)
+give(fw, 'WEAPON_FIREEXTINGUISHER')
+give(fw, 'hose_c') give(fw, 'fire_nozzle')
+M.choose(fw, truck, 'C-Leitung abnehmen (Schnellangriff)')
+M.await(fw.env, function() return fw.env.FW.request('water', 'pump', truck, { on = true, pressure = 8 }) end)
+wait(8)
+hose(fw, 90, fire)
+wait(3)
+check('Brand gelöscht', X.GetFire(fire) == nil)
+check('Bericht mit beiden Beteiligten', count('reports') == 1 and count('report_crew') == 2, count('report_crew'))
+local r = DB.run('query', 'SELECT * FROM `ms_firejob_reports`', {})[1]
+check('Inhalt', r.kind == 'fire' and r.result == 'Feuer aus' and r.arrival >= 1 and r.arrival < 10 and r.ended > r.started, r.result)
+
+-- der Server bremst schnelle Anfragen, ein Mensch klickt langsamer
+local function pick(p, title) wait(1) for _, o in ipairs(p.menu.options) do if o.title:find(title, 1, true) then return M.await(p.env, o.onSelect) end end error('Menüpunkt fehlt: ' .. title) end
+M.await(fw2.env, fw2.commands.einsatzberichte)
+check('Liste', #fw2.menu.options == 1 and fw2.menu.options[1].description:find('Text fehlt'), fw2.menu.options[1].description)
+fw2.answers.input = { "Zimmerbrand im 2. OG.\nEine Person gerettet: 'Müller' \\ ^1rot" }
+local title = fw2.menu.options[1].title
+pick(fw2, title)
+check('Beteiligte im Bericht', #fw2.menu.options[3].metadata == 2, #fw2.menu.options[3].metadata)
+pick(fw2, 'Bericht schreiben')
+r = DB.run('query', 'SELECT * FROM `ms_firejob_reports`', {})[1]
+check('Text gespeichert, Umbruch und Umlaut bleiben', r.text == "Zimmerbrand im 2. OG.\nEine Person gerettet: 'Müller' \\ 1rot" and r.author == 'Spieler 2', r.text)
+pick(fw2, 'Bericht lesen')
+check('Text wird gezeigt', said(fw2, 'Zimmerbrand'))
+wait(1)
+check('Zivil und Rettungsdienst nicht', ask(civ, 'reports', 'list', 0) == false and ask(medic, 'reports', 'get', 1) == false)
+civ.job = { name = 'fire', grade = 0 }
+S.Bridge.refresh(4)
+wait(1)
+check('Wer nicht dabei war, liest nur', select(2, ask(civ, 'reports', 'get', 1)).write == false and ask(civ, 'reports', 'save', 1, 'x') == false)
+check('zu langer Text', ask(fw2, 'reports', 'save', 1, ('x'):rep(3000)) == false)
+wait(1)
+check('gleicher Text ist kein Fehler', ask(fw2, 'reports', 'save', 1, 'abc') == true and (wait(1) or ask(fw2, 'reports', 'save', 1, 'abc') == true))
+check('keine Kennungen beim Client', select(2, ask(fw2, 'reports', 'get', 1)).crew[1].identifier == nil)
+
+section('Technische Hilfe zählt, Statistik')
+move(fw, 0.0, 100.0)
+local crash = begin('accident', 0.0)
+wait(5)
+for _, i in ipairs({ 'vehicle_stabilisers', 'hydraulic_spreader', 'jaws_of_life', 'fire_medkit' }) do give(fw, i) end
+fw.answers.skill = true
+if fw.env.Water.held() then M.await(fw.env, function() fw.env.Water.drop() end) end
+run(fw, crash)
+S.Missions.stopAll()
+wait(2)
+check('zweiter Bericht', count('reports') == 2, count('reports'))
+wait(1)
+local _, stats = ask(fw, 'reports', 'stats', 30)
+check('Summen', stats.calls == 2 and stats.fire == 1 and stats.tech == 1 and stats.hasArrival, stats.calls)
+check('Rangliste', #stats.crew == 2 and stats.crew[1].name == 'Spieler 1' and stats.crew[1].calls == 2 and stats.crew[1].me and not stats.crew[2].me, stats.crew[1].name)
+DB.run('update', 'UPDATE `ms_firejob_reports` SET `ended` = `ended` - 864000 WHERE `id` = 1', {})
+wait(1)
+check('Zeitraum', select(2, ask(fw, 'reports', 'stats', 7)).calls == 1)
+wait(1)
+M.await(fw.env, fw.commands.einsatzstatistik)
+pick(fw, 'Gesamt')
+check('Menü', fw.menu.title == 'Statistik: Gesamt' and fw.menu.options[1].title == '2 Einsätze', fw.menu.title)
+end
+
+if part == 12 then
+section('Hydrantenkarte')
+local function hydrant(x, y, model) return M.entity(3, model or 'prop_fire_hydrant_1', x, y, 30.0, 0.0, false) end
+hydrant(10.0, 0.0) hydrant(60.0, 0.0) hydrant(10.5, 0.4) hydrant(400.0, 0.0) hydrant(20.0, 0.0, 'prop_bin_01a')
+move(fw, 0.0, 0.0) move(fw2, 5.0, 0.0) move(civ, 400.0, 0.0)
+wait(12)
+M.await(fw.env, fw.commands.hydranten)
+check('gefunden, doppelte und fremde nicht', said(fw, '2 Hydranten') and fw.blips and fw.blips >= 2, last(fw))
+check('Zivil trägt nichts ein und sieht nichts', ask(civ, 'hydrants', 'map', true) == false and ask(civ, 'hydrants', 'found', { { model = 'prop_fire_hydrant_1', x = 400.0, y = 0.0, z = 30.0 } }) == false)
+check('nur in Reichweite und nur echte Modelle', (function()
+    ask(fw2, 'hydrants', 'found', { { model = 'prop_fire_hydrant_1', x = 2000.0, y = 0.0, z = 30.0 }, { model = 'quatsch', x = 5.0, y = 5.0, z = 30.0 }, 'x', { model = 'prop_fire_hydrant_1', x = 0 / 0, y = 1, z = 1 } })
+    wait(1)
+    return #select(2, ask(fw2, 'hydrants', 'map', true)) == 2
+end)())
+local before = fw.blips
+move(fw2, 390.0, 0.0)
+wait(8)
+check('neue kommen live dazu', fw.blips - before == 3, fw.blips - before)
+local _, near = ask(fw, 'hydrants', 'near', vec(50.0, 0.0, 30.0))
+check('nächste zum Einsatzort', #near == 3 and near[1].distance == 10 and near[1].flow == C.Water.hydrants.prop_fire_hydrant_1, near[1] and near[1].distance)
+wait(60)
+local file = json.decode(S.files['data/hydrants.json'])
+check('gespeichert', #file == 3 and file[1].model == 'prop_fire_hydrant_1', S.files['data/hydrants.json'])
+fw.job.duty = false S.Bridge.refresh(1)
+wait(8)
+check('nach Dienstende weg', fw.env.Hydrants.shown() == false)
+fw.job.duty = nil S.Bridge.refresh(1)
+wait(1)
+
+section('Durchsage')
+local function heard(p) for i = #p.nui, 1, -1 do if p.nui[i].type == 'announce' then return p.nui[i] end end return {} end
+local function clips(p) return table.concat(heard(p).clips or {}, ',') end
+local function alarm(o) fw.nui, fw2.nui = {}, {} o.coords = o.coords or vec(500.0, 0.0, 30.0) X.TriggerAlarm(o) wait(1) end
+move(fw, 500.0, 0.0) move(fw2, 1500.0, 0.0) move(civ, 505.0, 0.0)
+M.await(fw2.env, function() return fw2.env.FW.request('alarm', 'group', 'A') end)
+give(fw2, 'fire_pager')
+wait(1)
+alarm({ title = 'Verkehrsunfall, Person eingeklemmt', prio = 1, group = 'A' })
+check('Gong, Löschzug, Stichwort, Priorität', heard(fw).sound == 'gong' and clips(fw) == 'zug_a,unfall,prio' and not heard(fw).radio, clips(fw))
+check('Zivil in der Wache hört mit', clips(civ) == 'zug_a,unfall,prio')
+check('Melder spricht mit Funkklang', heard(fw2).sound == 'pager' and heard(fw2).radio == true and clips(fw2) == 'zug_a,unfall,prio', clips(fw2))
+alarm({ title = 'Eigenes Stichwort', prio = 2, group = 'all' })
+check('unbekanntes Stichwort: nur der erste Teil', heard(fw).sound == 'gong_all' and clips(fw) == 'vollalarm', clips(fw))
+C.Announcement.enabled = false
+alarm({ title = 'Gefahrgut', prio = 1, group = 'A' })
+check('abschaltbar, der Gong bleibt', heard(fw).sound == 'gong' and heard(fw).clips == nil)
+C.Announcement.enabled = true
+local missing = {}
+local function file(name) local f = name and io.open(M.path .. '/web/voice/' .. name .. '.ogg') if f then f:close() elseif name then missing[#missing + 1] = name end end
+for _, name in pairs(C.Announcement.keywords) do file(name) end
+for _, name in pairs(C.Announcement.groups) do file(name) end
+file(C.Announcement.otherGroup) file(C.Announcement.urgent)
+check('alle Sprachdateien vorhanden', #missing == 0, table.concat(missing, ', '))
+for _, preset in ipairs(C.Alarm.presets) do check('Ansage für ' .. tostring(preset.title or preset), C.Announcement.keywords[preset.title or preset] ~= nil) end
+for _, kind in ipairs(S.Missions.types()) do check('Ansage für ' .. kind, C.Announcement.keywords[kind] ~= nil) end
 end
 
 if part == 8 then

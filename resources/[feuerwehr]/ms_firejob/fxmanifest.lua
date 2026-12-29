@@ -4,19 +4,21 @@ lua54 'yes'
 
 name 'ms_firejob'
 author 'MatrisV Roleplay'
-description 'Feuerwehrjob: Brände, Pumpen und Schläuche, Drehleiter, Atemschutz, Einsätze, Wachen, BMA, Brandermittlung, Trage, Rollstuhl und Krücken'
-version '1.0.0'
+description 'Feuerwehrjob: Brände, Pumpen und Schläuche, Drehleiter, Atemschutz, Einsätze, Wachen, BMA, Brandermittlung, Fuhrpark, Einsatzberichte, Trage, Rollstuhl und Krücken'
+version '1.1.0'
 
 ui_page 'web/index.html'
 files {
     'web/index.html',
     'web/style.css',
     'web/app.js',
+    'web/voice/*.ogg',
 }
 
 shared_scripts {
     '@ox_lib/init.lua',
     'config.lua',
+    'config_zusatz.lua',
     'shared/util.lua',
     'bridge/framework.lua',
     'bridge/inventory.lua',
@@ -33,9 +35,13 @@ client_scripts {
     'client/monitor.lua',
     'client/place.lua',
     'client/tools.lua',
+    'client/crash.lua',
     'client/missions.lua',
     'client/arson.lua',
     'client/bma.lua',
+    'client/garage.lua',
+    'client/hydrants.lua',
+    'client/reports.lua',
     'client/stations.lua',
     'client/alarm.lua',
     'client/creator.lua',
@@ -44,6 +50,8 @@ client_scripts {
 
 server_scripts {
     'server/main.lua',
+    'server/db.lua',
+    'bridge/treasury.lua',
     'server/scope.lua',
     'server/fires.lua',
     'server/gear.lua',
@@ -53,10 +61,14 @@ server_scripts {
     'server/place.lua',
     'server/tools.lua',
     'server/alarm.lua',
+    'server/crash.lua',
+    'server/reports.lua',
+    'server/hydrants.lua',
     'server/missions.lua',
     'server/arson.lua',
     'server/bma.lua',
     'server/stations.lua',
+    'server/fleet.lua',
     'server/garage.lua',
     'server/medical.lua',
     'server/admin.lua',

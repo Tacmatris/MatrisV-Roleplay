@@ -1,0 +1,77 @@
+-- Echte Unfälle: schweren Aufprall erkennen, melden und die eingeklemmte Person im Auto festhalten
+local cfg = Config.Crash
+local trapped, free = false, false
+local NO_CAR = { [8] = true, [13] = true, [14] = true, [15] = true, [16] = true, [21] = true }     -- Motorrad, Fahrrad, Boot, Helikopter, Flugzeug, Zug
+
+-- Tempo der letzten 250 ms. Bremsen schafft nie so viel auf einen Schlag, ein Teleport nimmt dem Auto kein Blech.
+CreateThread(function()
+    local samples, vehicle = {}, nil
+    while cfg.enabled do
+        if not cache.vehicle or trapped or NO_CAR[GetVehicleClass(cache.vehicle)] then
+            samples, vehicle = {}, nil
+            Wait(500)
+        else
+            if vehicle ~= cache.vehicle then samples, vehicle = {}, cache.vehicle end
+            local speed, body = GetEntitySpeed(vehicle) * 3.6, GetVehicleBodyHealth(vehicle)
+            local peak, health = 0, body
+            for _, s in ipairs(samples) do peak, health = math.max(peak, s[1]), math.max(health, s[2]) end
+            local drop = peak - speed
+            if peak >= cfg.minSpeed and drop >= cfg.minDrop and (health - body > 10 or HasEntityCollidedWithAnything(vehicle)) and NetworkGetEntityIsNetworked(vehicle) then
+                samples = {}
+                TriggerServerEvent('ms_firejob:crash', NetworkGetNetworkIdFromEntity(vehicle), drop)
+            else
+                samples[#samples + 1] = { speed, body }
+                if #samples > 5 then table.remove(samples, 1) end
+            end
+            Wait(50)
+        end
+    end
+end)
+
+local function hint()
+    FW.hint('crash', trapped and (free and '**Du bist eingeklemmt**  \n[X] Dich selbst befreien' or '**Du bist eingeklemmt**  \nDie Feuerwehr ist alarmiert. Ruhig bleiben!') or nil)
+end
+
+RegisterNetEvent('ms_firejob:crash:free', function(state)
+    free = state
+    hint()
+end)
+
+RegisterNetEvent('ms_firejob:crash:trapped', function(state, how)
+    if state == trapped then return end
+    trapped, free = state, false
+    hint()
+    if not state then
+        if how == 'rescued' then FW.notify('success', 'Du bist frei! Lass dich vom Rettungsdienst durchsehen.') end
+        return
+    end
+    ShakeGameplayCam('MEDIUM_EXPLOSION_SHAKE', 0.4)
+    Hud.sound('cough')
+    CreateThread(function()
+        local vehicle, nextLook = cache.vehicle, 0
+        while trapped do
+            Wait(0)
+            for _, control in ipairs({ 59, 63, 64, 71, 72, 73, 75, 76 }) do DisableControlAction(0, control, true) end     -- Lenken, Gas, Bremse, Aussteigen, Handbremse
+            if IsDisabledControlJustPressed(0, 73) and free then FW.request('crash', 'escape') end
+            if vehicle and GetGameTimer() > nextLook and DoesEntityExist(vehicle) then
+                nextLook = GetGameTimer() + 1000
+                if cache.seat == -1 then
+                    SetVehicleEngineOn(vehicle, false, true, true)
+                    -- Der Aufprall allein soll das Auto nicht in Brand setzen, da käme niemand mehr heraus
+                    if GetVehicleEngineHealth(vehicle) < 100.0 then SetVehicleEngineHealth(vehicle, 100.0) end
+                    if GetVehiclePetrolTankHealth(vehicle) < 700.0 then SetVehiclePetrolTankHealth(vehicle, 700.0) end
+                end
+                if IsEntityOnFire(vehicle) or GetEntitySubmergedLevel(vehicle) > 0.6 then FW.request('crash', 'escape', true) end
+            end
+        end
+    end)
+end)
+
+-- Wer selbst nicht festklemmt, fährt mit eingeklemmten Mitfahrern nicht weiter
+CreateThread(function()
+    while cfg.enabled do
+        Wait(1000)
+        local vehicle = cache.vehicle
+        if vehicle and cache.seat == -1 and not trapped and Entity(vehicle).state.ms_firejob_trapped then SetVehicleEngineOn(vehicle, false, true, true) end
+    end
+end)

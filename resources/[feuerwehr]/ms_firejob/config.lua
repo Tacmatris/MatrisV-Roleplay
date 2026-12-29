@@ -381,12 +381,12 @@ Config.Garage = {
     platePrefix = 'FW',
     storeRadius = 25.0,        -- so nah an der Garage muss das Fahrzeug zum Einparken stehen
     warpIntoVehicle = true,
-    -- type: 'automobile' | 'bike' | 'heli' | 'boat'
+    -- type: 'automobile' | 'bike' | 'heli' | 'boat', price = Kaufpreis aus der Fraktionskasse (Config.Fleet in config_zusatz.lua)
     vehicles = {
         { model = 'firetruk', label = 'LF 20', grade = 0, type = 'automobile' },
         { model = 'ambulance', label = 'RTW', grade = 0, type = 'automobile' },
-        { model = 'lguard', label = 'Kommandowagen', grade = 2, type = 'automobile' },
-        { model = 'polmav', label = 'Rettungshubschrauber', grade = 3, type = 'heli', livery = 1 },
+        { model = 'lguard', label = 'Kommandowagen', price = 35000, grade = 2, type = 'automobile' },
+        { model = 'polmav', label = 'Rettungshubschrauber', price = 450000, grade = 3, type = 'heli', livery = 1 },
     },
 }
 

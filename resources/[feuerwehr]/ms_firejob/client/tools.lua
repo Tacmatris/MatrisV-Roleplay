@@ -15,6 +15,11 @@ local function nearestDoor(vehicle)
     return door
 end
 
+-- Hat der Aufprall alle Türen abgerissen, geht es trotzdem weiter
+local function doorFor(vehicle)
+    return nearestDoor(vehicle) or Entity(vehicle).state.ms_firejob_trapped and 0 or nil
+end
+
 local function victimSeat(vehicle)
     for seat = -1, GetVehicleMaxNumberOfPassengers(vehicle) - 1 do
         if not IsVehicleSeatFree(vehicle, seat) then return seat end
@@ -30,9 +35,9 @@ local function net(entity) return NetworkGetNetworkIdFromEntity(entity) end
 exports.ox_target:addGlobalVehicle({
     {
         name = 'ms_firejob:spread', label = 'Tür aufspreizen', icon = 'fa-solid fa-door-open', distance = 2.5, items = items.spreader,
-        canInteract = function(entity) return ready(entity) and nearestDoor(entity) ~= nil end,
+        canInteract = function(entity) return ready(entity) and doorFor(entity) ~= nil end,
         onSelect = function(data)
-            local door = nearestDoor(data.entity)
+            local door = doorFor(data.entity)
             if not door then return end
             FW.notify('inform', NAMES[door])
             FW.request('tools', 'spread', net(data.entity), door)
@@ -66,14 +71,14 @@ exports.ox_target:addGlobalVehicle({
 RegisterNetEvent('ms_firejob:veh:door', function(netId, door)
     local vehicle = FW.netEntity(netId, 1000)
     if not vehicle or not FW.control(vehicle) then return end
-    SetVehicleDoorsLocked(vehicle, 1)
+    if not Entity(vehicle).state.ms_firejob_trapped then SetVehicleDoorsLocked(vehicle, 1) end
     SetVehicleDoorBroken(vehicle, door, false)
 end)
 
 RegisterNetEvent('ms_firejob:veh:cut', function(netId)
     local vehicle = FW.netEntity(netId, 1000)
     if not vehicle or not FW.control(vehicle) then return end
-    SetVehicleDoorsLocked(vehicle, 1)
+    if not Entity(vehicle).state.ms_firejob_trapped then SetVehicleDoorsLocked(vehicle, 1) end
     for door = 0, 3 do
         if GetEntityBoneIndexByName(vehicle, DOORS[door]) ~= -1 then SetVehicleDoorBroken(vehicle, door, false) end
     end

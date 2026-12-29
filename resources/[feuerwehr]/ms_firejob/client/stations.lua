@@ -72,39 +72,6 @@ local function terminal(id, index)
 end
 
 -- ---------------------------------------------------------------------------
--- Fahrzeughalle
--- ---------------------------------------------------------------------------
-local function setup(data)
-    local vehicle = FW.netEntity(data.netId, 6000)
-    if not vehicle or not FW.control(vehicle) then return end
-    SetVehicleOnGroundProperly(vehicle)
-    SetVehicleModKit(vehicle, 0)
-    if data.livery then SetVehicleLivery(vehicle, data.livery) end
-    for extra, on in pairs(data.extras or {}) do SetVehicleExtra(vehicle, tonumber(extra), not on) end
-    SetVehicleDirtLevel(vehicle, 0.0)
-    local ok, err = pcall(Config.OnVehicleSpawned, vehicle, data.plate)
-    if not ok then print(('^3[ms_firejob] Config.OnVehicleSpawned: %s^0'):format(err)) end
-    if Config.Garage.warpIntoVehicle then TaskWarpPedIntoVehicle(cache.ped, vehicle, -1) end
-end
-
-local function garage(id, index)
-    local options, grade = {}, Bridge.grade()
-    for choice, v in ipairs(Config.Garage.vehicles) do
-        local truck = Config.Vehicles[v.model]
-        options[#options + 1] = {
-            title = v.label, icon = v.type == 'heli' and 'helicopter' or v.type == 'boat' and 'ship' or 'truck', disabled = grade < v.grade,
-            description = grade < v.grade and ('Ab Rang %d'):format(v.grade) or truck and ('%d l Wasser, %d l Schaummittel%s'):format(truck.water, truck.foam, truck.ladder and ', Drehleiter' or '') or nil,
-            onSelect = function()
-                local ok, data = FW.request('garage', 'spawn', id, index, choice)
-                if ok and type(data) == 'table' then setup(data) end
-            end,
-        }
-    end
-    lib.registerContext({ id = 'ms_firejob_garage', title = 'Fahrzeughalle', options = options })
-    lib.showContext('ms_firejob_garage')
-end
-
--- ---------------------------------------------------------------------------
 -- Aufbau
 -- ---------------------------------------------------------------------------
 local function clear()
@@ -144,10 +111,11 @@ local function build()
 
         for i, p in ipairs(s.lockers) do add('lockers', s, i, p, { { 'Spind öffnen', 'shirt', locker } }) end
         for i, p in ipairs(s.alarms) do
-            add('alarms', s, i, p, { { 'Alarm auslösen', 'bell', terminal }, { 'Einsatzliste', 'list', function() Alarm.menu() end } })
+            add('alarms', s, i, p, { { 'Alarm auslösen', 'bell', terminal }, { 'Einsatzliste', 'list', function() Alarm.menu() end },
+                { 'Einsatzberichte', 'file-lines', function() Reports.open() end }, { 'Statistik', 'chart-column', function() Reports.stats() end } })
         end
         for i, p in ipairs(s.garages) do
-            add('garages', s, i, p, { { 'Fahrzeug ausparken', 'truck', garage }, { 'Fahrzeug einparken', 'square-parking', function(id, index) FW.request('garage', 'store', id, index) end } })
+            add('garages', s, i, p, { { 'Fahrzeughalle', 'truck', Garage.open }, { 'Fahrzeug einparken', 'square-parking', Garage.store } })
         end
     end
 end

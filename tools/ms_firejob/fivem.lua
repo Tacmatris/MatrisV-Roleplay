@@ -260,6 +260,7 @@ function M.server(options)
     env.NetworkGetNetworkIdFromEntity = function(e) return e end
     env.NetworkGetEntityFromNetworkId = function(e) return entities[e] and entities[e].net and e or 0 end
     env.NetworkGetEntityOwner = function() return next(M.players) or 0 end
+    env.GetVehicleType = function(e) return entities[e].kind or 'automobile' end
     env.GetAllVehicles = function() local l = {} for id, e in pairs(entities) do if e.type == 2 and e.net then l[#l + 1] = id end end return l end
     env.GetVehiclePedIsIn = function(p) return entities[p] and entities[p].vehicle or 0 end
     env.GetPedInVehicleSeat = function(v, seat) return entities[v] and entities[v].seats[seat] or 0 end
@@ -300,7 +301,7 @@ local function client(source, natives)
     local env = base('client ' .. source)
     p.env = env
     p.answers = { skill = true, progress = true }
-    p.targets, p.models, p.zones, p.globals, p.players, p.binds, p.keys, p.nui, p.menus = {}, {}, {}, {}, {}, {}, {}, {}, {}
+    p.targets, p.models, p.zones, p.globals, p.players, p.binds, p.keys, p.nui, p.menus, p.disabled = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
     local called = {}
     env.called = called
     env.IsDuplicityVersion = function() return false end
@@ -327,6 +328,13 @@ local function client(source, natives)
         DoesEntityExist = function(e) return entities[e] ~= nil end, GetEntityModel = function(e) return entities[e] and entities[e].model or 0 end,
         GetEntityCoords = function(e) return (place(e)) end, GetEntityHeading = function(e) return select(2, place(e)) end,
         IsEntityDead = function(e) return entities[e] ~= nil and entities[e].dead == true end, GetEntityHealth = function(e) return entities[e].health or 200 end,
+        GetEntitySpeed = function(e) return entities[e].speed or 0.0 end, GetVehicleBodyHealth = function(e) return entities[e].body or 1000.0 end, GetVehicleClass = function(e) return entities[e].class or 1 end,
+        GetVehicleEngineHealth = function(e) return entities[e].engine or 1000.0 end, SetVehicleEngineHealth = function(e, h) entities[e].engine = h end, GetVehiclePetrolTankHealth = function(e) return entities[e].tank or 1000.0 end,
+        SetVehiclePetrolTankHealth = function(e, h) entities[e].tank = h end, SetVehicleEngineOn = function(e, on) entities[e].running = on end, HasEntityCollidedWithAnything = function(e) return entities[e].hit == true end,
+        IsEntityOnFire = function(e) return entities[e].burning == true end, GetEntitySubmergedLevel = function(e) return entities[e].wet or 0.0 end, DisableControlAction = function(_, c) p.disabled[c] = M.time end,
+        SetVehicleDoorsLocked = function(e, l) entities[e].lock = l end, GetVehicleLivery = function(e) return entities[e].props and entities[e].props.livery or 0 end, GetVehicleMod = function(e, i) return i == 11 and entities[e].props and entities[e].props.modEngine or -1 end,
+        GetGamePool = function(pool) local l = {} for id, e in pairs(entities) do if pool == 'CObject' and e.type == 3 then l[#l + 1] = id end end return l end, RemoveBlip = function(b) p.gone = (p.gone or 0) + 1 end,
+        SetNewWaypoint = function(x, y) p.waypoint = { x, y } end,
         ApplyDamageToPed = function(e, n) entities[e].health = math.max(0, (entities[e].health or 200) - n) end,
         NetworkGetPlayerIndexFromPed = function(e) for id, o in pairs(M.players) do if o.ped == e then return id end end return -1 end,
         GetInteriorFromEntity = function() return 0 end, IsEntityAVehicle = function(e) return entities[e] ~= nil and entities[e].type == 2 end,
@@ -399,6 +407,8 @@ local function client(source, natives)
     lib.progressCircle = function(o) p.busy = true coroutine.yield(o.duration) p.busy = false return p.answers.progress end
     lib.skillCheck = function() coroutine.yield(300) if type(p.answers.skill) == 'table' then return table.remove(p.answers.skill, 1) == true end return p.answers.skill end
     lib.alertDialog = function(d) p.notes[#p.notes + 1] = d.header .. ': ' .. d.content return p.answers.dialog or 'confirm' end
+    lib.getVehicleProperties = function(e) return wire(entities[e].props or { modEngine = -1 }) end
+    lib.setVehicleProperties = function(e, props) entities[e].props = entities[e].props or { modEngine = -1 } for k, v in pairs(props) do entities[e].props[k] = v end return true end
     lib.inputDialog = function(title) p.dialogs = p.dialogs or {} p.dialogs[#p.dialogs + 1] = title return p.answers.input end
     lib.registerContext = function(c) p.menus[c.id] = c end
     lib.showContext = function(id) assert(p.menus[id], 'Menü fehlt: ' .. tostring(id)) p.menu = p.menus[id] end

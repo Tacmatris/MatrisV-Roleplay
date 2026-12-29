@@ -154,10 +154,50 @@ const SOUNDS = {
     },
 };
 
-function play(name, volume) {
+function play(name, volume, at) {
     if (!SOUNDS[name]) return;
     audio();
-    SOUNDS[name](gain(volume == null ? 1 : volume), ctx.currentTime + .03);
+    SOUNDS[name](gain(volume == null ? 1 : volume), at || ctx.currentTime + .03);
+}
+
+// Durchsagen: erst der Signalton, dann die Sprachdateien. Mehrere Alarme kurz nacheinander warten aufeinander.
+const LEAD = { gong: 2.9, gong_all: 4.2, pager: 1.7 };
+const files = {};
+let queue = Promise.resolve(), freeAt = 0;
+
+function clip(name) {
+    if (!files[name]) files[name] = fetch(`voice/${name}.ogg`)
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(data => ctx.decodeAudioData(data))
+        .catch(e => { console.log(`[ms_firejob] Durchsage ${name}: ${e.message}`); return null; });
+    return files[name];
+}
+
+function announce({ sound, clips, volume = 1, radio }) {
+    audio();
+    queue = queue.then(async () => {
+        const buffers = (await Promise.all(Object.values(clips || {}).map(clip))).filter(Boolean);
+        let at = Math.max(ctx.currentTime + .03, freeAt), out = gain(volume);
+        play(sound, 1, at);
+        if (radio) {
+            const high = ctx.createBiquadFilter(), low = ctx.createBiquadFilter();
+            high.type = 'highpass';
+            high.frequency.value = 500;
+            low.type = 'lowpass';
+            low.frequency.value = 2800;
+            out = high;
+            high.connect(low).connect(gain(volume * .7));
+        }
+        at += LEAD[sound] || 0;
+        for (const buffer of buffers) {
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            src.connect(out);
+            src.start(at);
+            at += buffer.duration + .22;
+        }
+        freeAt = at + .4;
+    }).catch(e => console.log(`[ms_firejob] Durchsage: ${e.message}`));
 }
 
 // Dauergeräusche: einmal aufbauen, danach nur die Lautstärke ändern
@@ -249,6 +289,7 @@ window.addEventListener('message', ({ data }) => {
     if (data.type === 'air') showAir(data);
     else if (data.type === 'hose') showHose(data.data);
     else if (data.type === 'sound') play(data.name, data.volume);
+    else if (data.type === 'announce') announce(data);
     else if (data.type === 'loop') loop(data.name, data.volume);
     else if (data.type === 'board') showBoard(data);
     else if (data.type === 'hide') ['hud', 'board'].forEach(id => $(id).classList.toggle('off', data.state));

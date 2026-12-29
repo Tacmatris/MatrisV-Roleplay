@@ -31,13 +31,23 @@ local function nearestGroup(coords)
     return best and cfg.groups[best.group] and best.group or 'all'
 end
 
-local function gong(call)
+-- Dateinamen der gesprochenen Durchsage (web/voice), nil = keine
+local function speech(call, voice)
+    local a = Config.Announcement
+    if not a or not a.enabled then return nil end
+    local clips = { a.groups[call.group] or a.otherGroup }
+    clips[#clips + 1] = a.keywords[voice or ''] or a.keywords[call.title]
+    if call.prio == 1 and a.urgent then clips[#clips + 1] = a.urgent end
+    return clips
+end
+
+local function gong(call, clips)
     local heard = {}
     for source, p in pairs(Scope.positions()) do
         for _, station in ipairs(Stations.list()) do
             if (call.group == 'all' or station.group == call.group) and #(p.coords - vec3(station.x, station.y, station.z)) <= cfg.gongRadius then
                 heard[source] = true
-                TriggerClientEvent('ms_firejob:sound', source, call.group == 'all' and 'gong_all' or 'gong', 1.0)
+                TriggerClientEvent('ms_firejob:announce', source, call.group == 'all' and 'gong_all' or 'gong', clips)
                 break
             end
         end
@@ -45,7 +55,8 @@ local function gong(call)
     return heard
 end
 
--- options = { title, text, coords, code, prio = 1..3, group = 'A' | 'B' | 'all' | nil (nächste Wache), place, medical, fire, mission }
+-- options = { title, text, coords, code, prio = 1..3, group = 'A' | 'B' | 'all' | nil (nächste Wache), place, medical, fire, mission,
+--             voice = Schlüssel aus Config.Announcement.keywords }
 function Alarm.create(options)
     local coords = Util.vec3(options.coords)
     if not coords then return nil end
@@ -54,13 +65,15 @@ function Alarm.create(options)
         id = nextId, title = Util.text(options.title, 80) or 'Einsatz', text = Util.text(options.text, 300), coords = coords, code = Util.text(options.code, 12) or 'F-1',
         prio = math.floor(Util.number(options.prio, 1, 3) or 2), place = Util.text(options.place, 60), medical = options.medical == true,
         group = (options.group == 'all' or cfg.groups[options.group]) and options.group or nearestGroup(coords),
-        fire = options.fire, mission = options.mission, time = os.time(), units = {}, names = {},
+        fire = options.fire, mission = options.mission, crash = options.crash, bma = options.bma, time = os.time(), units = {}, names = {}, crew = {},
     }
     calls[call.id] = call
-    local data, heard = public(call), gong(call)
+    local clips = speech(call, options.voice)
+    local data, heard = public(call), gong(call, clips)
+    for source in pairs(call.fire and Fires.list[call.fire] and Fires.list[call.fire].helpers or {}) do Alarm.join('fire', call.fire, source) end
     for _, source in ipairs(members(call.group)) do
         local pager = not heard[source] and cfg.pagerEverywhere and Inv.has(source, Config.Items.pager)
-        TriggerClientEvent('ms_firejob:alarm', source, data, pager)
+        TriggerClientEvent('ms_firejob:alarm', source, data, pager, pager and Config.Announcement.pager and clips or nil)
     end
     local ok, err = pcall(Config.OnDispatch, call)
     if not ok then print(('^1[ms_firejob] Config.OnDispatch: %s^0'):format(err)) end
@@ -68,10 +81,37 @@ function Alarm.create(options)
     return call.id
 end
 
+-- Mitglied eines Einsatzes. present = war wirklich dort und zählt für Bericht und Statistik
+local function crew(call, source, present)
+    local player = Bridge.player(source)
+    if not player then return nil end
+    local c = call.crew[player.identifier]
+    if not c then
+        c = { name = player.name, since = os.time(), rescued = 0 }
+        call.crew[player.identifier] = c
+    end
+    if present then
+        c.present = true
+        call.arrived = call.arrived or os.time()
+    end
+    return c
+end
+
+-- Jemand arbeitet an einem Einsatz mit. key = 'fire' | 'mission' | 'crash' | 'bma', rescued = gerettete Personen
+function Alarm.join(key, value, source, rescued)
+    for _, call in pairs(calls) do
+        if call[key] == value and FW.isFire(source) then
+            local c = crew(call, source, true)
+            if c and rescued then c.rescued = c.rescued + rescued end
+        end
+    end
+end
+
 function Alarm.close(id, text)
     local call = calls[id]
     if not call then return false end
     calls[id] = nil
+    TriggerEvent('ms_firejob:callEnded', call, text)
     for _, source in ipairs(Bridge.firefighters()) do TriggerClientEvent('ms_firejob:alarm:closed', source, id, text and ('%s: %s'):format(call.title, text)) end
     return true
 end
@@ -93,6 +133,8 @@ FW.on('alarm', {
         local call = calls[tonumber(id)]
         if not call or not STATUS[status] or not FW.isFire(source) then return false, 'Diesen Einsatz gibt es nicht mehr.' end
         call.units[source], call.names[source] = status, Bridge.name(source)
+        crew(call, source, status == 'there' and FW.near(source, call.coords, Config.Reports.presentRadius))
+        if call.crash and status == 'coming' then Crash.tell(call.crash, 'Hilfe ist unterwegs. Halte durch!') end
         for _, other in ipairs(Bridge.firefighters()) do
             if other ~= source then FW.notify(other, 'inform', ('%s %s'):format(call.names[source], STATUS[status]), call.title) end
         end
@@ -135,7 +177,7 @@ AddEventHandler('ms_firejob:fireStarted', function(fire, dispatch, options)
         if not Fires.list[fire.id] then return end
         Alarm.create({
             title = fire.label, text = ('Gemeldet: %s'):format(Config.FireTypes[fire.type].label), coords = fire.origin, code = options.medical and 'F-MENSCH' or 'F-BRAND',
-            prio = 1, fire = fire.id, medical = options.medical, group = options.group, place = options.place,
+            prio = 1, fire = fire.id, medical = options.medical, group = options.group, place = options.place, voice = options.medical and 'rescue_fire' or 'fire',
         })
     end)
 end)

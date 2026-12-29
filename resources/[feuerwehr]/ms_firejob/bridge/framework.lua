@@ -51,6 +51,14 @@ adapters.esx = {
     usable = function(item, cb)
         ESX.RegisterUsableItem(item, function(source, _, data) cb(source, type(data) == 'table' and data.slot or nil) end)
     end,
+    -- Chef-Rang oder höchster Rang des Jobs
+    boss = function(source)
+        local job = ESX.GetPlayerFromId(source).job
+        if Util.has(Config.Fleet.bossGrades, job.grade_name) then return true end
+        local own, highest = (ESX.GetJobs() or {})[job.name], nil
+        for _, row in pairs(own and own.grades or {}) do highest = math.max(highest or 0, tonumber(row.grade) or 0) end
+        return highest ~= nil and (tonumber(job.grade) or 0) >= highest
+    end,
     events = { 'esx:setJob', 'esx:playerLoaded' },
 }
 
@@ -77,6 +85,7 @@ adapters.qb = {
         local register = fw == 'qbx' and function(...) exports.qbx_core:CreateUseableItem(...) end or QB.Functions.CreateUseableItem
         register(item, function(source, data) cb(source, type(data) == 'table' and data.slot or nil) end)
     end,
+    boss = function(source) return qbPlayer(source).PlayerData.job.isboss == true end,
     events = { 'QBCore:Server:OnJobUpdate', 'QBCore:Server:SetDuty' },
 }
 adapters.qbx = adapters.qb
@@ -96,6 +105,7 @@ adapters.standalone = {
         return { identifier = GetPlayerIdentifierByType(source, 'license') or name, name = name, job = job }
     end,
     money = function() end,
+    boss = function(source) return IsPlayerAceAllowed(source, 'ms_firejob.boss') end,
     usable = function() end,   -- ohne Framework läuft alles über den Export in der items.lua
     events = {},
 }
@@ -119,6 +129,16 @@ function Bridge.hasJob(source, jobs)
     local player = Bridge.player(source)
     if not player or (Config.RequireDuty and not player.job.duty) then return false end
     return Util.jobAllowed(jobs, player.job)
+end
+
+-- Darf Fahrzeuge kaufen und verkaufen und alle Einsatzberichte bearbeiten
+function Bridge.isBoss(source)
+    local player = Bridge.player(source)
+    if not player then return false end
+    local min = Config.Fleet.buyers[player.job.name]
+    if min then return player.job.grade >= min end
+    local ok, boss = pcall(adapter.boss, source)
+    return ok and boss == true
 end
 
 function Bridge.addMoney(source, account, amount, reason)
