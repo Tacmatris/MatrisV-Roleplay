@@ -116,9 +116,10 @@ function reply(res, status, body = '') {
     res.send(body);
 }
 
-SetHttpHandler((req, res) => {
+function handleRequest(req, res) {
     const [, action, token, a, b, c] = req.path.split('/');
 
+    if (req.method === 'GET' && action === 'ping') return reply(res, 200, 'bodycam');
     if (req.method === 'GET' && action === 'live') return handleLive(res, token, Number(a), Number(b) || 0);
     if (req.method !== 'POST') return reply(res, 404);
 
@@ -137,6 +138,27 @@ SetHttpHandler((req, res) => {
     } else {
         reply(res, 404);
     }
+}
+
+SetHttpHandler(handleRequest);
+
+// Dasselbe ueber die Spielverbindung, wenn der HTTP-Port fuer einen Spieler nicht erreichbar ist.
+// Auch hier zaehlt nur das Token.
+onNet('matris_bodycam:tunnel', (id, method, route, body) => {
+    const player = source;
+    if (typeof route !== 'string' || typeof body !== 'string') return;
+    let status = 200;
+    handleRequest({
+        method,
+        path: route,
+        setDataHandler: (handler, mode) => handler(mode === 'binary' ? Buffer.from(body, 'base64') : body),
+    }, {
+        writeHead: (code) => { status = code; },
+        send: (text) => {
+            if (text.length > 2000) TriggerLatentClientEvent('matris_bodycam:tunnelReply', player, 250000, id, status, text);
+            else emitNet('matris_bodycam:tunnelReply', player, id, status, text);
+        },
+    });
 });
 
 function handleUpload(res, recording, part, offset, duration, data) {
@@ -251,6 +273,7 @@ function queueArchive(dir, meta, notifyPlayer) {
         let ok = false;
         try {
             ok = await archive(dir, meta, webhook);
+            log(`Aufnahme von ${meta.name} (${meta.short}) liegt bei Discord.`);
         } catch (error) {
             log(`Video von ${meta.name} (${meta.short}) nicht archiviert: ${error.message}`);
             log(`Es liegt weiter in ${dir} und wird beim naechsten Start der Resource erneut gesendet.`);
@@ -264,7 +287,7 @@ async function archive(dir, meta, webhook) {
     const files = fs.readdirSync(dir).filter((name) => /^\d+\.webm$/.test(name)).sort();
     if (files.length === 0 && !meta.sent) {
         removeDir(dir);
-        throw new Error('Es kam kein Video vom Spieler an. Ist der HTTP-Port des Servers fuer Spieler erreichbar?');
+        throw new Error('Es kam kein Video vom Spieler an. Meldungen des Spielers stehen weiter oben oder in seiner F8-Konsole.');
     }
     if (files.length > 0 && !webhook) {
         throw new Error(`Kein Webhook gesetzt. Bitte in config_webhooks.lua bei ${meta.faction} eintragen`);
@@ -343,8 +366,14 @@ async function sendToDiscord(webhook, message, video) {
     let lastError;
     for (let attempt = 1; attempt <= 5; attempt++) {
         try {
-            const { status, text } = await post(webhook, body, `multipart/form-data; boundary=${boundary}`);
+            const { status, text } = await discord('POST', webhook, body, `multipart/form-data; boundary=${boundary}`);
             if (status >= 200 && status < 300) return;
+
+            // Foren-Kanaele verlangen einen Titel fuer den neuen Beitrag
+            if (status === 400 && text.includes('220001') && !message.payload.thread_name) {
+                message.payload.thread_name = message.filename.replace('.webm', '');
+                return sendToDiscord(webhook, message, video);
+            }
 
             lastError = new Error(`Discord antwortet mit HTTP ${status}: ${text.slice(0, 200)}`);
             if (status === 413) {
@@ -367,13 +396,13 @@ async function sendToDiscord(webhook, message, video) {
     throw lastError;
 }
 
-function post(target, body, contentType) {
+function discord(method, target, body = '', contentType = 'application/json') {
     return new Promise((resolve, reject) => {
         const url = new URL(target);
-        url.searchParams.set('wait', 'true');
+        if (method === 'POST') url.searchParams.set('wait', 'true');
         const request = (url.protocol === 'http:' ? http : https).request(url, {
-            method: 'POST',
-            headers: { 'Content-Type': contentType, 'Content-Length': body.length },
+            method,
+            headers: { 'Content-Type': contentType, 'Content-Length': Buffer.byteLength(body) },
             timeout: 60000,
         }, (response) => {
             const chunks = [];
@@ -386,6 +415,46 @@ function post(target, body, contentType) {
         request.end(body);
     });
 }
+
+// ---------------------------------------------------------------------------
+// Webhooks pruefen: beim Start (ohne Nachricht) und mit "bodycamtest" in der Serverkonsole
+// ---------------------------------------------------------------------------
+
+function explain(status, text) {
+    if (status === 401 || status === 404) return 'Diesen Webhook gibt es nicht (mehr). Bitte in Discord neu erstellen und die URL komplett kopieren.';
+    if (status === 429) return 'Discord bremst gerade (zu viele Anfragen). Spaeter nochmal versuchen.';
+    return `Discord antwortet mit HTTP ${status}: ${text.slice(0, 200)}`;
+}
+
+async function checkWebhook(faction, sendMessage) {
+    const webhook = webhookFor(faction);
+    if (!webhook) {
+        log(`^3${faction}: Kein Webhook. Aufnahmen bleiben auf dem Server liegen, bis einer in config_webhooks.lua steht.^0`);
+        return;
+    }
+    try {
+        const send = (extra) => discord('POST', webhook, JSON.stringify({ content: `Bodycam-Test (${faction}): Der Webhook funktioniert.`, ...extra }));
+        let { status, text } = await (sendMessage ? send() : discord('GET', webhook));
+        if (status === 400 && text.includes('220001')) ({ status, text } = await send({ thread_name: 'Bodycam-Test' }));
+        if (status >= 200 && status < 300) log(`^2${faction}: Webhook in Ordnung${sendMessage ? ', Testnachricht gesendet' : ''}.^0`);
+        else log(`^1${faction}: ${explain(status, text)}^0`);
+    } catch (error) {
+        log(error.code === 'ERR_INVALID_URL'
+            ? `^1${faction}: Der Webhook ist keine gueltige Adresse.^0`
+            : `^1${faction}: Der Server erreicht Discord nicht (${error.code || error.message}). Firewall oder DNS des Servers pruefen.^0`);
+    }
+}
+
+let knownFactions = [];
+exports('checkWebhooks', async (factions) => {
+    knownFactions = factions;
+    for (const faction of factions) await checkWebhook(faction, false);
+});
+
+RegisterCommand('bodycamtest', async (player, args) => {
+    if (player > 0) return; // nur in der Serverkonsole
+    for (const faction of args[0] ? [args[0]] : knownFactions) await checkWebhook(faction, true);
+}, true);
 
 // ---------------------------------------------------------------------------
 // WebM: Der Recorder im Browser schreibt keine Laenge in die Datei. Ohne sie

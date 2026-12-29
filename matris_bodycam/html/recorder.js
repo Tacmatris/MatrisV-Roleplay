@@ -2,7 +2,7 @@
 
 const CHUNK_MS = 4000; // so viel geht bei einem Absturz hoechstens verloren
 const MAX_CHUNK = 2 * 1024 * 1024;
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const TUNNEL_LIMITS = { recording: { bitrate: 250000 }, live: { fps: 0.5, quality: 0.35 } }; // siehe link.js
 
 const logo = new Image();
 logo.src = 'logo.png';
@@ -109,7 +109,20 @@ class BodycamRecorder {
         this.draw();
         this.timer = setInterval(() => this.draw(), 1000 / fps);
         this.stream = this.canvas.captureStream(fps);
+        if (link.tunnel) this.slowDown();
         this.startPart();
+    }
+
+    /** Ueber die Spielverbindung passt nur ein kleineres Video. */
+    slowDown() {
+        const { recording, live } = this.options;
+        this.slow = true;
+        this.options = {
+            ...this.options,
+            recording: { ...recording, bitrate: Math.min(recording.bitrate, TUNNEL_LIMITS.recording.bitrate) },
+            live: { ...live, ...TUNNEL_LIMITS.live },
+        };
+        if (this.currentPart) this.rotate(this.currentPart);
     }
 
     draw() {
@@ -152,6 +165,10 @@ class BodycamRecorder {
             const reserve = Math.max(data.size, bitrate / 8 * (CHUNK_MS / 1000)) * 2.5;
             if (part.size + reserve > limit) this.rotate(part);
         };
+        recorder.onerror = ({ error }) => report(`Aufnahmefehler: ${error?.message || 'unbekannt'}`);
+        setTimeout(() => {
+            if (this.running && this.currentPart === part && !part.size) report('Die Aufnahme liefert keine Bilddaten.');
+        }, CHUNK_MS * 3);
         recorder.onstop = () => {
             if (this.running) return;
             this.uploads = this.uploads.then(() => this.sendDone());
@@ -170,16 +187,22 @@ class BodycamRecorder {
     queueUpload(part, offset, duration, blob) {
         this.uploads = this.uploads.then(async () => {
             if (this.failedPart === part) return; // Luecke im Video, der Rest waere unbrauchbar
+            await link.check(this.options.api);
+            if (link.tunnel && !this.slow) this.slowDown();
             for (let attempt = 1; attempt <= 6; attempt++) {
                 try {
                     const status = (await this.post(`upload`, `/${part}/${offset}/${duration}`, blob)).status;
                     if (status === 200) return;
-                    if (status !== 429 && status < 500) break;
-                } catch (_) { /* Netzwerkfehler: nochmal versuchen */ }
+                    if (status !== 429 && link.tunnel) break;
+                    if (status !== 429 && attempt >= 2) link.useTunnel(`Upload abgelehnt (HTTP ${status})`);
+                } catch (_) { // Netzwerkfehler: nochmal versuchen
+                    if (attempt >= 2) link.useTunnel('Upload per HTTP abgebrochen');
+                }
+                if (link.tunnel && !this.slow) this.slowDown();
                 await sleep(attempt * 1000);
             }
             this.failedPart = part;
-            console.error(`[bodycam] Upload von Teil ${part} fehlgeschlagen`);
+            report(`Upload von Teil ${part} fehlgeschlagen.`);
             if (this.currentPart.number === part) this.rotate(this.currentPart);
         });
     }
@@ -196,8 +219,7 @@ class BodycamRecorder {
     }
 
     post(action, suffix = '', body = '') {
-        // ArrayBuffer/Text ohne eigene Header: so entsteht keine zusaetzliche Preflight-Anfrage
-        return fetch(`${this.options.api}/${action}/${this.options.token}${suffix}`, { method: 'POST', body });
+        return link.request(this.options.api, `/${action}/${this.options.token}${suffix}`, { method: 'POST', body });
     }
 
     setLive(active) {
@@ -207,10 +229,10 @@ class BodycamRecorder {
     }
 
     async sendFrames() {
-        const { fps, quality } = this.options.live;
         const context = this.liveCanvas.getContext('2d', { alpha: false });
         while (this.running && this.live) {
             const started = performance.now();
+            const { fps, quality } = this.options.live;
             context.drawImage(this.canvas, 0, 0, this.liveCanvas.width, this.liveCanvas.height);
             try {
                 // erst nach der Antwort kommt das naechste Bild, so staut sich nichts

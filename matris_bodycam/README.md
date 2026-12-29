@@ -67,9 +67,10 @@ Gibt jemand das Item während der Aufnahme ab, endet die Bodycam automatisch und
 
 ## Gut zu wissen
 
-- **Aufgenommen wird das Spielbild des Trägers**, so wie er es sieht, ohne HUD und **ohne Ton**. FiveM gibt den Spielton nicht an Skripte weiter.
+- **Aufgenommen wird auf Brusthöhe**, ohne HUD und **ohne Ton**. FiveM kann nur aufnehmen, was der Träger selbst sieht. Deshalb sieht er während der Aufnahme durch die Kamera an seiner Brust. Im Fahrzeug, tot oder mit Zielfernrohr gilt die normale Sicht. Einstellen oder abschalten: `Config.ChestCamera` in der `config.lua`.
 - **Lange Aufnahmen kommen in mehreren Teilen an**, weil Discord die Dateigröße begrenzt (ungefähr alle 1,5 Minuten ein Teil). Mit Server-Boosts könnt ihr `Config.Recording.maxPartMB` erhöhen.
 - **Das Video wird schon während der Aufnahme zum Server übertragen** und nach dem Beenden zu Discord geschickt. Bei einem Absturz oder Verbindungsabbruch fehlen deshalb höchstens die letzten Sekunden.
+- Ist der HTTP-Port des Servers für einen Spieler nicht erreichbar, läuft die Übertragung automatisch über die Spielverbindung. Das Video hat dann eine geringere Qualität und das Livebild kommt nur alle zwei Sekunden.
 - Klappt der Upload zu Discord nicht, bleibt das Video in `recordings/` liegen und wird beim nächsten Start der Resource erneut gesendet.
 - Pro aktiver Bodycam lädt der Spieler ca. 0,8 Mbit/s hoch. Solange ein Terminal seiner Fraktion offen ist, kommt das Livebild dazu.
 
@@ -77,11 +78,14 @@ Gibt jemand das Item während der Aufnahme ab, endet die Bodycam automatisch und
 
 | Problem | Lösung |
 |---|---|
-| „Es kam kein Video vom Spieler an“ | Der TCP-Port des Servers (meist 30120) muss für Spieler offen sein. Hinter einem Proxy `Config.PublicUrl` setzen. |
+| Aufnahmen kommen nicht bei Discord an | In der **Serverkonsole** (txAdmin > Live Console) `bodycamtest` eingeben. Pro Job kommt eine Testnachricht in Discord oder der genaue Grund in der Konsole. Beim Start der Resource werden alle Webhooks ebenfalls geprüft. |
+| „Es kam kein Video vom Spieler an“ | Der Grund steht in der Serverkonsole bei „Spieler … :“ oder in der F8-Konsole des Spielers. |
+| „Uebertragung laeuft jetzt ueber die Spielverbindung“ | Der TCP-Port des Servers (meist 30120) ist für den Spieler zu. Es funktioniert trotzdem, für volle Qualität den Port öffnen. Hinter einem Proxy `Config.PublicUrl` setzen. |
+| Kleidung oder Weste verdeckt das Bild | `forward` bei `Config.ChestCamera` erhöhen, z.B. auf 0.3. |
 | „Kein Discord-Webhook für …“ in der Konsole | Bei diesem Job fehlt der Webhook in der `config_webhooks.lua`. Nach dem Eintragen die Resource neu starten, liegengebliebene Aufnahmen werden dann nachgereicht. |
 | HTTP 413 von Discord | `Config.Recording.maxPartMB` verkleinern. |
 | Livebild ruckelt, wenn mehrere Spieler im selben Haushalt spielen | FiveM erlaubt 10 Anfragen pro Sekunde und IP. Die beiden `rateLimiter`-Zeilen aus der Installation in die `server.cfg` eintragen. |
 | „Du hast keine Bodycam dabei“ | Der Spieler braucht das Item im Inventar, siehe Abschnitt *Bodycam-Item*. |
 | Terminal erscheint nicht oder lässt sich nicht öffnen | Stimmen die `terminals`-Koordinaten in der `config.lua` mit eurem Gebäude überein? Ist der Spieler im Dienst und heißt der Job genau wie in der Config? Läuft OneSync? Lehnt der Server das Öffnen ab, steht der Grund unten im Bild. |
-| Terminal zeigt nur „Warte auf Bild…“ | Der TCP-Port des Servers (meist 30120) muss für Spieler offen sein, für den Träger der Bodycam und den Zuschauer. |
+| Terminal zeigt nur „Warte auf Bild…“ | Beim Träger der Bodycam die F8-Konsole prüfen, dort steht der Grund. |
 | Tasten reagieren nicht | Ist der Spieler im Dienst (`Config.RequireDuty`)? Heißt der Job genau wie in der Config? |

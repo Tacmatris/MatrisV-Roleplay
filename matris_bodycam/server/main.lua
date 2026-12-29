@@ -35,23 +35,14 @@ CreateThread(function()
     for faction, url in pairs(Config.Webhooks or {}) do webhooks[faction] = clean(url) end
     media:setWebhooks(webhooks)
 
-    for name, url in pairs(webhooks) do
+    for name in pairs(webhooks) do
         if name ~= 'default' and not Config.Factions[name] then
             print(('^3[matris_bodycam] config_webhooks.lua: Den Job "%s" gibt es in der config.lua nicht.^0'):format(name))
         end
-        if url ~= '' and not url:find('^https://[%w%.]*discord[app]*%.com/api/webhooks/%d+/[%w_%-]+') then
-            print(('^3[matris_bodycam] config_webhooks.lua: Der Webhook bei "%s" sieht nicht wie ein Discord-Webhook aus.^0'):format(name))
-        end
     end
-    for faction in pairs(Config.Factions) do
-        local url = webhooks[faction] or ''
-        if url == '' then url = webhooks.default end
-        if url == '' then url = GetConvar('matris_bodycam_webhook_' .. faction, '') end
-        if url == '' then url = GetConvar('matris_bodycam_webhook', '') end
-        if url == '' then
-            print(('^3[matris_bodycam] Kein Discord-Webhook fuer "%s". Aufnahmen bleiben auf dem Server liegen, bis einer in config_webhooks.lua steht.^0'):format(faction))
-        end
-    end
+    local factions = {}
+    for faction in pairs(Config.Factions) do factions[#factions + 1] = faction end
+    media:checkWebhooks(factions)
 end)
 
 local function positionOf(src)
@@ -180,9 +171,10 @@ end
 RegisterNetEvent('matris_bodycam:toggle', function() toggleCam(source, true) end)
 OnItemUsed(Config.BodycamItem, function(src) toggleCam(src, true) end)
 
-if Config.BodycamCommand.name ~= '' then
-    RegisterCommand(Config.BodycamCommand.name, function(src)
-        if src > 0 then toggleCam(src, Config.BodycamCommand.needsItem) end -- 0 = Serverkonsole
+local command = Config.BodycamCommand or { name = 'bodycam', needsItem = true } -- fehlt in aelteren config.lua
+if command.name ~= '' then
+    RegisterCommand(command.name, function(src)
+        if src > 0 then toggleCam(src, command.needsItem) end -- 0 = Serverkonsole
     end, false)
 end
 
@@ -333,6 +325,13 @@ RegisterNetEvent('matris_bodycam:alert', function(kind)
             TriggerClientEvent('matris_bodycam:alert', target, alert)
         end
     end
+end)
+
+-- Probleme aus der UI eines Spielers (z.B. Aufnahme nicht moeglich) in der Serverkonsole zeigen
+RegisterNetEvent('matris_bodycam:problem', function(text)
+    local src = source
+    if type(text) ~= 'string' or not checkCooldown(src, 'problem', 5) then return end
+    print(('[matris_bodycam] Spieler %s (%d): %s'):format(GetPlayerName(src) or '?', src, text:sub(1, 200):gsub('[%c%^]', ' ')))
 end)
 
 AddEventHandler('playerDropped', function()

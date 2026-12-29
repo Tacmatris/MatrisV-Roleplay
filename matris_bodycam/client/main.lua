@@ -49,6 +49,7 @@ end)
 RegisterNetEvent('matris_bodycam:start', function(data)
     local info = Config.Factions[data.faction]
     recording = true
+    StartChestCam()
     send('recordStart', {
         api = apiUrl(),
         token = data.token,
@@ -69,6 +70,7 @@ local stopTexts = {
 
 RegisterNetEvent('matris_bodycam:stop', function(reason)
     recording = false
+    StopChestCam()
     send('recordStop')
     toast(stopTexts[reason] or stopTexts.manual)
 end)
@@ -270,6 +272,31 @@ RegisterNetEvent('matris_bodycam:terminalClosed', function()
     send('terminalClose')
 end)
 
+---------------------------------------------------------------------------
+-- Ersatzweg, falls der HTTP-Port des Servers nicht erreichbar ist (siehe html/link.js)
+---------------------------------------------------------------------------
+
+-- FiveM trennt Spieler ab 150 Paketen (je 1 KB) pro Sekunde. 60 KB/s bleibt weit darunter.
+local TUNNEL_BYTES_PER_SECOND = 60000
+
+RegisterNUICallback('tunnel', function(data, cb)
+    if #data.body > 2000 then
+        TriggerLatentServerEvent('matris_bodycam:tunnel', TUNNEL_BYTES_PER_SECOND, data.id, data.method, data.path, data.body)
+    else
+        TriggerServerEvent('matris_bodycam:tunnel', data.id, data.method, data.path, data.body)
+    end
+    cb('ok')
+end)
+
+RegisterNetEvent('matris_bodycam:tunnelReply', function(id, status, body)
+    send('tunnelReply', { id = id, status = status, body = body })
+end)
+
+RegisterNUICallback('problem', function(data, cb)
+    TriggerServerEvent('matris_bodycam:problem', data.text)
+    cb('ok')
+end)
+
 RegisterNUICallback('close', function(_, cb)
     TriggerServerEvent('matris_bodycam:terminalClose')
     cb('ok')
@@ -328,6 +355,8 @@ end)
 CreateThread(function()
     while not NetworkIsSessionStarted() do Wait(500) end
     TriggerServerEvent('matris_bodycam:ready')
+    Wait(3000) -- bis die UI geladen ist
+    send('connect', { api = apiUrl() }) -- prueft schon mal, ob der HTTP-Port erreichbar ist
 end)
 
 AddEventHandler('onResourceStop', function(name)

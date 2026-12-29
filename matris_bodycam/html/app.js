@@ -72,7 +72,7 @@ function recordStart(options) {
     try {
         recorder = new BodycamRecorder(options);
     } catch (error) {
-        console.error('[bodycam]', error);
+        report(`Aufnahme nicht moeglich: ${error.message}`);
         toast({ text: 'Bodycam kann auf diesem PC nicht aufnehmen.', kind: 'error' });
         return;
     }
@@ -123,7 +123,7 @@ function createTile(cam) {
 }
 
 function updateTile(tile) {
-    const waiting = Date.now() - tile.lastFrame > 5000;
+    const waiting = Date.now() - tile.lastFrame > (link.tunnel ? 12000 : 5000);
     tile.time.textContent = clock((Date.now() - tile.startedAt) / 1000);
     tile.status.hidden = !waiting;
     tile.status.textContent = terminal.offline ? 'Keine Verbindung zum Server' : 'Warte auf Bild…';
@@ -175,8 +175,8 @@ async function receiveFrames(token) {
         const only = terminal.enlarged;
         const request = terminal.request = new AbortController();
         try {
-            const response = await fetch(`${terminal.api}/live/${token}/${terminal.seen}/${only}`, { signal: request.signal });
-            const body = response.status === 200 ? await response.json() : null;
+            const response = await link.request(terminal.api, `/live/${token}/${terminal.seen}/${only}`, { signal: request.signal });
+            const body = response.status === 200 ? JSON.parse(await response.text()) : null;
             if (terminal.token !== token || response.status === 410) return;
             terminal.offline = false;
 
@@ -199,7 +199,7 @@ async function receiveFrames(token) {
             await sleep(2000);
         }
         // viele Bodycams gleichzeitig: seltener abholen, damit die Leitung nicht ueberlaeuft
-        const pause = Math.max(1000 / terminal.fps, only ? 0 : tiles.size * 60);
+        const pause = Math.max(link.tunnel ? 1000 : 1000 / terminal.fps, only ? 0 : tiles.size * 60);
         await sleep(Math.max(0, pause - (performance.now() - started)));
     }
 }
@@ -250,6 +250,8 @@ window.addEventListener('keydown', (event) => {
 // ---------------------------------------------------------------------------
 
 const handlers = {
+    connect: ({ api }) => link.check(api),
+    tunnelReply: (reply) => link.receive(reply),
     toast,
     beep: ({ volume }) => beep(SOUNDS.panic, volume),
     recordStart,

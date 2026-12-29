@@ -91,6 +91,16 @@ Config.Location = {
     blipSprite = 1, blipScale = 1.0, -- Farbe = blipColor der Fraktion
 }
 
+-- Aufnahme auf Brusthoehe. FiveM nimmt nur auf, was der Spieler selbst sieht, deshalb
+-- sieht der Traeger waehrend der Aufnahme selbst durch die Kamera an seiner Brust.
+Config.ChestCamera = {
+    enabled = true,    -- false = normale Sicht aufnehmen
+    forward = 0.22,    -- Abstand vor der Brust in Metern (groesser, falls Kleidung im Bild ist)
+    up = 0.0,          -- hoeher (z.B. 0.1) oder tiefer (z.B. -0.1)
+    fov = 75.0,        -- Blickwinkel
+    inVehicle = false, -- true = auch im Fahrzeug, dort sieht man aber kaum die Strasse
+}
+
 Config.Recording = {
     height = 480,          -- Aufloesung (Breite richtet sich nach dem Bildschirm)
     fps = 20,

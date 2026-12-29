@@ -9,7 +9,10 @@ description 'Bodycam mit Fraktions-Terminals, Discord-Archiv, Panik- und Standor
 version '1.0.0'
 
 shared_script 'config.lua'
-client_script 'client/main.lua'
+client_scripts {
+    'client/chestcam.lua',
+    'client/main.lua',
+}
 
 server_scripts {
     'server/media.js',
@@ -23,6 +26,7 @@ ui_page 'html/index.html'
 files {
     'html/index.html',
     'html/style.css',
+    'html/link.js',
     'html/recorder.js',
     'html/app.js',
     'html/logo.png',
