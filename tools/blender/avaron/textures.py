@@ -36,7 +36,7 @@ def tone(rgb, var):
 def leather_height(n=512):
     """Lederkorn: Zellen mit weichen Furchen (Abstand zum naechsten und zweitnaechsten Punkt)."""
     rng = np.random.default_rng(4)
-    p = rng.random((900, 2)) * n
+    p = rng.random((3200, 2)) * n
     best = np.full((2, n, n), 1e9)
     yy, xx = np.mgrid[0:n, 0:n]
     r = 40
@@ -48,7 +48,7 @@ def leather_height(n=512):
         a, b = best[0][gy, gx], best[1][gy, gx]
         best[1][gy, gx] = np.where(d < a, a, np.minimum(b, d))
         best[0][gy, gx] = np.minimum(a, d)
-    return np.clip((best[1] - best[0]) / 7, 0, 1) ** .6
+    return .55 + .45 * np.clip((best[1] - best[0]) / 4.5, 0, 1) ** .6
 
 
 def tyre(out, w=1024, h=512):

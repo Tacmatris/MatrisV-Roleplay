@@ -11,6 +11,12 @@
 | ![Heck](img/heck34.jpg) | ![Tag](img/strasse_tag.jpg) |
 | ![Seite](img/seite.jpg) | ![Abend](img/strasse_abend.jpg) |
 
+| Cockpit | Offen | Rad |
+|---|---|---|
+| ![Cockpit](img/innen.jpg) | ![Offen](img/offen.jpg) | ![Rad](img/detail_rad.jpg) |
+
+![Varianten](img/varianten.jpg)
+
 | Ordner | Inhalt |
 |---|---|
 | `resources/[vehicles]/avarongt/` | FiveM-Ressource, direkt einsetzbar: Modell, Texturen, Metas, Lua, NUI, SQL |
