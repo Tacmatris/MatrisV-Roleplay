@@ -28,3 +28,13 @@ CW="dotnet $PWD/tools/simsons51/cwcli/bin/Release/net8.0/cwcli.dll" tools/simson
 ```bash
 cd tools/simsons51 && python3 metas.py "../../resources/[vehicles]/simsons51"
 ```
+
+## Skelett: Reihenfolge der Bones
+
+GTA aktualisiert die Bones in Vierergruppen (`ChildIndices`). Regeln, die alle verglichenen funktionierenden Motorräder erfüllen und die `verify.py` prüft:
+
+- Der letzte Bone (`chassis_dummy`) steht in der letzten Gruppe. In v1.3.0 kamen danach noch drei Gruppen, darunter `wheel_lr`, `misc_d` und `misc_e`: Im Spiel folgte das Hinterrad der Lenkung, Lenkerrohr und Spiegel fehlten.
+- Auf jeden Rad-Bone folgen direkt seine Kinder `bikedisc_*` und `wheelmeshbk_*`.
+- `simsons51.yft` und `simsons51_hi.yft` haben dasselbe Skelett.
+
+Lenkung ansehen: `python view_yft.py bild_%.png rl,front ordner texturen steer=30`

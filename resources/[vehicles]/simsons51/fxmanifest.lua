@@ -3,7 +3,7 @@ game 'gta5'
 
 name 'simsons51'
 description 'Simson S51 B als Addon-Motorrad mit Tuningteilen'
-version '1.3.0'
+version '1.3.1'
 
 files {
     'data/vehicles.meta',

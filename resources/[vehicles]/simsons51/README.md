@@ -11,13 +11,13 @@ Eigenständig modelliertes Addon-Motorrad mit Tuningteilen. Spawnname: **`simson
 
 ![](preview/tacho.gif)
 
-> **Stand der Prüfung:** Die Dateien wurden außerhalb des Spiels erzeugt, zurückgelesen und geprüft (Struktur, Maße, Verweise). Ein Test in GTA V/FiveM steht noch aus. Checkliste unten.
+> **Stand der Prüfung:** Ein erster Test in FiveM mit v1.3.0 zeigte Speichen, Lack und Licht richtig, aber das Hinterrad stand beim Lenken neben dem Rahmen, und Lenkerrohr und Spiegel fehlten. v1.3.1 behebt den Skelettaufbau dahinter. Geprüft ist das bisher nur außerhalb des Spiels, die Bestätigung in FiveM steht noch aus. Checkliste unten.
 
 ## Einbau
 
 1. Den Ordner `simsons51` nach `resources/[vehicles]/` auf dem Server kopieren.
 2. In der `server.cfg` eintragen: `ensure simsons51`
-3. Server neu starten und mit dem eigenen Admin-Menü `simsons51` spawnen.
+3. Server neu starten (nach einem Update auch FiveM selbst) und mit dem eigenen Admin-Menü `simsons51` spawnen.
 
 Für Fahrzeughändler oder Garagen-Skripte (ESX, QBCore usw.) den Modellnamen `simsons51` eintragen, Klasse Motorrad.
 
@@ -109,6 +109,7 @@ Tuning-Skripte müssen `SetVehicleModKit(fahrzeug, 0)` aufrufen und Lackierungen
 ## Im Spiel prüfen
 
 - [ ] Spawnen ohne Absturz, Räder stehen auf dem Boden
+- [ ] Hinterrad bleibt beim Lenken im Rahmen, Lenkerrohr und Spiegel sind sichtbar (neu in v1.3.1)
 - [ ] Speichen und Naben sind sichtbar und drehen sich mit
 - [ ] Aufsteigen links und rechts, Hände am Griff, Füße an den Rasten, Sozius
 - [ ] Licht, Bremslicht, Blinker, Kennzeichen

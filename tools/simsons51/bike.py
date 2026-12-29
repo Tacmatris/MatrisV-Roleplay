@@ -48,8 +48,29 @@ GRIP = (0.300, 800, 1.030)
 PIVOT = W(0, 435, 0.285)
 
 # Name, Eltern-Bone, globale Position, X-Drehung (rad)
+# Die Reihenfolge ist wichtig: Schwinge, Hinterrad mit fuenf Kindern, Lenker, Gabel, Vorderrad mit fuenf Kindern, dann alle
+# starren Teile, chassis_dummy ganz zuletzt. Das Spiel aktualisiert die Bones in Vierergruppen (ChildIndices); bei allen
+# funktionierenden Motorraedern steht der letzte Bone in der letzten Gruppe. In v1.3.0 kamen danach noch drei Gruppen;
+# darin steckten wheel_lr, misc_d und misc_e: Hinterrad mit eingelenkt neben dem Rahmen, Lenkerrohr und Spiegel unsichtbar.
 BONES = [
     ("chassis", None, (0, 0, 0), 0),
+    ("swingarm", "chassis", PIVOT, 0),
+    ("wheel_lr", "swingarm", REAR_AXLE, 0),
+    *[(n, "wheel_lr", REAR_AXLE, 0) for n in ("bikedisc_r", "wheelmeshbk_r", "wheelmeshbk_r_l1", "wheelmeshbk_r_l2", "wheelmeshbk_r_ng")],
+    ("handlebars", "chassis", STEER, RAKE),
+    ("hbgrip_l", "handlebars", W(-GRIP[0], *GRIP[1:]), 0),
+    ("hbgrip_r", "handlebars", W(GRIP[0], *GRIP[1:]), 0),
+    ("misc_d", "handlebars", STEER, RAKE),    # Serienlenker
+    ("misc_e", "handlebars", STEER, RAKE),    # Serienspiegel
+    ("forks_u", "chassis", STEER, RAKE),
+    ("forks_l", "forks_u", STEER, RAKE),
+    ("wheel_lf", "forks_l", FRONT_AXLE, 0),
+    *[(n, "wheel_lf", FRONT_AXLE, 0) for n in ("bikedisc_f", "wheelmeshbk_f", "wheelmeshbk_f_l1", "wheelmeshbk_f_l2", "wheelmeshbk_f_ng")],
+    ("misc_g", "forks_l", STEER, RAKE),       # Serienkotfluegel vorne
+    ("headlight_l", "forks_u", W(0, 1125, .800), 0),
+    ("indicator_lf", "forks_u", W(-.155, 1045, .800), 0),
+    ("indicator_rf", "forks_u", W(.155, 1045, .800), 0),
+    ("misc_f", "forks_u", STEER, RAKE),       # Serienscheinwerfer
     ("bodyshell", "chassis", (0, 0, 0), 0),
     ("seat_f", "chassis", SEAT_F, 0),
     ("seat_r", "chassis", SEAT_R, 0),
@@ -70,21 +91,6 @@ BONES = [
     ("misc_i", "chassis", (0, 0, 0), 0),      # Ansauggeraeusch-Daempfer
     ("misc_j", "chassis", (0, 0, 0), 0),      # Serienzylinder
     ("misc_k", "chassis", (0, 0, 0), 0),      # Schutzblech hinten
-    ("swingarm", "chassis", PIVOT, 0),
-    ("wheel_lr", "swingarm", REAR_AXLE, 0),
-    ("forks_u", "chassis", STEER, RAKE),
-    ("headlight_l", "forks_u", W(0, 1125, .800), 0),
-    ("indicator_lf", "forks_u", W(-.155, 1045, .800), 0),
-    ("indicator_rf", "forks_u", W(.155, 1045, .800), 0),
-    ("misc_f", "forks_u", STEER, RAKE),       # Serienscheinwerfer
-    ("forks_l", "forks_u", STEER, RAKE),
-    ("wheel_lf", "forks_l", FRONT_AXLE, 0),
-    ("misc_g", "forks_l", STEER, RAKE),       # Serienkotfluegel vorne
-    ("handlebars", "chassis", STEER, RAKE),
-    ("hbgrip_l", "handlebars", W(-GRIP[0], *GRIP[1:]), 0),
-    ("hbgrip_r", "handlebars", W(GRIP[0], *GRIP[1:]), 0),
-    ("misc_d", "handlebars", STEER, RAKE),    # Serienlenker
-    ("misc_e", "handlebars", STEER, RAKE),    # Serienspiegel
     ("chassis_dummy", "chassis", (0, 0, 0), 0),
 ]
 

@@ -77,10 +77,45 @@ def paths(e, p="", o=None):
     return o
 
 
+def update_groups(par):
+    """Vierergruppen, in denen das Spiel die Bones aktualisiert (gleiche Regel wie Skeleton.BuildIndices in CodeWalker)."""
+    kids = lambda i: [j for j, p in enumerate(par) if p == i]
+    out, layer = [], kids(0)
+    while layer:
+        g, layer = layer[:4], layer[4:]
+        out.append(g)
+        layer = [c for b in g for c in kids(b)] + layer
+    return out
+
+
+def check_skeleton(f, sk):
+    """Aufbau wie bei funktionierenden Motorraedern: Eltern vor Kindern, Teilbaeume zusammenhaengend, je Rad fuenf Kinder direkt dahinter."""
+    get = lambda b, k: int(b.find(k).get("value"))
+    B = list(sk.find("Bones"))
+    N, par, sib, tag = [b.findtext("Name") for b in B], *([get(b, k) for b in B] for k in ("ParentIndex", "SiblingIndex", "Tag"))
+    if [get(b, "Index") for b in B] != list(range(len(B))) or len(set(tag)) < len(tag):
+        bad(f, "Bone-Index oder Bone-Tag doppelt")
+    for i in range(1, len(B)):
+        if not 0 <= par[i] < i:
+            bad(f, N[i], "Eltern-Bone nicht davor")
+        if sib[i] != next((j for j in range(i+1, len(B)) if par[j] == par[i]), -1):
+            bad(f, N[i], "Geschwister-Bone")
+        e = next((j for j in range(i+1, len(B)) if par[j] < i), len(B))
+        if any(par[j] >= i for j in range(e, len(B)) if par[j] < e):
+            bad(f, N[i], "Teilbaum nicht zusammenhaengend")
+    if len(B) - 1 not in update_groups(par)[-1]:
+        bad(f, "letzter Bone nicht in der letzten Aktualisierungsgruppe")
+    for w, e in (("wheel_lr", "r"), ("wheel_lf", "f")):
+        i = N.index(w)
+        if N[i+1:i+6] != ["bikedisc_" + e] + [f"wheelmeshbk_{e}" + x for x in ("", "_l1", "_l2", "_ng")] or par[i+1:i+6] != [i]*5:
+            bad(f, w, "Rad-Kinder fehlen")
+    return N, par, sib, tag, [int(sk.find(f"Unknown{k}").get("value")) for k in (50, 54, 58)]
+
+
 def main(rt, ref=None):
     tx = {x.text for x in E.parse(f"{rt}/simsons51.ytd.xml").getroot().iter("Name")}
     print("Texturen im YTD:", len(tx))
-    allp = set()
+    allp, skel = set(), []
     for n in mods.MODS:
         if not os.path.exists(f"{rt}/simsons51_{n}.yft.xml"):
             bad(n, "Modell fehlt")
@@ -100,6 +135,7 @@ def main(rt, ref=None):
         ph = r.find("Physics/LOD1")
         if ph is not None:
             allp |= paths(r)
+            skel.append(check_skeleton(f, d.find("Skeleton")))
             ch = ph.find("Children")
             tyre = {i for i, s in enumerate(sh) if s.findtext("Name") in ("vehicle_tire", "hash_1D5F09CE")}
             for k, c in enumerate(ch):
@@ -117,6 +153,8 @@ def main(rt, ref=None):
             print("   L x B x H [m]:", (hi - lo).round(3)[[1, 0]], "Hoehe ueber Boden", round(hi[2] + .5, 3))
         else:
             print(f"{f:22s} {res}")
+    if len(skel) != 2 or skel[0] != skel[1]:
+        bad("Skelett", "simsons51 und simsons51_hi verschieden")
     if ref:
         q = paths(E.parse(ref).getroot())
         print("nur in Referenz:", sorted(x for x in q - allp)[:40])

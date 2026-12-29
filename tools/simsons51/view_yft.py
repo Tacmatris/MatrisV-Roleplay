@@ -1,6 +1,6 @@
 """Rendert die fertigen (rueckgewandelten) YFT-Dateien.
 
-python view_yft.py ausgabe_%.png ansichten rt-ordner texturordner [w=1200] [s=24] [lod=hi|High|Medium|Low|VeryLow] [mods=a,b] [livery=1] [c1=RRGGBB] [c2=RRGGBB] [man=1] [check=1]
+python view_yft.py ausgabe_%.png ansichten rt-ordner texturordner [w=1200] [s=24] [lod=hi|High|Medium|Low|VeryLow] [mods=a,b] [livery=1] [c1=RRGGBB] [c2=RRGGBB] [man=1] [check=1] [steer=grad] [swing=grad]
 """
 import math
 import sys
@@ -8,6 +8,8 @@ import xml.etree.ElementTree as E
 import numpy as np
 import bpy
 from PIL import Image
+from mathutils import Matrix, Quaternion, Vector
+import bike
 import render
 import mods as M
 from verify import geoms
@@ -142,18 +144,39 @@ def make_mat(name, s, tex, col, livery, check):
     return m
 
 
-def load(fn, lod, tex, col, livery, check, hide=()):
+def pose(sk, steer=0, swing=0):
+    """Stellt das Skelett wie das Spiel (Lenkung an forks_u und handlebars, Schwinge) und gibt je Bone die Verschiebung gegen die Ruhelage zurueck."""
+    B = list(sk.find("Bones"))
+    A = lambda b, t, k: [float(b.find(t).get(x)) for x in k]
+    rest, now = [], []
+    for b in B:
+        L = Matrix.LocRotScale(Vector(A(b, "Translation", "xyz")), Quaternion(A(b, "Rotation", "wxyz")), None)
+        n, p = b.findtext("Name"), int(b.find("ParentIndex").get("value"))
+        turn = Matrix.Rotation(math.radians(steer), 4, "Z") if n in ("forks_u", "handlebars") else Matrix.Rotation(math.radians(swing), 4, "X") if n == "swingarm" else Matrix()
+        rest.append(rest[p] @ L if p >= 0 else L)
+        now.append(now[p] @ L @ turn if p >= 0 else L)
+    return {b.findtext("Name"): np.array(a @ r.inverted()) for b, r, a in zip(B, rest, now)}
+
+
+def load(fn, lod, tex, col, livery, check, hide=(), steer=0, swing=0, wrong=None):
     r = E.parse(fn).getroot()
     d = r.find("Drawable")
     names = [b.findtext("Name") for b in d.find("Skeleton/Bones")]
     mats = [make_mat(f"{fn[-20:]}{i}", s, tex, col, livery, check) for i, s in enumerate(d.find("ShaderGroup/Shaders"))]
-    jobs = [(d, (0, 0, 0))]
+    D = pose(d.find("Skeleton"), steer, swing)
+    if len(names) == 1 and steer:                # Anbauteil am Lenker: dreht um die Lenkachse des Motorrads
+        A = Matrix.Translation(Vector(bike.STEER)) @ Matrix.Rotation(bike.RAKE, 4, "X")
+        D = {names[0]: np.array(A @ Matrix.Rotation(math.radians(steer), 4, "Z") @ A.inverted())}
+    if wrong:                                    # Fehlerbild nachstellen: Bone folgt einem fremden Bone
+        D[wrong[0]] = D[wrong[1]]
+    DM = np.array([D[n] for n in names])
+    jobs = [(d, (0, 0, 0), None)]
     ch = r.find("Physics/LOD1/Children")
     if ch is not None:
         T = r.find("Physics/LOD1/Transforms")
-        for k in (3, 5):
-            jobs.append((ch[k].find("Drawable"), [float(x) for x in T[k].text.split()[12:15]]))
-    for dr, off in jobs:
+        for k, w in ((3, "wheel_lr"), (5, "wheel_lf")):
+            jobs.append((ch[k].find("Drawable"), [float(x) for x in T[k].text.split()[12:15]], w))
+    for dr, off, w in jobs:
         for m, g, c, i in geoms(dr.find("DrawableModels" + lod)):
             if "BlendIndices" in c and hide:
                 hb = [names.index(h) for h in hide]
@@ -161,7 +184,11 @@ def load(fn, lod, tex, col, livery, check, hide=()):
             if not len(i):
                 continue
             me = bpy.data.meshes.new("m")
-            me.from_pydata((c["Position"] + off).tolist(), [], i.tolist())
+            pos, nor = c["Position"] + off, c["Normal"]
+            if steer or swing:
+                M4 = np.repeat(D[w or names[0]][None], len(pos), 0) if w or "BlendIndices" not in c else DM[c["BlendIndices"][:, 2].astype(int)]
+                pos, nor = np.einsum("nij,nj->ni", M4[:, :3, :3], pos) + M4[:, :3, 3], np.einsum("nij,nj->ni", M4[:, :3, :3], nor)
+            me.from_pydata(pos.tolist(), [], i.tolist())
             for k, u in (("uv0", "TexCoord0"), ("uv1", "TexCoord1")):
                 if u in c:
                     uv = c[u][i.ravel()].copy()
@@ -172,7 +199,7 @@ def load(fn, lod, tex, col, livery, check, hide=()):
             q[:, :3] = c["Colour0"][:, :1]/255
             a.data.foreach_set("color", q.ravel())
             me.shade_smooth()
-            me.normals_split_custom_set_from_vertices(c["Normal"].tolist())
+            me.normals_split_custom_set_from_vertices(nor.tolist())
             me.materials.append(mats[int(g.find("ShaderIndex").get("value"))])
             bpy.context.collection.objects.link(bpy.data.objects.new("m", me))
 
@@ -191,10 +218,11 @@ def main():
     hide = [b for m in ms for b in M.MODS[m][2]]
     lod = o.get("lod", "hi")
     lv = int(o.get("livery", 1))
+    ps = dict(steer=float(o.get("steer", 0)), swing=float(o.get("swing", 0)), wrong=o["wrong"].split(":") if "wrong" in o else None)
     f = f"{rt}/simsons51_hi.yft.xml" if lod == "hi" else f"{rt}/simsons51.yft.xml"
-    load(f, "High" if lod == "hi" else lod, tex, col, lv, "check" in o, hide)
+    load(f, "High" if lod == "hi" else lod, tex, col, lv, "check" in o, hide, **ps)
     for m in ms:
-        load(f"{rt}/simsons51_{m}.yft.xml", "High" if lod == "hi" else lod, tex, col, lv, "check" in o)
+        load(f"{rt}/simsons51_{m}.yft.xml", "High" if lod == "hi" else lod, tex, col, lv, "check" in o, steer=ps["steer"] if M.MODS[m][3] in ("forks_u", "forks_l", "handlebars") else 0)
     if "man" in o:
         import mannequin
         for p in mannequin.parts():

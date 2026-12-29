@@ -7,6 +7,7 @@ import math
 import os
 import pickle
 import sys
+import zlib
 import numpy as np
 import bpy
 import bmesh
@@ -131,9 +132,15 @@ SK = depth_first(BONES)
 BI = {b[0]: i for i, b in enumerate(SK)}
 
 
+def signature(bones):
+    """Kennzahlen des Skeletts. Das Spiel merkt sich damit Bone-Zuordnungen, sie muessen also zu genau diesem Skelett gehoeren."""
+    t = [(h16(n) if i else 0, p, MOVING.get(n, ""), *(f"{x:.5f}" for x in (*loc, *q))) for n, i, p, s, loc, q in bone_table(bones)]
+    return tuple(zlib.crc32(repr([r[:k] for r in t]).encode()) for k in (3, 2, 99))
+
+
 def skeleton_xml(bones, root_tag0=True):
     o = ["<Skeleton><Unknown1C value=\"16777216\" /><Unknown50 value=\"%d\" /><Unknown54 value=\"%d\" /><Unknown58 value=\"%d\" /><Bones>" % (
-        (1536840284, 998529946, 1612581318) if len(bones) > 1 else (2139062143,)*3)]
+        signature(bones) if len(bones) > 1 else (2139062143,)*3)]
     for n, i, p, s, t, q in bone_table(bones):
         tag = 0 if i == 0 else h16(n)
         fl = MOVING.get(n, "RotX, RotY, RotZ") if i else MOVING["chassis"]
