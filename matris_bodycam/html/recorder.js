@@ -154,7 +154,7 @@ class BodycamRecorder {
         };
         recorder.onstop = () => {
             if (this.running) return;
-            this.uploads = this.uploads.then(() => this.post('done')).catch(() => {});
+            this.uploads = this.uploads.then(() => this.sendDone());
         };
         recorder.start(CHUNK_MS);
         this.currentPart = part;
@@ -182,6 +182,17 @@ class BodycamRecorder {
             console.error(`[bodycam] Upload von Teil ${part} fehlgeschlagen`);
             if (this.currentPart.number === part) this.rotate(this.currentPart);
         });
+    }
+
+    /** Klappt es nicht, schliesst der Server die Aufnahme nach einer Minute selbst ab. */
+    async sendDone() {
+        for (let attempt = 1; attempt <= 6; attempt++) {
+            try {
+                const { status } = await this.post('done');
+                if (status !== 429 && status < 500) return;
+            } catch (_) { /* Netzwerkfehler: nochmal versuchen */ }
+            await sleep(attempt * 1000);
+        }
     }
 
     post(action, suffix = '', body = '') {
