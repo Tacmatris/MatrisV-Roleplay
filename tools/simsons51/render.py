@@ -1,0 +1,180 @@
+"""Vorschau-Render mit Cycles.  python render.py out.png ansicht [L] [breite] [samples] [optionen]"""
+import math
+import os
+import sys
+import numpy as np
+import bpy
+import bike
+
+MATS = {  # Farbe, metallisch, rauh
+    "paint": ((.55, .02, .015), 0, .18), "livery": ((.55, .02, .015), 0, .18), "paint2": ((.55, .56, .57), .8, .30),
+    "chrome": ((.86, .87, .88), 1, .07), "alu": ((.62, .62, .61), 1, .36), "steel": ((.50, .50, .50), 1, .35),
+    "black": ((.012, .012, .013), 0, .25), "plastic": ((.018, .018, .018), 0, .45), "rubber": ((.014, .014, .014), 0, .75),
+    "seat": ((.016, .015, .015), 0, .55), "tyre": ((.018, .018, .018), 0, .85), "rim": ((.70, .70, .70), 1, .22),
+    "exhaust": ((.86, .87, .88), 1, .10), "light": ((.9, .5, .3), 0, .1), "reflector": ((.9, .9, .9), 1, .1), "dial": ((.03, .03, .03), 0, .3),
+    "plate": ((.8, .8, .8), 0, .4), "decal": ((.8, .8, .8), 0, .4), "mirror": ((.8, .8, .85), 1, .02), "hose": ((.5, .35, .1), 0, .3),
+    "reflector_red": ((.55, .01, .01), 0, .15), "plate_white": ((.85, .85, .83), 0, .3), "carbon": ((.02, .02, .022), 0, .2), "darkalu": ((.06, .06, .065), .8, .35), "skin": ((.55, .35, .25), 0, .6)}
+LIGHTC = {"headlight_l": (.85, .87, .88), "taillight_l": (.45, .01, .01), "brakelight_l": (.50, .01, .01)}
+
+
+def material(name, rgb, metal, rough, tex=None, check=False):
+    m = bpy.data.materials.get(name)
+    if m:
+        return m
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    b = nt.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*rgb, 1)
+    b.inputs["Metallic"].default_value = metal
+    b.inputs["Roughness"].default_value = rough
+    if tex:
+        im = nt.nodes.new("ShaderNodeTexImage")
+        im.image = bpy.data.images.load(tex, check_existing=True)
+        nt.links.new(im.outputs["Color"], b.inputs["Base Color"])
+    if check:
+        g = nt.nodes.new("ShaderNodeNewGeometry")
+        e = nt.nodes.new("ShaderNodeEmission")
+        e.inputs[0].default_value = (1, 0, 1, 1)
+        e.inputs[1].default_value = 3
+        x = nt.nodes.new("ShaderNodeMixShader")
+        nt.links.new(g.outputs["Backfacing"], x.inputs[0])
+        nt.links.new(b.outputs[0], x.inputs[1])
+        nt.links.new(e.outputs[0], x.inputs[2])
+        nt.links.new(x.outputs[0], nt.nodes["Material Output"].inputs[0])
+    return m
+
+
+def to_object(p, off=(0, 0, 0), check=False, texdir=None):
+    me = bpy.data.meshes.new(p.bone)
+    me.from_pydata([tuple(q) for q in p.mesh.v + np.array(off)], [], p.mesh.f)
+    uv = me.uv_layers.new(name="uv")
+    co = np.array([(c[0], 1 - c[1]) for f in p.mesh.uv for c in f], np.float32).ravel()
+    uv.data.foreach_set("uv", co)
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(35))
+    rgb, mt, ro = MATS[p.mat]
+    nm = p.mat
+    if p.light:
+        nm = "l_" + p.light
+        rgb = LIGHTC.get(p.light, (.75, .22, .01))
+    tex = None
+    if texdir:
+        for c in TEX.get(p.mat, ()):
+            if os.path.exists(f"{texdir}/{c}.png"):
+                tex = f"{texdir}/{c}.png"
+                nm += "_t"
+    me.materials.append(material(nm, rgb, mt, ro, tex, check))
+    o = bpy.data.objects.new(p.bone, me)
+    bpy.context.collection.objects.link(o)
+    return o
+
+
+TEX = {"livery": ["livery"], "dial": ["simsons51_dials"], "light": ["simsons51_lights"], "decal": ["simsons51_decals"],
+       "seat": ["simsons51_seat"], "plate": ["plate"]}
+
+
+def scene(w, h, samples):
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = samples
+    sc.cycles.use_denoising = True
+    sc.cycles.max_bounces = 5
+    sc.render.resolution_x, sc.render.resolution_y = w, h
+    sc.view_settings.view_transform = "AgX"
+    wd = bpy.data.worlds.new("w")
+    sc.world = wd
+    wd.use_nodes = True
+    nt = wd.node_tree
+    bg = nt.nodes["Background"]
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sp = nt.nodes.new("ShaderNodeSeparateXYZ")
+    cr = nt.nodes.new("ShaderNodeValToRGB")
+    nt.links.new(tc.outputs["Generated"], sp.inputs[0])
+    nt.links.new(sp.outputs[2], cr.inputs[0])
+    e = cr.color_ramp.elements
+    e[0].position, e[0].color = 0.0, (.10, .10, .11, 1)
+    e[1].position, e[1].color = 1.0, (.95, .97, 1, 1)
+    q = cr.color_ramp.elements.new(.45)
+    q.color = (.35, .37, .40, 1)
+    nt.links.new(cr.outputs[0], bg.inputs[0])
+    bg.inputs[1].default_value = .75
+    for loc, en, sz in (((-3, 2.5, 3.2), 180, 1.6), ((3, 1.5, 3), 150, 1.8), ((0, -3.5, 2.6), 110, 1.5)):
+        l = bpy.data.lights.new("a", "AREA")
+        l.energy, l.size = en, sz
+        o = bpy.data.objects.new("a", l)
+        o.location = loc
+        d = np.array([0, 0, 0]) - np.array(loc)
+        import mathutils
+        o.rotation_euler = mathutils.Vector(d).to_track_quat("-Z", "Y").to_euler()
+        bpy.context.collection.objects.link(o)
+    fl = bpy.data.meshes.new("f")
+    fl.from_pydata([(-9, -9, -.5), (9, -9, -.5), (9, 9, -.5), (-9, 9, -.5)], [], [(0, 1, 2, 3)])
+    fl.materials.append(material("floor", (.42, .43, .45), 0, .6))
+    bpy.context.collection.objects.link(bpy.data.objects.new("f", fl))
+
+
+#        Kamera            Ziel            ortho-Hoehe / Brennweite
+VIEWS = {"left": ((-6, 0.02, .12), (0, .02, .12), "o", 2.05), "right": ((6, .02, .12), (0, .02, .12), "o", 2.05),
+         "front": ((0, 6, .12), (0, 0, .12), "o", 2.05), "rear": ((0, -6, .12), (0, 0, .12), "o", 2.05), "top": ((0, 0, 6), (0, .001, 0), "o", 2.05),
+         "fl": ((-2.3, 2.1, .75), (0, .02, .02), "p", 50), "fr": ((2.3, 2.1, .75), (0, .02, .02), "p", 50), "rl": ((-2.2, -2.2, .8), (0, -.02, .02), "p", 50),
+         "rr": ((2.2, -2.2, .8), (0, -.02, .02), "p", 50), "engl": ((-1.3, .35, .10), (0, .08, -.05), "p", 60), "engr": ((1.3, .35, .10), (0, .08, -.05), "p", 60),
+         "cockpit": ((-.25, -.45, 1.05), (0, .40, .38), "p", 38), "fork": ((-.55, 1.15, .12), (-.07, .53, .02), "p", 60), "tail": ((-.75, -1.55, .45), (0, -.85, .08), "p", 55), "nose": ((-.95, 1.6, .55), (0, .50, .18), "p", 50)}
+
+
+def camera(view):
+    import mathutils
+    loc, tgt, k, f = VIEWS[view]
+    c = bpy.data.cameras.new("c")
+    if k == "o":
+        c.type, c.ortho_scale = "ORTHO", f
+    else:
+        c.lens = f
+    o = bpy.data.objects.new("c", c)
+    o.location = loc
+    o.rotation_euler = (mathutils.Vector(tgt) - mathutils.Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(o)
+    bpy.context.scene.camera = o
+
+
+def bike_parts(L, drop=(), extra=()):
+    out = [(p, (0, 0, 0)) for p in bike.stock_body(L) if p.bone not in drop]
+    for front, ax in ((True, bike.FRONT_AXLE), (False, bike.REAR_AXLE)):
+        out += [(p, ax) for p in bike.stock_wheel(L, front)]
+    return out + [(p, (0, 0, 0)) for p in extra]
+
+
+def main():
+    a = sys.argv[1:]
+    out, views = a[0], a[1].split(",")
+    L = int(a[2]) if len(a) > 2 else 0
+    w = int(a[3]) if len(a) > 3 else 1200
+    sm = int(a[4]) if len(a) > 4 else 24
+    opt = dict(x.split("=") for x in a[5:])
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene(w, int(w*.68), sm)
+    extra, drop = [], set()
+    for m in filter(None, opt.get("mods", "").split(",")):
+        import mods
+        d, ps = mods.build(m, L)
+        drop |= set(d)
+        extra += ps
+    if "man" in opt:
+        import mannequin
+        extra += mannequin.parts()
+    for p, off in bike_parts(L, drop, extra):
+        to_object(p, off, "check" in opt, opt.get("tex"))
+    if "mat" in opt:
+        for k in opt["mat"].split(","):
+            n, c = k.split(":")
+            for m in bpy.data.materials:
+                if m.name in (n,):
+                    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*[int(c[i:i+2], 16)/255 for i in (0, 2, 4)], 1)
+    for v in views:
+        camera(v)
+        bpy.context.scene.render.filepath = out.replace("%", v)
+        bpy.ops.render.render(write_still=True)
+
+
+if __name__ == "__main__":
+    main()

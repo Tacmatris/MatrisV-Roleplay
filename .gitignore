@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+tools/simsons51/cwcli/bin/
+tools/simsons51/cwcli/obj/
