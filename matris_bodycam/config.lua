@@ -1,7 +1,7 @@
 Config = {}
 
 -- ACHTUNG: Diese Datei wird an jeden Spieler geschickt.
--- Discord-Webhooks gehoeren NICHT hier rein, sondern in die server.cfg (siehe README).
+-- Discord-Webhooks gehoeren NICHT hier rein, sondern in die config_webhooks.lua.
 
 -- 'auto' erkennt es selbst. Sonst: 'esx', 'qb' oder 'qbx'
 Config.Framework = 'auto'

@@ -26,6 +26,34 @@ local function checkCooldown(src, action, seconds)
     return true
 end
 
+-- Webhooks an media.js geben und beim Start melden, wo noch etwas fehlt
+CreateThread(function()
+    Wait(500) -- bis media.js geladen ist
+    local function clean(url) return type(url) == 'string' and url:match('^%s*(.-)%s*$') or '' end
+
+    local webhooks = { default = clean(Config.DefaultWebhook) }
+    for faction, url in pairs(Config.Webhooks or {}) do webhooks[faction] = clean(url) end
+    media:setWebhooks(webhooks)
+
+    for name, url in pairs(webhooks) do
+        if name ~= 'default' and not Config.Factions[name] then
+            print(('^3[matris_bodycam] config_webhooks.lua: Den Job "%s" gibt es in der config.lua nicht.^0'):format(name))
+        end
+        if url ~= '' and not url:find('^https://[%w%.]*discord[app]*%.com/api/webhooks/%d+/[%w_%-]+') then
+            print(('^3[matris_bodycam] config_webhooks.lua: Der Webhook bei "%s" sieht nicht wie ein Discord-Webhook aus.^0'):format(name))
+        end
+    end
+    for faction in pairs(Config.Factions) do
+        local url = webhooks[faction] or ''
+        if url == '' then url = webhooks.default end
+        if url == '' then url = GetConvar('matris_bodycam_webhook_' .. faction, '') end
+        if url == '' then url = GetConvar('matris_bodycam_webhook', '') end
+        if url == '' then
+            print(('^3[matris_bodycam] Kein Discord-Webhook fuer "%s". Aufnahmen bleiben auf dem Server liegen, bis einer in config_webhooks.lua steht.^0'):format(faction))
+        end
+    end
+end)
+
 local function positionOf(src)
     local ped = GetPlayerPed(src)
     if not ped or ped == 0 then return nil end

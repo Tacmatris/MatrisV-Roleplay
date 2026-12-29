@@ -236,8 +236,12 @@ function finalize(recording) {
     queueArchive(recording.dir, recording.meta, true);
 }
 
+let webhooks = {}; // aus config_webhooks.lua: { police = 'https://...', default = '...' }
+exports('setWebhooks', (list) => { webhooks = list; });
+
+// Eintraege in der server.cfg gelten weiter, wenn in config_webhooks.lua nichts steht
 function webhookFor(faction) {
-    return GetConvar(`matris_bodycam_webhook_${faction}`, '') || GetConvar('matris_bodycam_webhook', '');
+    return webhooks[faction] || webhooks.default || GetConvar(`matris_bodycam_webhook_${faction}`, '') || GetConvar('matris_bodycam_webhook', '');
 }
 
 function queueArchive(dir, meta, notifyPlayer) {
@@ -263,7 +267,7 @@ async function archive(dir, meta, webhook) {
         throw new Error('Es kam kein Video vom Spieler an. Ist der HTTP-Port des Servers fuer Spieler erreichbar?');
     }
     if (files.length > 0 && !webhook) {
-        throw new Error(`Kein Webhook gesetzt (matris_bodycam_webhook oder matris_bodycam_webhook_${meta.faction} in der server.cfg)`);
+        throw new Error(`Kein Webhook gesetzt. Bitte in config_webhooks.lua bei ${meta.faction} eintragen`);
     }
 
     // sent wird mitgespeichert, damit nach einem Neustart nichts doppelt gesendet wird

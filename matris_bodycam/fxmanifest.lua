@@ -13,6 +13,7 @@ client_script 'client/main.lua'
 
 server_scripts {
     'server/media.js',
+    'config_webhooks.lua', -- nur hier, nie bei shared_scripts oder files
     'server/framework.lua',
     'server/main.lua',
 }

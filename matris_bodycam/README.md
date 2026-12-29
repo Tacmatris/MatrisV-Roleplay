@@ -16,7 +16,16 @@ Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* änder
 ## Installation
 
 1. Den Ordner `matris_bodycam` in euren `resources`-Ordner kopieren. Nicht umbenennen.
-2. Im Discord-Kanal einen Webhook erstellen (*Kanal bearbeiten > Integrationen > Webhooks*).
+2. In Discord für jeden Job einen Webhook erstellen (*Kanal bearbeiten > Integrationen > Webhooks*) und die URL in der `config_webhooks.lua` beim passenden Job einfügen:
+
+   ```lua
+   Config.Webhooks = {
+       police = 'https://discord.com/api/webhooks/...',
+       lssd   = 'https://discord.com/api/webhooks/...',
+   }
+   ```
+
+   Sollen mehrere Jobs in denselben Kanal, die Jobs leer lassen und nur `Config.DefaultWebhook` ausfüllen. Die Webhooks **nicht** in die `config.lua` schreiben: Die bekommt jeder Spieler und könnte damit in euren Discord schreiben.
 3. In die `server.cfg`, **nach** dem Framework:
 
    ```cfg
@@ -26,13 +35,6 @@ Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* änder
    ensure ox_lib
    ensure ox_target
 
-   # ein Webhook für alle Fraktionen
-   set matris_bodycam_webhook "https://discord.com/api/webhooks/..."
-
-   # optional: eigener Kanal für einzelne Fraktionen
-   set matris_bodycam_webhook_police "https://discord.com/api/webhooks/..."
-   set matris_bodycam_webhook_lssd "https://discord.com/api/webhooks/..."
-
    # mehr Anfragen erlauben, falls mehrere Spieler über denselben Internetanschluss spielen
    set rateLimiter_http_matris_bodycam_rate 40
    set rateLimiter_http_matris_bodycam_burst 80
@@ -40,7 +42,6 @@ Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* änder
    ensure matris_bodycam
    ```
 
-   Immer `set` verwenden, nie `setr`: `setr` würde den Webhook an alle Spieler schicken.
 4. In der `config.lua` prüfen:
    - Die Schlüssel (`police`, `lssd`, `usms`, `bp`, `doj`, `hls`) müssen genau so heißen wie die Jobs in eurer Datenbank.
    - Die `terminals`-Koordinaten sind Vorschläge. Bitte an eure Gebäude/MLOs anpassen. Mit ox_target am besten direkt auf den Computer legen.
@@ -76,6 +77,7 @@ Gibt jemand das Item während der Aufnahme ab, endet die Bodycam automatisch und
 | Problem | Lösung |
 |---|---|
 | „Es kam kein Video vom Spieler an“ | Der TCP-Port des Servers (meist 30120) muss für Spieler offen sein. Hinter einem Proxy `Config.PublicUrl` setzen. |
+| „Kein Discord-Webhook für …“ in der Konsole | Bei diesem Job fehlt der Webhook in der `config_webhooks.lua`. Nach dem Eintragen die Resource neu starten, liegengebliebene Aufnahmen werden dann nachgereicht. |
 | HTTP 413 von Discord | `Config.Recording.maxPartMB` verkleinern. |
 | Livebild ruckelt, wenn mehrere Spieler im selben Haushalt spielen | FiveM erlaubt 10 Anfragen pro Sekunde und IP. Die beiden `rateLimiter`-Zeilen aus der Installation in die `server.cfg` eintragen. |
 | „Du hast keine Bodycam dabei“ | Der Spieler braucht das Item im Inventar, siehe Abschnitt *Bodycam-Item*. |
