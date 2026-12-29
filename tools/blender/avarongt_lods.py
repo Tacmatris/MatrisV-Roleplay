@@ -17,17 +17,19 @@ import avarongt_rig as rig  # noqa: E402
 from avaron import uv  # noqa: E402
 
 # Stufe: (Toleranz aussen, Toleranz innen/versteckt, kleinste Wichtigkeit, Ambient-Strahlen)
-LODS = {"vh": (.00018, .0005, 0, 20), "h": (.0007, .0020, 0, 14), "m": (.0035, .010, 1, 8), "l": (.012, .040, 2, 6), "vl": (.040, .12, 2, 4)}
+LODS = {"vh": (.00018, .0005, 0, 20), "h": (.0007, .0020, 0, 14), "m": (.0035, .010, 1, 8), "l": (.012, .040, 2, 6), "vl": (.018, .070, 2, 5)}
 HIDDEN = ("headliner", "door_card", "door_sill", "door_arm", "cabin_floor", "firewall", "sill_inner", "rear_", "kick", "seat", "dash", "console", "engine",
           "trunk", "bonnet_inner", "boot_inner", "steering", "column", "liner", "floor", "grille_back", "intake_back", "pocket_back", "pocket_wall", "exhaust_back",
           "vent_back", "hoodvent_back", "rearvent_back", "taillight_back", "headlight_back", "pedal", "cup", "disc", "grille_mesh", "intake_mesh", "pocket_mesh")
 VL_ONLY = ("bodyshell", "bonnet", "boot", "door", "bumper_f", "bumper_r", "windscreen", "window_f", "window_q", "diffuser", "skirt", "wing_blade", "wheel", "floor", "bpillar",
-           "grille_back", "intake_back", "headlight_back", "taillight_back", "cowl", "rearband")
+           "grille_back", "intake_back", "headlight_back", "taillight_back", "headlight_glass", "taillight_glass", "headlight_led", "taillight_bar", "exhaust", "plate", "cowl", "rearband")
 SKIP_LOW = ("headliner", "door_card", "door_sill", "seat", "dash", "engine", "trunk", "bonnet_inner", "boot_inner")
 
 
 def base(o):
-    return o.name[:-2] if o.name.endswith(("_l", "_r")) else o.name
+    """Name ohne Seitenkennung. Bei bumper_r, windscreen_r usw. heisst _r hinten, nicht rechts."""
+    side = o.name.endswith("_l") or o.name.endswith("_r") and o.name[:-1] + "l" in bpy.data.objects
+    return o.name[:-2] if side else o.name
 
 
 def tree(me):
@@ -198,8 +200,9 @@ def main(stage, folder):
     tol, tol_in, need, rays = LODS[stage]
     parts = model.load()
     keep = []
+    names = {o.name: base(o) for o in parts}
     for o in parts:
-        b = base(o)
+        b = names[o.name]
         ok = o["detail"] >= need or (stage == "l" and b in ("bpillar",))
         if stage in ("l", "vl") and b.startswith(SKIP_LOW):
             ok = False
@@ -212,7 +215,7 @@ def main(stage, folder):
     before = sum(map(model.triangles, keep))
     done = {}
     for o in keep:
-        b = base(o)
+        b = names[o.name]
         if o.name.endswith("_l") and b + "_r" in done:        # linke Seite = Spiegelbild der rechten
             from avaron import solids
             r = bpy.data.objects[b + "_r"]

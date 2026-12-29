@@ -1,0 +1,18 @@
+AVARON GT - Einbau (ESX)
+
+1. Ordner "avarongt" nach resources/[vehicles]/ kopieren. Den Ordnernamen nicht aendern.
+2. In der server.cfg NACH es_extended eintragen:   ensure avarongt
+   OneSync muss an sein.
+3. Nur fuer den Autohaendler: sql/avarongt.sql in die Datenbank einspielen (Preis dort anpassen).
+4. Server neu starten.
+5. Spawnen als Admin:   /car avarongt
+
+Bedienung
+  J   Fahrmodus wechseln (Street, Sport, Track)      auch: /avaronmenu
+  K   Heckfluegel umschalten (Automatik, hoch, flach)
+
+Tuning-Shop: 8 Anbauteile, 4 Designs. Die Farbe der Bremssaettel heisst dort Armaturenbrett-Farbe.
+Einstellungen: config.lua
+
+Wichtig: Modell und Skripte sind ausserhalb des Spiels geprueft, aber noch nicht im Spiel.
+Zuerst auf einem Testserver starten. Erscheint in der F8-Konsole eine Meldung mit "avarongt", diese aufheben.

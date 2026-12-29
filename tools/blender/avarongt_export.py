@@ -27,6 +27,8 @@ LAMPS = {"led", "beam", "led_red", "led_amber"}
 MASS = {"door_dside_f": 42, "door_pside_f": 42, "bonnet": 28, "boot": 22, "bumper_f": 30, "bumper_r": 30, "windscreen": 8, "windscreen_r": 5,
         "window_lf": 2, "window_rf": 2, "window_lr": 2, "window_rr": 2, "chassis_lowlod": 1580, "chassis_dummy": 2900}
 GLASS_COL = {"windscreen": 121, "windscreen_r": 122, "window_lf": 120, "window_rf": 120, "window_lr": 120, "window_rr": 120}
+GLOSS = {"rubber": f"{NAME}_matt", "plastic": f"{NAME}_matt", "carbon": f"{NAME}_carbon_s", "gloss": f"{NAME}_gloss_s", "rim": f"{NAME}_rim_s",
+         "steel": f"{NAME}_metal_s", "chrome": f"{NAME}_chrome_s"}       # wie stark eine Oberflaeche spiegelt
 LIMITS = {"door_dside_f": ("z", -68, 0), "door_pside_f": ("z", 0, 68), "bonnet": ("x", 0, 52), "boot": ("x", -55, 0)}
 
 
@@ -54,7 +56,7 @@ def shader_for(look, bone):
     _, _, _, _, shader, slot, tex = LOOK[look]
     dirt, spec, flat = "vehicle_genericmud_car", "vehicle_generic_smallspecmap", f"{NAME}_flat_n"
     if bone.startswith("wheel_"):
-        t = {"tyre": (f"{NAME}_tyre", f"{NAME}_tyre_n", "vehicle_generic_tyrewall_spec")}.get(look, (f"{NAME}_white" if look == "rim" else tex, flat, spec))
+        t = {"tyre": (f"{NAME}_tyre", f"{NAME}_tyre_n", "vehicle_generic_tyrewall_spec")}.get(look, (f"{NAME}_white" if look == "rim" else tex, flat, GLOSS.get(look, spec)))
         return look + ".rad", "vehicle_tire", 4 if look == "rim" else 5, {"DiffuseSampler": t[0], "BumpSampler": t[1], "SpecSampler": t[2], "DirtSampler": dirt}, {}
     if look in LAMPS:
         if bone in LIGHT:
@@ -77,10 +79,10 @@ def shader_for(look, bone):
         return look, "vehicle_badges", None, {"DiffuseSampler": tex, "BumpSampler": flat, "SpecSampler": spec}, {}
     if shader == "vehicle_interior2":
         if look.startswith("leather"):
-            return look, "vehicle_interior", None, {"DiffuseSampler": tex, "BumpSampler": f"{NAME}_leather_n", "SpecSampler": f"{NAME}_matt"}, {}
-        return look, shader, None, {"DiffuseSampler": tex, "SpecSampler": f"{NAME}_matt"}, {}
+            return look, "vehicle_interior", 5, {"DiffuseSampler": tex, "BumpSampler": f"{NAME}_leather_n", "SpecSampler": f"{NAME}_matt"}, {}
+        return look, shader, 5, {"DiffuseSampler": tex, "SpecSampler": f"{NAME}_matt"}, {}
     bump = f"{NAME}_carbon_n" if look == "carbon" else flat
-    rough = f"{NAME}_matt" if look in ("rubber", "plastic") else spec
+    rough = GLOSS.get(look, spec)
     return look, "vehicle_mesh", 5, {"DiffuseSampler": tex, "BumpSampler": bump, "SpecSampler": rough, "DirtSampler": dirt}, {}
 
 
@@ -118,8 +120,6 @@ def gta_material(look, bone):
     set_textures(m, tex)
     if slot is not None:
         set_param(m, "matDiffuseColor", (2.0, float(slot), float(slot)))
-    if look in ("gloss", "carbon", "chrome", "steel") and "specularIntensityMult" in m.node_tree.nodes:
-        set_param(m, "specularIntensityMult", (.6 if look in ("chrome", "steel") else .35,))
     for k, v in par.items():
         set_param(m, k, v)
     return m
@@ -447,7 +447,7 @@ def wing(lods, out):
         if not mat:
             mat = sz("ydr.gta5.shader_materials").create_shader("normal_spec.sps")
             mat.name = "gta.wing"
-            set_textures(mat, {"DiffuseSampler": f"{NAME}_carbon_d", "BumpSampler": f"{NAME}_carbon_n", "SpecSampler": f"{NAME}_gloss_s"})
+            set_textures(mat, {"DiffuseSampler": f"{NAME}_carbon_d", "BumpSampler": f"{NAME}_carbon_n", "SpecSampler": f"{NAME}_carbon_s"})
         me.materials.clear()
         me.materials.append(mat)
         me.polygons.foreach_set("material_index", [0] * len(me.polygons))

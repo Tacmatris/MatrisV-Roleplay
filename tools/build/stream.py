@@ -24,7 +24,8 @@ BL, TEX = ROOT / "tools/blender", ROOT / "assets/avarongt/textures"
 STREAM = ROOT / "resources/[vehicles]/avarongt/stream"
 DXT5 = {"avarongt_sign_1", "avarongt_sign_2", "avarongt_sign_3", "avarongt_sign_4", "avarongt_lens", "avarongt_lens_red"}
 SKIP = {"avarongt_livery_template", "avarongt_glass", "avarongt_plate"}      # nur Vorlage bzw. nur fuer Renderbilder
-FLAT = {"avarongt_white": (255, 255, 255), "avarongt_flat_n": (128, 128, 255), "avarongt_matt": (22, 60, 70), "avarongt_gloss_s": (170, 200, 120)}
+FLAT = {"avarongt_white": (255, 255, 255), "avarongt_flat_n": (128, 128, 255), "avarongt_matt": (28, 28, 28),
+        "avarongt_carbon_s": (105, 105, 105), "avarongt_gloss_s": (150, 150, 150), "avarongt_rim_s": (100, 145, 125), "avarongt_metal_s": (175, 175, 175), "avarongt_chrome_s": (225, 225, 225)}
 
 
 def dds(im, fmt):

@@ -6,10 +6,10 @@
 `resources/[vehicles]/avarongt/stream/`. **Im Spiel wurde es noch nicht getestet**, das geht nur auf deinem Server
 (Checkliste in Abschnitt 10).
 
-| Heck | Cockpit |
+| Studio | Spieldatei in nachgebauter Straße (kein Screenshot aus GTA) |
 |---|---|
-| ![Heck](img/heck34.jpg) | ![Cockpit](img/innen.jpg) |
-| ![Offen](img/offen.jpg) | ![Rad](img/detail_rad.jpg) |
+| ![Heck](img/heck34.jpg) | ![Tag](img/strasse_tag.jpg) |
+| ![Seite](img/seite.jpg) | ![Abend](img/strasse_abend.jpg) |
 
 | Ordner | Inhalt |
 |---|---|
@@ -175,7 +175,8 @@ Rahmen gibt es nicht: Die Splitterkarten dafür rechnet Sollumz nur unter Window
 - **Sattelfarbe im Tuning-Shop:** heißt dort Armaturenbrett- oder Dashboard-Farbe. ESX speichert sie in den Fahrzeugdaten.
   Bietet der Shop sie nicht an, dort `SetVehicleDashboardColor(veh, farbe)` ergänzen (88 Gelb, 158 Gold, 27 Rot).
 - **Carbon-Maßstab:** Die UVs sind in Metern gerechnet, eine Kachel ist überall 10 cm.
-- **Kein Chrom-Look:** Reflexion über die Specular Map steuern, Carbon deutlich unter Lack. Diffuse nie rein schwarz (Start: RGB 18–25).
+- **Spiegelung:** Jede Oberfläche hat eine eigene Glanztextur (`avarongt_*_s`): Gummi 28, Carbon 105, Glanzschwarz 150, Metall 175, Chrom 225. Werte in `tools/build/stream.py`.
+- **Leder** ist nicht umlackierbar, damit es die Zweitfarbe des Lacks nicht annimmt.
 - **Schmutz:** kommt dynamisch aus dem Shader (`dirtLevelMax` 0,35). Schweller und Diffusor brauchen dafür überlappungsfreie UVs.
 - **Regen:** Nasslook und Tropfen rechnet GTA selbst. Weiche Normalen ohne harte Dreiecke sind die Voraussetzung.
 
@@ -237,13 +238,13 @@ acht Mods `avarongt_{spoiler,bumf,bumr,skirt}_{street,track}.yft`.
 | High | `.yft` | 54.416 | alle Teile, vereinfacht |
 | Medium | `.yft` | 14.869 | ohne Kleinteile |
 | Low | `.yft` | 3.705 | ohne Innenausstattung |
-| Very Low | `.yft` | 1.498 | Silhouette |
+| Very Low | `.yft` | 2.413 | Silhouette mit Leuchten |
 
 Kollision: 23 Teile mit höchstens 60 Eckpunkten. Die Räder liegen frei, damit Reifen treffbar bleiben und das Auto nicht
 am Bordstein hängt. Fenster sind offen, damit Schüsse durch die Scheiben den Fahrer treffen. Der Splitter selbst
 hat keine Kollision, die Unterkante der Karosserie liegt bei 13 cm.
 
-**VRAM:** Die `.ytd` enthält 25 Texturen mit Mipmaps und belegt 6 MB. Standardtexturen (Schmutz, Glas, Reifenflanke)
+**VRAM:** Die `.ytd` enthält 29 Texturen mit Mipmaps und belegt 6 MB. Standardtexturen (Schmutz, Glas, Reifenflanke)
 kommen aus dem Spiel.
 
 Liveries in 2048² würden zusammen 16 MB kosten und das Limit sprengen.
