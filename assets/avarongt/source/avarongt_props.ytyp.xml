@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- In CodeWalker (RPF Explorer > Import XML) oder Sollumz zu stream/avarongt_props.ytyp umwandeln.
-     Ohne diese Datei kennt GTA das Modell avarongt_wing nicht. Masse aus dem Blockout, bei geaendertem Blatt anpassen. -->
+     Ohne diese Datei kennt GTA das Modell avarongt_wing nicht. Masse gibt avarongt_export.py beim Schritt wing aus. -->
 <CMapTypes>
   <extensions />
   <archetypes>
@@ -8,16 +8,16 @@
       <lodDist value="150.00000000" />
       <flags value="131072" />
       <specialAttribute value="0" />
-      <bbMin x="-0.95000000" y="-0.33000000" z="-0.02000000" />
-      <bbMax x="0.95000000" y="0.11000000" z="0.06000000" />
-      <bsCentre x="0.00000000" y="-0.11000000" z="0.02000000" />
+      <bbMin x="-0.96200000" y="-0.23600000" z="-0.02500000" />
+      <bbMax x="0.96200000" y="0.10800000" z="0.09000000" />
+      <bsCentre x="0.00000000" y="-0.06400000" z="0.03250000" />
       <bsRadius value="0.98000000" />
       <hdTextureDist value="30.00000000" />
       <name>avarongt_wing</name>
-      <textureDictionary />
+      <textureDictionary>avarongt</textureDictionary>
       <clipDictionary />
       <drawableDictionary />
-      <physicsDictionary>avarongt_wing</physicsDictionary>
+      <physicsDictionary />
       <assetType>ASSET_TYPE_DRAWABLE</assetType>
       <assetName>avarongt_wing</assetName>
       <extensions />

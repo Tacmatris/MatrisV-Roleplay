@@ -1,16 +1,25 @@
 # AVARON GT: Bauplan
 
-![Blockout](img/blockout.jpg)
+![AVARON GT](img/front34.jpg)
 
-**Stand:** Skripte, Metas, Lua, Tacho, Liveries und ein maßstäbliches Blockout sind fertig. Es fehlen das
-ausmodellierte Fahrzeug und der Export. Ohne die 13 Dateien in `stream/` erscheint im Spiel kein Auto.
+**Stand:** Das Fahrzeug ist fertig modelliert und als Spieldateien exportiert. Alle 13 Dateien liegen in
+`resources/[vehicles]/avarongt/stream/`. **Im Spiel wurde es noch nicht getestet**, das geht nur auf deinem Server
+(Checkliste in Abschnitt 10).
+
+| Heck | Cockpit |
+|---|---|
+| ![Heck](img/heck34.jpg) | ![Cockpit](img/innen.jpg) |
+| ![Offen](img/offen.jpg) | ![Rad](img/detail_rad.jpg) |
 
 | Ordner | Inhalt |
 |---|---|
-| `resources/[vehicles]/avarongt/` | FiveM-Ressource: Metas, Lua, NUI, SQL, leerer `stream/`-Ordner |
-| `tools/blender/` | `avarongt_blockout.py` (Rohform), `avarongt_rig.py` (Dummies und Prüfung), `make_textures.py` |
+| `resources/[vehicles]/avarongt/` | FiveM-Ressource, direkt einsetzbar: Modell, Texturen, Metas, Lua, NUI, SQL |
+| `tools/blender/avarongt_model.py` und `avaron/` | das Modell als Skript, plus Studio zum Rendern |
+| `tools/blender/avarongt_lods.py`, `avarongt_export.py` | Detailstufen, Shader, Kollision, Licht-IDs, Sollumz-Export |
+| `tools/build/stream.py` | baut alle Dateien in `stream/` in einem Lauf |
+| `tools/blender/avarongt_rig.py` | Maße und Bone-Positionen, prüft das Modell |
 | `tools/qa/audit.py` | prüft Metas, Dateien, Modkit-IDs und VRAM |
-| `assets/avarongt/` | Blockout-`.blend`, Livery-Vorlage, Designs, Carbon, `.ytyp`-Quelle |
+| `assets/avarongt/` | Modell als `.blend`, Texturen, Livery-Vorlage, `.ytyp`-Quelle |
 
 ## Was in GTA anders funktioniert als in der Anfrage angenommen
 
@@ -26,14 +35,16 @@ ausmodellierte Fahrzeug und der Export. Ohne die 13 Dateien in `stream/` erschei
 | `CameraOffset` | Das Feld heißt `PovCameraOffset` | gesetzt in `vehicles.meta` |
 | Eigener Farbslot für Sättel | gibt es nicht | Sättel nutzen die Armaturenbrett-Farbe |
 
-## Reihenfolge
+## Ändern und neu bauen
 
-1. `avarongt_blockout.blend` öffnen. Die Datei stammt aus Blender 5.3. In älteren Versionen (ab 4.2) neu erzeugen:
-   `blender --background --python tools/blender/avarongt_blockout.py -- --save avaron.blend`
-2. Darüber modellieren. Objektnamen aus dem Blockout beibehalten.
-3. `blender avaron.blend --background --python tools/blender/avarongt_rig.py -- --fix --armature --save avaron_rig.blend`
-4. Mit Sollumz Materialien, LODs und Kollision anlegen, exportieren, Dateien nach `stream/` legen.
-5. `python3 tools/qa/audit.py resources`, danach die Ingame-Tests aus Abschnitt 10.
+Nur nötig, wenn du am Modell etwas ändern willst.
+
+1. Form in `tools/blender/avaron/` ändern, dann `python tools/blender/avarongt_model.py build`.
+2. Ansehen: `python tools/blender/avarongt_model.py render bilder front34 innen` (Ansichten stehen in `avaron/studio.py`).
+3. `python tools/build/stream.py --cwtool pfad/cwtool.dll` schreibt `stream/` neu. Voraussetzungen stehen am Dateianfang.
+4. `python tools/qa/audit.py`
+
+Wer lieber von Hand arbeitet: `assets/avarongt/avarongt_model.blend` öffnen (Blender 5.x). Jedes Teil trägt seinen Bone als Eigenschaft `bone`.
 
 ---
 
@@ -43,12 +54,12 @@ Maße aus der Seitenansicht des Konzeptbilds, Maßstab ist der Reifen 265/35 R20
 
 | Maß | Wert |
 |---|---|
-| Länge / Breite / Höhe | 4,78 / 1,96 / 1,21 m (Blockout 4,88 m mit Splitter und Endrohren) |
+| Länge / Breite / Höhe | 4,78 / 1,96 / 1,21 m ohne Splitter, Flügel und Endrohre |
 | Radstand | 2,995 m |
 | Radmitte vorne / hinten (x, y, z) | ±0,830, +1,4975, 0,347 / ±0,810, −1,4975, 0,347 |
 | Splitter-Freigang | 10 cm, voll eingefedert 4 cm |
 
-`avarongt_rig.py` legt 69 Dummies an und prüft bzw. korrigiert:
+`avarongt_rig.py` legt die Dummies an und prüft bzw. korrigiert:
 
 - Maßstab (cm, mm, Zoll), Front auf +Y, Reifenunterkante auf Z = 0, Rad-Pivot in der Nabe
 - Freigang bei `fSuspensionUpperLimit` = 0,06, Rampenwinkel, Spiegelsymmetrie
@@ -56,20 +67,19 @@ Maße aus der Seitenansicht des Konzeptbilds, Maßstab ist der Reifen 265/35 R20
 
 | Dummy | Position (x, y, z) |
 |---|---|
-| `exhaust` / `exhaust_2` (außen) | ∓0,663, −2,460, 0,300 |
-| `exhaust_3` / `exhaust_4` (innen) | ∓0,488, −2,460, 0,300 |
+| `exhaust` / `exhaust_2` (außen) | ∓0,599, −2,426, 0,301 |
+| `exhaust_3` / `exhaust_4` (innen) | ∓0,424, −2,466, 0,301 |
 
 Alle übrigen Positionen stehen in `SPEC` am Anfang des Skripts. Ein zu tiefer Splitter bleibt absichtlich ein
 Fehler: Das ist eine Formentscheidung und wird nicht automatisch verschoben.
 
-**In Sollumz:** Bones mit Kollision (`chassis`, `door_*`, `bonnet`, `boot`, `bumper_*`, `window*`, `windscreen*`,
-`wheel_*`, `hub_*`) brauchen die Option *Use Physics*. Räder einmal bauen und mit *Generate Wheel Instances* verteilen.
+**Gelenke:** Türen öffnen bis 68°, die Haube ist an der Windschutzscheibe angeschlagen (52°), die Heckklappe an der
+Heckscheibe (55°). Masse und Bruchwerte der Physikgruppen folgen einem funktionierenden Referenzfahrzeug.
 
 ## 2. Aktiver Heckflügel
 
 Das Blatt wird als eigenes Modell `avarongt_wing.ydr` exportiert, sein Ursprung ist die Drehachse. Die Stützen
-bleiben am Auto (`misc_a`). `assets/avarongt/source/avarongt_props.ytyp.xml` in CodeWalker importieren und als
-`stream/avarongt_props.ytyp` speichern, sonst kennt GTA das Modell nicht.
+bleiben am Auto (`misc_a`). `stream/avarongt_props.ytyp` meldet das Modell bei GTA an.
 
 | Stellung | Winkel | Auslöser |
 |---|---|---|
@@ -93,8 +103,8 @@ bleiben am Auto (`misc_a`). `assets/avarongt/source/avarongt_props.ytyp.xml` in 
   (Startwert 22° Neigung). Den Dummy bei Bedarf in Blender um X drehen, das Skelett übernimmt den Wert.
 - **Tacho:** `client/hud.lua` liest alle 50 ms Tempo, Gang, Drehzahl, Blinker, Licht, Tank, Temperatur, Modus und
   Flügelwinkel und schickt nur Änderungen. Im Stand geht keine Nachricht raus.
-- **Display im Auto:** Fläche mit `vehicle_dash_emissive` und Textur `avarongt_screen` (512×256) belegen, dann
-  `Config.Hud.cockpit.enabled = true`. Alle gestreamten Avarons zeigen lokal dasselbe Bild, weil sie sich die Textur teilen.
+- **Display im Auto:** Die Fläche mit der Textur `avarongt_screen` ist angelegt und zeigt ein festes Bild. Für Live-Werte
+  `Config.Hud.cockpit.enabled = true` setzen. Alle gestreamten Avarons zeigen lokal dasselbe Bild, weil sie sich die Textur teilen.
 - **RenderTarget-Weg:** Bone `dials` plus `dashboardType` (`VDT_RACE`) rendert GTAs eigene Instrumente auf
   `script_rt_dials_*`. Das ist der einzige Weg zu analogen Nadeln, aber mit festem Aussehen.
 - **Vorhandenes Server-HUD ausblenden:** `LocalPlayer.state.avarongtHud` oder Event `avarongt:client:hud` (true/false).
@@ -105,13 +115,13 @@ bleiben am Auto (`misc_a`). `assets/avarongt/source/avarongt_props.ytyp.xml` in 
 Startet beim Aufschließen oder Motorstart: 1,7 s, Licht läuft von innen nach außen und klingt auf Normal ab.
 Jeder Client erkennt das selbst, es gibt keinen Netzwerkverkehr.
 
-Light-ID im Alphakanal von `Color 1`, am einfachsten mit *Set Light ID* in Sollumz:
+Light-IDs im Alphakanal von `Color 1` (setzt der Export, der umlaufende Leuchtenbogen hinten ist das Rücklicht):
 
 | ID | Licht | ID | Licht |
 |---|---|---|---|
 | 1 / 2 | Scheinwerfer l / r | 9 / 10 / 11 | Bremslicht l / r / Mitte |
 | 3 / 4 | Rücklicht l / r | 12 / 13 | Rückfahrlicht l / r |
-| 5 / 6 / 7 / 8 | Blinker vl / vr / hl / hr | 14 / 15 / 16 / 17 | Tagfahrlicht l / r, Leuchtenbogen l / r |
+| 5 / 6 / 7 / 8 | Blinker vl / vr / hl / hr | 14 / 15 | Tagfahrlicht l / r |
 
 Shader: `vehicle_lightsemissive`. Für einen echten Segmentlauf drei Meshes auf `extra_ten`, `extra_11`, `extra_12`
 legen (innen nach außen). Fehlen sie, bleiben Aufdimmen und Lichtlauf.
@@ -145,12 +155,11 @@ legen (innen nach außen). Fehlen sie, bleiben Aufdimmen und Lichtlauf.
 | Rauch | `overheat`, `overheat_2` | sitzen in den zwei Haubenauslässen, dadurch raucht es dort |
 | Motorfeuer | `engine` | 0,600 m hoch unter der Haube |
 
-**Glas:** Jede Scheibe ist ein eigenes Mesh auf ihrem Bone mit Shader `vehicle_vehglass`, eigener Kollision und
-*Use Physics*. Im Blaukanal von `Color 1` den Rand zum Rahmen weiß malen: Sollumz berechnet daraus die Splitterkarte.
-Kontrolle mit *Preview Vehicle Windows*. **Leuchten:** Das Glas liegt auf `headlight_*` und `taillight_*`.
+**Glas:** Jede Scheibe hat ein eigenes Mesh, eigene Kollision und Glasmaterial und ist zerbrechlich. Restscherben im
+Rahmen gibt es nicht: Die Splitterkarten dafür rechnet Sollumz nur unter Windows. Wer sie will, öffnet die von
+`avarongt_export.py` gespeicherte `avarongt_sollumz.blend` unter Windows und stellt die Scheiben auf automatische Karte.
 
-**Verformung:** Die `.yft` braucht saubere, gleichmäßige Flächen in der Außenhaut. Innenteile mindestens 1 cm dahinter
-legen, sonst stechen sie nach einem Unfall durch.
+**Verformung:** Innenteile liegen hinter der Außenhaut, damit sie nach einem Unfall nicht durchstechen.
 
 ## 7. Lack, Carbon, Schmutz, Farben
 
@@ -158,17 +167,16 @@ legen, sonst stechen sie nach einem Unfall durch.
 |---|---|---|---|
 | Lack | `vehicle_paint3` | Primary | zweites UV für die Livery |
 | Sichtcarbon | `vehicle_mesh` | keiner | `avarongt_carbon_d` und `_n`, für lackierbares Carbon `vehicle_paint1` mit Secondary |
-| Anbauteile | `vehicle_paint1` | Secondary | |
 | Bremssattel | `vehicle_paint1` | Interior Dash (7) | siehe unten |
-| Felge | `vehicle_paint1` | Wheel | |
-| Reifen | `vehicle_tire` | keiner | |
+| Felge, Reifen | `vehicle_tire` | Wheel (nur Felge) | Tuning-Räder ersetzen das ganze Rad |
+| Scheiben | `vehicle_vehglass` | keiner | Tönung über den Tuning-Shop |
+| Kennzeichen | `vehicle_licenseplate` | keiner | zeigt das echte Kennzeichen des Fahrzeugs |
 
 - **Sattelfarbe im Tuning-Shop:** heißt dort Armaturenbrett- oder Dashboard-Farbe. ESX speichert sie in den Fahrzeugdaten.
   Bietet der Shop sie nicht an, dort `SetVehicleDashboardColor(veh, farbe)` ergänzen (88 Gelb, 158 Gold, 27 Rot).
-- **Carbon-Maßstab:** `carbon_uv(objs)` projiziert in Metern, eine Kachel ist überall 10 cm. Vor dem Aufruf Skalierung anwenden.
+- **Carbon-Maßstab:** Die UVs sind in Metern gerechnet, eine Kachel ist überall 10 cm.
 - **Kein Chrom-Look:** Reflexion über die Specular Map steuern, Carbon deutlich unter Lack. Diffuse nie rein schwarz (Start: RGB 18–25).
 - **Schmutz:** kommt dynamisch aus dem Shader (`dirtLevelMax` 0,35). Schweller und Diffusor brauchen dafür überlappungsfreie UVs.
-- **Ruß:** Verlauf in die Diffuse der Endrohr-Innenseite malen und die Specular Map dort abdunkeln. Nicht in den Diffusorlack backen.
 - **Regen:** Nasslook und Tropfen rechnet GTA selbst. Weiche Normalen ohne harte Dreiecke sind die Voraussetzung.
 
 Fünf Farbsätze liegen in `carvariations.meta`: Candy Red mit gelben Sätteln wie im Konzeptbild, dazu Lava Red, Ice White,
@@ -186,7 +194,7 @@ Graphite und Racing Blue.
 | `avarongt_sign_4` | Carbon-Akzente | 1024² |
 
 - GTA zeigt immer eine Livery, deshalb ist die erste leer.
-- `livery_uv(objs)` legt `UVMap 1` an: links, rechts, oben, vorne, hinten auf einem Blatt. Die Schrift ist auf beiden Seiten lesbar.
+- `UVMap 1` ist das Livery-Blatt: links, rechts, oben, vorne, hinten auf einem Blatt. Die Schrift ist auf beiden Seiten lesbar.
 - Vorlage für eigene Designs: `assets/avarongt/textures/avarongt_livery_template.png`. Als DXT5 mit Mipmaps in die `.ytd` importieren.
 
 ## 9. Sound, Kamera, Modkits
@@ -221,47 +229,45 @@ davon zusätzlich etwas: im Spiel mit der tiefsten Stufe testen.
 **Dateien in `stream/`:** `avarongt.yft`, `avarongt_hi.yft`, `avarongt.ytd`, `avarongt_wing.ydr`, `avarongt_props.ytyp` und
 acht Mods `avarongt_{spoiler,bumf,bumr,skirt}_{street,track}.yft`.
 
-**LODs** (Richtwerte):
+**Detailstufen** (gemessen, ohne Flügelblatt, je Achse ein Rad):
 
-| Sollumz-Stufe | Datei | Dreiecke | Inhalt |
+| Stufe | Datei | Dreiecke | Inhalt |
 |---|---|---|---|
-| Very High | `_hi.yft` | 120.000–180.000 | alles, Innenraum voll |
-| High | `.yft` | 50.000–70.000 | ohne Schrauben und Nähte |
-| Medium | `.yft` | 15.000–20.000 | Innenraum als Hülle |
-| Low | `.yft` | 3.000–5.000 | geschlossene Form |
-| Very Low | `.yft` | unter 1.000 | Silhouette |
+| Very High | `_hi.yft` | 123.738 | alles, Innenraum voll |
+| High | `.yft` | 54.416 | alle Teile, vereinfacht |
+| Medium | `.yft` | 14.869 | ohne Kleinteile |
+| Low | `.yft` | 3.705 | ohne Innenausstattung |
+| Very Low | `.yft` | 1.498 | Silhouette |
 
-Kollision: 15 bis 25 konvexe Teile, Unterkante über 10 cm. Nie das sichtbare Mesh verwenden.
+Kollision: 23 Teile mit höchstens 60 Eckpunkten. Die Räder liegen frei, damit Reifen treffbar bleiben und das Auto nicht
+am Bordstein hängt. Fenster sind offen, damit Schüsse durch die Scheiben den Fahrer treffen. Der Splitter selbst
+hat keine Kollision, die Unterkante der Karosserie liegt bei 13 cm.
 
-**VRAM-Budget der `.ytd`** (mit Mipmaps gerechnet):
+**VRAM:** Die `.ytd` enthält 25 Texturen mit Mipmaps und belegt 6 MB. Standardtexturen (Schmutz, Glas, Reifenflanke)
+kommen aus dem Spiel.
 
-| Textur | Format | MB |
-|---|---|---|
-| 3 Liveries 1024² | DXT5 | 4,00 |
-| Innenraum 1024² + Normal 512² | DXT1 + DXT5 | 1,00 |
-| Carbon 512² + Normal 512² | DXT1 + DXT5 | 0,50 |
-| Scheinwerfer, Rückleuchten 512² | DXT5 | 0,67 |
-| Reifen/Felge 512² + Normal 512² | DXT1 + DXT5 | 0,50 |
-| Embleme 256², Display, Kleinteile | gemischt | 0,35 |
-| **Summe** | | **ca. 7,0** |
-
-Liveries in 2048² kosten zusammen 16 MB und sprengen das Limit. Standardtexturen aus `vehshare` nur verlinken, nicht einbetten.
+Liveries in 2048² würden zusammen 16 MB kosten und das Limit sprengen.
 
 **Schon geprüft (ohne Spiel):**
 
 | Prüfung | Ergebnis |
 |---|---|
-| Rig-Report am Blockout | 0 Fehler, 0 Warnungen |
+| Rig-Report am fertigen Modell (Maße, Freigang, Räder, Endrohre, Flügel 0–55°, Kamera) | 0 Fehler, 0 Warnungen |
 | Absichtlich falsche Modelle (verdreht, Zentimeter, schiefer Pivot, zu tiefer Splitter, Flügelkollision) | alle erkannt |
 | Lua-Syntax, alle Natives gegen die FiveM-Referenz | fehlerfrei |
 | Simulation Fahrer, Zuschauer, Server mit nachgebauten Natives | 47 von 47 bestanden |
-| Audit | 0 Fehler, 13 Streaming-Dateien fehlen noch |
+| Audit | 0 Fehler, 0 Warnungen, alle 13 Streaming-Dateien vorhanden |
+| Fertige `.yft` zurückgelesen und gerendert | Form, Stufen, Bones, Licht-IDs und Physik vollständig |
+| Aufbau neben ein funktionierendes Referenzfahrzeug gelegt | gleiche Struktur |
 
 **Im Spiel abnehmen:**
 
 | Test | Bestanden, wenn |
 |---|---|
 | Spawn, Konsole F8 | keine Meldung zu `avarongt` |
+| Kennzeichen hinten | zeigt das Kennzeichen des Fahrzeugs, nicht gespiegelt |
+| Türen, Haube, Heckklappe öffnen | richtige Richtung, nichts schneidet |
+| Licht, Bremse, Blinker, Rückwärtsgang | jede Leuchte einzeln richtig |
 | Bordstein und Vinewood Hills bei 150 km/h | Splitter und Diffusor schneiden den Asphalt nicht |
 | Räder, voller Einschlag, eingefedert | kein Kontakt zum Radhaus, Sattel lenkt mit und dreht nicht |
 | 0 bis 200 km/h, Vollbremsung | Flügel bei 120 km/h, Airbrake weich, Bremslicht gleichzeitig |

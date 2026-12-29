@@ -33,6 +33,7 @@ SPEC = {
     "chassis":          (None, (0.0, 0.0, 0.0)),
     "chassis_dummy":    ("chassis", (0.0, 0.0, 0.0)),
     "bodyshell":        ("chassis", (0.0, 0.0, 0.0)),
+    "chassis_lowlod":   ("chassis", (0.0, 0.0, 0.0)),
     # Raeder: wheel_* dreht und lenkt, hub_* lenkt nur mit (deshalb sitzt dort der Sattel)
     "wheel_lf":         ("chassis", (-TRACK_F, WHEELBASE_HALF, TYRE_RADIUS)),
     "wheel_rf":         ("chassis", (TRACK_F, WHEELBASE_HALF, TYRE_RADIUS)),
@@ -49,8 +50,8 @@ SPEC = {
     # Tueren und Klappen: Punkt liegt auf der Scharnierachse
     "door_dside_f":     ("chassis", (-0.900, 0.740, 0.540)),
     "door_pside_f":     ("chassis", (0.900, 0.740, 0.540)),
-    "handle_dside_f":   ("door_dside_f", (-0.935, -0.430, 0.780)),
-    "handle_pside_f":   ("door_pside_f", (0.935, -0.430, 0.780)),
+    "handle_dside_f":   ("door_dside_f", (-0.909, -0.353, 0.761)),
+    "handle_pside_f":   ("door_pside_f", (0.909, -0.353, 0.761)),
     "bonnet":           ("chassis", (0.0, 0.845, 0.865)),
     "boot":             ("chassis", (0.0, -1.670, 0.940)),
     "bumper_f":         ("chassis", (0.0, 2.050, 0.400)),
@@ -70,34 +71,32 @@ SPEC = {
     "interiorlight":    ("chassis", (0.0, -0.100, 1.120)),
     # Technik. overheat/overheat_2 sitzen in den beiden Hauben-Auslaessen
     "engine":           ("chassis", (0.0, 1.400, 0.600)),
-    "overheat":         ("chassis", (-0.340, 1.130, 0.865)),
-    "overheat_2":       ("chassis", (0.340, 1.130, 0.865)),
+    "overheat":         ("chassis", (-0.355, 1.137, 0.865)),
+    "overheat_2":       ("chassis", (0.355, 1.137, 0.865)),
     "petroltank":       ("chassis", (0.0, -1.100, 0.350)),
     "petrolcap":        ("chassis", (0.930, -1.450, 0.800)),
     # Vier Endrohre, paarweise gespiegelt: aussen links/rechts, innen links/rechts
-    "exhaust":          ("chassis", (-0.663, -2.460, 0.300)),
-    "exhaust_2":        ("chassis", (0.663, -2.460, 0.300)),
-    "exhaust_3":        ("chassis", (-0.488, -2.460, 0.300)),
-    "exhaust_4":        ("chassis", (0.488, -2.460, 0.300)),
+    "exhaust":          ("chassis", (-0.599, -2.426, 0.301)),
+    "exhaust_2":        ("chassis", (0.599, -2.426, 0.301)),
+    "exhaust_3":        ("chassis", (-0.424, -2.466, 0.301)),
+    "exhaust_4":        ("chassis", (0.424, -2.466, 0.301)),
     # Licht
-    "headlight_l":      ("chassis", (-0.700, 2.060, 0.610)),
-    "headlight_r":      ("chassis", (0.700, 2.060, 0.610)),
-    "taillight_l":      ("chassis", (-0.620, -2.200, 0.740)),
-    "taillight_r":      ("chassis", (0.620, -2.200, 0.740)),
-    "indicator_lf":     ("chassis", (-0.800, 1.980, 0.630)),
-    "indicator_rf":     ("chassis", (0.800, 1.980, 0.630)),
-    "indicator_lr":     ("chassis", (-0.800, -2.120, 0.740)),
-    "indicator_rr":     ("chassis", (0.800, -2.120, 0.740)),
-    "brakelight_l":     ("chassis", (-0.560, -2.220, 0.740)),
-    "brakelight_r":     ("chassis", (0.560, -2.220, 0.740)),
-    "brakelight_m":     ("chassis", (0.0, -2.400, 0.320)),
-    "reversinglight_l": ("chassis", (-0.450, -2.240, 0.720)),
-    "reversinglight_r": ("chassis", (0.450, -2.240, 0.720)),
-    "extralight_1":     ("chassis", (-0.700, 2.150, 0.360)),   # Tagfahrlicht links
-    "extralight_2":     ("chassis", (0.700, 2.150, 0.360)),    # Tagfahrlicht rechts
-    "extralight_3":     ("chassis", (-0.680, -2.180, 0.760)),  # Leuchtenbogen hinten links
-    "extralight_4":     ("chassis", (0.680, -2.180, 0.760)),   # Leuchtenbogen hinten rechts
-    "platelight":       ("chassis", (0.0, -2.290, 0.690)),
+    "headlight_l":      ("chassis", (-0.740, 2.080, 0.590)),
+    "headlight_r":      ("chassis", (0.740, 2.080, 0.590)),
+    "taillight_l":      ("chassis", (-0.675, -2.180, 0.717)),
+    "taillight_r":      ("chassis", (0.675, -2.180, 0.717)),
+    "indicator_lf":     ("chassis", (-0.589, 2.215, 0.509)),
+    "indicator_rf":     ("chassis", (0.589, 2.215, 0.509)),
+    "indicator_lr":     ("chassis", (-0.647, -2.210, 0.719)),
+    "indicator_rr":     ("chassis", (0.647, -2.210, 0.719)),
+    "brakelight_l":     ("chassis", (-0.790, -2.150, 0.718)),
+    "brakelight_r":     ("chassis", (0.790, -2.150, 0.718)),
+    "brakelight_m":     ("chassis", (0.0, -2.385, 0.327)),
+    "reversinglight_l": ("chassis", (-0.490, -2.262, 0.701)),
+    "reversinglight_r": ("chassis", (0.490, -2.262, 0.701)),
+    "extralight_1":     ("chassis", (-0.712, 2.160, 0.356)),   # Tagfahrlicht links
+    "extralight_2":     ("chassis", (0.712, 2.160, 0.356)),    # Tagfahrlicht rechts
+    "platelight":       ("chassis", (0.0, -2.350, 0.615)),
     # Anbauteile, die Modkits abschalten (turnOffBones in carcols.meta)
     "misc_a":           ("boot", (0.0, -2.100, 0.850)),        # Fluegelstuetzen Serie
     "misc_b":           ("bumper_f", (0.0, 2.150, 0.120)),     # Splitter Serie
@@ -114,7 +113,7 @@ MIRRORED = [(l, r) for l, r in (
     ("caliper_lf", "caliper_rf"), ("caliper_lr", "caliper_rr"), ("door_dside_f", "door_pside_f"),
     ("overheat", "overheat_2"), ("exhaust", "exhaust_2"), ("exhaust_3", "exhaust_4"),
     ("headlight_l", "headlight_r"), ("taillight_l", "taillight_r"),
-    ("extralight_1", "extralight_2"), ("extralight_3", "extralight_4"),
+    ("extralight_1", "extralight_2"),
 )]
 # Bones, deren lokale Y-Achse nicht waagerecht liegt. GTA dreht das Lenkrad um genau diese Achse,
 # sie muss deshalb der Lenksaeule folgen (Grad Neigung nach vorne unten), sonst eiert das Lenkrad.
@@ -515,7 +514,7 @@ def build_armature(rep, name="avarongt"):
         src = dummy(bone_name)
         if not src:
             continue
-        head = Vector() if bone_name in ("chassis", "chassis_dummy", "bodyshell") else inv @ src.matrix_world.translation
+        head = Vector() if bone_name in ("chassis", "chassis_dummy", "bodyshell", "chassis_lowlod") else inv @ src.matrix_world.translation
         eb = arm.data.edit_bones.new(bone_name)
         axis = Vector((0.0, 0.05, 0.0))  # Bone-Achsen = Weltachsen ...
         if bone_name in TILT:            # ... ausser beim Lenkrad
