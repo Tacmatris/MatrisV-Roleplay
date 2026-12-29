@@ -4,7 +4,6 @@ Das Modell wird vollständig aus Python erzeugt. Fremde Geometrie oder Texturen 
 
 | Datei | Inhalt |
 |---|---|
-| `helmet.py` | Helm mit Brille und Schriftzug (`STRAP_TEXT`), hängt am Bone `extra_1` |
 | `bike.py`, `mods.py`, `geom.py`, `letters.py` | Motorrad, Tuningteile, Geometriewerkzeuge, geprägte Schrift |
 | `tex.py`, `mapping.py` | Texturen, Lackierungen, Shaderzuordnung |
 | `export.py` | Skelett, Physik, Kollision, LODs als CodeWalker-XML |

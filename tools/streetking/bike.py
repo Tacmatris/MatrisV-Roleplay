@@ -46,7 +46,6 @@ SEAT_F = W(0, 285, 0.800)
 SEAT_R = W(0, 10, 0.806)
 GRIP = (0.300, 800, 0.997)
 PIVOT = W(0, 435, 0.285)
-HELMET = W(.022, 292, 0.7645)     # Aufstandspunkt des Helms auf der Bank
 
 # Name, Eltern-Bone, globale Position, X-Drehung (rad)
 BONES = [
@@ -66,7 +65,6 @@ BONES = [
     ("indicator_rr", "chassis", W(.150, -345, .530), 0),
     ("misc_a", "chassis", (0, 0, 0), 0),      # Serienauspuff
     ("misc_b", "chassis", (0, 0, 0), 0),      # Seriensitzbank
-    ("extra_1", "chassis", HELMET, 0),        # Helm auf der Sitzbank, im Spiel als Extra 1 schaltbar
     ("misc_h", "chassis", (0, 0, 0), 0),      # Seitendeckel
     ("misc_i", "chassis", (0, 0, 0), 0),      # Ansauggeraeusch-Daempfer
     ("misc_j", "chassis", (0, 0, 0), 0),      # Serienzylinder
@@ -1403,7 +1401,6 @@ class Builder(Kit):
 
 # ==================================================================== Baugruppen
 def stock_body(L):
-    import helmet
     b = Builder(L)
     b.chassis_static()
     b.tank()
@@ -1423,7 +1420,6 @@ def stock_body(L):
     b.controls()
     b.mirror_round("misc_e", -1)
     b.exhaust_stock()
-    helmet.build(b)
     return b.parts
 
 

@@ -1,6 +1,6 @@
 """Rendert die fertigen (rueckgewandelten) YFT-Dateien.
 
-python view_yft.py ausgabe_%.png ansichten rt-ordner texturordner [w=1200] [s=24] [lod=hi|High|Medium|Low|VeryLow] [mods=a,b] [livery=1] [c1=RRGGBB] [c2=RRGGBB] [man=1] [nohelm=1] [check=1]
+python view_yft.py ausgabe_%.png ansichten rt-ordner texturordner [w=1200] [s=24] [lod=hi|High|Medium|Low|VeryLow] [mods=a,b] [livery=1] [c1=RRGGBB] [c2=RRGGBB] [man=1] [check=1]
 """
 import math
 import sys
@@ -188,7 +188,7 @@ def main():
     render.scene(w, int(w*float(o.get("asp", .68))), int(o.get("s", 24)))
     col = {1: hexc(o.get("c1", "C4180C")), 2: hexc(o.get("c2", "0B0B0C")), 4: hexc(o.get("c4", "C8CACC")), 6: hexc(o.get("c6", "141415")), 7: hexc(o.get("c7", "0A0A0B"))}
     ms = [m for m in o.get("mods", "").split(",") if m]
-    hide = [b for m in ms for b in M.MODS[m][2]] + (["extra_1"] if "nohelm" in o or "man" in o else [])
+    hide = [b for m in ms for b in M.MODS[m][2]]
     lod = o.get("lod", "hi")
     lv = int(o.get("livery", 1))
     f = f"{rt}/streetking_hi.yft.xml" if lod == "hi" else f"{rt}/streetking.yft.xml"

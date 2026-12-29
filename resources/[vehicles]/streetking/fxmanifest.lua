@@ -2,8 +2,8 @@ fx_version 'cerulean'
 game 'gta5'
 
 name 'streetking'
-description 'StreetKing: Simson S51 als Addon-Motorrad mit Tuningteilen und Helm als Extra'
-version '1.0.0'
+description 'StreetKing: Simson S51 als Addon-Motorrad mit Tuningteilen'
+version '1.1.0'
 
 files {
     'data/vehicles.meta',
@@ -23,7 +23,6 @@ client_scripts {
     'client/names.lua',
     'client/dials.lua',
     'client/paint.lua',
-    'client/helm.lua',
 }
 
 server_script 'server/paint.lua'

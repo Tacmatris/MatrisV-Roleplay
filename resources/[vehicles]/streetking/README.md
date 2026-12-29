@@ -1,11 +1,11 @@
 # StreetKing für FiveM
 
-Umgebaute rote Simson S51 nach Fotovorlage, mit Tuningteilen und dem schwarzen Helm als schaltbarem Extra. Spawnname: **`StreetKing`** (Groß- und Kleinschreibung ist egal)
+Umgebaute rote Simson S51 nach Fotovorlage, mit Tuningteilen. Spawnname: **`StreetKing`** (Groß- und Kleinschreibung ist egal)
 
 | | |
 |---|---|
 | ![](preview/vorne_links.jpg) | ![](preview/vorne_rechts.jpg) |
-| ![](preview/helm.jpg) Helm, Band mit „Matris“ | ![](preview/hinten.jpg) |
+| ![](preview/seite.jpg) | ![](preview/hinten.jpg) |
 | ![](preview/deckel_rechts.jpg) Aufkleber rechts | ![](preview/deckel_links.jpg) Aufkleber links |
 | ![](preview/cockpit.jpg) Tacho | ![](preview/sitzbank.jpg) Gesteppte Bank, rote Naht |
 | ![](preview/enduro_tuning.jpg) Enduro-Umbau | ![](preview/caferacer_tuning.jpg) Cafe-Racer-Umbau |
@@ -20,21 +20,6 @@ Umgebaute rote Simson S51 nach Fotovorlage, mit Tuningteilen und dem schwarzen H
 
 Für Fahrzeughändler oder Garagen-Skripte (ESX, QBCore usw.) den Modellnamen `streetking` eintragen, Klasse Motorrad. Kann neben `simsons51` laufen, beide teilen sich keine Namen.
 
-## Helm
-
-Der Helm ist **Extra 1** und liegt nach dem Spawnen auf der Bank.
-
-| Weg | So geht es |
-|---|---|
-| Befehl | `/helm` schaltet um, `/helm an` und `/helm aus` setzen fest. Auf der Maschine oder bis 4 m daneben |
-| Taste | Einstellungen > Tastenbelegung > FiveM: „Helm auf der Sitzbank an/aus“ (ab Werk unbelegt) |
-| Trainer oder Tuning-Menü | Extra 1 an/aus |
-| Andere Client-Skripte | `exports.streetking:SetHelm(fahrzeug, true)` und `exports.streetking:HasHelm(fahrzeug)` |
-
-Wer sich auf den Fahrersitz setzt, säße sonst im Helm. Deshalb verschwindet er beim Aufsteigen und liegt nach dem Absteigen wieder da. War er vorher ausgeschaltet, bleibt er aus. Abschalten lässt sich das in `client/helm.lua` mit `AUTO = false`.
-
-Garagen-Skripte, die Extras speichern, merken sich beim Einparken im Sitzen „ohne Helm“. Dann hilft `/helm an`.
-
 ## Daten
 
 | | |
@@ -45,11 +30,11 @@ Garagen-Skripte, die Extras speichern, merken sich beim Einparken im Sitzen „o
 
 | Stufe | Dreiecke | sichtbar bis |
 |---|---|---|
-| `_hi` | rund 233.000 | ganz nah |
-| High | rund 84.500 | 12 m |
-| Medium | rund 19.000 | 28 m |
-| Low | rund 8.000 | 60 m |
-| VeryLow | rund 2.200 | 120 m |
+| `_hi` | rund 209.000 | ganz nah |
+| High | rund 76.300 | 12 m |
+| Medium | rund 16.900 | 28 m |
+| Low | rund 6.700 | 60 m |
+| VeryLow | rund 2.000 | 120 m |
 
 Zwei Sitzplätze. Sitz, Lenkergriffe und Fußrasten liegen für `LAYOUT_BIKE_DIRT`.
 
@@ -102,8 +87,6 @@ Dazu Motor (4 Stufen), Bremsen (3), Getriebe (3), Fahrwerk (3), Panzerung (5) un
 
 Tuning-Skripte müssen `SetVehicleModKit(fahrzeug, 0)` aufrufen und Lackierungen über `SetVehicleLivery` setzen. Manche Skripte zeigen eigene feste Slotnamen ("Dach" statt "Sitzbank"); das wird dort in der Konfiguration geändert.
 
-Die Enduro-Sitzbank steigt vorn an, der Helm sinkt dort am Rand etwa 2 cm ein. Mit ihr besser ausschalten.
-
 ## Tacho
 
 Zeiger und fünfstelliger Kilometerzähler laufen mit, bei Licht ist der Tacho beleuchtet. Der Kilometerstand wird je Kennzeichen auf dem PC der Spieler gespeichert. Stehen mehrere StreetKing nebeneinander, zeigen alle denselben Wert.
@@ -118,7 +101,6 @@ Zeiger und fünfstelliger Kilometerzähler laufen mit, bei Licht ist der Tacho b
 ## Im Spiel prüfen
 
 - [ ] Spawnen ohne Absturz, Räder stehen auf dem Boden, Speichen drehen sich mit
-- [ ] Helm liegt nach dem Spawnen auf der Bank, `/helm` schaltet ihn auch für andere Spieler sichtbar
 - [ ] Aufsteigen links und rechts, Hände am Griff, Füße an den Rasten, Sozius
 - [ ] Licht, Bremslicht, Blinker, Kennzeichen, Tacho
 - [ ] Jedes Tuningteil ersetzt das Serienteil, auch bei Lenkeinschlag
@@ -128,7 +110,6 @@ Zeiger und fünfstelliger Kilometerzähler laufen mit, bei Licht ist der Tacho b
 ## Bekannte Grenzen
 
 - Auf den Fotos nicht lesbar und deshalb frei ergänzt: die Kleinschrift auf der HOME-Karte (nur angedeutet), der helle Längsaufkleber rechts („Vogelserie“), das Banner unter dem Bären („STREETKING“), der orange Streifen links („SIMSON“), die Leiste an der Rahmenstrebe und die Zeile unter „k custom“. Bär und Figur sind neu gezeichnet, keine Kopien.
-- Das Muster an der Rückseite des Helms ist auf keinem Foto zu sehen und ist schlicht gehalten.
 - Die Dateien sind im Format von GTA V Legacy, das FiveM verwendet.
 
 Quelltext und Bauanleitung: `tools/streetking/`

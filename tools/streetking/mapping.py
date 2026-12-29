@@ -6,7 +6,7 @@ from bike import REAR_Y, GROUND
 #         Shader-Schluessel
 SHADER = {"livery": "livery", "paint": "paint", "paint2": "paint2", "alu": "alu", "plastic": "rubber", "rubber": "rubber", "seat": "seat",
           "tyre": "tyre", "rim": "rim", "light": "light", "dial": "dial", "decal": "decal", "plate": "plate", "carbon": "carbon",
-          "frame": "frame", "glass": "glass", "quilt": "quilt", "sticker": "sticker", "heat": "heat", "strap": "rubber"}
+          "frame": "frame", "glass": "glass", "quilt": "quilt", "sticker": "sticker", "heat": "heat"}
 for _k in tex.PALETTE:
     SHADER[_k] = "detail"
 
