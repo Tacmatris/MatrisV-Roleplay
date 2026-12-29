@@ -6,8 +6,7 @@ W=$1; DST=$2; PY=${PY:-python3}; CW=${CW:?CW muss den cwcli-Aufruf enthalten}
 cd "$(dirname "$0")"; mkdir -p "$W/bin" "$W/rt" "$DST"
 "$PY" tex.py "$W/tex" "$W/html" & "$PY" export.py "$W" body0 & "$PY" export.py "$W" body1 &
 ( "$PY" export.py "$W" body2; "$PY" export.py "$W" body3; "$PY" export.py "$W" body4 ) & wait
-"$PY" export.py "$W" mods:exh_a,exh_b,exh_c,rear_a,mir_a & "$PY" export.py "$W" mods:seat_a,seat_b,ff_a,ff_b,cov_b &
-"$PY" export.py "$W" mods:rear_b,bar_a,lamp_a,lamp_b,mir_b & "$PY" export.py "$W" mods:cyl_a,cyl_b,air_a,cov_a,bar_c & wait
+"$PY" -c 'import mods; n = list(mods.MODS); [print("mods:" + ",".join(n[i::4])) for i in range(4)]' | xargs -P4 -I{} "$PY" export.py "$W" {}
 "$PY" export.py "$W" assemble "$W/tex"
 ls "$W"/*.yft.xml | xargs -P4 -I{} sh -c "$CW"' xml2yft {} '"$W"'/bin/$(basename {} .xml) '"$W"'/tex >/dev/null'
 $CW xml2ytd "$W/simsons51.ytd.xml" "$W/bin/simsons51.ytd" "$W/tex" >/dev/null

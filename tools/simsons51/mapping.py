@@ -13,6 +13,19 @@ for _k in tex.PALETTE:
 TILE = {"alu": 1.6, "rubber": 2.0, "seat": 2.4, "carbon": 5.0}     # Faktor auf 5 Kacheln/m
 
 
+# Raeder zeichnet das Spiel mit eigener Radmatrix, die nur vehicle_tire kennt: Alles am Rad braucht diesen Shader.
+WHEEL = {"tyre": "tyre", "rim": "rim", "detail": "wheel_detail", "alu": "wheel_alu", "rubber": "wheel_detail"}
+
+
+def shader(p):
+    """Shader-Schluessel eines Bauteils."""
+    if p.bone == "wheel":
+        return WHEEL[SHADER[p.mat]]
+    if p.mat == "livery" and p.tag == "cover":
+        return "livery2"            # Seitendeckel: Sekundaerfarbe
+    return SHADER[p.mat]
+
+
 def cell(mat):
     i = tex.PALETTE[mat][0]
     return (i % 4)/4, (i//4)/4

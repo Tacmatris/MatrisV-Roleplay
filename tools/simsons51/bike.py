@@ -58,7 +58,7 @@ BONES = [
     ("overheat_2", "chassis", W(-.06, 760, .43), 0),
     ("petroltank", "chassis", W(0, 700, .70), 0),
     ("petrolcap", "chassis", W(0, 760, .82), 0),
-    ("exhaust", "chassis", W(.147, -165, .335), 0),
+    ("exhaust", "chassis", W(.180, -165, .329), 0),
     ("taillight_l", "chassis", W(0, -430, .555), 0),
     ("brakelight_l", "chassis", W(0, -430, .575), 0),
     ("indicator_lr", "chassis", W(-.135, -385, .515), 0),
@@ -69,6 +69,7 @@ BONES = [
     ("misc_h", "chassis", (0, 0, 0), 0),      # Seitendeckel
     ("misc_i", "chassis", (0, 0, 0), 0),      # Ansauggeraeusch-Daempfer
     ("misc_j", "chassis", (0, 0, 0), 0),      # Serienzylinder
+    ("misc_k", "chassis", (0, 0, 0), 0),      # Schutzblech hinten
     ("swingarm", "chassis", PIVOT, 0),
     ("wheel_lr", "swingarm", REAR_AXLE, 0),
     ("forks_u", "chassis", STEER, RAKE),
@@ -173,6 +174,7 @@ class Builder(Kit):
         # 36 Speichen, dreifach gekreuzt
         N = 36
         sp = []
+        rs = (.0018, .0021, .0028, .0036, 0)[K.L]        # in der Ferne etwas staerker, sonst flimmern sie
         for i in range(N):
             sx = -1 if i % 2 else 1
             a = i / N * 2 * math.pi
@@ -180,12 +182,12 @@ class Builder(Kit):
             ra = rb + .004
             p = np.array([sx*.034, math.cos(a+tw)*ra, math.sin(a+tw)*ra])
             q = np.array([sx*.004, math.cos(a)*.2025, math.sin(a)*.2025])
-            sp.append(K.lathe([(0, .0017), (np.linalg.norm(q-p), .0017)], p, q-p, 6, lo=3 if K.L else 5))
+            sp.append(K.lathe([(0, rs), (np.linalg.norm(q-p), rs)], p, q-p, 6, lo=3 if K.L else 5))
             if K.L == 0:
                 d = (q-p)/np.linalg.norm(q-p)
                 sp.append(K.lathe([(0, .0017), (.001, .0031), (.013, .0031), (.013, 0)], q-d*.012, d, 6, lo=6))
-        if K.L <= 2:
-            K.add("wheel", "steel", sp if K.L < 2 else sp[::2], 2)
+        if K.L <= 3:
+            K.add("wheel", "chrome", sp if K.L <= 2 else sp[::2], 3)
         # Ventil
         K.add("wheel", "rubber", K.cyl((0, 0, -.2015), (0, 0, -.165), .0035, 8), 0)
 
@@ -194,10 +196,10 @@ class Builder(Kit):
         K, A = self, self.add
         ch = "chassis"
         # Zentralrohr, Steuerkopf
-        A(ch, "frame", K.tube([W(0, 935, .775), W(0, 760, .705), W(0, 600, .650), W(0, 505, .585), W(0, 462, .490), W(0, 445, .380), W(0, 438, .255)], .0215, 16, 34))
+        A(ch, "frame", K.tube([W(0, 958, .785), W(0, 760, .705), W(0, 600, .650), W(0, 505, .585), W(0, 462, .490), W(0, 445, .380), W(0, 438, .255)], .0215, 16, 34))
         A(ch, "frame", K.cyl(FK(0, .537, -FORK_OFF), FK(0, .642, -FORK_OFF), .0245, 24, .002))
         A(ch, "steel", [K.cyl(FK(0, a, -FORK_OFF), FK(0, a+.008, -FORK_OFF), .0275, 24, .001) for a in (.529, .642)], 1)
-        A(ch, "frame", K.plate([(935, .745), (820, .655), (800, .700), (915, .800)], -.004, .004, 0, lambda a, b, x: W(x, a, b)), 1)
+        A(ch, "frame", K.plate([(958, .774), (820, .655), (800, .700), (942, .806)], -.004, .004, 0, lambda a, b, x: W(x, a, b)), 1)
         # Verschraubte Unterzuege vom Steuerkopf zum Motorhalter
         for s in (-1, 1):
             A(ch, "frame", K.tube([W(.026*s, 906, .722), W(.036*s, 860, .682), W(.040*s, 640, .488), W(.040*s, 545, .402)], [.0088, .0088, .0088, .0080], 12, 14), 3)
@@ -402,7 +404,8 @@ class Builder(Kit):
         A(ch, "alu", K.tube([W(-.108, 522, .262), W(-.114, 560, .238), W(-.120, 640, .230), W(-.122, 692, .234)], [.0085, .0068, .0060, .0060], 10, 14, flat=.7), 2)
         A(ch, "rubber", self.ribbed(W(-.122, 692, .234), W(-.160, 694, .234), .0085, 4), 2)
         # Bremspedal rechts mit Gestaenge
-        A(ch, "black", K.tube([W(.100, 455, .238), W(.112, 500, .216), W(.150, 560, .200), W(.190, 640, .218), W(.196, 672, .232)], .0065, 10, 16, flat=.8), 2)
+        A(ch, "steel", K.cyl(W(.058, 455, .238), W(.106, 455, .238), .0070, 14, .001), 2)     # Pedalwelle
+        A(ch, "black", K.tube([W(.104, 455, .238), W(.113, 485, .262), W(.122, 528, .268), W(.145, 580, .254), W(.180, 640, .240), W(.196, 672, .233)], .0065, 10, 16, flat=.8), 2)
         A(ch, "rubber", K.box(W(.205, 680, .237), (.052, .034, .010), bev=.003), 2)
         # Vergaser BVF 16N1
         A(ch, "alu", K.lathe([(-.050, .013), (-.030, .0135), (-.028, .021), (-.014, .021), (-.012, .017), (.016, .0175), (.020, .021), (.034, .021)], W(0, 652, .452), (0, -1, .02), 20, lo=6, cap0=True, cap1=True), 2)
@@ -534,7 +537,7 @@ class Builder(Kit):
             self.add(bone, "plastic", K.lathe([(-.006, .0150), (.004, .0140), (.006, .011), (.006, 0)], W(x, 345, .556), (s, 0, .15), 20), 1)
             self.add(bone, "chrome", K.box(W(x + s*.014, 345, .556), (.016, .002, .010)), 0)
         x = surf(455, .583)
-        self.add(bone, "paint" if mat == "livery" else mat, K.torus(W(x - s*.0006, 455, .583), (s, 0, .25), .0175, .0024, 32, 8), 0)
+        self.add(bone, "paint2" if mat == "livery" else mat, K.torus(W(x - s*.0006, 455, .583), (s, 0, .25), .0175, .0024, 32, 8), 0)
 
     def seat(self, bone="misc_b"):
         K, A = self, self.add
@@ -583,7 +586,7 @@ class Builder(Kit):
         A(bone, "decal", Mesh([cc_ + np.array([1.0, 0, 0])*a + up_*b for a, b in ((0, -.026), (.026, 0), (0, .026), (-.026, 0))], [(0, 1, 2, 3)]), 1, tag="ifa")
         # Keder + Traegerblech
         for s in (-1, 1):
-            p = [W(s*(r[3]*.985), r[0], r[1]+.012) for r in rows[2:-2]]
+            p = [W(s*(r[3]*(1-abs(1-.024/(r[2]-r[1]))**3.6)**(1/3.6) + .0008), r[0], r[1]+.012) for r in rows[2:-2]]
             if K.L <= 1:
                 A(bone, "chrome", K.tube(p, .0032, 6, smooth=False), 1)
         A(bone, "black", K.box(W(0, 130, .640), (.190, .620, .012), bev=.003), 2)
@@ -622,7 +625,7 @@ class Builder(Kit):
                 rg.append(g + [e - u*.003 for e in g[::-1]])
             A(bone, "rubber", K.grid(rg, True, True, True), 3)
 
-    def rear_fender(self, bone="chassis", mat="paint2"):
+    def rear_fender(self, bone="misc_k", mat="paint"):
         K, A = self, self.add
         c = W(0, 2, .312)
         self.fender(bone, mat, c, .318, 2, 192, w=.058, seg=52)
@@ -642,8 +645,8 @@ class Builder(Kit):
             for q in (-1, 1):
                 A(bone, "black", K.tube([W(ex*q, ey + 30, ez - .010), W(ex*q*.92, ey - 25, ez - .018), W(.040*q, -315, .588), W(.016*q, -342, .562)], .0075, 10, 12), 3)
                 K.bolt(W(ex*q + .006*q, ey + 22, ez - .010), (q, 0, 0), .0060, .005)
-            A(bone, "black", K.tube([W(0, -196, .561), W(0, -225, .568), W(0, -300, .560), W(0, -342, .550)], .0070, 10, 10, flat=.6), 2)
-            K.bolt(W(0, -200, .563), (0, -.6, .8), .0060, .004)
+            A("misc_k", "black", K.tube([W(0, -196, .561), W(0, -225, .568), W(0, -300, .560), W(0, -342, .550)], .0070, 10, 10, flat=.6), 2)
+            K.bolt(W(0, -200, .563), (0, -.6, .8), .0060, .004, bone="misc_k")
             A(bone, "black", K.box(W(0, -338, .545), (.050, .012, .090), bev=.003), 2)
         A(bone, "plastic", K.lathe([(-.030, .022), (-.026, .040), (-.004, .058), (.020, .0605), (.024, .0605)], c, d, 40, lo=8, cap0=True), 3)
         dome = [(.022, .0590), (.050, .0585), (.055, .0560), (.0575, .045), (.0590, 0)]
@@ -740,7 +743,7 @@ class Builder(Kit):
         A(b, "frame", K.cyl(W(-.078, 325, .284), W(.078, 325, .284), .013, 14), 2)
         # Bremsankerplatte links mit Hebel und Bowdenzug
         A(b, "alu", K.lathe([(-.008, .072), (-.008, .076), (.006, .076), (.011, .070), (.014, .030), (.020, .022), (.020, 0)], W(-.047, 0, .273), (-1, 0, 0), 44, lo=8), 2)
-        A(b, "steel", K.tube([W(-.072, 30, .222), W(-.078, 24, .190), W(-.080, 20, .165)], [.008, .006, .005], 8, 6, flat=.6), 1)
+        A(b, "steel", K.tube([W(-.058, 32, .232), W(-.074, 30, .220), W(-.078, 24, .190), W(-.080, 20, .165)], [.008, .008, .006, .005], 8, 8, flat=.6), 1)
         A(b, "steel", K.tube([W(-.080, 22, .168), W(-.092, 200, .232), W(-.090, 400, .262)], .0025, 6, 10), 1)
         A(b, "alu", K.tube([W(-.062, 48, .235), W(-.085, 90, .262)], .007, 8, 2, flat=.5), 1)
         # Kettenkasten rechts + geriffelte Kettenschutzschlaeuche
@@ -791,6 +794,7 @@ class Builder(Kit):
             A(u, "black", K.tube([FK(x, .575, 0), W(.060*s + x*.35, 1028, .806)], .006, 8, 3, flat=.6), 2)
             A(u, "black", K.tube([FK(x, .565, .004), W(.120*s, 1010, .800), W(.150*s, 1012, .800)], .0058, 8, 6), 2)
             self.indicator(u, W(.155*s, 1016, .800), (0, 1, 0), "indicator_lf" if s < 0 else "indicator_rf")
+        A(u, "steel", K.cyl(FK(0, .512, -FORK_OFF), FK(0, .668, -FORK_OFF), .0120, 14), 1)       # Lenkschaft
         # Gabelbruecken
         def clamp(t, th, y0, y1, bone, mat="black"):
             o = rounded([(-self.FX-.021, y0+.030), (-self.FX-.021, y1), (self.FX+.021, y1), (self.FX+.021, y0+.030), (.030, y0), (-.030, y0)], .014, 3)
@@ -806,7 +810,7 @@ class Builder(Kit):
         A(u, "rubber", K.tube([W(-.072, 1105, .520), W(-.080, 1070, .640), W(-.070, 1050, .760), W(-.090, 1010, .900)], .0032, 6, 14), 1)
         A(u, "rubber", K.tube([W(.045, 1190, .330), W(.050, 1160, .480), W(.052, 1110, .640), W(.052, 1080, .760), W(.045, 1040, .890)], .0032, 6, 16), 1)
 
-    def front_fender(self, bone="misc_g", mat="paint2"):
+    def front_fender(self, bone="misc_g", mat="paint"):
         K, A = self, self.add
         self.fender(bone, mat, FRONT_AXLE, .303, 42, 192, w=.054, seg=46)
         for s in (-1, 1):
@@ -958,7 +962,7 @@ class Builder(Kit):
     def exhaust_stock(self, bone="misc_a"):
         K, A = self, self.add
         self.header(bone)
-        a, b = W(.138, 692, .190), W(.147, -160, .334)
+        a, b = W(.138, 692, .190), W(.180, -160, .328)
         l = np.linalg.norm(b-a)
         f = .74*l
         A(bone, "exhaust", K.lathe([(0, .0155), (.010, .0165), (.080, .024), (.170, .0340), (.200, .0350), (f, .0350)], a, b-a, 32, lo=8, cap0=True), 4)
@@ -966,7 +970,7 @@ class Builder(Kit):
         A(bone, "chrome", K.lathe([(f, .0356), (l-.020, .0356), (l-.006, .0325), (l, .0240), (l, .0110), (l+.022, .0110), (l+.022, .0092), (l-.005, .0092), (l-.005, 0)], a, b-a, 32, lo=8), 4)
         A(bone, "steel", K.lathe([(-.010, .0172), (-.010, .0195), (.004, .0195), (.004, .0172)], a, b-a, 20), 1)
         q = lambda t: a + (b-a)*t
-        A(bone, "black", K.tube([q(.70) + [-.030, 0, .020], q(.70) + [-.034, .01, .060], W(.112, 185, .335)], .0060, 8, 6), 2)
+        A(bone, "black", K.tube([q(.70) + [-.020, 0, .022], q(.70) + [-.040, .045, .070], W(.119, 192, .330)], .0060, 8, 6), 2)
         K.bolt(q(.735) + [0, 0, .038], (0, 0, 1), .005, .010, bone=bone)
 
 

@@ -7,6 +7,7 @@ import os
 import sys
 import xml.etree.ElementTree as E
 import numpy as np
+import mods
 
 VANILLA = {"vehicle_genericmud_car", "vehicle_generic_glassdirt", "vehicle_generic_smallspecmap", "plate01", "plate01_n", "vehicle_generic_plate_font", "vehicle_generic_plate_font_n"}
 SIZE = dict(Position=3, BlendWeights=4, BlendIndices=4, Normal=3, Colour0=4, TexCoord0=2, TexCoord1=2, TexCoord2=2, Tangent=4)
@@ -80,6 +81,9 @@ def main(rt, ref=None):
     tx = {x.text for x in E.parse(f"{rt}/simsons51.ytd.xml").getroot().iter("Name")}
     print("Texturen im YTD:", len(tx))
     allp = set()
+    for n in mods.MODS:
+        if not os.path.exists(f"{rt}/simsons51_{n}.yft.xml"):
+            bad(n, "Modell fehlt")
     for fn in sorted(glob.glob(f"{rt}/*.yft.xml")):
         f = os.path.basename(fn)[:-8]
         r = E.parse(fn).getroot()
@@ -97,7 +101,11 @@ def main(rt, ref=None):
         if ph is not None:
             allp |= paths(r)
             ch = ph.find("Children")
+            tyre = {i for i, s in enumerate(sh) if s.findtext("Name") in ("vehicle_tire", "hash_1D5F09CE")}
             for k, c in enumerate(ch):
+                # Raeder: andere Shader bekommen im Spiel keine Radmatrix und blieben unsichtbar
+                if any(int(g.get("value")) not in tyre for g in c.find("Drawable").iter("ShaderIndex")):
+                    bad(f, f"Rad {k}: Geometrie ohne vehicle_tire")
                 q = check_drawable(f + f"/Kind{k}", c.find("Drawable"), 1, len(sh))
                 res = {a: b + q.get(a, 0)*.5 for a, b in res.items()}
             tags = {int(b.find("Tag").get("value")) for b in bones}

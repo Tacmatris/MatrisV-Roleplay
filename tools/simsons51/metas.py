@@ -11,12 +11,12 @@ LABEL = {"exh": "EXH", "seat": "SEAT"}
 LIVERIES = [("S51 B Original", "S51 B Original"), ("S51 Enduro", "S51 Enduro"), ("S51 Comfort", "S51 Comfort"), ("Rallye-Streifen", "Rally Stripes"),
             ("Startnummer 51", "Race Number 51"), ("Retro-Streifen", "Retro Stripes"), ("Werkssport Suhl", "Works Team Suhl"), ("Ohne Dekor", "No Decals")]
 # Slot -> Beschriftung im Tuningmenue
-SLOTS = {"VMT_ROOF": ("Sitzbank", "Seat"), "VMT_BUMPER_F": ("Kotflügel vorne", "Front Fender"), "VMT_BUMPER_R": ("Heck", "Rear"), "VMT_WING_R": ("Lenker", "Handlebar"), "VMT_GRILL": ("Scheinwerfer", "Headlight"),
+SLOTS = {"VMT_ROOF": ("Sitzbank", "Seat"), "VMT_BUMPER_F": ("Schutzbleche", "Fenders"), "VMT_BUMPER_R": ("Heck", "Rear"), "VMT_WING_R": ("Lenker", "Handlebar"), "VMT_GRILL": ("Scheinwerfer", "Headlight"),
          "VMT_WING_L": ("Spiegel", "Mirrors"), "VMT_BONNET": ("Zylinder", "Cylinder"), "VMT_SPOILER": ("Luftfilter", "Air Filter"), "VMT_SKIRT": ("Seitendeckel", "Side Covers"), "VMT_CHASSIS": ("Sturzbügel", "Crash Bars")}
 SLOTKEY = lambda s: f"{UP}_SLOT_{s[4:]}"
 #          Lack, Zweitfarbe, Perleffekt, Felge
-# Primaer (Tank, Deckel), Sekundaer (Schutzbleche), Perlglanz, Felgen, Sitzbank, Rahmen
-COLORS = [(28, 4, 28, 156, 0, 0), (88, 4, 88, 156, 0, 0), (53, 4, 53, 156, 0, 0), (70, 4, 70, 156, 0, 0), (38, 4, 38, 156, 0, 0), (111, 4, 111, 156, 0, 0), (90, 4, 90, 156, 96, 0), (0, 0, 0, 156, 0, 0)]
+# Primaer (Tank, Schutzbleche), Sekundaer (Seitendeckel), Perlglanz, Felgen, Sitzbank, Rahmen
+COLORS = [(28, 28, 28, 156, 0, 0), (88, 88, 88, 156, 0, 0), (53, 53, 53, 156, 0, 0), (70, 70, 70, 156, 0, 0), (38, 38, 38, 156, 0, 0), (111, 28, 111, 156, 0, 0), (90, 107, 90, 156, 96, 0), (0, 4, 0, 156, 0, 0)]
 
 VEH = f"""<?xml version="1.0" encoding="UTF-8"?>
 <CVehicleModelInfo__InitDataList>
@@ -304,7 +304,7 @@ game 'gta5'
 
 name '{MODEL}'
 description 'Simson S51 B als Addon-Motorrad mit Tuningteilen'
-version '1.1.0'
+version '1.3.0'
 
 files {{
     'data/vehicles.meta',

@@ -7,6 +7,7 @@ Eigenständig modelliertes Addon-Motorrad mit Tuningteilen. Spawnname: **`simson
 | ![](preview/original.jpg) | ![](preview/retro.jpg) |
 | ![](preview/enduro_tuning.jpg) Enduro-Umbau | ![](preview/caferacer_tuning.jpg) Cafe-Racer-Umbau |
 | ![](preview/motor.jpg) Motor | ![](preview/cockpit.jpg) Instrumente |
+| ![](preview/zweifarbig.jpg) Primärfarbe Rot, Sekundärfarbe Weiß | ![](preview/ohne_schutzbleche.jpg) Ohne Schutzbleche |
 
 ![](preview/tacho.gif)
 
@@ -32,9 +33,9 @@ Für Fahrzeughändler oder Garagen-Skripte (ESX, QBCore usw.) den Modellnamen `s
 | Stufe | Dreiecke | sichtbar bis |
 |---|---|---|
 | `_hi` | rund 169.000 | ganz nah |
-| High | rund 63.000 | 12 m |
-| Medium | rund 13.200 | 28 m |
-| Low | rund 5.000 | 60 m |
+| High | rund 63.500 | 12 m |
+| Medium | rund 13.500 | 28 m |
+| Low | rund 5.300 | 60 m |
 | VeryLow | rund 1.500 | 120 m |
 
 Zwei Sitzplätze. Sitz, Lenkergriffe und Fußrasten liegen für `LAYOUT_BIKE_DIRT`.
@@ -51,8 +52,8 @@ Tacho, Drehzahlmesser und fünfstelliger Kilometerzähler laufen mit. Eine klein
 
 | Zone | GTA-Farbe | Farbwahl |
 |---|---|---|
-| `tank`: Tank und Seitendeckel | Primärfarbe | frei (RGB) |
-| `blech`: Schutzbleche | Sekundärfarbe | frei (RGB) |
+| `tank`: Tank und Schutzbleche | Primärfarbe | frei (RGB) |
+| `deckel`: Seitendeckel | Sekundärfarbe | frei (RGB) |
 | `felgen` | Felgenfarbe | GTA-Palette |
 | `rahmen`: Rahmen und Schwinge | Armaturenbrettfarbe | GTA-Palette |
 | `sitz`: Sitzbank | Innenraumfarbe | GTA-Palette |
@@ -62,11 +63,11 @@ Jedes Tuning-Skript, das diese Farben setzt, funktioniert. Zusätzlich gibt es e
 
 ```
 /s51lack tank #1C4C8C metallic
-/s51lack blech silber chrom
+/s51lack deckel silber chrom
 /s51lack rahmen rot
 ```
 
-Lackarten: `normal`, `metallic`, `perl`, `matt`, `metall`, `chrom` (nur für `tank` und `blech`). `/s51lack` ohne Angaben zeigt alle Farbnamen. Freigabe in der `server.cfg`:
+Lackarten: `normal`, `metallic`, `perl`, `matt`, `metall`, `chrom` (nur für `tank` und `deckel`). `/s51lack` ohne Angaben zeigt alle Farbnamen. Freigabe in der `server.cfg`:
 
 ```
 add_ace group.admin command.s51lack allow
@@ -82,8 +83,8 @@ Aus anderen Client-Skripten: `exports.simsons51:SetPaint(fahrzeug, 'tank', '#1C4
 |---|---|---|
 | Auspuff | 4 | Resonanzauspuff Chrom, Enduro-Auspuff hochgelegt, Sportauspuff Carbon |
 | Sitzbank | 10 | Höckersitzbank Cafe Racer, Enduro-Sitzbank |
-| Kotflügel vorne | 1 | Enduro-Kotflügel hoch, Kotflügel gekürzt |
-| Heck | 2 | Heck ohne Gepäckträger, Gepäckträger mit Topcase |
+| Schutzbleche | 1 | Enduro-Kotflügel hoch, Kotflügel gekürzt, **ohne Schutzbleche (vorne und hinten)**, ohne Schutzblech vorne |
+| Heck | 2 | Heck ohne Gepäckträger, Gepäckträger mit Topcase, ohne Schutzblech hinten, ohne Gepäckträger und Schutzblech |
 | Lenker | 9 | Enduro-Lenker mit Handschutz |
 | Scheinwerfer | 6 | Enduro-Lampenmaske, LED-Scheinwerfer |
 | Spiegel | 8 | Ohne Spiegel, zwei Chromspiegel |
@@ -108,9 +109,10 @@ Tuning-Skripte müssen `SetVehicleModKit(fahrzeug, 0)` aufrufen und Lackierungen
 ## Im Spiel prüfen
 
 - [ ] Spawnen ohne Absturz, Räder stehen auf dem Boden
+- [ ] Speichen und Naben sind sichtbar und drehen sich mit
 - [ ] Aufsteigen links und rechts, Hände am Griff, Füße an den Rasten, Sozius
 - [ ] Licht, Bremslicht, Blinker, Kennzeichen
-- [ ] Jedes Tuningteil ersetzt das Serienteil
+- [ ] Jedes Tuningteil ersetzt das Serienteil, auch bei Lenkeinschlag; „Ohne Schutzbleche“ blendet vorne und hinten aus
 - [ ] Zeiger und Kilometerzähler laufen beim Fahren, Beleuchtung bei Licht
 - [ ] Alle sechs Lackzonen ändern sich, auch für andere Spieler
 - [ ] Himmel und Umgebung spiegeln sich in Tank und Chrom

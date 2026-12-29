@@ -37,8 +37,14 @@ def paint_sh(col):
             ("specular2Color_DirLerp", 0, .5), ("specMapIntMask", 1), ("specularIntensityMult", .15), ("specularFalloffMult", 180), ("specularFresnel", .97), *DIRT, ("matDiffuseColor", *col), *DMG])
 
 
-def tire_sh(d, n, s, col):
-    return ("vehicle_tire", 0, "PNCTTX", [("DiffuseSampler", d), ("DirtSampler", MUD), ("BumpSampler", n), ("SpecSampler", s), *ENV, ("reflectivePower", .45),
+def livery_sh(col):
+    return ("vehicle_paint3", 0, "PNCTT", [("DiffuseSampler", WHITE), ("DamageSampler", None), ("DiffuseSampler2", T + "sign_1"), ("DirtSampler", MUD), ("SpecSampler", WHITE), *ENV,
+               ("diffuse2SpecMod", 8), ("reflectivePower", PAINT_REFL), ("specular2Color_DirLerp", 0, .5), ("specMapIntMask", 1), ("specularIntensityMult", .15), ("specularFalloffMult", 180),
+               ("specularFresnel", .97), *DIRT, ("matDiffuseColor2", 1, 1, 1), ("matDiffuseColor", *col), *DMG])
+
+
+def tire_sh(d, n, s, col, refl=.45):
+    return ("vehicle_tire", 0, "PNCTTX", [("DiffuseSampler", d), ("DirtSampler", MUD), ("BumpSampler", n), ("SpecSampler", s), *ENV, ("reflectivePower", refl),
             ("specular2Color_DirLerp", 0, .5), *DIRT, ("matDiffuseColor", *col), ("matWheelWorldViewProj", "A", 4), ("matWheelWorld", "A", 4),
             ("tyreDeformParams2", .262, 1495.05), ("tyreDeformParams", 0, 0, 0, 1)])
 
@@ -46,15 +52,14 @@ def tire_sh(d, n, s, col):
 FLAT = T + "flat_n"
 PAINT_REFL = .80        # Umgebungsspiegelung im Lack; Serienfahrzeuge liegen bei .45, Chrom hier bei 1
 SHADERS = {
-    "livery": ("vehicle_paint3", 0, "PNCTT", [("DiffuseSampler", WHITE), ("DamageSampler", None), ("DiffuseSampler2", T + "sign_1"), ("DirtSampler", MUD), ("SpecSampler", WHITE), *ENV,
-               ("diffuse2SpecMod", 8), ("reflectivePower", PAINT_REFL), ("specular2Color_DirLerp", 0, .5), ("specMapIntMask", 1), ("specularIntensityMult", .15), ("specularFalloffMult", 180),
-               ("specularFresnel", .97), *DIRT, ("matDiffuseColor2", 1, 1, 1), ("matDiffuseColor", 2, 1, 1), *DMG]),
+    "livery": livery_sh((2, 1, 1)), "livery2": livery_sh((2, 2, 2)),        # Tank: Primaerfarbe, Seitendeckel: Sekundaerfarbe
     "paint": paint_sh((2, 1, 1)), "paint2": paint_sh((2, 2, 2)),
     "frame": paint_sh((2, 7, 7)),        # Rahmen: Armaturenbrettfarbe
     "detail": mesh_sh(T + "detail", FLAT, T + "detail_s", refl=1), "alu": mesh_sh(T + "alu", T + "alu_n", T + "alu_s", refl=.6),
     "rubber": mesh_sh(T + "rubber", T + "rubber_n", T + "rubber_s"), "seat": mesh_sh(T + "seat", T + "seat_n", T + "seat_s", (2, 6, 6)),        # Sitzbank: Innenraumfarbe
     "carbon": mesh_sh(T + "carbon", FLAT, T + "carbon_s"), "decal": mesh_sh(T + "decals", FLAT, T + "rubber_s"),
     "tyre": tire_sh(T + "tyre", T + "tyre_n", T + "tyre_s", (2, 5, 5)), "rim": tire_sh(WHITE, FLAT, T + "rim_s", (2, 4, 4)),
+    "wheel_detail": tire_sh(T + "detail", FLAT, T + "detail_s", (2, 5, 5), 1), "wheel_alu": tire_sh(T + "alu", T + "alu_n", T + "alu_s", (2, 5, 5), .6),        # Speichen, Nabe, Ventil
     "dial": ("vehicle_dash_emissive_opaque", 0, "PNCT", [("DiffuseSampler", T + "dials"), ("DamageSampler", None), ("SpecSampler", T + "rubber_s"), *ENV, ("reflectivePower", .5),
              ("specMapIntMask", 1), ("matDiffuseColor", 2, 5, 5), *DMG]),
     "plate": ("vehicle_licenseplate", 0, "PNCTTX", [("DamageSampler", None), ("DirtSampler", MUD), ("PlateBgSampler", "plate01"), ("PlateBgBumpSampler", "plate01_n"),
@@ -203,19 +208,19 @@ def geometry(parts, tree, bone_index):
         li, n, tri = corner_normals(p.mesh)
         P = p.mesh.v[li]
         uv0 = np.array([c for f in mapping.final_uv(p) for c in f], float)
-        k = mapping.SHADER[p.mat]
+        k = mapping.shader(p)
         # Schmutz-UV: weiche Planarprojektion
-        uv1 = uv0.copy() if k == "livery" else np.stack([(P + off)[:, 1]*.9 + P[:, 0]*.35, (P + off)[:, 2]*.9 + P[:, 0]*.35], 1)
+        uv1 = uv0.copy() if k.startswith("livery") else np.stack([(P + off)[:, 1]*.9 + P[:, 0]*.35, (P + off)[:, 2]*.9 + P[:, 0]*.35], 1)
         if k == "plate":
             uv1 = uv0*.2
-        if k == "livery":
+        if k.startswith("livery"):
             uv0 = np.stack([(P + off)[:, 1]*.9 + P[:, 0]*.35, (P + off)[:, 2]*.9 + P[:, 0]*.35], 1)
         G = P + np.asarray(off)
         ao = ambient(tree, G, n) if tree else np.ones(len(P))
         if p.light:
             col = np.tile([255, 255, 0, LIGHT_ID[p.light]], (len(P), 1))
         else:
-            r = np.clip(70 + 185*ao, 0, 255).round()
+            r = np.clip(70 + 185*ao, 205 if k == "wheel_detail" else 0, 255).round()        # duenne Speichen nicht im Schatten der Felge versinken lassen
             col = np.stack([r, np.full_like(r, 255), np.full_like(r, 255), np.full_like(r, 255)], 1)
         a = acc.setdefault(k, [[], [], 0])
         a[0].append(np.concatenate([P, n, col, uv0, uv1, np.full((len(P), 1), bone_index(p.bone))], 1))

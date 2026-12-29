@@ -1,4 +1,4 @@
--- Lackierung der S51. Zonen: tank (Tank + Seitendeckel), blech (Schutzbleche), rahmen, sitz, felgen, perl (Perlglanz).
+-- Lackierung der S51. Zonen: tank (Tank + Schutzbleche, Primaerfarbe), deckel (Seitendeckel, Sekundaerfarbe), rahmen, sitz, felgen, perl (Perlglanz).
 -- Aufruf im Spiel:  /s51lack <zone> <farbe | #RRGGBB | GTA-Farbnummer> [normal|metallic|perl|matt|metall|chrom]
 -- Aus anderen Ressourcen (Client):  exports.simsons51:SetPaint(fahrzeug, 'tank', '#1C4C8C', 'metallic')
 local MODEL = `simsons51`
@@ -12,6 +12,7 @@ local COLORS = {
     chrom = { 120, 200, 204, 208 }, gold = { 158, 190, 150, 70 },
 }
 -- Die Lackart steckt bei GTA in der Farbnummer; der RGB-Ton wird darueber gelegt.
+local ALIAS = { schutzblech = 'tank', blech = 'tank', seite = 'deckel', seitendeckel = 'deckel' }
 local FINISH = { normal = 15, metallic = 0, perl = 0, matt = 12, metall = 118, chrom = 120 }
 
 local function parse(c)
@@ -35,6 +36,8 @@ local function closest(r, g, b)
 end
 
 local function setPaint(veh, zone, color, finish)
+    zone = tostring(zone):lower()
+    zone = ALIAS[zone] or zone
     if not DoesEntityExist(veh) or GetEntityModel(veh) ~= MODEL then return false, 'Das ist keine S51.' end
     local idx, r, g, b = parse(color)
     if not idx and not r then return false, 'Unbekannte Farbe: ' .. tostring(color) end
@@ -54,7 +57,7 @@ local function setPaint(veh, zone, color, finish)
     SetVehicleModKit(veh, 0)
     local pearl, wheel = GetVehicleExtraColours(veh)
     local c1, c2 = GetVehicleColours(veh)
-    if zone == 'tank' or zone == 'blech' then
+    if zone == 'tank' or zone == 'deckel' then
         local first = zone == 'tank'
         local num = base or idx or (first and c1 or c2)
         if first then
@@ -97,9 +100,9 @@ RegisterNetEvent('simsons51:paint', function(zone, color, finish)
         local n = {}
         for k in pairs(COLORS) do n[#n + 1] = k end
         table.sort(n)
-        say('/s51lack <tank|blech|rahmen|sitz|felgen|perl> <farbe|#RRGGBB|0-161> [normal|metallic|perl|matt|metall|chrom]')
+        say('/s51lack <tank|deckel|rahmen|sitz|felgen|perl> <farbe|#RRGGBB|0-161> [normal|metallic|perl|matt|metall|chrom]')
         return say('Farben: ' .. table.concat(n, ', '))
     end
-    local ok, err = setPaint(veh, zone:lower(), color, finish)
+    local ok, err = setPaint(veh, zone, color, finish)
     say(ok and ('Lackiert: %s in %s%s'):format(zone, color, finish and ' (' .. finish .. ')' or '') or err)
 end)

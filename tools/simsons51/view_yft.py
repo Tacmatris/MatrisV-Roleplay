@@ -186,7 +186,7 @@ def main():
     w = int(o.get("w", 1200))
     bpy.ops.wm.read_factory_settings(use_empty=True)
     render.scene(w, int(w*float(o.get("asp", .68))), int(o.get("s", 24)))
-    col = {1: hexc(o.get("c1", "B0100C")), 2: hexc(o.get("c2", "B4B8BC")), 4: hexc(o.get("c4", "C8CACC")), 6: hexc(o.get("c6", "141415")), 7: hexc(o.get("c7", "0A0A0B"))}
+    col = {1: hexc(o.get("c1", "B0100C")), 2: hexc(o.get("c2", o.get("c1", "B0100C"))), 4: hexc(o.get("c4", "C8CACC")), 6: hexc(o.get("c6", "141415")), 7: hexc(o.get("c7", "0A0A0B"))}
     ms = [m for m in o.get("mods", "").split(",") if m]
     hide = [b for m in ms for b in M.MODS[m][2]]
     lod = o.get("lod", "hi")
