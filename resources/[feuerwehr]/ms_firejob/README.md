@@ -1,0 +1,93 @@
+# ms_firejob
+
+Feuerwehrjob für FiveM (Lua 5.4): Brände, Pumpen und Schläuche, Drehleiter, Atemschutz, neun Einsatzarten, Brandstiftung mit
+Ermittlung, Brandmeldeanlagen, Wachen mit `/stationcreator`, dazu Trage, Rollstuhl und Krücken für Feuerwehr und Rettungsdienst.
+Läuft mit ESX, QBCore, Qbox und ohne Framework.
+
+**Braucht:** OneSync, `ox_lib`, `ox_target`, `ox_inventory`. **Nutzt, wenn vorhanden:** `ms_police` (Fingerabdrücke, Labor), `oxmysql`
+(nur für die Laborakte), `matrisv_tablet`, `ms_carkeys`.
+
+## Installation
+
+1. Die alten Resourcen stoppen und aus der `server.cfg` nehmen: `ms_stretcher`, `ms_stretcherscript`, `ms_wheelchair`, `ms_crutches`,
+   `ms_firescript`, `ms_firehose`, `ms_firehosemodels`, `ms_firetools`.
+2. `ms_firejob` nach `resources/[feuerwehr]/` legen. Für die eigenen Modelle siehe `ms_firejob_assets/README.md`.
+3. Die Items aus `install/items.lua` in `ox_inventory/data/items.lua` einfügen.
+4. ESX ohne Job `fire`: `install/esx_job.sql` einspielen.
+5. In die `server.cfg`, nach Framework und ox-Resourcen:
+   ```cfg
+   add_ace resource.ox_lib command.add_ace allow
+   ensure ms_firejob_assets
+   ensure ms_firejob
+   ```
+   `add_ace` nur, wenn die Zeile noch fehlt. Damit gibt ox_lib der Gruppe `group.admin` die Befehle unten.
+6. Im Spiel `/fwcheck`: listet Modelle und Effekte auf, die es auf dem Server nicht gibt.
+7. `/stationcreator`: Wache anlegen, danach Garage, Ausparkpunkt, Spind und Alarm-Terminal setzen.
+
+Vor dem ersten Dienst in der `config.lua` ansehen: `FireJobs`, `Outfits` (Nummern eurer Kleidung), `Vehicles`, `Garage`, `Locations`.
+
+## Bedienung
+
+| Was | Wie |
+| --- | --- |
+| Löschen | Heck des Fahrzeugs: **Pumpe bedienen**, dann **C-Leitung abnehmen**. Linke Maus spritzt, `G` wechselt Voll- und Sprühstrahl, `X` rollt auf. Braucht Schlauch und Strahlrohr. |
+| Wasser holen | Am Hydranten **Standrohr setzen**, am Fahrzeug **Wasserversorgung anschließen**. Am Ufer **Saugschlauch ins Wasser legen**. |
+| Verteiler | Item benutzen, B-Leitung vom Fahrzeug anschließen, zwei C-Leitungen abnehmen |
+| Schaum | Am Pumpenbedienstand zumischen. Pflicht bei Fett, Kraftstoff und Chemikalien, Wasser facht Fettbrände an. |
+| Elektrobrand | Feuerlöscher. Vollstrahl aus der Nähe gibt einen Stromschlag. |
+| Drehleiter | **Drehleiter klarmachen**, **In den Korb steigen**. `W/S` heben, `A/D` drehen, Pfeile ausfahren, `H` Wenderohr, `E` Person aufnehmen, `F` aussteigen |
+| Atemschutz | Item benutzen. Die Luft läuft sofort. Bei 55 bar pfeift das Gerät. Flasche wechseln mit `scba_bottle` oder am Spind. |
+| Unfall | Abstützen, Tür spreizen, versorgen, schneiden, befreien. Jeder Schritt braucht sein Item. |
+| Person retten | **Person tragen**, am Rettungsfahrzeug `E`, oder mit `G` auf eine Trage und in den Rettungswagen |
+| Gefahrgut | Sperrzone aufstellen, ABC-Anzug und Atemschutz, messen, abdichten, binden. Danach im Dekon-Zelt sauber machen. |
+| Ermittlung | Nach dem Löschen mit Forensik-Koffer und leerem Beweismittelbeutel zum Brandort |
+| Einsätze | `/einsatz` oder Melder benutzen: Route, Status, Löschzug wechseln |
+| Trage | Item benutzen, **Schieben**, am Heck des Rettungswagens `E`. `X` lässt los. |
+
+| Befehl (Admin) | |
+| --- | --- |
+| `/stationcreator` | Wachen und Brandmeldeanlagen einrichten |
+| `/feuer start [art] [größe]`, `/feuer stop`, `/feuer alle` | Brand legen, nächsten Brand löschen, alle löschen |
+| `/feuereinsatz <art>` | `fire`, `rescue_fire`, `accident`, `tree`, `oil`, `hazmat`, `cat`, `crane`, `hiker`, `zufall`, `stop` |
+| `/fwcheck` | fehlende Modelle und Effekte |
+
+## Für andere Scripts (Server)
+
+```lua
+-- Brand legen, zum Beispiel aus einem Housing-Script. Gibt die ID zurück.
+local id = exports.ms_firejob:StartFire({ coords = vec3(x, y, z), type = 'normal', size = 5, max = 20, label = 'Wohnung 12', metadata = { house = 12 } })
+
+-- brand = { id, coords, type, label, cause, nodes, damage, started, source, metadata, helpers }
+AddEventHandler('ms_firejob:onFireStarted', function(id, brand) end)
+AddEventHandler('ms_firejob:onFireSpread', function(id, brand) end)
+AddEventHandler('ms_firejob:onFireExtinguished', function(id, brand, grund) end)   -- 'extinguished' | 'burnedOut' | 'stopped'
+```
+
+| Export | |
+| --- | --- |
+| `StartFire`, `StopFire(id)`, `StopAllFires()`, `GetFire(id)`, `GetFires()`, `IsFireNear(coords, radius)` | Brände. `damage` ist die Schadenssumme für Versicherungen. |
+| `TriggerAlarm({ title, text, coords, group, prio })`, `CloseAlarm(id)` | Alarmierung. `group`: `A`, `B`, `all` oder leer für die nächste Wache |
+| `StartMission(art, coords, label)` | Einsatz starten |
+| `RegisterBMA({ label, coords, radius })`, `RemoveBMA(id)`, `TriggerBMA(id, ursache)` | Brandmeldeanlagen |
+| `GetOnDutyCount(group)`, `IsFirefighter(source)`, `GetAir(source)`, `GetTruckTank(netId)` | Abfragen |
+| `SetCrutch(source, minuten)`, `SetCrutch(source, false)` | Krücken für Krankenhaus-Scripts |
+| `GetFingerprintCode(source)` | Abgleich mit `metadata.fingerprint` auf dem Beweismittelbeutel |
+
+Weitere Events: `onAlarm`, `onMissionStarted`, `onMissionEnded`, `onArsonEvidence`, `onBMA`, alle mit `ms_firejob:` davor.
+
+**matrisv_tablet:** Das Tablet nimmt Einsätze für `fire` erst an, wenn der Job dort in `NAMES` und `Config.Base.kinds` steht. Bis dahin
+kommen Einsätze über Meldung, Blip und `/einsatz`. Fälle mit Verletzten gehen schon jetzt an den Rettungsdienst.
+
+## Aufbau und Leistung
+
+Der Server rechnet Brände, Tanks, Druck, Atemluft und Einsätze. `server/scope.lua` schickt Einzelheiten nur an Spieler im Umkreis
+(`Config.LOD`), alle anderen bekommen höchstens Alarm und Blip. Flammen, Licht, Schläuche und Einsatzobjekte baut jeder Client lokal auf,
+sie belasten das Netzwerk nicht. Ohne Einsatz in der Nähe schlafen die Schleifen.
+
+| Ordner | |
+| --- | --- |
+| `bridge/` | `framework.lua` (ESX, QBCore, Qbox, Standalone) und `inventory.lua`, die einzigen Stellen mit fremden Schnittstellen |
+| `server/`, `client/` | je Thema eine Datei, auf beiden Seiten gleich benannt: `fires`, `water`, `ladder`, `gear`, `missions` … |
+| `data/stations.json` | Wachen und Anlagen, geschrieben vom `/stationcreator`. Die vorige Fassung liegt in `stations.backup.json`. |
+
+Test ohne Spiel, vom Hauptordner aus: `lua5.4 tools/ms_firejob/test.lua 1` (Teile 1 bis 7).

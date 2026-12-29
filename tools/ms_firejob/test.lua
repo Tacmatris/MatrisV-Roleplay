@@ -1,0 +1,952 @@
+-- Test für ms_firejob ohne Spiel. Aufruf aus dem Hauptordner der Repository:
+--   lua5.4 tools/ms_firejob/test.lua <Teil 1 bis 7> [Datei mit gültigen Client-Natives, einer je Zeile]
+-- Die Teile sind unabhängig und können gleichzeitig laufen.
+local here = arg[0]:match('^(.*)/[^/]+$') or '.'
+package.path = here .. '/?.lua;' .. package.path
+local M = require('fivem')
+M.path = os.getenv('MS_FIREJOB') or (here .. '/../../resources/[feuerwehr]/ms_firejob')
+M.ground = 30.0
+local vec = M.vec
+local part = tonumber(arg[1]) or error('Welcher Teil? 1 bis 7')
+math.randomseed(7)
+
+-- ---------------------------------------------------------------- JSON
+local json = {}
+function json.encode(v)
+    if type(v) == 'table' then
+        local out = {}
+        if #v > 0 or next(v) == nil then
+            for i, x in ipairs(v) do out[i] = json.encode(x) end
+            return '[' .. table.concat(out, ',') .. ']'
+        end
+        for k, x in pairs(v) do out[#out + 1] = json.encode(tostring(k)) .. ':' .. json.encode(x) end
+        table.sort(out)
+        return '{' .. table.concat(out, ',') .. '}'
+    elseif type(v) == 'string' then
+        return '"' .. v:gsub('[\\"]', '\\%0'):gsub('\n', '\\n') .. '"'
+    end
+    return tostring(v)
+end
+function json.decode(s)
+    local i = 1
+    local function ws() i = s:find('%S', i) or #s + 1 end
+    local value
+    local function str()
+        local out = {}
+        i = i + 1
+        while s:sub(i, i) ~= '"' do
+            if i > #s then error('Text offen') end
+            if s:sub(i, i) == '\\' then i = i + 1 out[#out + 1] = s:sub(i, i) == 'n' and '\n' or s:sub(i, i) else out[#out + 1] = s:sub(i, i) end
+            i = i + 1
+        end
+        i = i + 1
+        return table.concat(out)
+    end
+    function value()
+        ws()
+        local c = s:sub(i, i)
+        if c == '"' then return str() end
+        if c == '{' or c == '[' then
+            local r, close = {}, c == '{' and '}' or ']'
+            i = i + 1
+            ws()
+            while s:sub(i, i) ~= close do
+                if c == '{' then local k = str() ws() assert(s:sub(i, i) == ':') i = i + 1 r[k] = value() else r[#r + 1] = value() end
+                ws()
+                if s:sub(i, i) == ',' then i = i + 1 ws() elseif s:sub(i, i) ~= close then error('JSON kaputt') end
+            end
+            i = i + 1
+            return r
+        end
+        for word, v in pairs({ ['true'] = true, ['false'] = false }) do if s:sub(i, i + #word - 1) == word then i = i + #word return v end end
+        local n = s:match('^-?[%d.eE+-]+', i)
+        assert(n, 'JSON kaputt')
+        i = i + #n
+        return tonumber(n)
+    end
+    return value()
+end
+M.json = json
+
+-- ---------------------------------------------------------------- Inventar und Framework
+local Items = {}
+for name, def in pairs(assert(loadfile(M.path .. '/install/items.lua'))()) do Items[name] = def end
+Items.WEAPON_FIREEXTINGUISHER = { label = 'Feuerlöscher', stack = false }
+
+local inv = {}
+M.inventory = inv
+local function slots(source) return M.players[source].items end
+-- Exports liefern in FiveM immer Kopien
+local function copy(v)
+    if type(v) ~= 'table' then return v end
+    local r = {}
+    for k, x in pairs(v) do r[k] = copy(x) end
+    return r
+end
+function inv.count(source, item)
+    local n = 0
+    for _, s in pairs(slots(source)) do if s.name == item then n = n + s.count end end
+    return n
+end
+local ox = {
+    Search = function(_, source, kind, item)
+        if kind == 'count' then return inv.count(source, item) end
+        local l = {}
+        for _, s in pairs(slots(source)) do if s.name == item then l[#l + 1] = copy(s) end end
+        table.sort(l, function(a, b) return a.slot < b.slot end)
+        return l
+    end,
+    GetSlot = function(_, source, slot) return copy(slots(source)[slot]) end,
+    CanCarryItem = function(_, source) return not M.players[source].full end,
+    AddItem = function(_, source, item, count, metadata)
+        assert(Items[item], 'Unbekanntes Item ' .. tostring(item))
+        if Items[item].stack and not metadata then
+            for _, s in pairs(slots(source)) do if s.name == item and not s.metadata then s.count = s.count + count return true end end
+        end
+        for _ = 1, Items[item].stack and 1 or count do
+            local slot = 1
+            while slots(source)[slot] do slot = slot + 1 end
+            slots(source)[slot] = { name = item, slot = slot, count = Items[item].stack and count or 1, metadata = copy(metadata) }
+        end
+        return true
+    end,
+    RemoveItem = function(_, source, item, count, _, slot)
+        if slot then
+            local s = slots(source)[slot]
+            if not s or s.name ~= item or s.count < count then return false end
+            s.count = s.count - count
+            if s.count == 0 then slots(source)[slot] = nil end
+            return true
+        end
+        if inv.count(source, item) < count then return false end
+        for id, s in pairs(slots(source)) do
+            if s.name == item and count > 0 then
+                local n = math.min(count, s.count)
+                s.count, count = s.count - n, count - n
+                if s.count == 0 then slots(source)[id] = nil end
+            end
+        end
+        return true
+    end,
+    SetMetadata = function(_, source, slot, metadata) slots(source)[slot].metadata = copy(metadata) end,
+    GetCurrentWeapon = function(_, source) return M.players[source].weapon and { name = M.players[source].weapon } end,
+    Items = function(_, item) return Items[item] end,
+}
+
+local usable, dispatched, evidence = {}, {}, {}
+local ESX = {
+    GetPlayerFromId = function(source)
+        local p = M.players[source]
+        if not p then return nil end
+        return {
+            identifier = 'char1:' .. source, getName = function() return p.name end, job = { name = p.job.name, label = p.job.name, grade = p.job.grade, onDuty = p.job.duty },
+            addAccountMoney = function(_, amount) p.money = p.money + amount end,
+        }
+    end,
+    RegisterUsableItem = function(item, f) usable[item] = f end,
+}
+for _, r in ipairs({ 'es_extended', 'ox_lib', 'ox_target', 'ox_inventory', 'ms_police', 'oxmysql', 'matrisv_tablet', 'ms_firejob_assets' }) do M.resources[r] = true end
+local NAMES = { [5] = 'QBCore', [6] = 'Qbox', [7] = 'Standalone' }
+if part >= 5 then
+    M.resources.es_extended, M.resources.ms_police, M.resources.matrisv_tablet = nil, nil, nil
+    if part == 5 then M.resources['qb-core'] = true elseif part == 6 then M.resources.qbx_core = true else M.aces = { [1] = 'ms_firejob.fire' } end
+end
+local function qbPlayer(source)
+    local p = M.players[source]
+    return p and {
+        PlayerData = { citizenid = 'QB' .. source, charinfo = { firstname = 'Test', lastname = 'Person' }, job = { name = p.job.name, label = p.job.name, grade = { level = p.job.grade }, onduty = p.job.duty } },
+        Functions = { AddMoney = function(_, amount) p.money = p.money + amount end },
+    }
+end
+local external = {
+    ['qb-core'] = { GetCoreObject = function() return { Functions = { GetPlayer = qbPlayer, CreateUseableItem = function(item, f) usable[item] = f end } } end },
+    qbx_core = { GetPlayer = function(_, source) return qbPlayer(source) end, CreateUseableItem = function(_, item, f) usable[item] = f end },
+    es_extended = { getSharedObject = function() return ESX end }, ox_inventory = ox,
+    ms_police = { LeavePrint = function(_, source) return not M.players[source].gloves end },
+    oxmysql = { insert = function(_, query, values, cb) evidence[#evidence + 1] = { query, values } cb(#evidence) end },
+    matrisv_tablet = { Dispatch = function(_, d) local c = {} for k, v in pairs(d) do c[k] = v end dispatched[#dispatched + 1] = c end },
+}
+
+local natives = {}
+if arg[2] then for line in io.lines(arg[2]) do natives[line] = true end
+else setmetatable(natives, { __index = function(_, k) return type(k) == 'string' and k:match('^%u%l') ~= nil end }) end
+
+-- ---------------------------------------------------------------- Prüfungen
+local count, failed = 0, 0
+local function check(name, ok, info)
+    count = count + 1
+    if not ok then failed = failed + 1 print(('FEHLER  %s%s'):format(name, info ~= nil and ('  ->  ' .. tostring(info)) or '')) end
+end
+local function report()
+    print(('\nTeil %d: %d Prüfungen, %d Fehler, %d Laufzeitfehler, %.0f Minuten simuliert'):format(part, count, failed, #M.errors, M.time / 60000))
+    for i = 1, math.min(#M.errors, 12) do print('  ' .. M.errors[i]) end
+    os.exit(failed == 0 and #M.errors == 0 and 0 or 1)
+end
+local function section(name) print('- ' .. name) end
+local function last(p) return p.notes[#p.notes] end
+local function said(p, text) for i = #p.notes, math.max(1, #p.notes - 8), -1 do if p.notes[i]:find(text, 1, true) then return true end end return false end
+local function give(p, item, n, metadata) ox.AddItem(nil, p.source, item, n or 1, metadata) end
+local function has(p, item) return inv.count(p.source, item) end
+local function move(p, x, y, z) local e = M.entities[p.ped] e.coords = vec(x, y, z or M.ground + 1.0) end
+local function ask(p, name, ...) return M.await(p.env, p.env.lib.callback.await, 'ms_firejob:' .. name, false, ...) end
+local function use(p, item) p.env.exported.useItem({ name = item }, nil) M.run(600) end
+local function wait(s) M.run(s * 1000) end
+local function until_(seconds, f) local stop = M.time + seconds * 1000 while M.time < stop do if f() then return true end M.run(500) end return f() end
+
+local S = M.server({
+    exports = external, files = { ['data/stations.json'] = assert(io.open(M.path .. '/data/stations.json')):read('a') },
+    config = function(c) c.Scenarios.enabled = false c.BMA.falseAlarm.enabled = false end,
+})
+local C, X = S.Config, S.exported
+wait(5)
+check('alle Items aus der Config stehen in install/items.lua', not table.concat(M.printed, '\n'):find('fehlen:', 1, true), M.printed[1])
+
+-- Teile 5 bis 7: dasselbe Script auf QBCore, Qbox und ohne Framework
+if part >= 5 then
+    local p = M.join(1, { job = { name = part == 7 and 'none' or 'fire', grade = 2, duty = true } }, natives)
+    wait(12)
+    check(NAMES[part] .. ' erkannt', S.Bridge.framework == ({ [5] = 'qb', [6] = 'qbx', [7] = 'standalone' })[part], S.Bridge.framework)
+    check('Rolle stimmt', p.env.Bridge.isFire(), p.job.name)
+    check('Item benutzbar', part == 7 or usable.scba ~= nil)
+    S.Bridge.addMoney(1, 'bank', 50, 'Test')
+    check('Auszahlung', part == 7 or p.money == 50, p.money)
+    p.job.duty = false
+    if part < 7 then S.fire(nil, 'QBCore:Server:SetDuty', 1, false) wait(1) check('außer Dienst', not p.env.Bridge.isFire()) end
+    report()
+end
+
+local events = {}
+for _, name in ipairs({ 'onFireStarted', 'onFireSpread', 'onFireExtinguished', 'onAlarm', 'onMissionStarted', 'onMissionEnded', 'onArsonEvidence', 'onBMA' }) do
+    S.AddEventHandler('ms_firejob:' .. name, function(...) events[name] = { n = (events[name] and events[name].n or 0) + 1, ... } end)
+end
+
+local fw = M.join(1, { job = { name = 'fire', grade = 3 }, admin = true }, natives)
+local fw2 = M.join(2, { job = { name = 'fire', grade = 0 }, coords = vec(3.0, 0.0, 31.0) }, natives)
+local medic = M.join(3, { job = { name = 'ambulance', grade = 0 }, coords = vec(0.0, 3.0, 31.0) }, natives)
+local civ = M.join(4, { coords = vec(0.0, -3.0, 31.0) }, natives)
+local far = M.join(5, { coords = vec(3000.0, 3000.0, 31.0) }, natives)
+wait(13)
+
+section('Rollen')
+check('Feuerwehr erkannt', fw.env.Bridge.isFire() and fw.env.Bridge.isMedic() and fw.env.Bridge.isForensic())
+check('Rettungsdienst nur medizinisch', not medic.env.Bridge.isFire() and medic.env.Bridge.isMedic())
+check('Zivil nichts', not civ.env.Bridge.isFire() and not civ.env.Bridge.isMedic())
+
+local function run(p, m)
+    -- arbeitet alle Aufgaben ab, die das Zielkreuz anbietet
+    for _ = 1, 30 do
+        local acted = false
+        for e, list in pairs(p.targets) do
+            for _, o in ipairs(list) do
+                if o.name:find('ms_firejob:task:' .. m .. ':', 1, true) and M.options(p, e)[o.label] then
+                    move(p, M.place(e).x + 0.5, M.place(e).y)
+                    wait(0.5)
+                    M.choose(p, e, o.label)
+                    wait(14)
+                    acted = true
+                    break
+                end
+            end
+            if acted then break end
+        end
+        if not acted then for _, z in pairs(p.zones) do for _, o in ipairs(z.options) do
+            if not acted and o.name:find('ms_firejob:task:' .. m .. ':', 1, true) and M.options(p, z)[o.label] then
+                move(p, z.coords.x, z.coords.y) wait(0.5) M.choose(p, z, o.label) wait(14) acted = true
+            end
+        end end end
+        if not acted then return end
+    end
+end
+local function begin(kind, x) return S.Missions.start(kind, { coords = vec(x, 100.0, 30.0), label = 'Test' }) end
+local function put(item) use(fw, item) fw.cam = vec(-35.0, 0.0, -90.0) wait(0.3) fw.keys[38] = 'once' wait(2) end
+-- hält wie ein Mensch auf die nächste Flamme
+local function hose(p, seconds, id)
+    p.keys[24] = true
+    local done = until_(seconds, function()
+        local _, node = p.env.Fires.nearest(vec(20.0, 0.0, 30.0))
+        if node then
+            local d = node.pos + vec(0.0, 0.0, 0.4) - (M.place(p.ped) + vec(0.0, 0.0, 0.6))
+            p.cam = vec(math.deg(math.atan(d.z, #d.xy)), 0.0, math.deg(math.atan(-d.x, d.y)))
+        end
+        return X.GetFire(id) == nil
+    end)
+    p.keys[24] = nil
+    return done
+end
+local function newTruck() return M.entity(2, 'firetruk', 0.0, 10.0, 31.0, 0.0, true) end   -- schaut nach Norden, Heck bei y = 5.7
+
+local function tests()
+if part == 1 then
+section('Feuer und Reichweite')
+local id = X.StartFire({ coords = vec(20.0, 0.0, 30.0), type = 'normal', size = 6, max = 10, label = 'Testbrand' })
+wait(3)
+check('Brand läuft', X.GetFire(id) ~= nil and events.onFireStarted[1] == id)
+local distance = M.await(fw.env, function() return (fw.env.Fires.nearest(vec(20.0, 0.0, 30.0))) end)
+check('Client in der Nähe sieht ihn', distance < 1.0, distance)
+check('Client weit weg sieht nichts', M.await(far.env, function() return far.env.Fires.nearest(vec(20.0, 0.0, 30.0)) end) == math.huge)
+check('Weit weg entstehen keine Partikel', far.fx == nil and (fw.fx or 0) > 0)
+wait(30)
+check('breitet sich aus', X.GetFire(id).nodes >= 5, X.GetFire(id).nodes)
+check('Event Ausbreitung', events.onFireSpread ~= nil)
+check('Alarm an Feuerwehr', said(fw, 'Testbrand') or said(fw, '/einsatz'))
+check('Dispatch an das Tablet', dispatched[1] and dispatched[1].job == 'fire')
+check('Zivil bekommt keinen Alarm', #civ.notes == 0, civ.notes[1])
+local hp = M.entities[civ.ped].health or 200
+move(civ, 20.5, 0.0)
+wait(3)
+check('Hitze verletzt', (M.entities[civ.ped].health or 200) < hp, M.entities[civ.ped].health)
+move(civ, 0.0, -3.0)
+
+section('Feuerlöscher')
+S.source = nil
+fw2.env.TriggerServerEvent('ms_firejob:extinguish', vec(20.0, 0.0, 30.0))
+local small = X.StartFire({ coords = vec(6.0, 0.0, 30.0), size = 1, max = 1, alarm = false })
+wait(1)
+civ.weapon = nil
+civ.env.TriggerServerEvent('ms_firejob:extinguish', vec(6.0, 0.0, 30.0))
+check('ohne Löscher in der Hand passiert nichts', X.GetFire(small) ~= nil)
+civ.weapon = 'WEAPON_FIREEXTINGUISHER'
+for _ = 1, 25 do civ.env.TriggerServerEvent('ms_firejob:extinguish', vec(6.0, 0.0, 30.0)) wait(0.5) end
+check('Löscher löscht', X.GetFire(small) == nil and events.onFireExtinguished[3] == 'extinguished')
+civ.weapon = nil
+
+section('Fahrzeug, Schlauch, Pumpe')
+local truck = newTruck()
+move(fw, 0.0, 5.0)
+check('Zivil sieht keine Pumpe', next(M.options(civ, truck)) == nil)
+check('ohne Schlauch keine Option', M.options(fw, truck)['B-Leitung abnehmen'] == nil)
+give(fw, 'hose_b', 3) give(fw, 'hose_c', 3) give(fw, 'hose_distributor') give(fw, 'suction_hose')
+M.choose(fw, truck, 'C-Leitung abnehmen (Schnellangriff)')
+wait(1)
+check('Leitung in der Hand', fw.env.Water.held() ~= nil and has(fw, 'hose_c') == 2)
+check('Seil wird gezeichnet', (fw.ropes or 0) > 0)
+move(fw, 10.0, 0.0)
+fw.cam = vec(-3.0, 0.0, -90.0)
+fw.keys[24] = true
+wait(2)
+check('ohne Strahlrohr kein Wasser', said(fw, 'Ohne Strahlrohr'))
+fw.keys[24] = nil
+give(fw, 'fire_nozzle')
+wait(1)
+fw.keys[24] = true
+wait(3)
+check('ohne Pumpe kein Druck', (fw.jets or 0) == 0)
+fw.keys[24] = nil
+local before = X.GetTruckTank(truck).water
+move(fw2, 0.0, 5.0)
+M.choose(fw2, truck, 'Pumpe bedienen')
+fw2.menus.ms_firejob_pump.onCheck(1, true)
+fw2.menus.ms_firejob_pump.onSideScroll(2, 5)
+fw2.menus.ms_firejob_pump.onSideScroll(2, 6)
+wait(8)
+local tank = X.GetTruckTank(truck)
+check('Pumpe läuft mit letztem Wert', tank.on and tank.bar == 8, tank.bar)
+local out = hose(fw, 300, id)
+check('Strahl löscht den Brand', out, X.GetFire(id) and X.GetFire(id).nodes)
+check('Strahl ist sichtbar', (fw.jets or 0) > 0 and (fw2.jets or 0) > 0)
+check('Tank wird leerer', X.GetTruckTank(truck).water < before, X.GetTruckTank(truck).water)
+check('Einsatz geschlossen', said(fw, 'Feuer aus'))
+
+section('Tank leer: Druck bricht ab')
+fw.keys[24] = true
+local emptied = until_(1200, function() return X.GetTruckTank(truck).water < 1 end)
+wait(10)
+check('Tank läuft leer', emptied, X.GetTruckTank(truck).water)
+check('Druck fällt auf 0', X.GetTruckTank(truck).eff == 0, X.GetTruckTank(truck).eff)
+fw.keys[24] = nil
+
+section('Hydrant')
+local hydrant = M.entity(3, 'prop_fire_hydrant_1', -20.0, 5.0, 30.0, 0.0, false)
+move(fw2, -20.0, 6.0)
+give(fw2, 'hose_b', 1)
+M.choose(fw2, hydrant, 'Standrohr setzen und B-Leitung anschließen')
+wait(1)
+move(fw2, 0.0, 5.0)
+wait(1)
+M.choose(fw2, truck, 'Wasserversorgung anschließen')
+wait(20)
+check('Hydrant füllt den Tank', X.GetTruckTank(truck).water > 100 and X.GetTruckTank(truck).supply == 'hydrant', X.GetTruckTank(truck).water)
+check('Druck ist wieder da', X.GetTruckTank(truck).eff > 7, X.GetTruckTank(truck).eff)
+
+section('Schaum auf Fettbrand')
+local oil = X.StartFire({ coords = vec(20.0, 0.0, 30.0), type = 'oil', size = 3, max = 6, alarm = false })
+wait(3)
+fw.keys[24] = true
+wait(12)
+check('Wasser facht an', X.GetFire(oil) ~= nil and said(fw, 'Wasser facht den Brand an'))
+wait(60)
+M.await(fw2.env, function() return fw2.env.FW.request('water', 'pump', truck, { mix = 6 }) end)
+check('Schaum löscht', hose(fw, 240, oil), X.GetFire(oil) and X.GetFire(oil).nodes)
+check('Schaum wird verbraucht', X.GetTruckTank(truck).foam < 200, X.GetTruckTank(truck).foam)
+fw.keys[24] = nil
+wait(1)
+fw.keys[73] = 'once'
+wait(1)
+check('Schlauch aufgerollt', fw.env.Water.held() == nil and has(fw, 'hose_c') == 3, has(fw, 'hose_c'))
+
+section('Verteiler')
+move(fw, 0.0, 0.0)
+use(fw, 'hose_distributor')
+fw.cam = vec(-40.0, 0.0, 180.0)
+wait(0.3)
+fw.keys[38] = 'once'
+wait(3)
+check('Verteiler steht', has(fw, 'hose_distributor') == 0)
+local dist
+for e, o in pairs(fw.targets) do for _, x in ipairs(o) do if x.label == 'C-Leitung abnehmen' then dist = e end end end
+check('Verteiler ist bedienbar', dist ~= nil)
+local dc = M.place(dist)
+move(fw, 0.0, 5.0)
+M.choose(fw, truck, 'B-Leitung abnehmen')
+wait(1)
+move(fw, dc.x, dc.y + 1.0)
+wait(1)
+M.choose(fw, dist, 'B-Leitung anschließen')
+wait(1)
+M.choose(fw, dist, 'C-Leitung abnehmen')
+wait(2)
+local tested = X.StartFire({ coords = vec(20.0, 0.0, 30.0), size = 2, max = 3, alarm = false })
+move(fw, 10.0, 0.0)
+fw.cam = vec(-3.0, 0.0, -90.0)
+wait(2)
+check('Löschen über den Verteiler', hose(fw, 120, tested))
+move(fw, dc.x, dc.y + 1.0)
+wait(1)
+M.await(fw.env, function() return fw.env.FW.request('place', 'take', 1) end)
+check('Verteiler mit Schläuchen bleibt', said(fw, 'Es hängen noch Schläuche'))
+fw.keys[73] = 'once'
+wait(1)
+M.choose(fw, dist, 'B-Leitung lösen')
+wait(1)
+M.choose(fw, dist, 'Verteiler abbauen')
+wait(1)
+check('Verteiler zurück', has(fw, 'hose_distributor') == 1 and has(fw, 'hose_b') == 3, last(fw))
+
+section('Offenes Gewässer')
+local truck2 = M.entity(2, 'firetruk', 200.0, 10.0, 31.0, 0.0, true)
+M.water = 208.0
+move(fw, 200.0, 5.0)
+wait(2)
+M.choose(fw, truck2, 'Saugschlauch ins Wasser legen')
+wait(2)
+check('Saugleitung liegt', X.GetTruckTank(truck2).supply == 'open' and has(fw, 'suction_hose') == 0, last(fw))
+M.water = nil
+move(fw, 200.0, 5.0)
+M.choose(fw, truck2, 'Leitungen abbauen')
+check('Saugschlauch zurück', has(fw, 'suction_hose') == 1)
+M.entities[truck2] = nil
+
+section('Schlauch zu kurz')
+move(fw, 0.0, 5.0)
+wait(2)
+M.choose(fw, truck, 'C-Leitung abnehmen (Schnellangriff)')
+move(fw, 0.0, -80.0)
+wait(2)
+check('Schlauch reißt ab', fw.env.Water.held() == nil and said(fw, 'zu kurz'))
+
+section('Atemschutz')
+move(fw, 0.0, 0.0)
+give(fw, 'scba', 1, { bar = 60 }) give(fw, 'scba_bottle', 1)
+use(fw, 'scba')
+wait(8)
+check('Luft läuft', X.GetAir(1) ~= nil and X.GetAir(1) < 60, X.GetAir(1))
+check('Modell am Rücken', fw2.env.Attach.get(1, 'scba') ~= nil)
+wait(20)
+local warned = said(fw, 'Rückzug antreten')
+check('Warnung bei wenig Luft', warned)
+use(fw, 'scba_bottle')
+wait(7)
+check('Flasche gewechselt', X.GetAir(1) > 290 and has(fw, 'scba_bottle') == 1, X.GetAir(1))
+local smoke = X.StartFire({ coords = vec(4.0, 0.0, 30.0), size = 1, max = 1, alarm = false })
+wait(2)
+M.entities[fw.ped].health = 200
+wait(4)
+check('Atemschutz hält Rauch ab', M.entities[fw.ped].health == 200, M.entities[fw.ped].health)
+use(fw, 'scba')
+wait(1)
+check('abgelegt, Druck im Item', X.GetAir(1) == nil and M.players[1].items ~= nil)
+wait(3)
+check('ohne Atemschutz schadet der Rauch', M.entities[fw.ped].health < 200, M.entities[fw.ped].health)
+use(civ, 'scba')
+X.StopFire(smoke)
+M.entities[fw.ped].health = 200
+end
+
+if part == 2 then
+local truck = newTruck()
+section('Drehleiter und Rettung aus dem Obergeschoss')
+S.Config.Locations.rescue_fire[1] = { coords = vec(30.0, 10.0, 30.0), victim = S.vec4(0.0, 25.0, 42.0, 0.0), label = 'Hochhaus', type = 'normal' }
+local mission = S.Missions.start('rescue_fire', S.Config.Locations.rescue_fire[1])
+wait(3)
+check('Rettungsdienst über Tablet', dispatched[#dispatched].job == 'ambulance')
+move(fw, 0.0, 5.0)
+M.choose(fw, truck, 'Drehleiter klarmachen')
+wait(2)
+M.choose(fw, truck, 'In den Korb steigen')
+wait(1)
+local basket = fw.env.Ladder.basket()
+check('im Korb', basket ~= nil and M.entities[fw.ped].attached.to == basket)
+check('Fahrzeug steht fest', M.entities[truck].frozen)
+-- wie ein Mensch: erst heben, dann drehen, dann ausfahren
+local function drive(goal)
+    local turret = M.world(truck, 0.0, -1.5, 1.9)
+    local function pose(at)
+        local d = at - turret
+        return math.deg(math.atan(-d.x, d.y)), math.deg(math.asin(d.z / #d)), #d
+    end
+    local yaw, pitch, reach = pose(goal)
+    local function hold(index, wanted, up, down, slack)
+        for _ = 1, 1500 do
+            local gap = wanted - select(index, pose(M.place(basket)))
+            if index == 1 then gap = (gap + 180) % 360 - 180 end
+            if math.abs(gap) < slack then break end
+            fw.keys[gap > 0 and up or down] = true
+            M.step(50)
+            fw.keys[up], fw.keys[down] = nil, nil
+        end
+    end
+    if pitch < 10 then hold(3, 6.0, 172, 173, 0.3) end
+    hold(2, math.max(pitch, 10), 32, 33, 1.0)
+    hold(1, yaw, 34, 35, 1.0)
+    hold(3, reach, 172, 173, 0.3)
+    hold(2, pitch, 32, 33, 1.0)
+    return #(M.place(basket) - goal)
+end
+local gap = drive(vec(0.0, 25.0, 43.0))
+check('Korb erreicht das Obergeschoss', gap < 3.0, gap)
+check('Leiter nicht länger als erlaubt', #(M.place(basket) - M.world(truck, 0.0, -1.5, 1.9)) <= 30.1)
+wait(1)
+fw.keys[23] = 'once'
+wait(1)
+check('Aussteigen in der Höhe geht nicht', fw.env.Ladder.basket() ~= nil and said(fw, 'zu tief'))
+fw.keys[38] = 'once'
+wait(2)
+check('Person im Korb', said(fw, 'Person ist im Korb'), last(fw))
+fw.keys[74] = 'once'
+wait(2)
+check('Wenderohr besetzt', fw.env.Water.held() ~= nil and fw.env.Water.held().kind == 'M', last(fw))
+fw.keys[74] = 'once'
+wait(2)
+check('Wenderohr verlassen', fw.env.Water.held() == nil)
+drive(vec(0.0, 1.5, 31.5))
+wait(1)
+fw.keys[23] = 'once'
+wait(2)
+check('ausgestiegen am Boden', fw.env.Ladder.basket() == nil and math.abs(M.place(fw.ped).z - 31.0) < 0.6, M.place(fw.ped).z)
+check('Einfahren', (M.choose(fw, truck, 'Leiter einfahren')) == nil and M.entities[basket] == nil, last(fw))
+wait(2)
+local person
+for e, o in pairs(fw.targets) do for _, x in ipairs(o) do if x.label == 'Person tragen' then person = e end end end
+check('Person liegt am Boden', person ~= nil)
+move(fw, M.place(person).x, M.place(person).y)
+M.choose(fw, person, 'Person tragen')
+wait(2)
+check('wird getragen', M.entities[person].attached and M.entities[person].attached.to == fw.ped)
+move(fw, 0.0, 4.0)
+wait(1)
+fw.keys[38] = 'once'
+wait(2)
+check('übergeben', said(fw, 'an den Rettungsdienst übergeben'), last(fw))
+check('Einsatz läuft noch, es brennt', S.Missions.list[mission] ~= nil)
+X.StopFire(S.Missions.list[mission].fire)
+wait(2)
+check('Einsatz abgeschlossen mit Prämie', S.Missions.list[mission] == nil and fw.money == 500, fw.money)
+
+section('Verkehrsunfall')
+move(fw, 0.0, 100.0) move(fw2, 2.0, 100.0)
+local crash = begin('accident', 0.0)
+wait(5)
+check('auf die Straße gelegt', S.Missions.list[crash].pending == nil and S.Missions.list[crash].coords.x == 3.0)
+run(fw, crash)
+check('ohne Werkzeug geht nichts', S.Missions.list[crash].tasks.stable.done == nil)
+for _, i in ipairs({ 'vehicle_stabilisers', 'hydraulic_spreader', 'jaws_of_life', 'fire_medkit' }) do give(fw, i) end
+local ok = ask(fw, 'mission', 'task', crash, 'cut')
+check('Reihenfolge lässt sich nicht überspringen', ok == false)
+fw.answers.skill = false
+local car
+for e, list in pairs(fw.targets) do for _, o in ipairs(list) do if o.label == 'Fahrzeug abstützen' and o.name:find('task') then car = e end end end
+run(fw, crash)
+check('Stabilisieren braucht kein Geschick, die Tür schon', S.Missions.list[crash].tasks.stable.done and not S.Missions.list[crash].tasks.door.done)
+fw.answers.skill = true
+run(fw, crash)
+local v = S.Missions.list[crash].objects.victim
+check('Person ist befreit', v.seat == nil, last(fw))
+check('Sanitätstasche verbraucht, Schere noch da', has(fw, 'fire_medkit') == 0 and has(fw, 'jaws_of_life') == 1)
+wait(2)
+-- mit der Trage in den Rettungswagen
+local rtw = M.entity(2, 'ambulance', 20.0, 100.0, 31.0, 0.0, true)
+move(medic, 5.0, 95.0)
+give(medic, 'stretcher')
+use(medic, 'stretcher')
+wait(5)
+local bed
+for e, x in pairs(M.entities) do if x.net and x.model == M.joaat('trump-stretcher') then bed = e end end
+check('Trage steht', bed ~= nil and has(medic, 'stretcher') == 0, last(medic))
+check('Zivil sieht keine Trage-Optionen', next(M.options(civ, bed)) == nil)
+local victim
+for e, o in pairs(fw.targets) do for _, x in ipairs(o) do if x.name:find('carry:' .. crash) then victim = e end end end
+move(fw, M.place(victim).x, M.place(victim).y)
+M.choose(fw, victim, 'Person tragen')
+wait(1)
+move(fw, M.place(bed).x, M.place(bed).y + 1.0)
+wait(1)
+fw.keys[47] = 'once'
+wait(2)
+check('auf der Trage', S.Missions.list[crash].objects.victim.carrier.stretcher == true, last(fw))
+move(medic, M.place(bed).x, M.place(bed).y + 1.0)
+wait(1)
+M.choose(medic, bed, 'Schieben')
+wait(2)
+check('Trage wird geschoben', M.entities[bed].attached and M.entities[bed].attached.to == medic.ped)
+move(medic, 20.0, 98.5)
+wait(1)
+medic.keys[38] = 'once'
+wait(4)
+check('Trage im RTW', M.entities[bed].attached and M.entities[bed].attached.to == rtw, last(medic))
+check('Unfall abgeschlossen', S.Missions.list[crash] == nil and events.onMissionEnded[3] == true)
+move(medic, 20.0, 98.5)
+M.choose(medic, rtw, 'Trage herausholen')
+wait(2)
+medic.keys[73] = 'once'
+wait(2)
+check('Trage losgelassen', M.entities[bed].attached == nil and M.entities[bed].frozen)
+
+section('Patient, Rollstuhl, Krücken: nur Feuerwehr und Rettungsdienst')
+move(civ, M.place(bed).x + 1.0, M.place(bed).y)
+for _, op in ipairs({ { 'push', bed }, { 'lay', bed, 4, 1 }, { 'remove', bed }, { 'unload', rtw }, { 'load', bed, rtw }, { 'crutch', 3, 10 } }) do
+    wait(0.5)
+    local fine, text = ask(civ, 'med', table.unpack(op))
+    check('Zivil darf nicht: ' .. op[1], fine == false and tostring(text):find('Feuerwehr und Rettungsdienst') ~= nil, text)
+end
+give(civ, 'wheelchair')
+use(civ, 'wheelchair')
+wait(4)
+check('Zivil kann keinen Rollstuhl aufklappen', has(civ, 'wheelchair') == 1 and said(civ, 'nur Feuerwehr und Rettungsdienst'))
+M.choose(medic, bed, 'Person auf die Trage legen')
+M.await(medic.env, medic.menu.options[1].onSelect)
+wait(2)
+check('Patient liegt', M.entities[civ.ped].attached and M.entities[civ.ped].attached.to == bed, last(medic))
+civ.keys[73] = 'once'
+wait(2)
+check('Patient darf selbst aufstehen', M.entities[civ.ped].attached == nil)
+give(medic, 'crutch')
+medic.answers.input = { 5 }
+use(medic, 'crutch')
+wait(2)
+check('Krücken angelegt', has(medic, 'crutch') == 0 and fw.env.Attach ~= nil and said(civ, 'Krücken'), last(medic))
+wait(310)
+check('Krücken laufen ab', said(civ, 'wieder ohne Krücken'))
+M.choose(medic, bed, 'Zusammenklappen')
+check('Trage zurück im Inventar', has(medic, 'stretcher') == 1 and M.entities[bed] == nil, last(medic))
+medic.job = { name = 'unemployed', grade = 0 }
+S.fire(nil, 'esx:setJob', 3)
+wait(1)
+check('Jobwechsel nimmt die Rechte sofort', not medic.env.Bridge.isMedic() and ask(medic, 'med', 'unload', rtw) == false)
+
+section('Weitere Einsätze')
+for _, case in ipairs({
+    { 'tree', { 'fire_chainsaw' }, 1 }, { 'oil', { 'oil_binder' }, 4 }, { 'cat', { 'animal_carrier' }, 1 },
+}) do
+    move(fw, 0.0, 100.0)
+    wait(50)
+    for _, i in ipairs(case[2]) do give(fw, i, case[3]) end
+    local m, money = begin(case[1], 0.0), fw.money
+    wait(4)
+    run(fw, m)
+    check('Einsatz ' .. case[1], S.Missions.list[m] == nil and fw.money == money + C.Scenarios.reward[case[1]], last(fw))
+end
+
+move(fw, 0.0, 100.0)
+wait(50)
+local crane = S.Missions.start('crane', { coords = vec(0.0, 100.0, 90.0), drop = vec(5.0, 100.0, 30.0), label = 'Test' })
+wait(3)
+give(fw, 'rescue_rope')
+move(fw, 0.5, 100.0, 91.0)
+wait(1)
+for _, id in ipairs({ 'calm', 'rope' }) do ask(fw, 'mission', 'task', crane, id) wait(14) end
+check('Kran: Person abgeseilt', S.Missions.list[crane].objects.victim.z == 30.0, last(fw))
+move(fw, 5.0, 100.0)
+wait(1)
+ask(fw, 'mission', 'carry', crane, 'victim')
+move(fw, 19.0, 97.0)
+wait(1)
+ask(fw, 'mission', 'put')
+wait(1)
+check('Kran: Einsatz fertig', S.Missions.list[crane] == nil, last(fw))
+ox.RemoveItem(nil, 1, 'rescue_rope', 1)
+
+move(fw, 0.0, 100.0)
+wait(50)
+local hiker = begin('hiker', 0.0)
+give(fw, 'fire_medkit') give(fw, 'rescue_rope')
+wait(4)
+run(fw, hiker)
+check('Wanderer gesichert', S.Missions.list[hiker].tasks.secure.done == true, last(fw))
+S.Missions.stopAll()
+end
+
+if part == 3 then
+section('Gefahrgut')
+move(fw, 40.0, 100.0) move(fw2, 40.0, 104.0)
+wait(50)
+local haz = begin('hazmat', 0.0)
+wait(4)
+local hc = S.Missions.list[haz].coords
+move(fw2, hc.x, hc.y)
+wait(3)
+check('ohne Anzug verseucht', said(fw2, 'verseucht'), last(fw2))
+M.entities[fw2.ped].health = 200
+move(fw2, 40.0, 104.0)
+wait(120)
+check('Verseuchung tötet außerhalb der Zone nicht', M.entities[fw2.ped].health >= 110 and M.entities[fw2.ped].health < 200, M.entities[fw2.ped].health)
+for _, i in ipairs({ 'gas_detector', 'leak_kit', 'chem_binder', 'abc_suit', 'barrier_tape', 'decon_tent' }) do give(fw, i) end
+run(fw, haz)
+check('ohne ABC-Anzug keine Arbeit', S.Missions.list[haz].tasks.measure.done == nil and said(fw, 'ABC-Schutzanzug'))
+move(fw, 30.0, 100.0)
+use(fw, 'abc_suit')
+wait(10)
+check('Anzug an', fw.env.Gear.suit() == 'abc', last(fw))
+put('barrier_tape')
+check('Sperrzone steht', S.Missions.list[haz].tasks.cordon.done == true and has(fw, 'barrier_tape') == 0, last(fw))
+check('Zonen-Hinweis an andere', said(civ, 'Sperrzone'))
+use(fw, 'scba')
+wait(8)
+run(fw, haz)
+check('Gefahrgut abgeschlossen', S.Missions.list[haz] == nil, last(fw))
+move(fw, 40.0, 100.0)
+put('decon_tent')
+-- Modelle sind lokal, jeder Client hat seins
+local function tentOf(p) for e, o in pairs(p.targets) do for _, x in ipairs(o) do if x.label == 'Dekontaminieren' then return e end end end end
+local tent = tentOf(fw)
+move(fw2, M.place(tent).x, M.place(tent).y)
+wait(2)
+M.choose(fw2, tentOf(fw2), 'Dekontaminieren')
+wait(14)
+check('dekontaminiert', said(fw2, 'wieder sauber'), last(fw2))
+use(fw, 'abc_suit')
+wait(10)
+check('verseuchter Anzug warnt', said(fw, 'Der Anzug war verseucht'), last(fw))
+M.choose(fw, tent, 'Dekontaminieren')
+wait(14)
+use(fw, 'scba')
+
+section('Brandstiftung und Ermittlung')
+move(fw, 400.0, 3.0) move(civ, 400.0, 0.0)
+wait(60)
+give(civ, 'fire_accelerant', 2)
+use(civ, 'fire_accelerant')
+wait(8)
+check('Beschleuniger verbraucht', has(civ, 'fire_accelerant') == 1, last(civ))
+wait(10)
+local arson = X.IsFireNear(vec(400.0, 0.0, 30.0), 5.0)
+check('Brandstiftung brennt', arson ~= nil and X.GetFire(arson).type == 'oil')
+use(civ, 'fire_accelerant')
+check('Abklingzeit', said(civ, 'zu auffällig') and has(civ, 'fire_accelerant') == 1)
+move(civ, 420.0, 0.0)
+S.Fires.cool(vec(400.0, 0.0, 30.0), 50.0, 100000.0, 'foam', 1)
+wait(3)
+local scene
+for _, z in pairs(fw.zones) do for _, o in ipairs(z.options) do if o.label == 'Brandort untersuchen' and z.coords.x == 400.0 then scene = z end end end
+check('Brandort da, ohne Koffer keine Option', scene ~= nil and M.options(fw, scene)['Brandort untersuchen'] == nil)
+give(fw, 'forensics_kit') give(fw, 'evidence_bag')
+move(fw, 400.0, 1.0)
+fw.answers.skill = { true, false, true, false, false }
+M.choose(fw, scene, 'Brandort untersuchen')
+wait(12)
+check('zwei Treffer reichen nicht', said(fw, 'Nur 2 von 5') and #evidence == 0, last(fw))
+fw.answers.skill = { true, false, true, true, false }
+M.choose(fw, scene, 'Brandort untersuchen')
+wait(12)
+local bag
+for _, s in pairs(fw.items) do if s.name == 'evidence_bag' then bag = s end end
+check('Beweismittelbeutel mit Daten', bag and bag.metadata and bag.metadata.cause == 'arson' and bag.metadata.accelerant == 'Brandbeschleuniger', last(fw))
+check('Abdruck passt zum Täter', bag and bag.metadata and bag.metadata.fingerprint == X.GetFingerprintCode(4) and not bag.metadata.fingerprint:find('char1'))
+check('Akte für das Polizeilabor', #evidence == 1 and evidence[1][2][2]:find('char1:4', 1, true) ~= nil and bag.metadata.evidence == 1)
+check('Event an andere Scripts', events.onArsonEvidence ~= nil and events.onArsonEvidence[1] == 1)
+
+section('Molotow')
+S.source = 4
+S.fire(nil, 'explosionEvent', '4', { explosionType = 3, posX = 425.0, posY = 0.0, posZ = 30.0 })
+S.source = nil
+check('Molotow legt einen Brand', X.IsFireNear(vec(425.0, 0.0, 30.0), 3.0) ~= nil)
+X.StopAllFires()
+end
+
+if part == 4 then
+section('/stationcreator')
+check('nur mit ACE-Recht', S.commands.stationcreator.options.restricted == 'group.admin')
+local good, why = ask(civ, 'creator', 'addStation', { label = 'Hack', coords = { x = 0, y = 0, z = 0 } })
+check('Zivil abgelehnt', good == false and why == 'Keine Berechtigung.' and S.files['data/stations.json']:find('Hack') == nil)
+move(fw, 500.0, 0.0)
+S.commands.stationcreator.run(1)
+wait(1)
+local function menu(title) for _, o in ipairs(fw.menu.options) do if o.title == title then return M.await(fw.env, o.onSelect) end end error('Menüpunkt fehlt: ' .. title .. ' in ' .. fw.menu.id) end
+fw.answers.input = { 'Wache 1', 'B' }
+menu('Neue Wache an meiner Position')
+check('Wache angelegt', fw.menu.title == 'Wache 1', fw.menu.title)
+local function point(many, one, x, y)
+    move(fw, x, y)
+    M.entities[fw.ped].heading = 90.0
+    menu(many)
+    menu(one .. ' an meiner Position hinzufügen')
+    M.await(fw.env, function() fw.env.lib.showContext('ms_firejob_creator_station') end)
+end
+point('Garagen', 'Garage', 505.0, 0.0)
+point('Ausparkpunkte', 'Ausparkpunkt', 512.0, 0.0)
+point('Spinde', 'Spind', 495.0, 0.0)
+point('Alarm-Terminals', 'Alarm-Terminal', 490.0, 0.0)
+local saved = json.decode(S.files['data/stations.json'])
+check('gespeichert mit Blickrichtung', #saved.stations == 1 and saved.stations[1].group == 'B' and saved.stations[1].spawnPoints[1].h == 90.0 and saved.stations[1].spawnPoints[1].x == 512.0, S.files['data/stations.json'])
+check('Sicherung der alten Datei', S.files['data/stations.backup.json'] ~= nil)
+local function zone(p, label) for _, z in pairs(p.zones) do if M.options(p, z)[label] then return z end end end
+wait(1)
+check('live bei allen, ohne Neustart', zone(fw2, 'Spind öffnen') ~= nil and #far.env.Stations.list() == 1)
+check('Zivil sieht keinen Spind', zone(civ, 'Spind öffnen') == nil)
+menu('Garagen') menu('Garage 1') move(fw, 506.0, 1.0) menu('An meine Position versetzen')
+check('Punkt versetzt', S.Stations.list()[1].garages[1].x == 506.0 and #S.Stations.list()[1].garages == 1)
+menu('Garage 1') menu('Löschen')
+check('Punkt gelöscht', #S.Stations.list()[1].garages == 0)
+menu('Garage an meiner Position hinzufügen')
+fw.answers.input = { 'Bahama Mamas', 25 }
+move(fw, 600.0, 0.0)
+S.commands.stationcreator.run(1)
+wait(1)
+menu('Brandmeldeanlagen')
+menu('Anlage an meiner Position hinzufügen')
+check('BMA gespeichert', json.decode(S.files['data/stations.json']).bma[1].label == 'Bahama Mamas')
+
+section('Wache: Spind, Garage, Terminal')
+move(fw, 495.0, 0.0)
+local function openLocker() M.choose(fw, zone(fw, 'Spind öffnen'), 'Spind öffnen') end
+openLocker()
+menu('Einsatzkleidung anziehen')
+check('Schutzkleidung an', fw.env.Gear.suit() == 'turnout', last(fw))
+openLocker()
+menu('PA-Flaschen tauschen')
+wait(7)
+local full = true
+for _, s in pairs(fw.items) do if s.name == 'scba' or s.name == 'scba_bottle' then full = full and s.metadata.bar == 300 end end
+check('Flaschen voll', full, last(fw))
+openLocker()
+menu('Ausrüstung nehmen')
+local n = has(fw, 'WEAPON_FIREEXTINGUISHER')
+menu('WEAPON_FIREEXTINGUISHER')
+check('Ausrüstung genommen', has(fw, 'WEAPON_FIREEXTINGUISHER') == n + 1, last(fw))
+local too = ask(fw, 'locker', 'take', S.Stations.list()[1].id, 1, 'WEAPON_FIREEXTINGUISHER')
+check('nicht mehr als erlaubt', too == false)
+wait(1)
+check('fremdes Item nicht aus dem Spind', ask(fw, 'locker', 'take', S.Stations.list()[1].id, 1, 'fire_accelerant') == false)
+check('Zivil nicht am Spind', ask(civ, 'locker', 'take', S.Stations.list()[1].id, 1, 'scba') == false)
+give(fw, 'hose_b', 2) give(fw, 'evidence_bag', 1, { evidence = 7 })
+openLocker()
+menu('Alles zurücklegen')
+local kept = 0
+for _, s in pairs(fw.items) do if s.name == 'evidence_bag' then kept = kept + 1 end end
+check('zurückgelegt, Beweise bleiben', has(fw, 'hose_b') == 0 and kept == 1, last(fw))
+
+move(fw, 506.0, 1.0)
+M.choose(fw, zone(fw, 'Fahrzeug ausparken'), 'Fahrzeug ausparken')
+menu('LF 20')
+wait(3)
+local own = M.entities[fw.ped].vehicle
+check('Fahrzeug am Ausparkpunkt mit Fahrer', own and M.entities[own].plate:find('^FW') and M.entities[own].coords.x == 512.0 and M.entities[own].heading == 90.0, last(fw))
+fw.env.ClearPedTasksImmediately(fw.ped)
+move(fw, 506.0, 1.0)
+check('nur ein Fahrzeug', (ask(fw, 'garage', 'spawn', S.Stations.list()[1].id, 1, 1)) == false)
+M.choose(fw, zone(fw, 'Fahrzeug einparken'), 'Fahrzeug einparken')
+check('eingeparkt', M.entities[own] == nil, last(fw))
+move(fw2, 506.0, 1.0)
+check('Rang wird geprüft', select(2, ask(fw2, 'garage', 'spawn', S.Stations.list()[1].id, 1, 4)) == 'Dein Rang reicht dafür nicht.')
+
+move(fw, 490.0, 0.0)
+fw.answers.input = { 'B', 'Technische Hilfe', 'Baum', '2', false }
+give(fw2, 'fire_pager')
+move(fw2, 900.0, 0.0)
+M.await(fw2.env, function() return fw2.env.FW.request('alarm', 'group', 'B') end)
+wait(3)
+fw2.nui = {}
+M.choose(fw, zone(fw, 'Alarm auslösen'), 'Alarm auslösen')
+wait(1)
+local gong, pager
+for _, x in ipairs(fw.nui) do if x.name == 'gong' then gong = true end end
+for _, x in ipairs(fw2.nui) do if x.name == 'pager' then pager = true end end
+check('Gong in der Wache, Melder außerhalb', gong and pager, last(fw))
+M.await(fw2.env, fw2.commands.einsatz)
+local call = fw2.menu.options[1]
+check('Einsatzliste', call.title == 'Technische Hilfe', call.title)
+M.await(fw2.env, call.onSelect)
+for _, o in ipairs(fw2.menu.options) do if o.title == 'Einsatz schließen' then M.await(fw2.env, o.onSelect) end end
+check('Einsatz geschlossen', said(fw, 'beendet von'), last(fw))
+
+section('Brandmeldeanlage')
+move(fw, 600.0, 1.0) move(civ, 600.0, -1.0)
+wait(3)
+M.choose(civ, zone(civ, 'Druckknopfmelder drücken'), 'Druckknopfmelder drücken')
+wait(1)
+check('Vandalismus löst aus', events.onBMA[2]:find('Vandalismus') and events.onBMA[3] == false)
+M.choose(fw, zone(fw, 'Brandmeldeanlage auslesen'), 'Brandmeldeanlage auslesen')
+check('Anlage zeigt die Ursache', said(fw, 'Vandalismus'))
+M.choose(fw, zone(fw, 'Anlage zurückstellen'), 'Anlage zurückstellen')
+wait(7)
+check('zurückgestellt', said(fw, 'Fehlalarm bestätigt'), last(fw))
+wait(1)
+check('Knopf hat Abklingzeit', ask(civ, 'bma', 'press', S.Stations.list() and json.decode(S.files['data/stations.json']).bma[1].id) == false)
+events.onAlarm = nil
+local real = X.StartFire({ coords = vec(605.0, 0.0, 30.0), size = 1, max = 2 })
+wait(25)
+check('echter Brand meldet sich genau einmal', events.onAlarm and events.onAlarm.n == 1 and events.onBMA[3] == true, events.onAlarm and events.onAlarm.n)
+M.choose(fw, zone(fw, 'Anlage zurückstellen'), 'Anlage zurückstellen')
+check('bei Feuer nicht rückstellbar', said(fw, 'Es brennt noch'))
+X.StopFire(real)
+
+section('Werkzeuge an echten Fahrzeugen')
+local truck = newTruck()
+local wreck = M.entity(2, 'asea', 700.0, 0.0, 31.0, 0.0, true)
+M.entities[civ.ped].vehicle, M.entities[civ.ped].seat, M.entities[wreck].seats[-1] = wreck, -1, civ.ped
+move(fw, 701.0, 0.0)
+wait(1)
+check('ohne Spreizer keine Option', M.options(fw, wreck)['Tür aufspreizen'] == nil)
+check('Server prüft das Item auch', select(2, ask(fw, 'tools', 'spread', wreck, 0)) == 'Dafür brauchst du einen Spreizer.')
+check('Person erst nach dem Öffnen', select(2, ask(fw, 'tools', 'pull', wreck, -1)):find('erst geöffnet') ~= nil)
+give(fw, 'hydraulic_spreader') give(fw, 'jaws_of_life')
+fw.answers.skill = true
+wait(1)
+M.choose(fw, wreck, 'Tür aufspreizen')
+wait(10)
+check('Tür offen', next(M.entities[wreck].doors) ~= nil and S.Entity(wreck).state.ms_firejob_open == true, last(fw))
+check('Spreizer nicht mehr in der Hand', not (S.Player(1).state.ms_firejob_props or {}).spreader)
+M.choose(fw, wreck, 'Person herausziehen')
+wait(6)
+check('Insasse draußen', M.entities[civ.ped].vehicle == nil, last(fw))
+M.choose(fw, wreck, 'Karosserie aufschneiden')
+wait(12)
+check('aufgeschnitten', M.entities[wreck].doors[3] == true, last(fw))
+
+section('Schummeln')
+civ.env.TriggerServerEvent('ms_firejob:spray:hit', vec(0.0, 0.0, 30.0), 0, 0)
+civ.env.TriggerServerEvent('ms_firejob:action:cancel', 99999)
+check('fremde Handlung', ask(civ, 'action:finish', 1, 5) == false)
+check('Pumpe aus der Ferne', ask(fw, 'water', 'pump', truck, { on = false }) == false)
+check('kaputte Eingaben', ask(fw, 'place', 'set', 'decon_tent', { x = 0 / 0, y = 1, z = 1 }, 'x') == false and ask(fw, 'water', 'gibtsnicht') == false)
+give(fw, 'fire_cone')
+check('Aufstellen nur in Reichweite', ask(fw, 'place', 'set', 'fire_cone', vec(0.0, 0.0, 30.0), 0.0) == false)
+
+section('Verlassen und Aufräumen')
+move(fw2, 0.0, 5.0) give(fw2, 'hose_c')
+wait(2)
+M.choose(fw2, truck, 'C-Leitung abnehmen (Schnellangriff)')
+M.leave(2)
+wait(3)
+check('Leitung nach Verbindungsabbruch weg', next(fw.env.Water) ~= nil and S.Water.holding(2) == false)
+S.fire(nil, 'onResourceStop', 'ms_firejob')
+M.await(fw.env, function() fw.env.fire('', 'onResourceStop', 'ms_firejob') end)
+fw.env.__dead = true
+local left = 0
+for _, e in pairs(M.entities) do if e.owner == 1 and not e.net then left = left + 1 end end
+check('Client räumt alle eigenen Modelle ab', left <= 2, left)
+end
+end
+
+local fine, reason = xpcall(tests, debug.traceback)
+if not fine then failed = failed + 1 print('ABBRUCH ' .. reason) end
+report()

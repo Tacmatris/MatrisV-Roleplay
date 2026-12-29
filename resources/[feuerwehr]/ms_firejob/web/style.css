@@ -1,0 +1,30 @@
+* { box-sizing: border-box; margin: 0; }
+html, body { background: transparent; overflow: hidden; }
+body { font-family: "Segoe UI", Roboto, Arial, sans-serif; color: #f4f4f2; user-select: none; }
+
+[hidden] { display: none !important; }
+
+#hud { position: fixed; right: 2vh; bottom: 16vh; display: flex; flex-direction: column; align-items: flex-end; gap: 1vh; }
+#hud.off { display: none; }
+
+.panel { background: rgba(18, 20, 24, .82); border-radius: .8vh; border-right: .4vh solid #d9372b; padding: 1.2vh 1.4vh; }
+
+#hose { width: 24vh; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 1vh; height: 2.4vh; font-size: 1.4vh; }
+.name { width: 7vh; color: #c9ccd1; }
+.value { font-size: 1.8vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+.track { flex: 1; height: .8vh; border-radius: .4vh; background: rgba(255, 255, 255, .16); overflow: hidden; }
+.fill { height: 100%; width: 0; transition: width .6s linear; }
+.water { background: #4aa8ff; }
+.foam { background: #f3e3b0; }
+.state { font-size: 1.3vh; color: #c9ccd1; margin-top: .4vh; }
+.warn .state, .warn .value, .warn .dial strong { color: #ff8b80; }
+
+#air { position: relative; width: 13vh; text-align: center; }
+#air svg { width: 10vh; height: 10vh; display: block; margin: 0 auto -1.4vh; }
+.arc { fill: none; stroke: rgba(255, 255, 255, .16); stroke-width: 9; stroke-linecap: round; }
+.level { stroke: #58c27d; stroke-dasharray: 100; transition: stroke-dashoffset .6s linear; }
+.warn .level { stroke: #ff5a4d; }
+.dial { position: absolute; left: 0; right: 0; top: 4.2vh; display: flex; flex-direction: column; line-height: 1.1; }
+.dial strong { font-size: 2.8vh; font-variant-numeric: tabular-nums; }
+.dial span { font-size: 1.2vh; color: #c9ccd1; }

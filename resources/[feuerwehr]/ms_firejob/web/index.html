@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <title>ms_firejob</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="hud">
+        <section id="hose" class="panel" hidden>
+            <div class="row"><span class="name">Druck</span><span class="value" id="bar"></span></div>
+            <div class="row"><span class="name">Wasser</span><div class="track"><div class="fill water" id="water"></div></div></div>
+            <div class="row" id="foamRow"><span class="name">Schaum</span><div class="track"><div class="fill foam" id="foam"></div></div></div>
+            <div class="state" id="hoseState"></div>
+        </section>
+        <section id="air" class="panel" hidden>
+            <svg viewBox="0 0 120 120" aria-hidden="true">
+                <path class="arc" d="M24 96 A51 51 0 1 1 96 96" pathLength="100"/>
+                <path class="arc level" id="airArc" d="M24 96 A51 51 0 1 1 96 96" pathLength="100"/>
+            </svg>
+            <div class="dial"><strong id="airBar"></strong><span>bar</span></div>
+            <div class="state" id="airState">Atemluft</div>
+        </section>
+    </div>
+    <script src="app.js"></script>
+</body>
+</html>
