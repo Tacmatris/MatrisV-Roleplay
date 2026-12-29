@@ -28,3 +28,26 @@ body { font-family: "Segoe UI", Roboto, Arial, sans-serif; color: #f4f4f2; user-
 .dial { position: absolute; left: 0; right: 0; top: 4.2vh; display: flex; flex-direction: column; line-height: 1.1; }
 .dial strong { font-size: 2.8vh; font-variant-numeric: tabular-nums; }
 .dial span { font-size: 1.2vh; color: #c9ccd1; }
+
+/* Atemschutzüberwachung. Links, weil rechts die Anzeigen und die Menüs von ox_lib sitzen, und über der Minimap. */
+#board { position: fixed; left: 2vh; top: 20vh; width: 38vh; }
+#board.off { display: none; }
+#board h1 { font-size: 1.4vh; font-weight: 600; margin-bottom: .6vh; }
+.person { padding: .7vh 0; border-top: .1vh solid rgba(255, 255, 255, .14); font-size: 1.4vh; }
+.person .top { display: flex; justify-content: space-between; gap: 1vh; }
+.person .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.person .pressure { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.person .track { flex: none; margin: .5vh 0 .4vh; }
+.person .fill { background: #58c27d; }
+.person .info div:first-child { overflow: hidden; text-overflow: ellipsis; }
+.person .note { flex: none; }
+.person .info { white-space: nowrap; font-size: 1.2vh; color: #c9ccd1; display: flex; justify-content: space-between; gap: 1vh; }
+.person.low .fill, .person.empty .fill { background: #ff5a4d; }
+.person.low .pressure, .person.empty .pressure, .person.low .note, .person.empty .note { color: #ff8b80; }
+.person.pre .note { color: #ffc65c; }
+.person.lost { opacity: .55; }
+.person.alarm { background: #b3261e; margin: 0 -1.4vh; padding-left: 1.4vh; padding-right: 1.4vh; }
+.person.alarm .info { color: #fff; }
+.person.alarm .fill { background: #fff; }
+.nobody, .more { font-size: 1.3vh; color: #c9ccd1; }
+.more { padding-top: .6vh; }

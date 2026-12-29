@@ -14,6 +14,7 @@ return {
     -- Atemschutz und Schutzkleidung. stack = false, weil jede Flasche ihren eigenen Druck hat.
     ['scba'] = { label = 'Pressluftatmer', weight = 8000, stack = false, close = true, description = 'Benutzen zum An- und Ablegen', client = { export = 'ms_firejob.useItem' } },
     ['scba_bottle'] = { label = 'PA-Flasche', weight = 5000, stack = false, close = true, description = 'Benutzen, um die Flasche am Rücken zu tauschen', client = { export = 'ms_firejob.useItem' } },
+    ['scba_board'] = { label = 'Überwachungstafel', weight = 600, stack = true, close = true, description = 'Atemschutzüberwachung für die Einsatzleitung', client = { export = 'ms_firejob.useItem' } },
     ['abc_suit'] = { label = 'ABC-Schutzanzug', weight = 4000, stack = true, close = true, description = 'Benutzen zum An- und Ausziehen', client = { export = 'ms_firejob.useItem' } },
 
     -- Technische Hilfe

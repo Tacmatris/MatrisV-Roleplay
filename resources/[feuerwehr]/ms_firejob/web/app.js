@@ -27,6 +27,34 @@ function showHose(d) {
     $('hoseState').textContent = problem || (d.mode === 'spray' ? 'Sprühstrahl' : 'Vollstrahl') + (d.medium === 'foam' ? ', Schaum' : ', Wasser');
 }
 
+// Tafel der Atemschutzüberwachung. Namen kommen von Spielern, deshalb nur textContent.
+const NOTES = { alarm: 'MAYDAY', pre: 'bewegt sich nicht', empty: 'Flasche leer', low: 'Rückzug nötig', lost: 'kein Funk' };
+
+function el(className, text) {
+    const node = document.createElement('div');
+    node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+}
+
+function showBoard({ rows, full }) {
+    $('board').hidden = !rows;
+    if (!rows) return;
+    // Der Server sortiert nach Dringlichkeit, der Rest steht im Menü
+    const all = Object.values(rows), list = all.slice(0, 8).map(r => {
+        const person = el('person ' + r.state), top = el('top'), track = el('track'), fill = el('fill'), info = el('info');
+        top.append(el('who', r.name), el('pressure', r.bar + ' bar'));
+        fill.style.width = Math.min(100, r.bar / full * 100) + '%';
+        track.append(fill);
+        const time = `noch ${r.left} min, seit ${r.used} min`;
+        info.append(el('', [r.team, r.state === 'alarm' ? r.distance + ' m entfernt' : time].filter(Boolean).join(', ')), el('note', NOTES[r.state] || ''));
+        person.append(top, track, info);
+        return person;
+    });
+    if (all.length > 8) list.push(el('more', `und ${all.length - 8} weitere`));
+    $('rows').replaceChildren(...(list.length ? list : [el('nobody', 'Niemand unter Atemschutz')]));
+}
+
 // ------------------------------------------------------------------ Töne
 let ctx, master, noiseBuffer;
 function audio() {
@@ -95,6 +123,9 @@ const SOUNDS = {
         for (let r = 0; r < 3; r++) { bell(out, 784, t + r * 1.2, .5); bell(out, 587, t + r * 1.2 + .5, .5); }
     },
     pager(out, t) { for (let i = 0; i < 9; i++) tone(out, 'square', i % 3 === 2 ? 1900 : 2500, t + i * .16, .11, .12); },
+    board(out, t) { [0, .2].forEach(d => tone(out, 'sine', 1200, t + d, .14, .3)); },
+    withdraw(out, t) { for (let i = 0; i < 4; i++) { tone(out, 'square', 700, t + i * .5, .22, .15); tone(out, 'square', 520, t + i * .5 + .25, .22, .15); } },
+    mayday(out, t) { for (let i = 0; i < 6; i++) tone(out, 'square', i % 2 ? 1500 : 2000, t + i * .22, .2, .18); },
     cough(out, t) { [0, .35].forEach(d => { burst(out, 'bandpass', 700, t + d, .18, .7, 1.2); burst(out, 'lowpass', 300, t + d, .22, .6); }); },
     spreader(out, t) {
         const g = gain(.16, out), osc = ctx.createOscillator();
@@ -157,6 +188,30 @@ const LOOPS = {
         osc.connect(gain(.25, out));
         return [osc, lfo];
     },
+    // Totmannwarner: schnell auf und ab
+    pass(out) {
+        const osc = ctx.createOscillator(), lfo = ctx.createOscillator(), depth = ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.value = 2700;
+        lfo.type = 'triangle';
+        lfo.frequency.value = 5;
+        depth.gain.value = 600;
+        lfo.connect(depth).connect(osc.frequency);
+        osc.connect(gain(.22, out));
+        return [osc, lfo];
+    },
+    // Voralarm: Ton, der an- und ausgeht
+    prealarm(out) {
+        const osc = ctx.createOscillator(), lfo = ctx.createOscillator(), depth = ctx.createGain(), gate = gain(.12, out);
+        osc.type = 'square';
+        osc.frequency.value = 2200;
+        lfo.type = 'square';
+        lfo.frequency.value = 2;
+        depth.gain.value = .12;
+        lfo.connect(depth).connect(gate.gain);
+        osc.connect(gate);
+        return [osc, lfo];
+    },
     whistle(out) {
         const osc = ctx.createOscillator(), trill = ctx.createOscillator(), depth = ctx.createGain();
         osc.frequency.value = 2900;
@@ -195,5 +250,6 @@ window.addEventListener('message', ({ data }) => {
     else if (data.type === 'hose') showHose(data.data);
     else if (data.type === 'sound') play(data.name, data.volume);
     else if (data.type === 'loop') loop(data.name, data.volume);
-    else if (data.type === 'hide') $('hud').classList.toggle('off', data.state);
+    else if (data.type === 'board') showBoard(data);
+    else if (data.type === 'hide') ['hud', 'board'].forEach(id => $(id).classList.toggle('off', data.state));
 });

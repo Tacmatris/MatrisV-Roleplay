@@ -247,6 +247,7 @@ function M.server(options)
     env.GetEntityHeading = function(e) return select(2, place(e)) end
     env.GetEntityModel = function(e) return entities[e] and entities[e].model or 0 end
     env.GetEntityType = function(e) return entities[e] and entities[e].type or 0 end
+    env.GetEntityHealth = function(e) return entities[e] and entities[e].health or 200 end
     env.GetEntityVelocity = function(e) return entities[e].velocity end
     env.GetEntityRoutingBucket = function(e) return entities[e] and entities[e].bucket or 0 end
     env.SetEntityRoutingBucket = function(e, b) if entities[e] then entities[e].bucket = b end end
@@ -299,7 +300,7 @@ local function client(source, natives)
     local env = base('client ' .. source)
     p.env = env
     p.answers = { skill = true, progress = true }
-    p.targets, p.models, p.zones, p.globals, p.keys, p.nui, p.hints, p.menus = {}, {}, {}, {}, {}, {}, {}, {}
+    p.targets, p.models, p.zones, p.globals, p.players, p.binds, p.keys, p.nui, p.menus = {}, {}, {}, {}, {}, {}, {}, {}, {}
     local called = {}
     env.called = called
     env.IsDuplicityVersion = function() return false end
@@ -327,6 +328,7 @@ local function client(source, natives)
         GetEntityCoords = function(e) return (place(e)) end, GetEntityHeading = function(e) return select(2, place(e)) end,
         IsEntityDead = function(e) return entities[e] ~= nil and entities[e].dead == true end, GetEntityHealth = function(e) return entities[e].health or 200 end,
         ApplyDamageToPed = function(e, n) entities[e].health = math.max(0, (entities[e].health or 200) - n) end,
+        NetworkGetPlayerIndexFromPed = function(e) for id, o in pairs(M.players) do if o.ped == e then return id end end return -1 end,
         GetInteriorFromEntity = function() return 0 end, IsEntityAVehicle = function(e) return entities[e] ~= nil and entities[e].type == 2 end,
         NetworkDoesNetworkIdExist = function(n) return entities[n] ~= nil and entities[n].net == true end, NetworkGetEntityFromNetworkId = function(n) return n end,
         NetworkGetNetworkIdFromEntity = function(e) assert(entities[e] and entities[e].net, 'keine Netzwerk-Entity') return e end,
@@ -405,6 +407,7 @@ local function client(source, natives)
     lib.hideMenu = function() p.openMenu = nil end
     lib.getOpenMenu = function() return p.openMenu end
     lib.onCache = function() end
+    lib.addKeybind = function(k) p.binds[k.name] = k k.getCurrentKey = function() return k.defaultKey end return k end
     lib.getClosestPlayer = function(coords, distance)
         local best, gap
         for s, o in pairs(M.players) do
@@ -430,6 +433,7 @@ local function client(source, natives)
         addModel = function(_, models, options) for _, m in ipairs(hasList(models)) do p.models[joaat(m)] = p.models[joaat(m)] or {} for _, o in ipairs(options) do table.insert(p.models[joaat(m)], o) end end end,
         addLocalEntity = function(_, e, options) p.targets[e] = options end, removeLocalEntity = function(_, e) p.targets[e] = nil end,
         addSphereZone = function(_, z) p.zoneId = (p.zoneId or 0) + 1 p.zones[p.zoneId] = z return p.zoneId end, removeZone = function(_, id) assert(p.zones[id], 'Zone fehlt') p.zones[id] = nil end,
+        addGlobalPlayer = function(_, options) for _, o in ipairs(options) do p.players[#p.players + 1] = o end end,
         addGlobalVehicle = function(_, options) for _, o in ipairs(options) do p.globals[#p.globals + 1] = o end end,
     }
     local inventory = {
@@ -475,6 +479,7 @@ function M.options(p, entity)
     add(p.targets[entity], entity)
     add(p.models[entities[entity].model], entity)
     if entities[entity].type == 2 then add(p.globals, entity) end
+    for _, o in pairs(M.players) do if o.ped == entity then add(p.players, entity) end end
     return out
 end
 

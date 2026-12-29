@@ -1,7 +1,7 @@
 -- Schutzkleidung und Atemschutz. Luft und Verbrauch rechnet der Server, der Stand steht im Item (metadata.bar).
 Gear = {}
 local cfg, items = Config.PA, Config.Items
-local worn = {}      -- [source] = { id, bar, sent, saved, empty }
+local worn = {}      -- [source] = { id, bar, rate = Verbrauch je Sekunde, since, sent, saved }
 local suits = {}     -- [source] = 'turnout' | 'abc'
 local dirty = {}     -- [source] = true: mit Gefahrstoff in Kontakt gekommen
 
@@ -16,6 +16,7 @@ local function sync(source)
     })
 end
 
+function Gear.worn() return worn end
 function Gear.suit(source) return suits[source] end
 function Gear.hasAir(source) return worn[source] ~= nil and worn[source].bar > 0 end
 function Gear.contaminated(source) return dirty[source] == true end
@@ -74,7 +75,7 @@ FW.item(items.scba, function(source, _, slot)
         metadata.bar = tonumber(metadata.bar) or cfg.fullBar
         metadata.description = describe(metadata.bar)
         Inv.setMetadata(source, current.slot, metadata)
-        worn[source] = { id = metadata.paId, bar = metadata.bar, saved = GetGameTimer() }
+        worn[source] = { id = metadata.paId, bar = metadata.bar, rate = cfg.fullBar / (cfg.minutes * 60), since = os.time(), saved = GetGameTimer() }
         Attach.set(source, 'scba', true)
         sync(source)
         return true, ('Atemschutz angelegt, %d bar.'):format(math.floor(metadata.bar))
@@ -145,6 +146,7 @@ CreateThread(function()
                 local speed = GetVehiclePedIsIn(ped, false) == 0 and #GetEntityVelocity(ped) or 0.0
                 local rate = base * (speed > 4.0 and cfg.runFactor or speed > 1.5 and 1.25 or 1.0)
                 if Water and Water.spraying(source) then rate = rate * cfg.workFactor end
+                pa.rate = pa.rate * 0.95 + rate * 0.05     -- geglättet, für die Restzeit auf der Tafel
                 local before = pa.bar
                 pa.bar = math.max(0.0, pa.bar - rate)
                 if before > cfg.warnBar and pa.bar <= cfg.warnBar then

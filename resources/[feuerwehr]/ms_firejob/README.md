@@ -37,6 +37,8 @@ Vor dem ersten Dienst in der `config.lua` ansehen: `FireJobs`, `Outfits` (Nummer
 | Elektrobrand | Feuerlöscher. Vollstrahl aus der Nähe gibt einen Stromschlag. |
 | Drehleiter | **Drehleiter klarmachen**, **In den Korb steigen**. `W/S` heben, `A/D` drehen, Pfeile ausfahren, `H` Wenderohr, `E` Person aufnehmen, `F` aussteigen |
 | Atemschutz | Item benutzen. Die Luft läuft sofort. Bei 55 bar pfeift das Gerät. Flasche wechseln mit `scba_bottle` oder am Spind. |
+| Atemschutzüberwachung | Am Löschfahrzeug oder mit dem Item `scba_board`: Tafel mit Druck, Restzeit und Trupp aller Geräte im Funkbereich. Über das Menü Trupps eintragen und den Rückzug befehlen. |
+| Totmannwarner | Steckt in jedem Atemschutzgerät. 30 Sekunden ohne Bewegung: Voralarm. 12 Sekunden später heult es, alle im Dienst sehen die Stelle auf der Karte. `J` quittiert, `/mayday` löst sofort aus. Bei Bewusstlosen stellt ihn eine andere Feuerwehrkraft am Körper ab. |
 | Unfall | Abstützen, Tür spreizen, versorgen, schneiden, befreien. Jeder Schritt braucht sein Item. |
 | Person retten | **Person tragen**, am Rettungsfahrzeug `E`, oder mit `G` auf eine Trage und in den Rettungswagen |
 | Gefahrgut | Sperrzone aufstellen, ABC-Anzug und Atemschutz, messen, abdichten, binden. Danach im Dekon-Zelt sauber machen. |
@@ -73,7 +75,7 @@ AddEventHandler('ms_firejob:onFireExtinguished', function(id, brand, grund) end)
 | `SetCrutch(source, minuten)`, `SetCrutch(source, false)` | Krücken für Krankenhaus-Scripts |
 | `GetFingerprintCode(source)` | Abgleich mit `metadata.fingerprint` auf dem Beweismittelbeutel |
 
-Weitere Events: `onAlarm`, `onMissionStarted`, `onMissionEnded`, `onArsonEvidence`, `onBMA`, alle mit `ms_firejob:` davor.
+Weitere Events: `onMayday(source, coords, grund)`, `onAlarm`, `onMissionStarted`, `onMissionEnded`, `onArsonEvidence`, `onBMA`, alle mit `ms_firejob:` davor.
 
 **matrisv_tablet:** Das Tablet nimmt Einsätze für `fire` erst an, wenn der Job dort in `NAMES` und `Config.Base.kinds` steht. Bis dahin
 kommen Einsätze über Meldung, Blip und `/einsatz`. Fälle mit Verletzten gehen schon jetzt an den Rettungsdienst.
@@ -90,4 +92,4 @@ sie belasten das Netzwerk nicht. Ohne Einsatz in der Nähe schlafen die Schleife
 | `server/`, `client/` | je Thema eine Datei, auf beiden Seiten gleich benannt: `fires`, `water`, `ladder`, `gear`, `missions` … |
 | `data/stations.json` | Wachen und Anlagen, geschrieben vom `/stationcreator`. Die vorige Fassung liegt in `stations.backup.json`. |
 
-Test ohne Spiel, vom Hauptordner aus: `lua5.4 tools/ms_firejob/test.lua 1` (Teile 1 bis 7).
+Test ohne Spiel, vom Hauptordner aus: `lua5.4 tools/ms_firejob/test.lua 1` (Teile 1 bis 8).

@@ -41,7 +41,7 @@ Config.LOD = {
 -- ---------------------------------------------------------------------------
 Config.Items = {
     hoseB = 'hose_b', hoseC = 'hose_c', suction = 'suction_hose', nozzle = 'fire_nozzle', distributor = 'hose_distributor',
-    scba = 'scba', bottle = 'scba_bottle', abcSuit = 'abc_suit',
+    scba = 'scba', bottle = 'scba_bottle', board = 'scba_board', abcSuit = 'abc_suit',
     spreader = 'hydraulic_spreader',   -- Spreizer: Türen aufdrücken
     cutter = 'jaws_of_life',           -- Rettungsschere: Karosserie schneiden
     stabilisers = 'vehicle_stabilisers', chainsaw = 'fire_chainsaw', binder = 'oil_binder', rope = 'rescue_rope', carrier = 'animal_carrier',
@@ -167,6 +167,20 @@ Config.PA = {
     emptyDamage = 6,           -- je Sekunde mit leerer Flasche und Maske auf
     putOnTime = 6000,          -- ms
     swapTime = 5000,
+    -- Überwachungstafel für die Einsatzleitung (Item oder am Löschfahrzeug)
+    monitor = {
+        range = 400.0,         -- Funkreichweite in Metern
+        truckRange = 15.0,     -- so nah muss man ohne Item am Löschfahrzeug bleiben
+        teams = { 'Angriffstrupp', 'Wassertrupp', 'Schlauchtrupp', 'Sicherheitstrupp' },
+    },
+    -- Totmannwarner an jedem Atemschutzgerät
+    pass = {
+        enabled = true,        -- false = nur noch der Notfallknopf /mayday
+        idle = 30,             -- Sekunden ohne Bewegung bis zum Voralarm
+        preAlarm = 12,         -- danach heult das Gerät
+        radius = 60.0,         -- so weit hört man es
+        key = 'J',             -- Quittieren (K ist der Kofferraum in ox_inventory), jeder kann die Taste in den GTA-Einstellungen ändern
+    },
 }
 
 Config.Protection = {          -- so viel vom Schaden kommt noch durch
@@ -352,7 +366,7 @@ Config.Station = {
 
 -- Spind: kostenlose Ausrüstung. max = so viele davon darf man dabeihaben, um noch eins zu bekommen.
 Config.Locker = {
-    { item = 'WEAPON_FIREEXTINGUISHER', max = 1 }, { item = 'scba', max = 1 }, { item = 'scba_bottle', max = 2 }, { item = 'fire_pager', max = 1 },
+    { item = 'WEAPON_FIREEXTINGUISHER', max = 1 }, { item = 'scba', max = 1 }, { item = 'scba_bottle', max = 2 }, { item = 'scba_board', max = 1 }, { item = 'fire_pager', max = 1 },
     { item = 'hose_b', max = 3 }, { item = 'hose_c', max = 3 }, { item = 'fire_nozzle', max = 1 }, { item = 'hose_distributor', max = 1 }, { item = 'suction_hose', max = 1 },
     { item = 'hydraulic_spreader', max = 1 }, { item = 'jaws_of_life', max = 1 }, { item = 'vehicle_stabilisers', max = 2 }, { item = 'fire_chainsaw', max = 1 },
     { item = 'oil_binder', max = 6 }, { item = 'rescue_rope', max = 1 }, { item = 'animal_carrier', max = 1 }, { item = 'fire_medkit', max = 4 },

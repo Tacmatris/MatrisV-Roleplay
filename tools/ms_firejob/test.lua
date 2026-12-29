@@ -1,5 +1,5 @@
 -- Test für ms_firejob ohne Spiel. Aufruf aus dem Hauptordner der Repository:
---   lua5.4 tools/ms_firejob/test.lua <Teil 1 bis 7> [Datei mit gültigen Client-Natives, einer je Zeile]
+--   lua5.4 tools/ms_firejob/test.lua <Teil 1 bis 8> [Datei mit gültigen Client-Natives, einer je Zeile]
 -- Die Teile sind unabhängig und können gleichzeitig laufen.
 local here = arg[0]:match('^(.*)/[^/]+$') or '.'
 package.path = here .. '/?.lua;' .. package.path
@@ -7,7 +7,7 @@ local M = require('fivem')
 M.path = os.getenv('MS_FIREJOB') or (here .. '/../../resources/[feuerwehr]/ms_firejob')
 M.ground = 30.0
 local vec = M.vec
-local part = tonumber(arg[1]) or error('Welcher Teil? 1 bis 7')
+local part = tonumber(arg[1]) or error('Welcher Teil? 1 bis 8')
 math.randomseed(7)
 
 -- ---------------------------------------------------------------- JSON
@@ -147,7 +147,7 @@ local ESX = {
 }
 for _, r in ipairs({ 'es_extended', 'ox_lib', 'ox_target', 'ox_inventory', 'ms_police', 'oxmysql', 'matrisv_tablet', 'ms_firejob_assets' }) do M.resources[r] = true end
 local NAMES = { [5] = 'QBCore', [6] = 'Qbox', [7] = 'Standalone' }
-if part >= 5 then
+if part >= 5 and part <= 7 then
     M.resources.es_extended, M.resources.ms_police, M.resources.matrisv_tablet = nil, nil, nil
     if part == 5 then M.resources['qb-core'] = true elseif part == 6 then M.resources.qbx_core = true else M.aces = { [1] = 'ms_firejob.fire' } end
 end
@@ -202,7 +202,7 @@ wait(5)
 check('alle Items aus der Config stehen in install/items.lua', not table.concat(M.printed, '\n'):find('fehlen:', 1, true), M.printed[1])
 
 -- Teile 5 bis 7: dasselbe Script auf QBCore, Qbox und ohne Framework
-if part >= 5 then
+if part >= 5 and part <= 7 then
     local p = M.join(1, { job = { name = part == 7 and 'none' or 'fire', grade = 2, duty = true } }, natives)
     wait(12)
     check(NAMES[part] .. ' erkannt', S.Bridge.framework == ({ [5] = 'qb', [6] = 'qbx', [7] = 'standalone' })[part], S.Bridge.framework)
@@ -216,7 +216,7 @@ if part >= 5 then
 end
 
 local events = {}
-for _, name in ipairs({ 'onFireStarted', 'onFireSpread', 'onFireExtinguished', 'onAlarm', 'onMissionStarted', 'onMissionEnded', 'onArsonEvidence', 'onBMA' }) do
+for _, name in ipairs({ 'onFireStarted', 'onFireSpread', 'onFireExtinguished', 'onAlarm', 'onMissionStarted', 'onMissionEnded', 'onArsonEvidence', 'onBMA', 'onMayday' }) do
     S.AddEventHandler('ms_firejob:' .. name, function(...) events[name] = { n = (events[name] and events[name].n or 0) + 1, ... } end)
 end
 
@@ -944,6 +944,136 @@ fw.env.__dead = true
 local left = 0
 for _, e in pairs(M.entities) do if e.owner == 1 and not e.net then left = left + 1 end end
 check('Client räumt alle eigenen Modelle ab', left <= 2, left)
+end
+
+if part == 8 then
+section('Überwachungstafel')
+local truck = newTruck()
+local function board(p) for i = #p.nui, 1, -1 do if p.nui[i].type == 'board' then return p.nui[i].rows end end end
+local function pick(p, title) for _, o in ipairs(p.menu.options) do if o.title == title then return M.await(p.env, o.onSelect) end end error('Menüpunkt fehlt: ' .. title .. ' in ' .. p.menu.id) end
+local function sounds(p, name) for _, x in ipairs(p.nui) do if x.name == name and (x.type == 'sound' or x.volume > 0) then return true end end return false end
+local function volume(p, name) for i = #p.nui, 1, -1 do if p.nui[i].type == 'loop' and p.nui[i].name == name then return p.nui[i].volume end end return 0 end
+-- wer arbeitet, bewegt sich
+local function busy(p, seconds, x, y) for i = 1, seconds do move(p, x + i % 2, y) wait(1) end end
+
+check('Zivil sieht die Tafel nicht', M.options(civ, truck)['Atemschutzüberwachung'] == nil)
+check('Zivil kommt auch am Server nicht vorbei', ask(civ, 'monitor', 'open', truck) == false)
+move(fw, 300.0, 10.0)
+check('ohne Tafel und ohne Fahrzeug nichts', select(2, ask(fw, 'monitor', 'open', truck)):find('Überwachungstafel') ~= nil)
+move(fw, 0.0, 5.0)
+move(fw2, 100.0, 0.0)
+give(fw2, 'scba', 1, { bar = 200 })
+use(fw2, 'scba')
+busy(fw2, 8, 100.0, 0.0)
+M.choose(fw, truck, 'Atemschutzüberwachung')
+wait(1)
+local rows = board(fw)
+check('Gerät auf der Tafel', rows and #rows == 1 and rows[1].name == 'Spieler 2' and rows[1].bar < 200 and rows[1].bar > 190 and rows[1].state == 'ok', rows and rows[1] and rows[1].state)
+check('Restzeit plausibel', rows[1].left >= 5 and rows[1].left <= 10, rows[1].left)
+pick(fw, 'Spieler 2')
+pick(fw, 'Angriffstrupp')
+busy(fw2, 2, 100.0, 0.0)
+check('Trupp eingetragen', board(fw)[1].team == 'Angriffstrupp' and said(fw2, 'Angriffstrupp'))
+check('nur Trupps aus der Config', ask(fw, 'monitor', 'team', 2, 'Quatsch') == false)
+wait(1)     -- der Server bremst schnelle Anfragen
+pick(fw, 'Spieler 2')
+pick(fw, 'Angriffstrupp')
+busy(fw2, 2, 100.0, 0.0)
+check('Trupp ausgetragen', board(fw)[1].team == nil)
+pick(fw, 'Spieler 2')
+pick(fw, 'Angriffstrupp')
+pick(fw, 'Alle zurückziehen')
+wait(1)
+check('Rückzug kommt mit Ton an', said(fw2, 'Sofort zurückziehen') and sounds(fw2, 'withdraw'), last(fw2))
+check('ohne offene Tafel kein Rückzug', ask(medic, 'monitor', 'withdraw', 2) == false and ask(civ, 'monitor', 'withdraw', 'all') == false)
+busy(fw2, 2, 800.0, 0.0)
+check('außer Reichweite: kein Funk', board(fw)[1].state == 'lost', board(fw)[1].state)
+check('ohne Funk kein Befehl', ask(fw, 'monitor', 'withdraw', 2) == false)
+busy(fw2, 2, 100.0, 0.0)
+check('Funk wieder da', board(fw)[1].state == 'ok')
+move(fw, 60.0, 5.0)
+busy(fw2, 2, 100.0, 0.0)
+check('Tafel am Fahrzeug bleibt dort', board(fw) == nil and said(fw, 'Verbindung zur Überwachungstafel'))
+give(fw, 'scba_board')
+use(fw, 'scba_board')
+busy(fw2, 2, 100.0, 0.0)
+check('mit Item überall', board(fw) and #board(fw) == 1)
+
+section('Totmannwarner')
+busy(fw2, 45, 100.0, 0.0)
+check('wer sich bewegt, löst nichts aus', board(fw)[1].state == 'ok')
+wait(32)
+check('Voralarm', board(fw)[1].state == 'pre' and volume(fw2, 'prealarm') > 0 and fw2.textui:find('[J]', 1, true) ~= nil, board(fw)[1].state)
+check('noch kein Alarm für andere', not said(fw, 'Keine Bewegung'))
+move(fw2, 103.0, 0.0)
+wait(2)
+check('Bewegung beendet den Voralarm', board(fw)[1].state == 'ok' and volume(fw2, 'prealarm') == 0)
+wait(32)
+M.await(fw2.env, fw2.binds.ms_firejob_pass.onPressed)
+wait(2)
+check('Taste beendet den Voralarm', board(fw)[1].state == 'ok')
+move(civ, 110.0, 0.0)
+move(medic, 1000.0, 0.0)
+S.Entity(fw2.ped)
+wait(45)
+check('Alarm', board(fw)[1].state == 'alarm' and events.onMayday and events.onMayday[1] == 2, board(fw)[1].state)
+check('Einsatzleitung bekommt Mayday mit Ort', said(fw, 'Keine Bewegung') and said(fw, 'Angriffstrupp') and sounds(fw, 'mayday'), last(fw))
+check('auch Zivilisten hören es in der Nähe', volume(civ, 'pass') > 0.4 and #civ.notes == 0, volume(civ, 'pass'))
+check('weit weg hört man nichts', volume(medic, 'pass') == 0)
+move(fw2, 108.0, 0.0)
+wait(3)
+check('Bewegung allein stellt den Alarm nicht ab', board(fw)[1].state == 'alarm')
+check('Zivil kann ihn nicht abstellen', M.options(civ, fw2.ped)['Totmannwarner abstellen'] == nil and ask(civ, 'monitor', 'reset', 2) == false)
+M.await(fw2.env, fw2.binds.ms_firejob_pass.onPressed)
+wait(2)
+check('selbst quittiert', board(fw)[1].state == 'ok' and volume(civ, 'pass') == 0 and said(fw, 'ist wohlauf'))
+
+-- bewusstlos
+M.entities[fw2.ped].health = 0
+wait(45)
+check('Alarm bei Bewusstlosen', board(fw)[1].state == 'alarm')
+M.await(fw2.env, fw2.binds.ms_firejob_pass.onPressed)
+wait(1)
+check('Bewusstlose können nicht quittieren', board(fw)[1].state == 'alarm')
+check('nicht aus der Ferne', ask(fw, 'monitor', 'reset', 2) == false)
+move(fw, 109.0, 0.0)
+wait(2)
+M.choose(fw, fw2.ped, 'Totmannwarner abstellen')
+wait(60)
+check('gefunden, bleibt still', board(fw)[1].state == 'ok', board(fw)[1].state)
+M.entities[fw2.ped].health = 200
+move(fw2, 112.0, 0.0)
+wait(45)
+check('danach wieder scharf', board(fw)[1].state == 'alarm')
+M.await(fw2.env, fw2.binds.ms_firejob_pass.onPressed)
+
+section('Mayday, Arbeit im Stehen, Abmelden')
+wait(1)
+M.await(fw2.env, fw2.commands.mayday)
+wait(2)
+check('Notfallknopf', board(fw)[1].state == 'alarm' and said(fw, 'Notfallknopf'))
+M.await(civ.env, civ.commands.mayday)
+check('ohne Gerät kein Mayday', said(civ, 'kein Atemschutzgerät'))
+use(fw2, 'scba')
+wait(2)
+check('abgelegt: Alarm und Zeile weg', #board(fw) == 0 and volume(civ, 'pass') == 0)
+move(fw2, 0.0, 5.0)
+use(fw2, 'scba')
+wait(8)
+give(fw2, 'hose_c') give(fw2, 'fire_nozzle')
+M.choose(fw2, truck, 'C-Leitung abnehmen (Schnellangriff)')
+fw2.keys[24] = true
+wait(60)
+check('Löschen im Stehen ist kein Notfall', board(fw)[1].state == 'ok', board(fw)[1].state)
+fw2.keys[24] = nil
+wait(45)
+check('danach schon', board(fw)[1].state == 'alarm')
+M.leave(2)
+wait(3)
+check('Verbindungsabbruch räumt auf', #board(fw) == 0 and volume(fw, 'pass') == 0 and said(fw, 'Funkkontakt verloren'), last(fw))
+pick(fw, 'Tafel ausblenden')
+wait(1)
+check('Tafel ausgeblendet', board(fw) == nil)
 end
 end
 
