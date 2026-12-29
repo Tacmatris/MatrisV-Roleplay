@@ -1,0 +1,651 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CVehicleModelInfoVarGlobal>
+  <Kits>
+    <Item>
+      <kitName>5152_streetking_modkit</kitName>
+      <id value="5152" />
+      <kitType>MKT_STANDARD</kitType>
+      <visibleMods>
+          <Item>
+            <modelName>streetking_exh_a</modelName>
+            <modShopLabel>STREETKING_EXH_A</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_a</Item>
+              <Item>exhaust</Item>
+            </turnOffBones>
+            <type>VMT_EXHAUST</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_exh_b</modelName>
+            <modShopLabel>STREETKING_EXH_B</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_a</Item>
+              <Item>exhaust</Item>
+            </turnOffBones>
+            <type>VMT_EXHAUST</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_exh_c</modelName>
+            <modShopLabel>STREETKING_EXH_C</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_a</Item>
+              <Item>exhaust</Item>
+            </turnOffBones>
+            <type>VMT_EXHAUST</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_seat_a</modelName>
+            <modShopLabel>STREETKING_SEAT_A</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_b</Item>
+            </turnOffBones>
+            <type>VMT_ROOF</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_seat_b</modelName>
+            <modShopLabel>STREETKING_SEAT_B</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_b</Item>
+            </turnOffBones>
+            <type>VMT_ROOF</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_seat_c</modelName>
+            <modShopLabel>STREETKING_SEAT_C</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_b</Item>
+            </turnOffBones>
+            <type>VMT_ROOF</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_ff_a</modelName>
+            <modShopLabel>STREETKING_FF_A</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_g</Item>
+            </turnOffBones>
+            <type>VMT_BUMPER_F</type>
+            <bone>forks_u</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_ff_b</modelName>
+            <modShopLabel>STREETKING_FF_B</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_g</Item>
+            </turnOffBones>
+            <type>VMT_BUMPER_F</type>
+            <bone>forks_l</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_ff_c</modelName>
+            <modShopLabel>STREETKING_FF_C</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_g</Item>
+              <Item>misc_k</Item>
+            </turnOffBones>
+            <type>VMT_BUMPER_F</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_ff_d</modelName>
+            <modShopLabel>STREETKING_FF_D</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_g</Item>
+            </turnOffBones>
+            <type>VMT_BUMPER_F</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_ff_e</modelName>
+            <modShopLabel>STREETKING_FF_E</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_g</Item>
+            </turnOffBones>
+            <type>VMT_BUMPER_F</type>
+            <bone>forks_l</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_ff_f</modelName>
+            <modShopLabel>STREETKING_FF_F</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_g</Item>
+            </turnOffBones>
+            <type>VMT_BUMPER_F</type>
+            <bone>forks_l</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_rear_a</modelName>
+            <modShopLabel>STREETKING_REAR_A</modShopLabel>
+            <linkedModels />
+            <turnOffBones />
+            <type>VMT_BUMPER_R</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="2" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_rear_b</modelName>
+            <modShopLabel>STREETKING_REAR_B</modShopLabel>
+            <linkedModels />
+            <turnOffBones />
+            <type>VMT_BUMPER_R</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="2" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_rear_c</modelName>
+            <modShopLabel>STREETKING_REAR_C</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_k</Item>
+            </turnOffBones>
+            <type>VMT_BUMPER_R</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="2" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_bar_a</modelName>
+            <modShopLabel>STREETKING_BAR_A</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_d</Item>
+            </turnOffBones>
+            <type>VMT_WING_R</type>
+            <bone>handlebars</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_lamp_a</modelName>
+            <modShopLabel>STREETKING_LAMP_A</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_f</Item>
+            </turnOffBones>
+            <type>VMT_GRILL</type>
+            <bone>forks_u</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_lamp_b</modelName>
+            <modShopLabel>STREETKING_LAMP_B</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_f</Item>
+            </turnOffBones>
+            <type>VMT_GRILL</type>
+            <bone>forks_u</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_mir_a</modelName>
+            <modShopLabel>STREETKING_MIR_A</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_e</Item>
+            </turnOffBones>
+            <type>VMT_WING_L</type>
+            <bone>handlebars</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_mir_b</modelName>
+            <modShopLabel>STREETKING_MIR_B</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_e</Item>
+            </turnOffBones>
+            <type>VMT_WING_L</type>
+            <bone>handlebars</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_cyl_a</modelName>
+            <modShopLabel>STREETKING_CYL_A</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_j</Item>
+            </turnOffBones>
+            <type>VMT_BONNET</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_cyl_b</modelName>
+            <modShopLabel>STREETKING_CYL_B</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_j</Item>
+            </turnOffBones>
+            <type>VMT_BONNET</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_air_a</modelName>
+            <modShopLabel>STREETKING_AIR_A</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_i</Item>
+            </turnOffBones>
+            <type>VMT_SPOILER</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_cov_a</modelName>
+            <modShopLabel>STREETKING_COV_A</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_h</Item>
+            </turnOffBones>
+            <type>VMT_SKIRT</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_cov_c</modelName>
+            <modShopLabel>STREETKING_COV_C</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_h</Item>
+            </turnOffBones>
+            <type>VMT_SKIRT</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_cov_b</modelName>
+            <modShopLabel>STREETKING_COV_B</modShopLabel>
+            <linkedModels />
+            <turnOffBones>
+              <Item>misc_h</Item>
+            </turnOffBones>
+            <type>VMT_SKIRT</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="0" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+          <Item>
+            <modelName>streetking_bar_c</modelName>
+            <modShopLabel>STREETKING_BAR_C</modShopLabel>
+            <linkedModels />
+            <turnOffBones />
+            <type>VMT_CHASSIS</type>
+            <bone>chassis</bone>
+            <collisionBone>chassis</collisionBone>
+            <cameraPos>VMCP_DEFAULT</cameraPos>
+            <audioApply value="1.000000" />
+            <weight value="2" />
+            <turnOffExtra value="false" />
+            <disableBonnetCamera value="false" />
+            <allowBonnetSlide value="true" />
+          </Item>
+      </visibleMods>
+      <linkMods />
+      <statMods>
+          <Item>
+            <identifier />
+            <modifier value="50" />
+            <audioApply value="1.000000" />
+            <weight value="5" />
+            <type>VMT_ENGINE</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="100" />
+            <audioApply value="1.000000" />
+            <weight value="5" />
+            <type>VMT_ENGINE</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="200" />
+            <audioApply value="1.000000" />
+            <weight value="5" />
+            <type>VMT_ENGINE</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="300" />
+            <audioApply value="1.000000" />
+            <weight value="5" />
+            <type>VMT_ENGINE</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="25" />
+            <audioApply value="1.000000" />
+            <weight value="1" />
+            <type>VMT_BRAKES</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="65" />
+            <audioApply value="1.000000" />
+            <weight value="1" />
+            <type>VMT_BRAKES</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="100" />
+            <audioApply value="1.000000" />
+            <weight value="1" />
+            <type>VMT_BRAKES</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="25" />
+            <audioApply value="1.000000" />
+            <weight value="1" />
+            <type>VMT_GEARBOX</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="50" />
+            <audioApply value="1.000000" />
+            <weight value="1" />
+            <type>VMT_GEARBOX</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="100" />
+            <audioApply value="1.000000" />
+            <weight value="1" />
+            <type>VMT_GEARBOX</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="10" />
+            <audioApply value="1.000000" />
+            <weight value="1" />
+            <type>VMT_SUSPENSION</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="20" />
+            <audioApply value="1.000000" />
+            <weight value="1" />
+            <type>VMT_SUSPENSION</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="30" />
+            <audioApply value="1.000000" />
+            <weight value="1" />
+            <type>VMT_SUSPENSION</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="20" />
+            <audioApply value="1.000000" />
+            <weight value="3" />
+            <type>VMT_ARMOUR</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="40" />
+            <audioApply value="1.000000" />
+            <weight value="3" />
+            <type>VMT_ARMOUR</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="60" />
+            <audioApply value="1.000000" />
+            <weight value="3" />
+            <type>VMT_ARMOUR</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="80" />
+            <audioApply value="1.000000" />
+            <weight value="3" />
+            <type>VMT_ARMOUR</type>
+          </Item>
+          <Item>
+            <identifier />
+            <modifier value="100" />
+            <audioApply value="1.000000" />
+            <weight value="3" />
+            <type>VMT_ARMOUR</type>
+          </Item>
+      </statMods>
+      <slotNames>
+        <Item>
+          <slot>VMT_ROOF</slot>
+          <name>STREETKING_SLOT_ROOF</name>
+        </Item>
+        <Item>
+          <slot>VMT_BUMPER_F</slot>
+          <name>STREETKING_SLOT_BUMPER_F</name>
+        </Item>
+        <Item>
+          <slot>VMT_BUMPER_R</slot>
+          <name>STREETKING_SLOT_BUMPER_R</name>
+        </Item>
+        <Item>
+          <slot>VMT_WING_R</slot>
+          <name>STREETKING_SLOT_WING_R</name>
+        </Item>
+        <Item>
+          <slot>VMT_GRILL</slot>
+          <name>STREETKING_SLOT_GRILL</name>
+        </Item>
+        <Item>
+          <slot>VMT_WING_L</slot>
+          <name>STREETKING_SLOT_WING_L</name>
+        </Item>
+        <Item>
+          <slot>VMT_BONNET</slot>
+          <name>STREETKING_SLOT_BONNET</name>
+        </Item>
+        <Item>
+          <slot>VMT_SPOILER</slot>
+          <name>STREETKING_SLOT_SPOILER</name>
+        </Item>
+        <Item>
+          <slot>VMT_SKIRT</slot>
+          <name>STREETKING_SLOT_SKIRT</name>
+        </Item>
+        <Item>
+          <slot>VMT_CHASSIS</slot>
+          <name>STREETKING_SLOT_CHASSIS</name>
+        </Item>
+      </slotNames>
+      <liveryNames>
+        <Item>STREETKING_LIV1</Item>
+        <Item>STREETKING_LIV2</Item>
+        <Item>STREETKING_LIV3</Item>
+        <Item>STREETKING_LIV4</Item>
+        <Item>STREETKING_LIV5</Item>
+        <Item>STREETKING_LIV6</Item>
+        <Item>STREETKING_LIV7</Item>
+        <Item>STREETKING_LIV8</Item>
+      </liveryNames>
+    </Item>
+  </Kits>
+  <Lights />
+</CVehicleModelInfoVarGlobal>
