@@ -2,7 +2,7 @@
 Stations = {}
 
 local FILE = 'data/stations.json'
-local KINDS = { garages = true, spawnPoints = true, lockers = true, alarms = true }
+local KINDS = { garages = true, spawnPoints = true, lockers = true, alarms = true, decor = true }
 local data = { stations = {}, bma = {} }
 local broken = false       -- Datei ist da, aber unlesbar: dann nichts überschreiben
 
@@ -10,6 +10,28 @@ local function point(value)
     local c = Util.vec3(value)
     if not c then return nil end
     return { x = Util.round(c.x, 2), y = Util.round(c.y, 2), z = Util.round(c.z, 2), h = Util.round((Util.number(value.h or value.w, -720, 720) or 0.0) % 360, 1) }
+end
+
+-- Aussehen eines Punkts: NPC oder Objekt, das jeder Client selbst hinstellt, oder etwas, das in der Welt schon da ist
+local function cleanLook(raw)
+    if type(raw) ~= 'table' then return nil end
+    local model = math.type(raw.model) == 'integer' and raw.model or type(raw.model) == 'string' and #raw.model <= 60 and raw.model:match('^[%w_%-%.]+$') or nil
+    if raw.kind == 'world' then return { kind = 'world', model = model } end
+    if raw.kind ~= 'npc' and raw.kind ~= 'object' or not model then return nil end
+    local look = { kind = raw.kind, model = model }
+    if raw.kind == 'npc' then
+        for _, pose in ipairs(Config.Creator.poses) do if pose.scenario == raw.scenario then look.scenario = raw.scenario end end
+    end
+    return look
+end
+
+-- Deko ohne NPC oder Objekt gibt es nicht
+local function stationPoint(kind, coords, look)
+    local p = point(coords)
+    if not p then return nil end
+    p.look = kind ~= 'spawnPoints' and cleanLook(look) or nil
+    if kind == 'decor' and (not p.look or p.look.kind == 'world') then return nil end
+    return p
 end
 
 -- Nur bekannte Felder übernehmen, damit eine von Hand geänderte Datei nichts kaputt macht
@@ -20,7 +42,7 @@ local function cleanStation(raw)
     local s = { id = raw.id, label = label, group = Config.Alarm.groups[raw.group] and raw.group or Config.Alarm.defaultGroup, x = at.x, y = at.y, z = at.z, h = at.h }
     for kind in pairs(KINDS) do
         s[kind] = {}
-        for _, p in ipairs(type(raw[kind]) == 'table' and raw[kind] or {}) do s[kind][#s[kind] + 1] = point(p) end
+        for _, p in ipairs(type(raw[kind]) == 'table' and raw[kind] or {}) do s[kind][#s[kind] + 1] = type(p) == 'table' and stationPoint(kind, p, p.look) or nil end
     end
     return s
 end
@@ -113,10 +135,12 @@ function creator.deleteStation(d)
     return true
 end
 
--- index = vorhandenen Punkt versetzen, sonst neuer Punkt
+-- index = vorhandenen Punkt ändern, sonst neuer Punkt. look = Aussehen, siehe cleanLook
 function creator.setPoint(d)
-    local station, at = Stations.get(d.id), point(d.coords)
-    if not station or not KINDS[d.kind] or not at then return false, 'Diese Wache gibt es nicht mehr.' end
+    local station = Stations.get(d.id)
+    if not station or not KINDS[d.kind] then return false, 'Diese Wache gibt es nicht mehr.' end
+    local at = stationPoint(d.kind, d.coords, d.look)
+    if not at then return false, 'Position oder Modell stimmt nicht.' end
     local list = station[d.kind]
     if d.index then
         if not list[d.index] then return false, 'Diesen Punkt gibt es nicht mehr.' end

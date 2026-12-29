@@ -1,6 +1,7 @@
 -- Wachen: Blips, Spinde, Alarm-Terminals und Fahrzeughalle. Nach jeder Änderung im /stationcreator wird alles neu aufgebaut.
 Stations = {}
 local stations, blips, zones, points = {}, {}, {}, {}
+local looks = {}       -- NPCs und Objekte der Wachen: { p, options, entity, busy }
 
 function Stations.list() return stations end
 
@@ -74,7 +75,52 @@ end
 -- ---------------------------------------------------------------------------
 -- Aufbau
 -- ---------------------------------------------------------------------------
+local function zone(p, options)
+    zones[#zones + 1] = exports.ox_target:addSphereZone({ coords = vec3(p.x, p.y, p.z), radius = Config.Station.interactRadius, options = options })
+end
+
+local function vanish(l)
+    if not l.entity then return end
+    if l.options then exports.ox_target:removeLocalEntity(l.entity) end
+    FW.delete(l.entity)
+    l.entity = nil
+end
+
+-- Jeder Client stellt NPC und Objekt nur für sich hin, das Netzwerk merkt davon nichts
+local function appear(l, all)
+    if looks ~= all then return end
+    local p = l.p
+    local look, model = p.look, FW.model(p.look.model)
+    if looks ~= all then return end      -- während des Ladens neu aufgebaut
+    if model and look.kind == 'npc' and IsModelAPed(model) then
+        local ped = CreatePed(4, model, p.x, p.y, p.z - 1.0, p.h, false, false)
+        SetModelAsNoLongerNeeded(model)
+        if ped ~= 0 then
+            FreezeEntityPosition(ped, true)
+            SetEntityInvincible(ped, true)
+            SetBlockingOfNonTemporaryEvents(ped, true)
+            SetPedDefaultComponentVariation(ped)
+            if look.scenario and IsPedHuman(ped) then TaskStartScenarioInPlace(ped, look.scenario, 0, true) end
+            l.entity = ped
+        end
+    elseif model and look.kind == 'object' then
+        l.entity = FW.object(look.model, vec3(p.x, p.y, p.z - 1.0 - GetModelDimensions(model).z), p.h)
+    end
+    if l.entity and l.options then
+        exports.ox_target:addLocalEntity(l.entity, l.options)
+    elseif not l.entity then
+        l.failed = true
+        if l.options then      -- Modell fehlt: der Punkt bleibt trotzdem benutzbar
+            zone(p, l.options)
+            points[#points + 1] = { coords = vec3(p.x, p.y, p.z), colour = { 200, 200, 200 } }
+        end
+    end
+    l.busy = false
+end
+
 local function clear()
+    for _, l in ipairs(looks) do vanish(l) end
+    looks = {}
     for _, blip in ipairs(blips) do RemoveBlip(blip) end
     for _, zone in ipairs(zones) do exports.ox_target:removeZone(zone) end
     blips, zones, points = {}, {}, {}
@@ -93,8 +139,13 @@ local function build()
                 onSelect = function() o[3](station.id, index) end,
             }
         end
-        zones[#zones + 1] = exports.ox_target:addSphereZone({ coords = vec3(p.x, p.y, p.z), radius = Config.Station.interactRadius, options = options })
-        points[#points + 1] = { coords = vec3(p.x, p.y, p.z), colour = COLOURS[kind] }
+        if p.look and p.look.kind ~= 'world' then
+            looks[#looks + 1] = { p = p, options = options }
+            return
+        end
+        zone(p, options)
+        -- An Objekten und Wänden braucht es keinen Kreis am Boden
+        if not p.look then points[#points + 1] = { coords = vec3(p.x, p.y, p.z), colour = COLOURS[kind] } end
     end
 
     for _, s in ipairs(stations) do
@@ -114,6 +165,7 @@ local function build()
             add('alarms', s, i, p, { { 'Alarm auslösen', 'bell', terminal }, { 'Einsatzliste', 'list', function() Alarm.menu() end },
                 { 'Einsatzberichte', 'file-lines', function() Reports.open() end }, { 'Statistik', 'chart-column', function() Reports.stats() end } })
         end
+        for _, p in ipairs(s.decor or {}) do looks[#looks + 1] = { p = p } end
         for i, p in ipairs(s.garages) do
             add('garages', s, i, p, { { 'Fahrzeughalle', 'truck', Garage.open }, { 'Fahrzeug einparken', 'square-parking', Garage.store } })
         end
@@ -123,6 +175,23 @@ end
 RegisterNetEvent('ms_firejob:stations', function(list)
     stations = list
     build()
+end)
+
+CreateThread(function()
+    while true do
+        Wait(1000)
+        if #looks > 0 then
+            local me, all = GetEntityCoords(cache.ped), looks
+            for _, l in ipairs(all) do
+                local d = #(me - vec3(l.p.x, l.p.y, l.p.z))
+                if l.entity and (d > Config.Creator.distance + 15.0 or not DoesEntityExist(l.entity)) then vanish(l)
+                elseif not l.entity and not l.busy and not l.failed and d < Config.Creator.distance then
+                    l.busy = true
+                    CreateThread(function() appear(l, all) end)
+                end
+            end
+        end
+    end
 end)
 
 -- Punkte sieht nur, wer sie benutzen darf

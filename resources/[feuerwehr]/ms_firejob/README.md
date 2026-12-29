@@ -22,13 +22,21 @@ Einsatzberichte, Laborakte), `ms_frakkonto` oder eine andere Fraktionskasse, `ms
    ```
    `add_ace` nur, wenn die Zeile noch fehlt. Damit gibt ox_lib der Gruppe `group.admin` die Befehle unten.
 6. Im Spiel `/fwcheck`: listet Modelle und Effekte auf, die es auf dem Server nicht gibt.
-7. `/stationcreator`: Wache anlegen, danach Garage, Ausparkpunkt, Spind und Alarm-Terminal setzen.
+7. `/stationcreator`: Wache anlegen, danach Garage, Ausparkpunkt, Spind und Alarm-Terminal setzen. Jeder Punkt geht auf vier Arten:
+   - **In der Umgebung auswählen:** auf ein Objekt oder eine Wand zielen, `E`. Der Punkt sitzt dann genau dort, zum Beispiel an einem
+     vorhandenen Schrank. Mit `G` stellt man eine Kopie des anvisierten Objekts oder NPCs hin.
+   - **NPC hinstellen** oder **Objekt hinstellen:** aus der Liste in `config_creator.lua` oder mit eigenem Modell, Vorschau beim Zielen.
+     Mausrad oder Pfeile drehen, `↑` `↓` ändert bei Objekten die Höhe.
+   - **An meiner Position:** wie bisher, mit Kreis am Boden.
+
+   Unter **Deko** stehen NPCs und Objekte ohne Funktion.
 
 Vor dem ersten Dienst in der `config.lua` ansehen: `FireJobs`, `Outfits` (Nummern eurer Kleidung), `Vehicles`, `Garage`, `Locations`.
+Die Auswahl an NPCs und Objekten für den Creator steht in der `config_creator.lua`.
 Unfälle, Kasse, Berichte, Hydranten und Durchsage stehen in der `config_zusatz.lua`. Die Tabellen `ms_firejob_vehicles`,
 `ms_firejob_reports` und `ms_firejob_report_crew` legt das Script selbst an.
 
-**Update von 1.0:** Alles ersetzen außer `config.lua` und dem Ordner `data`. In der eigenen `config.lua` bei `Config.Garage.vehicles` den
+**Update von 1.0:** Alles ersetzen außer den eigenen `config*.lua` und dem Ordner `data`. In der eigenen `config.lua` bei `Config.Garage.vehicles` den
 Kaufpreis ergänzen, zum Beispiel `price = 35000`. Ohne Preis ist ein Fahrzeug kostenlos. Vor dem ersten Dienst kauft die Leitung an der
 Garage die Fahrzeuge, bis dahin ist die Halle leer. Wer das nicht will, setzt `Config.Fleet.enabled = false`.
 
@@ -107,4 +115,4 @@ sie belasten das Netzwerk nicht. Ohne Einsatz in der Nähe schlafen die Schleife
 | `web/voice/` | Durchsagen, erzeugt mit [Piper](https://github.com/OHF-Voice/piper1-gpl) und der freien Stimme „Thorsten“ |
 | `data/stations.json` | Wachen und Anlagen, geschrieben vom `/stationcreator`. Die vorige Fassung liegt in `stations.backup.json`. |
 
-Test ohne Spiel, vom Hauptordner aus: `lua5.4 tools/ms_firejob/test.lua 1` (Teile 1 bis 12, 10 und 11 mit einer leeren MariaDB, siehe `tools/ms_firejob/db.lua`).
+Test ohne Spiel, vom Hauptordner aus: `lua5.4 tools/ms_firejob/test.lua 1` (Teile 1 bis 13, 10 und 11 mit einer leeren MariaDB, siehe `tools/ms_firejob/db.lua`).

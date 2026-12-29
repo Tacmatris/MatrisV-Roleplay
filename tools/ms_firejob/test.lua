@@ -1,5 +1,5 @@
 -- Test für ms_firejob ohne Spiel. Aufruf aus dem Hauptordner der Repository:
---   lua5.4 tools/ms_firejob/test.lua <Teil 1 bis 12> [Datei mit gültigen Client-Natives, einer je Zeile]
+--   lua5.4 tools/ms_firejob/test.lua <Teil 1 bis 13> [Datei mit gültigen Client-Natives, einer je Zeile]
 -- Die Teile sind unabhängig und können gleichzeitig laufen. 10 und 11 brauchen eine leere Datenbank (siehe db.lua), je Teil eine eigene.
 local here = arg[0]:match('^(.*)/[^/]+$') or '.'
 package.path = here .. '/?.lua;' .. package.path
@@ -8,7 +8,7 @@ local DB = require('db')
 M.path = os.getenv('MS_FIREJOB') or (here .. '/../../resources/[feuerwehr]/ms_firejob')
 M.ground = 30.0
 local vec = M.vec
-local part = tonumber(arg[1]) or error('Welcher Teil? 1 bis 12')
+local part = tonumber(arg[1]) or error('Welcher Teil? 1 bis 13')
 math.randomseed(7)
 
 -- ---------------------------------------------------------------- JSON
@@ -211,7 +211,7 @@ local function wait(s) M.run(s * 1000) end
 local function until_(seconds, f) local stop = M.time + seconds * 1000 while M.time < stop do if f() then return true end M.run(500) end return f() end
 
 local S = M.server({
-    exports = external, files = { ['data/stations.json'] = (part == 10 or part == 12) and json.encode({ bma = {}, stations = { {
+    exports = external, files = { ['data/stations.json'] = (part == 10 or part == 12 or part == 13) and json.encode({ bma = {}, stations = { {
         id = 'wache1', label = 'Testwache', group = 'A', x = 500.0, y = 0.0, z = 30.0, garages = { { x = 506.0, y = 0.0, z = 30.0 } }, spawnPoints = { { x = 512.0, y = 0.0, z = 30.0, h = 90.0 } },
         lockers = {}, alarms = {},
     } } }) or assert(io.open(M.path .. '/data/stations.json')):read('a') },
@@ -1299,6 +1299,127 @@ file(C.Announcement.otherGroup) file(C.Announcement.urgent)
 check('alle Sprachdateien vorhanden', #missing == 0, table.concat(missing, ', '))
 for _, preset in ipairs(C.Alarm.presets) do check('Ansage für ' .. tostring(preset.title or preset), C.Announcement.keywords[preset.title or preset] ~= nil) end
 for _, kind in ipairs(S.Missions.types()) do check('Ansage für ' .. kind, C.Announcement.keywords[kind] ~= nil) end
+end
+
+if part == 13 then
+section('Creator: in der Umgebung auswählen')
+for _, n in ipairs(C.Creator.npcs) do M.peds[M.joaat(n.model)] = true end
+M.peds[M.joaat('u_m_y_baygor')] = true
+local wall = vec(0, 1, 0)
+local function station() return S.Stations.list()[1] end
+local function find(title) wait(0.3) for _, o in ipairs(fw.menu.options) do if o.title == title then return o end end error('Menüpunkt fehlt: ' .. title .. ' in ' .. fw.menu.id) end
+local function menu(title) return M.await(fw.env, find(title).onSelect) end
+-- Menüpunkt anklicken und danach die Tasten drücken
+local function use(title, ...)
+    local o, done, keys = find(title), false, { ... }
+    fw.env.CreateThread(function() o.onSelect() done = true end)
+    for _, k in ipairs(keys) do M.run(300, 50) if type(k) == 'function' then k() else fw.keys[k] = 'once' end end
+    for _ = 1, 40 do if done then for _, k in ipairs(keys) do fw.keys[k] = nil end return end M.run(200, 50) end
+    error('hängt: ' .. title)
+end
+local function page(kind) M.await(fw.env, function() S.commands.stationcreator.run(1) end) wait(0.3) menu('Testwache') menu(kind) end
+local function targetOf(p, label) for e in pairs(p.targets) do if M.options(p, e)[label] then return e end end end
+local function zone(p, label) for _, z in pairs(p.zones) do if M.options(p, z)[label] then return z end end end
+move(fw, 495.0, 0.0) move(fw2, 500.0, 3.0) move(civ, 500.0, -3.0)
+wait(1)
+
+local cabinet = M.entity(3, 'prop_cabinet_01', 497.0, 2.0, 30.0, 45.0, false)
+fw.aim = { at = vec(497.0, 1.6, 30.9), normal = wall, entity = cabinet }
+page('Spinde')
+use('In der Umgebung auswählen', function() check('Objekt wird umrandet und benannt', M.entities[cabinet].outline == true and fw.textui:find('prop_cabinet_01', 1, true) ~= nil, fw.textui) end, 38)
+local p = station().lockers[1]
+check('Spind hängt am Objekt', p and p.look.kind == 'world' and p.look.model == 'prop_cabinet_01' and p.x == 497.0 and p.z == 30.9)
+check('Umrandung und Hinweis wieder weg', M.entities[cabinet].outline == false and fw.textui == nil)
+wait(1)
+check('Spind geht dort auf', zone(fw2, 'Spind öffnen') ~= nil and zone(civ, 'Spind öffnen') == nil)
+move(fw2, 497.0, 1.0)
+check('Server lässt ihn benutzen', ask(fw2, 'locker', 'suit', station().id, 1, true) == true)
+
+local before = #station().lockers
+use('In der Umgebung auswählen', 177)
+check('Abbrechen ändert nichts', #station().lockers == before and fw.menu.id == 'ms_firejob_creator_points')
+fw.aim = { at = vec(498.0, 0.0, 30.0) }
+use('In der Umgebung auswählen', 38)
+check('Boden: normaler Punkt auf Hüfthöhe', station().lockers[2].look == nil and station().lockers[2].z == 31.0)
+
+section('Creator: NPCs')
+page('Alarm-Terminals')
+fw.answers.input = { 's_m_y_fireman_01', '', 'WORLD_HUMAN_CLIPBOARD' }
+fw.aim = { at = vec(503.0, 4.0, 30.0) }
+fw.keys[174] = 10
+use('NPC hinstellen', function() M.run(1000, 50) end, 38)
+p = station().alarms[1]
+check('NPC gespeichert', p and p.look.kind == 'npc' and p.look.scenario == 'WORLD_HUMAN_CLIPBOARD' and p.z == 31.0 and p.x == 503.0)
+check('gedreht', p.h == 30.0, p.h)
+wait(3)
+local npc = targetOf(fw2, 'Alarm auslösen')
+check('NPC steht bei anderen und ist das Terminal', npc and M.entities[npc].name == nil and M.entities[npc].model == M.joaat('s_m_y_fireman_01') and M.entities[npc].scenario == 'WORLD_HUMAN_CLIPBOARD' and M.entities[npc].frozen and not M.entities[npc].net)
+check('Zivil sieht den NPC, aber keine Option', targetOf(civ, 'Alarm auslösen') == nil and (function() for _, e in pairs(M.entities) do if e.owner == 4 and e.scenario then return true end end end)() == true)
+check('weit weg gibt es ihn nicht', (function() for _, e in pairs(M.entities) do if e.owner == 5 and e.scenario then return false end end return true end)())
+move(fw2, 700.0, 0.0) wait(3)
+check('verschwindet mit Abstand', targetOf(fw2, 'Alarm auslösen') == nil and M.entities[npc] == nil)
+move(fw2, 500.0, 3.0) wait(3)
+check('kommt wieder', targetOf(fw2, 'Alarm auslösen') ~= nil)
+
+page('Garagen')
+local street = M.entity(1, 'u_m_y_baygor', 510.0, 5.0, 31.0, 0.0, false)
+fw.aim = { at = vec(510.0, 5.0, 31.2), normal = wall, entity = street }
+use('In der Umgebung auswählen', 47, function() fw.aim = { at = vec(511.0, 6.0, 30.0) } end, 38)
+p = station().garages[2]
+check('NPC aus der Umgebung kopiert', p and p.look.kind == 'npc' and p.look.model == 'u_m_y_baygor' and p.x == 511.0, last(fw))
+fw.aim = { at = vec(500.0, -3.0, 31.2), normal = wall, entity = civ.ped }
+use('In der Umgebung auswählen', 47, 38, 177)
+check('Spieler lassen sich nicht auswählen', #station().garages == 2)
+menu('Garage 2')
+fw.aim = { at = vec(512.0, 7.0, 30.0) }
+use('Verschieben und drehen', 38)
+check('verschoben, Aussehen bleibt', station().garages[2].x == 512.0 and station().garages[2].look.model == 'u_m_y_baygor')
+menu('Garage 2') menu('Nur Kreis am Boden')
+check('wieder ein normaler Punkt', station().garages[2].look == nil)
+
+section('Creator: Objekte und Deko')
+page('Deko: NPCs und Objekte')
+fw.answers.input = { 'prop_table_03', 'gibtsnicht' }
+use('Objekt hinstellen')
+check('unbekanntes Modell', #station().decor == 0 and said(fw, 'gibtsnicht ist kein Objekt'))
+fw.answers.input = { 'prop_table_03', '' }
+fw.aim = { at = vec(501.0, 1.0, 30.0) }
+fw.keys[172] = 20
+use('Objekt hinstellen', function() M.run(1500, 50) end, 38)
+p = station().decor[1]
+check('Deko mit Höhe', p and p.look.kind == 'object' and p.z == 31.5, p and p.z)
+wait(3)
+local desk
+for e, x in pairs(M.entities) do if x.owner == 2 and x.type == 3 and x.model == M.joaat('prop_table_03') then desk = e end end
+check('Objekt steht richtig, ohne Option', desk and math.abs(M.entities[desk].coords.z - 31.0) < 0.01 and fw2.targets[desk] == nil, desk and M.entities[desk].coords.z)
+fw.aim = { at = vec(497.0, 1.6, 30.9), normal = wall, entity = cabinet }
+use('In der Umgebung auswählen', 47, function() fw.aim = { at = vec(499.0, 1.0, 30.0) } end, 38)
+check('Objekt kopiert', station().decor[2] and station().decor[2].look.model == 'prop_cabinet_01')
+
+page('Ausparkpunkte')
+fw.aim = { at = vec(520.0, 0.0, 30.0) }
+use('Stelle anvisieren', 38)
+check('Ausparkpunkt mit Fahrzeug-Vorschau', #station().spawnPoints == 2 and station().spawnPoints[2].x == 520.0)
+M.await(fw.env, function() S.commands.stationcreator.run(1) end) wait(0.3)
+menu('Brandmeldeanlagen')
+fw.answers.input = { 'Rathaus', 25 }
+fw.aim = { at = vec(498.0, 5.0, 31.4), normal = wall }
+use('Bedienfeld in der Umgebung auswählen', 38)
+check('BMA an der Wand', json.decode(S.files['data/stations.json']).bma[1].z == 31.4)
+
+section('Creator: Prüfung am Server')
+local id = station().id
+local function set(kind, look, index) wait(0.3) return ask(fw, 'creator', 'setPoint', { id = id, kind = kind, index = index, coords = { x = 500.0, y = 1.0, z = 31.0 }, look = look }) end
+check('Zivil nicht', ask(civ, 'creator', 'setPoint', { id = id, kind = 'lockers', coords = { x = 1, y = 1, z = 31 }, look = { kind = 'npc', model = 's_m_y_cop_01' } }) == false)
+check('Deko braucht ein Modell', set('decor', nil) == false and set('decor', { kind = 'npc', model = '<x>' }) == false and set('decor', { kind = 'world' }) == false)
+check('unbekannte Haltung fällt weg', set('decor', { kind = 'npc', model = 's_m_y_cop_01', scenario = 'BOESE', extra = 1 }) == true and station().decor[3].look.scenario == nil and station().decor[3].look.extra == nil)
+check('fehlendes Modell: Punkt bleibt benutzbar', set('lockers', { kind = 'object', model = 'gibtsnicht' }) == true and (wait(3) or zone(fw2, 'Spind öffnen') ~= nil))
+local text = S.files['data/stations.json']
+check('gespeichert und wieder lesbar', json.decode(text).stations[1].alarms[1].look.model == 's_m_y_fireman_01' and #json.decode(text).stations[1].decor == 3)
+M.await(fw.env, function() fw.env.fire('', 'onResourceStop', 'ms_firejob') end)
+local left = 0
+for _, e in pairs(M.entities) do if e.owner == 1 then left = left + 1 end end
+check('Client räumt NPCs und Objekte ab', left == 0, left)
 end
 
 if part == 8 then

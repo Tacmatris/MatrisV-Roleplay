@@ -37,7 +37,7 @@ local missing = {}
 function FW.model(list)
     if type(list) ~= 'table' then list = { list } end
     for _, name in ipairs(list) do
-        local hash = joaat(name)
+        local hash = type(name) == 'number' and name or joaat(name)
         if IsModelInCdimage(hash) and pcall(lib.requestModel, hash, 10000) then return hash, name end
     end
     local first = tostring(list[1])

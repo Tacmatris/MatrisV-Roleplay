@@ -1,6 +1,6 @@
 -- Kleines FiveM zum Testen: ein Server und beliebig viele Clients in einem Lua-Prozess, mit simulierter Zeit.
 -- Lädt das echte Script und verbindet beide Seiten über Events und Callbacks. Grafik und Physik gibt es nicht.
-local M = { time = 0, errors = {}, printed = {} }
+local M = { time = 0, errors = {}, printed = {}, peds = {} }
 
 -- ---------------------------------------------------------------- Vektoren
 local V = {}
@@ -48,7 +48,7 @@ M.entities = entities
 function M.entity(kind, model, x, y, z, h, networked)
     nextEntity = nextEntity + 1
     entities[nextEntity] = {
-        id = nextEntity, type = kind, model = type(model) == 'string' and joaat(model) or model, coords = vec(x, y, z), heading = h or 0.0, net = networked, bucket = 0,
+        id = nextEntity, type = kind, name = type(model) == 'string' and model or nil, model = type(model) == 'string' and joaat(model) or model, coords = vec(x, y, z), heading = h or 0.0, net = networked, bucket = 0,
         velocity = vec(0.0, 0.0, 0.0), seats = {}, doors = {}, extras = {}, state = {}, frozen = false,
     }
     return nextEntity
@@ -328,7 +328,10 @@ local function client(source, natives)
         DoesEntityExist = function(e) return entities[e] ~= nil end, GetEntityModel = function(e) return entities[e] and entities[e].model or 0 end,
         GetEntityCoords = function(e) return (place(e)) end, GetEntityHeading = function(e) return select(2, place(e)) end,
         IsEntityDead = function(e) return entities[e] ~= nil and entities[e].dead == true end, GetEntityHealth = function(e) return entities[e].health or 200 end,
-        GetEntitySpeed = function(e) return entities[e].speed or 0.0 end, GetVehicleBodyHealth = function(e) return entities[e].body or 1000.0 end, GetVehicleClass = function(e) return entities[e].class or 1 end,
+        GetEntitySpeed = function(e) return entities[e].speed or 0.0 end, GetVehicleBodyHealth = function(e) return entities[e].body or 1000.0 end, GetEntityType = function(e) return entities[e] and entities[e].type or 0 end, GetEntityArchetypeName = function(e) return entities[e].name or '' end,
+        IsPedAPlayer = function(e) for _, o in pairs(M.players) do if o.ped == e then return true end end return false end, IsPedHuman = function() return true end,
+        IsModelAPed = function(h) return M.peds[h] == true end, IsModelAVehicle = function(h) return h == joaat('firetruk') end, TaskStartScenarioInPlace = function(e, s) entities[e].scenario = s end,
+        SetEntityDrawOutline = function(e, on) entities[e].outline = on end, GetVehicleClass = function(e) return entities[e].class or 1 end,
         GetVehicleEngineHealth = function(e) return entities[e].engine or 1000.0 end, SetVehicleEngineHealth = function(e, h) entities[e].engine = h end, GetVehiclePetrolTankHealth = function(e) return entities[e].tank or 1000.0 end,
         SetVehiclePetrolTankHealth = function(e, h) entities[e].tank = h end, SetVehicleEngineOn = function(e, on) entities[e].running = on end, HasEntityCollidedWithAnything = function(e) return entities[e].hit == true end,
         IsEntityOnFire = function(e) return entities[e].burning == true end, GetEntitySubmergedLevel = function(e) return entities[e].wet or 0.0 end, DisableControlAction = function(_, c) p.disabled[c] = M.time end,
@@ -342,7 +345,7 @@ local function client(source, natives)
         NetworkGetNetworkIdFromEntity = function(e) assert(entities[e] and entities[e].net, 'keine Netzwerk-Entity') return e end,
         NetworkGetEntityIsNetworked = function(e) return entities[e] ~= nil and entities[e].net == true end,
         NetworkHasControlOfEntity = function() return true end, NetworkRequestControlOfEntity = function() return true end,
-        IsModelInCdimage = function() return true end, DoesAnimDictExist = function() return true end, DoesExtraExist = function() return true end,
+        IsModelInCdimage = function(h) return h ~= joaat('gibtsnicht') end, DoesAnimDictExist = function() return true end, DoesExtraExist = function() return true end,
         GetModelDimensions = function() return vec(-0.5, -0.5, -0.5), vec(0.5, 0.5, 0.5) end,
         SetEntityCoords = function(e, x, y, z) if entities[e] then entities[e].coords = vec(x, y, z + (entities[e].type == 1 and 1.0 or 0.0)) end end,
         SetEntityCoordsNoOffset = function(e, x, y, z) entities[e].coords = vec(x, y, z) end, SetEntityHeading = function(e, h) entities[e].heading = h % 360 end,
@@ -377,13 +380,14 @@ local function client(source, natives)
         StartExpensiveSynchronousShapeTestLosProbe = function(x, y, z, x2, y2, z2) env.__probe = { vec(x, y, z), vec(x2, y2, z2) } return 1 end,
         -- die Welt ist eine Ebene in Höhe M.ground
         GetShapeTestResult = function()
+            if p.aim then return 2, true, p.aim.at, p.aim.normal or vec(0, 0, 1), p.aim.entity or 0 end      -- vom Test vorgegebenes Ziel
             local a, b = env.__probe[1], env.__probe[2]
             if a.z > M.ground and b.z <= M.ground then return 2, true, a + (b - a) * ((a.z - M.ground) / (a.z - b.z)), vec(0, 0, 1), 0 end
             return 2, false, b, vec(0, 0, 0), 0
         end,
         GetGroundZFor_3dCoord = function(_, _, z) return z >= M.ground, M.ground end, GetClosestVehicleNodeWithHeading = function(x, y) return true, vec(x + 3.0, y, M.ground), 90.0 end,
         TestVerticalProbeAgainstAllWater = function(x) return M.water ~= nil and x > M.water, M.ground - 1.0 end, GetWaterHeight = function() return false, 0.0 end,
-        IsDisabledControlPressed = function(_, c) return p.keys[c] == true end, IsControlPressed = function(_, c) return p.keys[c] == true end,
+        IsDisabledControlPressed = function(_, c) if type(p.keys[c]) == 'number' then p.keys[c] = p.keys[c] > 1 and p.keys[c] - 1 or nil return true end return p.keys[c] == true end, IsControlPressed = function(_, c) return p.keys[c] == true end,
         IsDisabledControlJustPressed = function(_, c) if p.keys[c] == 'once' then p.keys[c] = nil return true end return false end,
         GetStreetNameAtCoord = function() return 1, 0 end, GetStreetNameFromHashKey = function() return 'Teststraße' end,
         AddBlipForCoord = function() p.blips = (p.blips or 0) + 1 return p.blips end, AddBlipForRadius = function() p.blips = (p.blips or 0) + 1 return p.blips end,

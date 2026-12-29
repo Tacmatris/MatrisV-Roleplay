@@ -1,4 +1,5 @@
--- /stationcreator: Wachen und Brandmeldeanlagen im Spiel einrichten. Punkte entstehen an der eigenen Position mit Blickrichtung.
+-- /stationcreator: Wachen und Brandmeldeanlagen im Spiel einrichten. Punkte entstehen an der eigenen Position,
+-- an einem anvisierten Objekt oder als NPC oder Objekt, das man mit Vorschau hinstellt (client/pick.lua).
 -- Der Server prüft das Recht bei jeder Änderung, speichert data/stations.json und schickt allen sofort den neuen Stand.
 local data = { stations = {}, bma = {} }
 local preview = false
@@ -8,6 +9,7 @@ local KINDS = {
     { key = 'spawnPoints', one = 'Ausparkpunkt', many = 'Ausparkpunkte', icon = 'square-parking', hint = 'Hier erscheint das Fahrzeug. Am besten im Fahrzeug sitzend setzen.' },
     { key = 'lockers', one = 'Spind', many = 'Spinde', icon = 'shirt', hint = 'Kleidung, Ausrüstung und PA-Flaschen' },
     { key = 'alarms', one = 'Alarm-Terminal', many = 'Alarm-Terminals', icon = 'bell', hint = 'Löschzug A, B oder Vollalarm auslösen' },
+    { key = 'decor', one = 'Deko', many = 'Deko: NPCs und Objekte', icon = 'couch', hint = 'Ohne Funktion, nur zum Einrichten' },
 }
 
 local mainMenu, stationMenu, pointsMenu, bmaMenu
@@ -59,29 +61,111 @@ local function stationDialog(title, station)
     })
 end
 
+-- Auswahlliste mit dem, was es auf diesem Server gibt
+local function models(list, check)
+    local out = {}
+    for _, entry in ipairs(list) do
+        local hash = joaat(entry.model)
+        if IsModelInCdimage(hash) and check(hash) then out[#out + 1] = { value = entry.model, label = entry.label } end
+    end
+    return out
+end
+
+local function isPed(hash) return IsModelAPed(hash) end
+local function isObject(hash) return not IsModelAPed(hash) and not IsModelAVehicle(hash) end
+
+-- Modell aus der Liste oder selbst eingetippt. Gibt das Aussehen für den Punkt zurück.
+local function askLook(kind)
+    local npc = kind == 'npc'
+    local list, check = models(npc and Config.Creator.npcs or Config.Creator.objects, npc and isPed or isObject), npc and isPed or isObject
+    local rows = {
+        { type = 'select', label = npc and 'NPC' or 'Objekt', options = list, searchable = true, clearable = true, default = list[1] and list[1].value },
+        { type = 'input', label = 'Oder eigenes Modell', description = 'Hat Vorrang vor der Liste', placeholder = npc and 's_m_y_fireman_01' or 'prop_laptop_01a', max = 60 },
+    }
+    if npc then
+        local poses = { { value = 'none', label = 'Nur dastehen' } }
+        for _, pose in ipairs(Config.Creator.poses) do poses[#poses + 1] = { value = pose.scenario, label = pose.label } end
+        rows[3] = { type = 'select', label = 'Haltung', options = poses, required = true, default = poses[2] and poses[2].value or 'none' }
+    end
+    local input = lib.inputDialog(npc and 'NPC hinstellen' or 'Objekt hinstellen', rows)
+    if not input then return nil end
+    local own = Util.trim(input[2] or '')
+    local model = own ~= '' and own or input[1]
+    if not model then return nil end
+    if not IsModelInCdimage(joaat(model)) or not check(joaat(model)) then return FW.notify('error', ('%s ist kein %s auf diesem Server.'):format(model, npc and 'NPC-Modell' or 'Objekt')) end
+    return { kind = kind, model = model, scenario = npc and input[3] ~= 'none' and input[3] or nil }
+end
+
+-- Alle Wege, einen Punkt zu setzen. done(coords, look) speichert, ohne coords wurde abgebrochen
+local function ways(kind, done)
+    if kind.key == 'spawnPoints' then
+        return {
+            { title = 'Stelle anvisieren', icon = 'crosshairs', description = 'Mit einem Löschfahrzeug als Vorschau', onSelect = function()
+                done(Pick.place(kind.one, 'vehicle', Config.Garage.vehicles[1] and Config.Garage.vehicles[1].model or 'firetruk'))
+            end },
+        }
+    end
+    local decor = kind.key == 'decor'
+    local function put(look, heading)
+        if not look then return done() end
+        done(Pick.place(kind.one, look.kind, look.model, heading), look)
+    end
+    return {
+        { title = 'In der Umgebung auswählen', icon = 'crosshairs', description = decor and 'Objekt oder NPC anvisieren und kopieren' or 'Objekt oder Wand anvisieren, oder ein Objekt oder einen NPC kopieren', onSelect = function()
+            local hit = Pick.choose(kind.one, { decor = decor })
+            if not hit then return done() end
+            if not hit.copy then return done(hit.coords, hit.look) end
+            put({ kind = hit.copy, model = hit.model, scenario = hit.copy == 'npc' and Config.Creator.poses[1] and Config.Creator.poses[1].scenario or nil }, hit.h)
+        end },
+        { title = 'NPC hinstellen', icon = 'person', onSelect = function() put(askLook('npc')) end },
+        { title = 'Objekt hinstellen', icon = 'cube', onSelect = function() put(askLook('object')) end },
+    }
+end
+
+local function describe(p)
+    local look = p.look
+    if not look then return distance(p) end
+    local what = look.kind == 'npc' and 'NPC' or look.kind == 'object' and 'Objekt' or look.model and 'An' or 'An der Wand'
+    return ('%s%s, %s'):format(what, look.model and ' ' .. look.model or '', distance(p))
+end
+
+local function pointMenu(id, kind, i, p)
+    local function change(coords, look)
+        if coords then send('setPoint', { id = id, kind = kind.key, index = i, coords = coords, look = look }, 'Gespeichert.') end
+        pointsMenu(id, kind)
+    end
+    local own = p.look and p.look.kind ~= 'world' and p.look or nil      -- selbst hingestellt
+    local options = {
+        { title = 'An meine Position versetzen', icon = 'location-crosshairs', onSelect = function() change(here(), own) end },
+    }
+    if own then
+        options[#options + 1] = { title = 'Verschieben und drehen', icon = 'up-down-left-right', onSelect = function() change(Pick.place(kind.one, own.kind, own.model, p.h), own) end }
+    end
+    for _, way in ipairs(ways(kind, change)) do options[#options + 1] = way end
+    if p.look and kind.key ~= 'decor' then
+        options[#options + 1] = { title = 'Nur Kreis am Boden', icon = 'circle-dot', description = 'Ohne NPC und Objekt, an deiner Position', onSelect = function() change(here()) end }
+    end
+    options[#options + 1] = { title = 'Hinteleportieren', icon = 'person-walking-arrow-right', onSelect = function() teleport(p) end }
+    options[#options + 1] = { title = 'Löschen', icon = 'trash', iconColor = '#e03131', onSelect = function()
+        send('deletePoint', { id = id, kind = kind.key, index = i }, 'Gelöscht.')
+        pointsMenu(id, kind)
+    end }
+    show('ms_firejob_creator_point', ('%s %d'):format(kind.one, i), 'ms_firejob_creator_points', options)
+end
+
 function pointsMenu(id, kind)
     local station = find(data.stations, id)
     if not station then return mainMenu() end
-    local options = {
-        { title = ('%s an meiner Position hinzufügen'):format(kind.one), icon = 'plus', description = kind.hint, onSelect = function()
-            send('setPoint', { id = id, kind = kind.key, coords = here() }, ('%s hinzugefügt.'):format(kind.one))
-            pointsMenu(id, kind)
-        end },
-    }
+    local function add(coords, look)
+        if coords then send('setPoint', { id = id, kind = kind.key, coords = coords, look = look }, ('%s hinzugefügt.'):format(kind.one)) end
+        pointsMenu(id, kind)
+    end
+    local options = ways(kind, add)
+    if kind.key ~= 'decor' then
+        options[#options + 1] = { title = ('%s an meiner Position hinzufügen'):format(kind.one), icon = 'plus', description = kind.hint, onSelect = function() add(here()) end }
+    end
     for i, p in ipairs(station[kind.key]) do
-        options[#options + 1] = { title = ('%s %d'):format(kind.one, i), icon = kind.icon, description = distance(p), arrow = true, onSelect = function()
-            show('ms_firejob_creator_point', ('%s %d'):format(kind.one, i), 'ms_firejob_creator_points', {
-                { title = 'An meine Position versetzen', icon = 'location-crosshairs', onSelect = function()
-                    send('setPoint', { id = id, kind = kind.key, index = i, coords = here() }, 'Versetzt.')
-                    pointsMenu(id, kind)
-                end },
-                { title = 'Hinteleportieren', icon = 'person-walking-arrow-right', onSelect = function() teleport(p) end },
-                { title = 'Löschen', icon = 'trash', iconColor = '#e03131', onSelect = function()
-                    send('deletePoint', { id = id, kind = kind.key, index = i }, 'Gelöscht.')
-                    pointsMenu(id, kind)
-                end },
-            })
-        end }
+        options[#options + 1] = { title = ('%s %d'):format(kind.one, i), icon = kind.icon, description = describe(p), arrow = true, onSelect = function() pointMenu(id, kind, i, p) end }
     end
     show('ms_firejob_creator_points', kind.many, 'ms_firejob_creator_station', options)
 end
@@ -130,6 +214,12 @@ function bmaMenu()
             if input then send('saveBMA', { label = input[1], radius = input[2], coords = here() }, 'Anlage eingerichtet.') end
             bmaMenu()
         end },
+        { title = 'Bedienfeld in der Umgebung auswählen', icon = 'crosshairs', description = 'Objekt oder Wand anvisieren', onSelect = function()
+            local hit = Pick.choose('Brandmeldeanlage', { still = true })
+            local input = hit and bmaDialog('Neue Brandmeldeanlage')
+            if input then send('saveBMA', { label = input[1], radius = input[2], coords = hit.coords }, 'Anlage eingerichtet.') end
+            bmaMenu()
+        end },
     }
     for _, b in ipairs(data.bma) do
         options[#options + 1] = { title = b.label, icon = 'bell', arrow = true, description = ('%d m Umkreis, %s'):format(b.radius, distance(b)), onSelect = function()
@@ -141,6 +231,11 @@ function bmaMenu()
                 end },
                 { title = 'An meine Position versetzen', icon = 'location-crosshairs', onSelect = function()
                     send('saveBMA', { id = b.id, label = b.label, radius = b.radius, coords = here() }, 'Anlage versetzt.')
+                    bmaMenu()
+                end },
+                { title = 'In der Umgebung auswählen', icon = 'crosshairs', onSelect = function()
+                    local hit = Pick.choose(b.label, { still = true })
+                    if hit then send('saveBMA', { id = b.id, label = b.label, radius = b.radius, coords = hit.coords }, 'Anlage versetzt.') end
                     bmaMenu()
                 end },
                 { title = 'Hinteleportieren', icon = 'person-walking-arrow-right', onSelect = function() teleport(b) end },
