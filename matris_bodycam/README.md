@@ -37,6 +37,20 @@ Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* änder
    - Die Schlüssel (`police`, `lssd`, `usms`, `bp`, `doj`, `hls`) müssen genau so heißen wie die Jobs in eurer Datenbank.
    - Die `terminals`-Koordinaten sind Vorschläge. Bitte an eure Gebäude/MLOs anpassen.
 
+## Items
+
+Es gibt zwei Items: `bodycam` (an/aus) und `panikbutton` (löst Panik aus). Einrichten:
+
+| Inventar | Eintrag | Bilder aus `_items/images` kopieren nach |
+|---|---|---|
+| ox_inventory (auch QBox) | Inhalt von `_items/ox_inventory.lua` in `ox_inventory/data/items.lua` | `ox_inventory/web/images` |
+| qb-inventory | Inhalt von `_items/qb-core.lua` in `qb-core/shared/items.lua` | `qb-inventory/html/images` |
+| ESX ohne ox_inventory | `_items/esx.sql` in die Datenbank importieren | je nach Inventar |
+
+Danach den Server neu starten.
+
+Die Tasten funktionieren auch ohne Items. Sollen die Items Pflicht sein, in der `config.lua` bei `Config.Items` den Wert `required` auf `true` stellen.
+
 ## Logo ändern
 
 `html/logo.png` durch ein eigenes quadratisches PNG ersetzen (am besten 256 x 256, transparenter Hintergrund). Es erscheint in der Anzeige und im Video.

@@ -17,6 +17,17 @@ Config.Keys = {
     bodycam  = 'HOME',     -- Pos1
 }
 
+-- Inventar-Items. Einrichten: siehe Ordner _items
+-- Benutzt man das Item, passiert dasselbe wie bei der Taste.
+-- required = false: Tasten gehen immer, die Items sind nur eine zweite Moeglichkeit
+-- required = true:  Tasten gehen nur, wenn man das passende Item dabei hat
+Config.Items = {
+    required = false,
+    bodycam  = 'bodycam',
+    panic    = 'panikbutton',
+    location = 'panikbutton', -- der Standort laeuft ueber dasselbe Geraet
+}
+
 -- Der Schluessel (z.B. police) muss exakt der Job-Name aus eurer Datenbank sein.
 -- Jede Fraktion hat ihren eigenen Kanal: Ein Terminal zeigt nur Bodycams
 -- von Spielern mit genau diesem Job.

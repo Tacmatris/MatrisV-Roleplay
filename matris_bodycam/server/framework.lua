@@ -71,6 +71,36 @@ function GetOfficer(src)
     }
 end
 
+--- @return boolean hat der Spieler das Item im Inventar?
+function HasItem(src, item)
+    if GetResourceState('ox_inventory') == 'started' then
+        return (exports.ox_inventory:GetItemCount(src, item) or 0) > 0
+    end
+
+    local fw = detect()
+    if fw == 'esx' then
+        local player = core.GetPlayerFromId(src)
+        local entry = player and player.getInventoryItem(item)
+        return entry ~= nil and (entry.count or 0) > 0
+    elseif fw == 'qb' then
+        local player = core.Functions.GetPlayer(src)
+        return player ~= nil and player.Functions.GetItemByName(item) ~= nil
+    end
+    return false
+end
+
+--- Macht ein Item benutzbar. Bei ox_inventory uebernimmt das der Eintrag aus _items.
+function OnItemUsed(item, cb)
+    CreateThread(function()
+        while not detect() do Wait(1000) end
+        if framework == 'esx' then
+            core.RegisterUsableItem(item, cb)
+        elseif framework == 'qb' then
+            core.Functions.CreateUseableItem(item, cb)
+        end
+    end)
+end
+
 --- Ruft cb(src) auf, sobald sich Job oder Dienststatus geaendert haben koennte.
 function OnOfficerChanged(cb)
     local function refresh(src)

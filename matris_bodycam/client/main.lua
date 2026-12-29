@@ -32,15 +32,20 @@ end
 
 RegisterCommand('matris_panic', function() sendAlert('panic') end, false)
 RegisterCommand('matris_standort', function() sendAlert('location') end, false)
-RegisterCommand('bodycam', function()
+local function toggleBodycam()
     if (myFaction or recording) and not IsPauseMenuActive() then
         TriggerServerEvent('matris_bodycam:toggle')
     end
-end, false)
+end
+RegisterCommand('bodycam', toggleBodycam, false)
 
 RegisterKeyMapping('matris_panic', 'Panikbutton', 'keyboard', Config.Keys.panic)
 RegisterKeyMapping('matris_standort', 'Standort senden', 'keyboard', Config.Keys.location)
 RegisterKeyMapping('bodycam', 'Bodycam an/aus', 'keyboard', Config.Keys.bodycam)
+
+-- fuer ox_inventory, siehe _items/ox_inventory.lua
+exports('useBodycam', function() toggleBodycam() end)
+exports('usePanikbutton', function() sendAlert('panic') end)
 
 ---------------------------------------------------------------------------
 -- Bodycam
