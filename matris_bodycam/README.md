@@ -9,6 +9,7 @@ Läuft mit ESX, QBCore und QBox (wird automatisch erkannt).
 | E bei Panik oder 10-28 | Bestätigen und Wegpunkt zum Kollegen setzen (Panik 30, Standort 5 Sekunden lang) |
 | Bild runter | Standort senden (10-28) |
 | Item `bodycam` benutzen | Bodycam an/aus |
+| `/bodycam` im Chat | Dasselbe, als Ersatz, falls sich das Item nicht benutzen lässt |
 | Alt (ox_target) am Terminal | Alle Bodycams der eigenen Fraktion live ansehen, Klick auf ein Bild vergrößert es. Ohne ox_target: Marker und E |
 
 Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* ändern.
@@ -48,7 +49,7 @@ Spieler können die Tasten unter *Einstellungen > Tastenbelegung > FiveM* änder
 
 ## Bodycam-Item
 
-Die Bodycam geht nur an und aus, indem man das Item `bodycam` im Inventar benutzt. Eine Taste oder einen Befehl gibt es nicht. Panik und Standort laufen nur über die Tasten, ohne Item. Einrichten:
+Die Bodycam geht an und aus, indem man das Item `bodycam` im Inventar benutzt. Klappt das nicht, geht auch der Befehl `/bodycam`. Auch dafür muss man das Item dabeihaben, außer ihr stellt in der `config.lua` bei `Config.BodycamCommand` den Wert `needsItem` auf `false`. Panik und Standort laufen nur über die Tasten, ohne Item. Einrichten:
 
 | Inventar | Eintrag | Bilder aus `_items/images` kopieren nach |
 |---|---|---|

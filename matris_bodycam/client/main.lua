@@ -36,7 +36,7 @@ RegisterCommand('matris_standort', function() sendAlert('location') end, false)
 RegisterKeyMapping('matris_panic', 'Panikbutton', 'keyboard', Config.Keys.panic)
 RegisterKeyMapping('matris_standort', 'Standort senden', 'keyboard', Config.Keys.location)
 
--- Die Bodycam hat keine Taste. ox_inventory ruft das hier beim Benutzen des Items auf,
+-- Die Bodycam hat keine Taste, den Befehl registriert der Server. ox_inventory ruft das hier beim Benutzen des Items auf,
 -- siehe _items/ox_inventory.lua
 exports('useBodycam', function()
     if myFaction or recording then TriggerServerEvent('matris_bodycam:toggle') end

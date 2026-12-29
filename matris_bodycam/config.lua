@@ -18,8 +18,13 @@ Config.Keys = {
 
 -- Bodycam-Item fuers Inventar. Einrichten: siehe Ordner _items
 -- Panik und Standort brauchen kein Item, sie laufen nur ueber die Tasten.
--- Die Bodycam geht nur ueber das Item an und aus, es gibt keine Taste und keinen Befehl.
 Config.BodycamItem = 'bodycam'
+
+-- Ersatz, falls sich das Item im Inventar nicht benutzen laesst: /bodycam schaltet an und aus.
+Config.BodycamCommand = {
+    name = 'bodycam',  -- '' = kein Befehl
+    needsItem = true,  -- true = man muss das Item trotzdem dabei haben, false = geht ganz ohne Item
+}
 
 -- Der Schluessel (z.B. police) muss exakt der Job-Name aus eurer Datenbank sein.
 -- Jede Fraktion hat ihren eigenen Kanal: Ein Terminal zeigt nur Bodycams
