@@ -5,7 +5,7 @@ lua54 'yes'
 name 'ms_police'
 author 'MatrisV Roleplay'
 description 'Polizeijob ohne Menü: Fuhrpark aus der Fraktionskasse, Spurensicherung, Spürhund, Parkkralle, Blitzer, Nagelband, Schild, Blendgranate und Ramme'
-version '1.7.1'
+version '1.8.0'
 
 ui_page 'web/index.html'
 files {

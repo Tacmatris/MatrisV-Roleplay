@@ -1,4 +1,4 @@
--- Absperrungen, Kegel und Scheinwerfer. Wie beim Nagelband stellt jeder Client sie selbst auf.
+-- Absperrungen, Kegel, Scheinwerfer und Fackeln. Wie beim Nagelband stellt jeder Client sie selbst auf.
 local cfg = Config.Props
 local props, nextId = {}, 0
 
@@ -56,7 +56,7 @@ lib.callback.register('ms_police:props:place', function(source, item, at, headin
     props[nextId] = {
         id = nextId, item = item, coords = at, heading = heading % 360.0,
         owner = ESX.GetPlayerFromId(source).identifier,
-        expires = os.time() + cfg.lifetime * 60,
+        expires = os.time() + (cfg.items[item].lifetime or cfg.lifetime) * 60,
     }
     TriggerClientEvent('ms_police:props:add', -1, public(props[nextId]))
     return true, nil, Police.hasItem(source, item)
@@ -80,7 +80,7 @@ end)
 
 CreateThread(function()
     while true do
-        Wait(60000)
+        Wait(5000)
         local now = os.time()
         for id, prop in pairs(props) do
             if prop.expires <= now then remove(id) end

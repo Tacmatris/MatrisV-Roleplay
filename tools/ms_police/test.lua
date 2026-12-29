@@ -233,7 +233,7 @@ local function sql(q, p)
         end
         return 0
     elseif q:find('UPDATE `job_grades`') then
-        pendingGrades[1] = function() assert(not q:find('salary')); jobs[p[2]].grades[tostring(p[3])].label = p[1] end
+        pendingGrades[1] = function() local g = jobs[p[3]].grades[tostring(p[4])]; g.label, g.salary = p[1], p[2] end
     elseif q:find('INTO `job_grades`') then
         pendingGrades[1] = function() jobs[p[1]].grades[tostring(p[2])] = { grade = p[2], label = p[4], salary = p[5] } end
     elseif q:find('SELECT `identifier`, `held_at`') then
@@ -747,6 +747,25 @@ local placed = call('ms_police:props:list', 1)
 check('steht genau dort', #placed == 1 and placed[1].item == 'barrier' and #(placed[1].coords - spotAt) < 0.01 and placed[1].heading == 90.0)
 check('Zivilist baut nichts ab', not call('ms_police:props:pickup', 2, placed[1].id))
 check('Abbauen gibt das Item zurück, nur einmal', call('ms_police:props:pickup', 1, placed[1].id) and not call('ms_police:props:pickup', 1, placed[1].id) and cop.inv[23].count == 2)
+do -- Warnfackel brennt 20 Minuten, die Absperrung steht dann noch
+    give(cop, 24, 'flare', nil, 3)
+    usable.flare(1)
+    check('Fackel fragt nach dem Platz', sent[#sent].name == 'ms_police:props:deploy' and sent[#sent].args[1] == 'flare')
+    local realTime, shift = os.time, 0
+    os.time = function(...) return ... and realTime(...) or realTime() + shift end
+    put(1, 'flare', spotAt, 0.0); put(1, 'flare', spotAt, 0.0); put(1, 'barrier', spotAt, 0.0)
+    local burning = call('ms_police:props:list', 1)
+    check('Fackeln brennen, Items weg', #burning == 3 and cop.inv[24].count == 1)
+    local id = burning[1].item == 'flare' and burning[1].id or burning[2].id
+    check('Fackel aufheben', call('ms_police:props:pickup', 1, id) and cop.inv[24].count == 2)
+    shift = 19 * 60; run(6000)
+    check('nach 19 Minuten noch da', #call('ms_police:props:list', 1) == 2)
+    shift = 20 * 60 + 30; run(6000)
+    local rest = call('ms_police:props:list', 1)
+    check('nach 20 Minuten aus, Absperrung bleibt', #rest == 1 and rest[1].item == 'barrier' and cop.inv[24].count == 2)
+    call('ms_police:props:pickup', 1, rest[1].id)
+    os.time = realTime
+end
 
 -- Ramme
 check('ohne verschlossene Tür passiert nichts', select(2, use(1, 'police_raidram')) == 'Hier ist keine verschlossene Tür.')
@@ -902,6 +921,26 @@ check('nicht am Hubschrauber', select(2, use(1, 'wheel_clamp')) == 'An diesem Fa
 entities[95].kind = nil
 net(1, 'ms_police:clamp:tow', 95)
 check('ohne Kralle kein Abschleppen', sent[#sent].name ~= 'ms_police:action')
+do -- verschwindet beim Benutzen, bei Abbruch oder Fehlschlag kommt sie zurück
+    usable.wheel_clamp(1)
+    local id = sent[#sent].args[1]
+    check('Kralle verschwindet sofort', cop.inv[30].count == 1 and not clamp())
+    net(2, 'ms_police:action:cancel', id); net(1, 'ms_police:action:cancel', id + 1)
+    check('fremder Abbruch zählt nicht', cop.inv[30].count == 1)
+    net(1, 'ms_police:action:cancel', id); net(1, 'ms_police:action:cancel', id)
+    check('Abbruch gibt sie einmal zurück', cop.inv[30].count == 2)
+    check('Abbruch: fertig melden geht nicht mehr', call('ms_police:action:finish', 1, id) == false and cop.inv[30].count == 2 and not clamp())
+    check('zu früh fertig: zurück', use(1, 'wheel_clamp', 0) == false and cop.inv[30].count == 2 and not clamp())
+    usable.wheel_clamp(1)
+    entities[95].speed = 9.0
+    run(Config.Clamp.placeTime)
+    check('fährt währenddessen los: zurück', call('ms_police:action:finish', 1, sent[#sent].args[1]) == false and cop.inv[30].count == 2)
+    entities[95].speed = 0.0
+    usable.wheel_clamp(1); run(Config.Clamp.placeTime + 6000) -- meldet sich nie
+    usable.wheel_clamp(1)
+    check('nie zurückgemeldet: nur eine ist weg', cop.inv[30].count == 1)
+    net(1, 'ms_police:action:cancel', sent[#sent].args[1])
+end
 check('Kralle sitzt', use(1, 'wheel_clamp') == true and clamp() == true and cop.inv[30].count == 1)
 check('keine zweite', select(2, use(1, 'wheel_clamp')) == 'Hier hängt schon eine Parkkralle.' and cop.inv[30].count == 1)
 local function act(src, name, ...) -- wie use, aber über ein Ereignis aus ox_target
@@ -1050,18 +1089,16 @@ check('unbekannte Aktion', creator(1, 'gibtsnicht') == false and creator(1, nil)
 check('vorhandenen Job hinzufügen', creator(1, 'saveJob', { name = 'mechanic', grade = 1 }) and Config.Jobs.mechanic == 1 and Config.Jobs == jobsTable)
 check('alle Clients bekommen den Job', sent[#sent].name == 'ms_police:setup' and sent[#sent].target == -1 and sent[#sent].args[1].jobs.mechanic == 1)
 check('unbekannter Job', creator(1, 'saveJob', { name = 'gibtsnicht', grade = 0 }) == false)
-check('neuer Job', creator(1, 'createJob', { name = 'lspd', label = 'LSPD', grades = { 'Officer', 'Chief' } })
-    and Config.Jobs.lspd == 0 and jobs.lspd.grades['1'].label == 'Chief' and jobs.lspd.grades['1'].salary == 0)
-check('neuer Job: falscher Name, doppelt, ohne Rang', creator(1, 'createJob', { name = 'LS PD', label = 'X', grades = { 'A' } }) == false
-    and creator(1, 'createJob', { name = 'lspd', label = 'X', grades = { 'A' } }) == false
+check('neuer Job', creator(1, 'createJob', { name = 'lspd', label = 'LSPD', grades = { { label = 'Officer', salary = 500 }, { label = 'Chief', salary = 900 } } })
+    and Config.Jobs.lspd == 0 and jobs.lspd.grades['1'].label == 'Chief')
+check('neuer Job: falscher Name, doppelt, ohne Rang', creator(1, 'createJob', { name = 'LS PD', label = 'X', grades = { { label = 'A', salary = 1 } } }) == false
+    and creator(1, 'createJob', { name = 'lspd', label = 'X', grades = { { label = 'A', salary = 1 } } }) == false
     and creator(1, 'createJob', { name = 'fib', label = 'FIB', grades = {} }) == false and jobs.fib == nil)
-jobs.lspd.grades['1'].salary = 900 -- außerhalb eingestellt
-check('Rang umbenennen, Gehalt bleibt', creator(1, 'saveGrade', { job = 'lspd', grade = 1, label = 'Commander', salary = 950 }) and jobs.lspd.grades['1'].label == 'Commander' and jobs.lspd.grades['1'].salary == 900)
-check('Creator kennt keine Gehälter', select(3, creator(1, 'data')).esx.lspd.grades[2].salary == nil)
-check('Rang anhängen', creator(1, 'saveGrade', { job = 'lspd', label = 'Boss', salary = 1500 }) and jobs.lspd.grades['2'].label == 'Boss' and jobs.lspd.grades['2'].salary == 0)
+check('Rang ändern', creator(1, 'saveGrade', { job = 'lspd', grade = 1, label = 'Commander', salary = 950 }) and jobs.lspd.grades['1'].label == 'Commander')
+check('Rang anhängen', creator(1, 'saveGrade', { job = 'lspd', label = 'Boss', salary = 1500 }) and jobs.lspd.grades['2'].label == 'Boss')
 check('Kaufrecht: nur Polizeijobs', creator(1, 'saveBuyer', { name = 'lspd', grade = 1 }) and Config.Fleet.buyers.lspd == 1 and creator(1, 'saveBuyer', { name = 'unemployed', grade = 1 }) == false)
-check('Rang: Bezeichnung fehlt, nur Polizeijobs', creator(1, 'saveGrade', { job = 'lspd', grade = 1, label = '  ' }) == false
-    and creator(1, 'saveGrade', { job = 'unemployed', label = 'X' }) == false)
+check('Rang: Gehalt muss stimmen, nur Polizeijobs', creator(1, 'saveGrade', { job = 'lspd', grade = 1, label = 'X', salary = -5 }) == false
+    and creator(1, 'saveGrade', { job = 'unemployed', label = 'X', salary = 5 }) == false)
 
 local okG, gid = creator(1, 'saveGarage', { label = 'LSPD Nord', jobs = { lspd = 0 }, ped = { model = 's_m_y_cop_01', coords = vec4(10.0, 20.0, 30.0, 400.0) },
     spawns = { vec4(1.0, 2.0, 3.0, 90.0), 'Unsinn', { x = 1 / 0, y = 0, z = 0 } }, returns = { vec3(5.0, 6.0, 7.0) },
@@ -1171,9 +1208,11 @@ do
     run(50)
     check('Creator öffnet', current and current.title == 'Police Creator')
     click('Jobs')
-    click('Neuen Job anlegen', { 'fib', 'FIB', 'Agent\n \nDirektor\n' })
-    check('Job über das Menü', current.title == 'FIB' and Config.Jobs.fib == 0 and jobs.fib.grades['1'].label == 'Direktor' and jobs.fib.grades['2'] == nil)
-    click('1: Direktor', { 'Chef' })
+    click('Neuen Job anlegen', { 'fib', 'FIB', 'Agent = 700\nDirektor: 5\n' })
+    check('falsche Rangzeile wird gemeldet', jobs.fib == nil and notes[#notes]:find('Direktor: 5', 1, true) ~= nil)
+    click('Neuen Job anlegen', { 'fib', 'FIB', 'Agent = 700\n\nDirektor = 1500' })
+    check('Job über das Menü', current.title == 'FIB' and Config.Jobs.fib == 0 and jobs.fib.grades['1'].salary == 1500)
+    click('1: Direktor', { 'Chef', 1600 })
     check('Rang über das Menü', jobs.fib.grades['1'].label == 'Chef')
     click('Dienstfahrzeuge kaufen', { '1' })
     check('Kaufrecht über das Menü', Config.Fleet.buyers.fib == 1 and current.options[2].description:find('Ab Rang 1', 1, true) ~= nil)

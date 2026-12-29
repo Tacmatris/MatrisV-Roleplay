@@ -109,28 +109,49 @@ RegisterNetEvent('ms_police:person', function(item, id)
 end)
 
 -- Handlung mit Fortschrittsanzeige. Der Client zeigt sie nur an, Dauer und Ergebnis bestimmt der Server.
--- action = { label, time, anim, prop, finish = function() return ok, Text oder Zeilen, Titel end }
+-- action = { label, time, anim, prop, item, finish = function() return ok, Text oder Zeilen, Titel end }
+-- item verschwindet sofort aus dem Inventar. Wird abgebrochen oder klappt es nicht, kommt es zurück.
 local actions, actionId = {}, 0
+local function refund(source, action)
+    if action.item then exports.ox_inventory:AddItem(source, action.item, 1) end
+end
+
 function Police.action(source, action)
     local running, now = actions[source], GetGameTimer()
     if running and now - running.start < running.time + 5000 then
         return Police.notify(source, 'error', 'Du bist noch beschäftigt.')
     end
+    if running then -- hat sich nie zurückgemeldet
+        actions[source] = nil
+        refund(source, running)
+    end
+    if action.item and not exports.ox_inventory:RemoveItem(source, action.item, 1) then
+        return Police.notify(source, 'error', 'Das hast du nicht mehr dabei.')
+    end
     actionId = actionId + 1
-    actions[source] = { id = actionId, start = now, time = action.time, finish = action.finish }
+    actions[source] = { id = actionId, start = now, time = action.time, item = action.item, finish = action.finish }
     TriggerClientEvent('ms_police:action', source, actionId, action.label, action.time, action.anim, action.prop)
 end
 
 RegisterNetEvent('ms_police:action:cancel', function(id)
-    if actions[source] and actions[source].id == id then actions[source] = nil end
+    local source = source
+    local action = actions[source]
+    if not action or action.id ~= id then return end
+    actions[source] = nil
+    refund(source, action)
 end)
 
 lib.callback.register('ms_police:action:finish', function(source, id)
     local action = actions[source]
     if not action or action.id ~= id then return false, 'Abgebrochen.' end
     actions[source] = nil
-    if GetGameTimer() - action.start < action.time - 500 then return false, 'Abgebrochen.' end
-    return action.finish()
+    if GetGameTimer() - action.start < action.time - 500 then
+        refund(source, action)
+        return false, 'Abgebrochen.'
+    end
+    local result = table.pack(action.finish())
+    if not result[1] then refund(source, action) end
+    return table.unpack(result, 1, result.n)
 end)
 
 -- Einfache Bremse je Spieler und Vorgang

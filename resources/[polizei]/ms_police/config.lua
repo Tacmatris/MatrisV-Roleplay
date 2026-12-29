@@ -324,7 +324,9 @@ Config.Props = {
     placeTime = 1500,          -- ms
     pickupTime = 1500,         -- ms
     reach = 6.0,               -- so weit weg darf man etwas hinstellen (Meter)
-    -- [Item] = Bezeichnung und Modell. Weitere Sorten hier eintragen und das Item in ox_inventory anlegen.
+    flame = { asset = 'core', name = 'exp_grd_flare', scale = 1.0, lightDistance = 80.0 }, -- Effekt bei burns = true
+    -- [Item] = Bezeichnung und Modell, dazu wahlweise lifetime (eigene Dauer in Minuten) und burns (brennt).
+    -- Weitere Sorten hier eintragen und das Item in ox_inventory anlegen.
     items = {
         barrier = { label = 'Absperrung', model = 'prop_barrier_work05' },
         cone = { label = 'Leitkegel', model = 'prop_roadcone02a' },
@@ -336,6 +338,7 @@ Config.Props = {
         barrier_arrow = { label = 'Pfeilsperre', model = 'prop_mp_arrow_barrier_01' },
         barrier_water = { label = 'Kunststoffsperre', model = 'prop_barrier_wat_03b' },
         barrier_concrete = { label = 'Betonsperre', model = 'prop_barier_conc_01a' },
+        flare = { label = 'Warnfackel', model = 'prop_flare_01', lifetime = 20, burns = true },
     },
 }
 

@@ -44,14 +44,13 @@ ESX.RegisterUsableItem(cfg.item, function(source)
     if reason then return Police.notify(source, 'error', reason) end
 
     local plate = plateOf(vehicle)
-    Police.action(source, { label = 'Parkkralle anlegen', time = cfg.placeTime, anim = 'kneel', finish = function()
+    Police.action(source, { label = 'Parkkralle anlegen', item = cfg.item, time = cfg.placeTime, anim = 'kneel', finish = function()
         if not Police.officer(source) or not DoesEntityExist(vehicle) or plateOf(vehicle) ~= plate
             or not Police.near(source, GetEntityCoords(vehicle), cfg.distance + 1.5) then
             return false, 'Das Fahrzeug ist nicht mehr da.'
         end
         local now = refuses(vehicle)
         if now then return false, now end
-        if not exports.ox_inventory:RemoveItem(source, cfg.item, 1) then return false, 'Du hast keine Parkkralle mehr dabei.' end
         Entity(vehicle).state:set('ms_police_clamp', true, true)
         return true, ('%s hat jetzt eine Parkkralle.'):format(plate)
     end })

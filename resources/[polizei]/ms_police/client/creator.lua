@@ -124,14 +124,20 @@ local function newJob(name)
     local input = lib.inputDialog('Neuer Job', {
         { type = 'input', label = 'Name', description = 'Kleine Buchstaben, Zahlen und _, zum Beispiel lspd', default = name, required = true, max = 30 },
         { type = 'input', label = 'Bezeichnung', description = 'So heißt der Job im Spiel', required = true, max = 50 },
-        { type = 'textarea', label = 'Ränge', description = 'Einer pro Zeile, der niedrigste zuerst', autosize = true, required = true,
-            default = 'Anwärter\nOfficer\nSergeant\nLieutenant\nChief' },
+        { type = 'textarea', label = 'Ränge', description = 'Einer pro Zeile, der niedrigste zuerst: Bezeichnung = Gehalt', autosize = true, required = true,
+            default = 'Anwärter = 400\nOfficer = 600\nSergeant = 800\nLieutenant = 1000\nChief = 1200' },
     })
     if not input then return open('jobs') end
 
     local grades = {}
     for line in tostring(input[3]):gmatch('[^\r\n]+') do
-        grades[#grades + 1] = trimmed(line)
+        local label, salary = line:match('^%s*(.-)%s*=%s*(%d+)%s*$')
+        if label and label ~= '' then
+            grades[#grades + 1] = { label = label, salary = tonumber(salary) }
+        elseif trimmed(line) then
+            Police.notify('error', ('Diese Zeile stimmt nicht: %s'):format(line), TITLE)
+            return open('jobs')
+        end
     end
     local key = Util.trim(input[1])
     if send('createJob', { name = key, label = input[2], grades = grades }, 'Job angelegt. Als Nächstes braucht er eine Garage.') then return open('job', key) end
@@ -152,7 +158,7 @@ function views.jobs()
                 open('jobs')
             end,
         },
-        { title = 'Neuen Job anlegen', description = 'Mit Rängen', icon = 'square-plus', onSelect = function() newJob() end },
+        { title = 'Neuen Job anlegen', description = 'Mit Rängen und Gehältern', icon = 'square-plus', onSelect = function() newJob() end },
     }
     for _, name in ipairs(sorted(state.jobs)) do
         options[#options + 1] = {
@@ -167,9 +173,10 @@ end
 local function editGrade(name, grade)
     local input = lib.inputDialog(grade and ('Rang %d'):format(grade.grade) or 'Neuer Rang', {
         { type = 'input', label = 'Bezeichnung', default = grade and grade.label, required = true, max = 50 },
+        { type = 'number', label = 'Gehalt', default = grade and grade.salary or 500, min = 0, required = true },
     })
     if input then
-        send('saveGrade', { job = name, grade = grade and grade.grade, label = input[1] }, 'Rang gespeichert.')
+        send('saveGrade', { job = name, grade = grade and grade.grade, label = input[1], salary = input[2] }, 'Rang gespeichert.')
     end
     open('job', name)
 end
@@ -201,13 +208,13 @@ function views.job(name)
         }
         for _, grade in ipairs(job.grades) do
             options[#options + 1] = {
-                title = ('%d: %s'):format(grade.grade, grade.label), description = 'Umbenennen', icon = 'pen',
+                title = ('%d: %s'):format(grade.grade, grade.label), description = ('Gehalt %s $'):format(grade.salary), icon = 'pen',
                 onSelect = function() editGrade(name, grade) end,
             }
         end
         options[#options + 1] = { title = 'Rang hinzufügen', icon = 'plus', onSelect = function() editGrade(name) end }
     else
-        options[1] = { title = 'In ESX anlegen', description = 'Mit Rängen', icon = 'square-plus', onSelect = function() newJob(name) end }
+        options[1] = { title = 'In ESX anlegen', description = 'Mit Rängen und Gehältern', icon = 'square-plus', onSelect = function() newJob(name) end }
     end
     options[#options + 1] = {
         title = 'Nicht mehr Polizei', description = 'Der Job bleibt in ESX, verliert aber alle Polizeifunktionen', icon = 'trash', iconColor = '#e03131',

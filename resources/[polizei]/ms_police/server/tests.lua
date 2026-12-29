@@ -2,14 +2,11 @@
 local function test(cfg, title, label, info, measure)
     Police.personItem(cfg, function(source, id)
         Police.notify(id, 'inform', info)
-        Police.action(source, { label = label, time = cfg.time, anim = 'hand', finish = function()
+        Police.action(source, { label = label, time = cfg.time, anim = 'hand', item = cfg.consume and cfg.item or nil, finish = function()
             local target = Police.officer(source) and ESX.GetPlayerFromId(id)
             local coords = target and Police.coords(id)
             if not coords or not Police.near(source, coords, cfg.distance + 1.0) then
                 return false, 'Die Person ist nicht mehr bei dir.'
-            end
-            if cfg.consume and not exports.ox_inventory:RemoveItem(source, cfg.item, 1) then
-                return false, 'Du hast keinen Test mehr dabei.'
             end
             local text = measure(target.identifier)
             Police.notify(id, 'inform', text, title)

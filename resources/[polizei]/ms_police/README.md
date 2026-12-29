@@ -28,6 +28,7 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    ['barrier_arrow'] = { label = 'Pfeilsperre', weight = 2500, stack = true, close = true, client = { image = 'nui://ms_police/web/items/barrier_arrow.png' } },
    ['barrier_water'] = { label = 'Kunststoffsperre', weight = 3000, stack = true, close = true, client = { image = 'nui://ms_police/web/items/barrier_water.png' } },
    ['barrier_concrete'] = { label = 'Betonsperre', weight = 8000, stack = true, close = true, client = { image = 'nui://ms_police/web/items/barrier_concrete.png' } },
+   ['flare'] = { label = 'Warnfackel', weight = 200, stack = true, close = true, client = { image = 'nui://ms_police/web/items/flare.png' } },
    ```
    `cone` steht schon in den Polizeishops, das Item dazu gibt es aber noch nicht.
    Die Hundepfeife `k9_whistle` und der Blitzer `speed_camera` sind schon da. Fehlt ein Item, meldet ms_police das beim Start in der Konsole.
@@ -49,6 +50,7 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    { name = 'barrier_arrow', price = 80 },
    { name = 'barrier_water', price = 70 },
    { name = 'barrier_concrete', price = 150 },
+   { name = 'flare', price = 20 },
    ```
    Putzlappen und Bleiche für alle, zum Beispiel im 24/7:
 
@@ -82,7 +84,7 @@ Die Tabellen legt das Script selbst an.
 | Auf Schmauchspuren testen | genauso mit `gsr_test` |
 | Alkoholtest | genauso mit `breathalyzer` |
 | Absperrungen aufstellen | Item benutzen, mit Vorschau platzieren: **E** setzen, Mausrad oder Pfeiltasten drehen, Rücktaste fertig |
-| wieder abbauen | mit `ox_target` anklicken |
+| Absperrung oder Fackel aufheben | mit `ox_target` anklicken, „aufheben“. Das Item kommt zurück |
 | Tür auframmen | Item `police_raidram` vor der verschlossenen Tür benutzen |
 | Spürhund rufen / wegschicken | Item `k9_whistle` benutzen |
 | Spürhund ansetzen | Fahrzeug oder Person mit `ox_target` anklicken, „Spürhund ansetzen“ |
@@ -142,9 +144,14 @@ Die Tabellen legt das Script selbst an.
 
 ## Absperrungen
 
-Zehn Sorten: `barrier`, `cone`, `cone_big`, `road_pole`, `worklight`, `warning_light`, `barrier_road`, `barrier_arrow`, `barrier_water` und
+Elf Sorten: `flare`, `barrier`, `cone`, `cone_big`, `road_pole`, `worklight`, `warning_light`, `barrier_road`, `barrier_arrow`, `barrier_water` und
 `barrier_concrete`. Nach dem Setzen geht es gleich mit dem nächsten Stück weiter, solange noch eins im Inventar ist. Ein Beamter darf 30 Stück
 stehen haben, nach zwei Stunden verschwinden sie. Weitere Sorten: in `Config.Props.items` eine Zeile mit Modell ergänzen und das Item anlegen.
+
+Aufheben geht mit `ox_target`, bei dünnen und kleinen Teilen reicht der Blick knapp daneben. Das darf jeder Beamte im Dienst.
+
+Die Warnfackel `flare` brennt 20 Minuten mit Funken, Rauch und rotem Licht und verschwindet dann. Dauer: `lifetime` bei `flare` in
+`Config.Props.items`. `WEAPON_FLARE` ist etwas anderes, das ist die Wurffackel von GTA.
 
 ## Spürhund
 
@@ -212,7 +219,7 @@ AddEventHandler('ms_police:speeding', function(source, plate, speed, limit, amou
 
 `/policecreator` (nur `group.admin`) richtet alles im Spiel ein. Änderungen gelten sofort für alle, ohne Neustart.
 
-- **Jobs:** vorhandene ESX-Jobs als Polizei eintragen, neue Jobs mit Rängen anlegen, Ränge umbenennen und ergänzen, Kaufrecht für Dienstfahrzeuge
+- **Jobs:** vorhandene ESX-Jobs als Polizei eintragen, neue Jobs mit Rängen anlegen, Ränge und Gehälter ändern, Kaufrecht für Dienstfahrzeuge
 - **Garagen:** neue anlegen oder die vorhandenen bearbeiten: NPC, Stellplätze, Einparkpunkte, Zugriff je Job und Rang, Fahrzeuge mit Preis, Kartensymbol
 - **Labore und feste Blitzer**
 
@@ -225,7 +232,7 @@ Sobald etwas gespeichert ist, gilt der Stand aus der Tabelle `ms_police_setup` (
 `Config.Garages`, `Config.Lab.locations` und `Config.SpeedCamera.fixed`. „Auf config.lua zurücksetzen“ kehrt das um.
 Alle anderen Einstellungen bleiben in der `config.lua`.
 
-Gehälter verwaltet das Script nicht. Vorhandene bleiben, wie sie sind, neue Ränge stehen in ESX (`job_grades`) auf 0. Firmenkasse und Bossmenü eines neuen
+Geänderte Gehälter gelten für Spieler, die gerade online sind, eventuell erst nach dem nächsten Einloggen. Firmenkasse und Bossmenü eines neuen
 Jobs legt der Creator nicht an. Ohne Kasse kann der Job nur Fahrzeuge mit Preis 0 anschaffen.
 
 ## Test ohne Spiel
