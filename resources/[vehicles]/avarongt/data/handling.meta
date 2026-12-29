@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AVARON GT: Basis = Fahrmodus "Sport". Street/Track sind Faktoren darauf (config.lua). -->
+<CHandlingDataMgr>
+  <HandlingData>
+    <Item type="CHandlingData">
+      <handlingName>AVARONGT</handlingName>
+      <fMass value="1720.000000" />
+      <fInitialDragCoeff value="10.200000" />
+      <fPercentSubmerged value="85.000000" />
+      <!-- tiefer Schwerpunkt; nicht unter -0.10, sonst wirkt das Auto wie auf Schienen -->
+      <vecCentreOfMassOffset x="0.000000" y="0.030000" z="-0.060000" />
+      <vecInertiaMultiplier x="1.100000" y="1.200000" z="1.300000" />
+      <!-- Hecklastiger Allrad 20:80 -->
+      <fDriveBiasFront value="0.200000" />
+      <nInitialDriveGears value="8" />
+      <fInitialDriveForce value="0.365000" />
+      <fDriveInertia value="1.000000" />
+      <fClutchChangeRateScaleUpShift value="5.500000" />
+      <fClutchChangeRateScaleDownShift value="5.500000" />
+      <fInitialDriveMaxFlatVel value="159.000000" />
+      <fBrakeForce value="1.050000" />
+      <fBrakeBiasFront value="0.560000" />
+      <fHandBrakeForce value="0.700000" />
+      <fSteeringLock value="38.000000" />
+      <fTractionCurveMax value="2.600000" />
+      <fTractionCurveMin value="2.420000" />
+      <fTractionCurveLateral value="22.500000" />
+      <fTractionSpringDeltaMax value="0.150000" />
+      <fLowSpeedTractionLossMult value="1.000000" />
+      <fCamberStiffnesss value="0.000000" />
+      <fTractionBiasFront value="0.487000" />
+      <fTractionLossMult value="1.000000" />
+      <fSuspensionForce value="2.600000" />
+      <fSuspensionCompDamp value="1.500000" />
+      <fSuspensionReboundDamp value="2.600000" />
+      <!-- Einfederweg 6 cm bei 10 cm Splitter-Freigang: 4 cm Reserve gegen Asphalt-Clipping -->
+      <fSuspensionUpperLimit value="0.060000" />
+      <fSuspensionLowerLimit value="-0.090000" />
+      <fSuspensionRaise value="0.000000" />
+      <fSuspensionBiasFront value="0.510000" />
+      <fAntiRollBarForce value="0.900000" />
+      <fAntiRollBarBiasFront value="0.600000" />
+      <fRollCentreHeightFront value="0.250000" />
+      <fRollCentreHeightRear value="0.260000" />
+      <fCollisionDamageMult value="0.900000" />
+      <fWeaponDamageMult value="1.000000" />
+      <fDeformationDamageMult value="0.700000" />
+      <fEngineDamageMult value="1.500000" />
+      <fPetrolTankVolume value="65.000000" />
+      <fOilVolume value="6.500000" />
+      <fSeatOffsetDistX value="0.000000" />
+      <fSeatOffsetDistY value="0.000000" />
+      <fSeatOffsetDistZ value="0.000000" />
+      <nMonetaryValue value="385000" />
+      <!-- dynamischer Abtrieb: 0 im Stand, volle Wirkung bei Vmax (Werte 1.01 bis 99) -->
+      <fDownforceModifier value="3.000000" />
+      <!-- ABS + McPherson vorne und hinten (0x10 | 0x40000 | 0x400000) -->
+      <strModelFlags>440010</strModelFlags>
+      <!-- HF_TYRES_CAN_CLIP: ruhiger auf unebener Strasse -->
+      <strHandlingFlags>20000</strHandlingFlags>
+      <strDamageFlags>0</strDamageFlags>
+      <AIHandling>SPORTS_CAR</AIHandling>
+      <SubHandlingData>
+        <Item type="CCarHandlingData">
+          <fBackEndPopUpCarImpulseMult value="0.050000" />
+          <fBackEndPopUpBuildingImpulseMult value="0.030000" />
+          <fBackEndPopUpMaxDeltaSpeed value="0.400000" />
+        </Item>
+        <Item type="NULL" />
+        <Item type="NULL" />
+      </SubHandlingData>
+    </Item>
+  </HandlingData>
+</CHandlingDataMgr>

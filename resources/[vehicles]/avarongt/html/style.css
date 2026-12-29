@@ -1,0 +1,69 @@
+:root {
+  --ink: #f3f1ee;
+  --dim: #a7a3a6;
+  --track: #38343b;
+  --plate: rgba(13, 11, 16, .84);
+  --red: #e3202b;       /* Lack */
+  --gold: #e2a51c;      /* Bremssattel */
+  --ice: #cfe4ff;       /* Tagfahrlicht */
+  --green: #4fd37a;
+  --mode: var(--ice);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+body { font-family: Bahnschrift, "DIN Alternate", "Segoe UI", "Roboto Condensed", Arial, sans-serif; }
+
+#cluster {
+  position: absolute; right: 2.2vw; bottom: 3.2vh; width: clamp(300px, 25vw, 620px);
+  opacity: 0; transition: opacity .25s;
+}
+body.on #cluster { opacity: 1; }
+/* dieselbe Seite als Display im Armaturenbrett */
+body.screen { background: #08070a; }
+body.screen #cluster { inset: 0; margin: auto; width: 100%; height: 100%; opacity: 1; }
+
+.plate { fill: var(--plate); stroke: rgba(255, 255, 255, .1); }
+.rev-track, .rev, .redline { fill: none; stroke-width: 13; stroke-linejoin: round; }
+.rev-track { stroke: var(--track); }
+.rev { stroke: var(--mode); stroke-dasharray: 0 1000; }
+.redline { stroke: var(--red); stroke-width: 3; }
+.over .rev { stroke: var(--red); }
+#ticks text { fill: var(--dim); font-size: 13px; text-anchor: middle; dominant-baseline: middle; }
+
+.speed { fill: var(--ink); font-size: 94px; font-weight: 600; text-anchor: middle; font-variant-numeric: tabular-nums; letter-spacing: -2px; }
+.gear { fill: var(--ink); font-size: 62px; font-weight: 600; text-anchor: middle; }
+.over .gear { fill: var(--red); }
+.unit, .cap { fill: var(--dim); font-size: 15px; text-anchor: middle; }
+
+.ind { fill: var(--track); }
+.ind.on { fill: var(--green); animation: blink .7s steps(1) infinite; }
+@keyframes blink { 50% { fill: var(--track); } }
+
+.tell { fill: none; stroke: var(--track); stroke-width: 2; stroke-linecap: round; }
+.tell.on { stroke: var(--green); }
+.tell.high { stroke: #5aa2ff; }
+.tell.warn.on { stroke: var(--red); }
+
+.mode-icon { display: none; fill: none; stroke: var(--mode); stroke-width: 4; stroke-linecap: round; }
+.mode-icon circle, .mode-icon .fill { fill: var(--mode); stroke: none; }
+.mode-label { fill: var(--mode); font-size: 17px; }
+[data-mode="street"] [data-for="street"], [data-mode="sport"] [data-for="sport"], [data-mode="track"] [data-for="track"] { display: inline; }
+body[data-mode="sport"] { --mode: var(--gold); }
+body[data-mode="track"] { --mode: #ff5a4d; }
+
+.pylon { stroke: var(--dim); stroke-width: 4; stroke-linecap: round; }
+.wing { fill: var(--ink); transform-box: view-box; transform-origin: 314px 229px; }
+.aero-label { text-anchor: start; font-size: 20px; }
+[data-state="aero"] .wing, [data-state="high"] .wing { fill: var(--gold); }
+[data-state="flat"] .wing { fill: var(--green); }
+[data-state="brake"] .wing { fill: var(--red); }
+[data-state="broken"] .wing { display: none; }
+.manual .aero-label { fill: var(--ink); text-decoration: underline; }
+
+.g-track, .g-fill { fill: none; stroke-width: 6; }
+.g-track { stroke: var(--track); }
+.g-fill { stroke: var(--ink); stroke-dasharray: 0 100; }
+.g-fill.low { stroke: var(--gold); }
+.g-fill.crit { stroke: var(--red); }
+
+@media (prefers-reduced-motion: reduce) { .ind.on { animation: none; } #cluster { transition: none; } }

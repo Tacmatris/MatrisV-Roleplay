@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CVehicleModelInfoVariation>
+  <variationData>
+    <Item>
+      <modelName>avarongt</modelName>
+      <colors>
+        <!-- Candy Red (Konzeptbild), Sättel Gelb -->
+        <Item>
+          <!-- Primary, Secondary, Pearl, Wheel, Interior, Dashboard (= Bremssattel) -->
+          <indices content="char_array">
+            35
+            147
+            28
+            0
+            1
+            88
+          </indices>
+          <liveries>
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="false" />
+            <Item value="false" />
+            <Item value="false" />
+            <Item value="false" />
+          </liveries>
+        </Item>
+        <!-- Lava Red, Sättel Gold -->
+        <Item>
+          <!-- Primary, Secondary, Pearl, Wheel, Interior, Dashboard (= Bremssattel) -->
+          <indices content="char_array">
+            150
+            147
+            35
+            0
+            1
+            158
+          </indices>
+          <liveries>
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="false" />
+            <Item value="false" />
+            <Item value="false" />
+            <Item value="false" />
+          </liveries>
+        </Item>
+        <!-- Ice White, Sättel Rot -->
+        <Item>
+          <!-- Primary, Secondary, Pearl, Wheel, Interior, Dashboard (= Bremssattel) -->
+          <indices content="char_array">
+            111
+            147
+            112
+            0
+            1
+            27
+          </indices>
+          <liveries>
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="false" />
+            <Item value="false" />
+            <Item value="false" />
+            <Item value="false" />
+          </liveries>
+        </Item>
+        <!-- Graphite, Sättel Gelb -->
+        <Item>
+          <!-- Primary, Secondary, Pearl, Wheel, Interior, Dashboard (= Bremssattel) -->
+          <indices content="char_array">
+            1
+            147
+            5
+            0
+            1
+            88
+          </indices>
+          <liveries>
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="false" />
+            <Item value="false" />
+            <Item value="false" />
+            <Item value="false" />
+          </liveries>
+        </Item>
+        <!-- Racing Blue, Sättel Gold -->
+        <Item>
+          <!-- Primary, Secondary, Pearl, Wheel, Interior, Dashboard (= Bremssattel) -->
+          <indices content="char_array">
+            73
+            147
+            64
+            0
+            1
+            158
+          </indices>
+          <liveries>
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="true" />
+            <Item value="false" />
+            <Item value="false" />
+            <Item value="false" />
+            <Item value="false" />
+          </liveries>
+        </Item>
+      </colors>
+      <kits>
+        <Item>871_avarongt_modkit</Item>
+      </kits>
+      <windowsWithExposedEdges />
+      <plateProbabilities>
+        <Probabilities>
+          <Item>
+            <Name>Standard White</Name>
+            <Value value="100" />
+          </Item>
+        </Probabilities>
+      </plateProbabilities>
+      <lightSettings value="871" />
+      <sirenSettings value="0" />
+    </Item>
+  </variationData>
+</CVehicleModelInfoVariation>

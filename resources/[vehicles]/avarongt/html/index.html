@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Avaron GT</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg id="cluster" viewBox="0 0 640 304" role="img" aria-label="Avaron GT Tacho">
+  <path class="plate" d="M52 262 L16 128 L122 26 H518 L624 128 L588 262 Z"/>
+
+  <!-- Drehzahl folgt der Kuehlergrill-Kontur -->
+  <path class="rev-track" d="M76 240 L46 134 L134 50 H506 L594 134 L564 240"/>
+  <path id="rev" class="rev" pathLength="1000" d="M76 240 L46 134 L134 50 H506 L594 134 L564 240"/>
+  <path id="redline" class="redline" pathLength="1000" d="M76 240 L46 134 L134 50 H506 L594 134 L564 240"/>
+  <g id="ticks"></g>
+
+  <g transform="translate(0 9)">
+  <path id="left"  class="ind" d="M232 72 l-16 11 16 11 v-7 h12 v-8 h-12 z"/>
+  <path id="right" class="ind" d="M408 72 l16 11 -16 11 v-7 h-12 v-8 h12 z"/>
+  <g id="lights" class="tell"><path d="M330 76 a8 8 0 0 1 0 15 z M326 78 h-10 M326 83.500 h-10 M326 89 h-10"/></g>
+  <g id="brake" class="tell warn"><circle cx="364" cy="83.500" r="7.500"/><path d="M364 79.500 v4.500 M364 87 v.6"/></g>
+  <g id="hot" class="tell warn"><path d="M282 76 v9 M282 79 h5 M276 91 q3 -3 6 0 t6 0"/><circle cx="282" cy="86" r="2"/></g>
+  </g>
+
+  <text id="speed" class="speed" x="320" y="184">0</text>
+  <text class="unit" x="320" y="205">km/h</text>
+
+  <text id="gear" class="gear" x="504" y="176">P</text>
+  <text class="cap" x="504" y="200">Gang</text>
+
+  <g id="mode" data-mode="street">
+    <g class="mode-icon" data-for="street"><path d="M118 172 L130 120 M154 172 L142 120 M136 170 v-10 M136 150 v-9 M136 132 v-7"/></g>
+    <g class="mode-icon" data-for="sport"><path d="M108 164 a28 28 0 1 1 56 0 M136 162 L152 142"/><circle cx="136" cy="163" r="3.500"/></g>
+    <g class="mode-icon" data-for="track"><path d="M114 120 v54"/><path class="fill" d="M114 122 h11 v9 h-11z M136 122 h11 v9 h-11z M125 131 h11 v9 h-11z M147 131 h11 v9 h-11z M114 140 h11 v9 h-11z M136 140 h11 v9 h-11z"/></g>
+    <text id="modeLabel" class="cap mode-label" x="136" y="200">Street</text>
+  </g>
+
+  <!-- Fluegelprofil im echten Anstellwinkel -->
+  <g id="aero" data-state="rest" transform="translate(80 66) scale(.75)">
+    <path class="pylon" d="M320 250 L314 230"/>
+    <path id="wing" class="wing" d="M288 230 C296 222 318 222 354 229 C330 234 298 236 288 230 Z"/>
+    <text id="aeroLabel" class="cap aero-label" x="368" y="236">6°</text>
+  </g>
+
+  <g class="gauge">
+    <text class="cap" x="128" y="238">Tank</text>
+    <path class="g-track" d="M150 234 h96"/><path id="fuel" class="g-fill" pathLength="100" d="M150 234 h96"/>
+    <text class="cap" x="512" y="238">Temp</text>
+    <path class="g-track" d="M436 234 h52"/><path id="temp" class="g-fill" pathLength="100" d="M436 234 h52"/>
+  </g>
+</svg>
+<script src="app.js"></script>
+</body>
+</html>
