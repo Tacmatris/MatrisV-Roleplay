@@ -4,7 +4,7 @@ local cfg = Config.BMA
 local systems, runtime = {}, 0      -- [id] = { id, label, x, y, z, radius, alarm = { cause, real, time } }
 local pressed = {}
 
-local function data(b) return { label = b.label, x = b.x, y = b.y, z = b.z, alarm = b.alarm ~= nil } end
+local function data(b) return { label = b.label, x = b.x, y = b.y, z = b.z, r = b.r, alarm = b.alarm ~= nil } end
 
 local function add(b)
     systems[b.id] = b
@@ -25,7 +25,7 @@ function BMA.load(list)
         keep[entry.id] = true
         local old = systems[entry.id]
         if old then remove(entry.id) end
-        add({ id = entry.id, label = entry.label, x = entry.x, y = entry.y, z = entry.z, radius = entry.radius, alarm = old and old.alarm, stored = true })
+        add({ id = entry.id, label = entry.label, x = entry.x, y = entry.y, z = entry.z, r = entry.r, radius = entry.radius, alarm = old and old.alarm, stored = true })
     end
     for id, b in pairs(systems) do if b.stored and not keep[id] then remove(id) end end
 end
@@ -61,7 +61,7 @@ end)
 FW.on('bma', {
     read = function(source, id)
         local b = systems[id]
-        if not b or not FW.isFire(source) or not FW.near(source, b.coords, 4.0) then return false end
+        if not b or not FW.isFire(source) or not FW.near(source, b.coords, 4.0 + (b.r or 0.0)) then return false end
         if not b.alarm then return true, 'Anlage in Betrieb, keine Meldung.' end
         Alarm.join('bma', id, source)
         return true, ('Meldung von %s Uhr: %s'):format(os.date('%H:%M', b.alarm.time), b.alarm.cause)
@@ -69,7 +69,7 @@ FW.on('bma', {
 
     reset = function(source, id)
         local b = systems[id]
-        if not b or not b.alarm or not FW.isFire(source) or not FW.near(source, b.coords, 4.0) then return false end
+        if not b or not b.alarm or not FW.isFire(source) or not FW.near(source, b.coords, 4.0 + (b.r or 0.0)) then return false end
         if Fires.nearest(b.coords, b.radius) then return false, 'Es brennt noch! Die Anlage lässt sich nicht zurückstellen.' end
         FW.action(source, { label = 'Anlage zurückstellen', time = 5000, anim = 'hand', finish = function()
             if not b.alarm then return false, 'Ist schon zurückgestellt.' end
@@ -87,7 +87,7 @@ FW.on('bma', {
     -- Druckknopfmelder, das kann jeder
     press = function(source, id)
         local b = systems[id]
-        if not b or b.alarm or not FW.near(source, b.coords, 4.0) then return false end
+        if not b or b.alarm or not FW.near(source, b.coords, 4.0 + (b.r or 0.0)) then return false end
         if (pressed[source] or 0) > os.time() then return false, 'Du hast den Melder gerade erst gedrückt.' end
         pressed[source] = os.time() + cfg.manualCooldown * 60
         local real = Fires.nearest(b.coords, b.radius) ~= nil

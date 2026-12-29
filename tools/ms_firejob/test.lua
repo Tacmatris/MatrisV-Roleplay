@@ -792,29 +792,59 @@ check('Molotow legt einen Brand', X.IsFireNear(vec(425.0, 0.0, 30.0), 3.0) ~= ni
 X.StopAllFires()
 end
 
+-- Creator-Fenster: so ruft web/creator.js das Spiel auf
+local nui, send, place, panel, message
+if part == 4 or part == 13 then
+    function nui(name, body)
+        local answer
+        M.await(fw.env, function() fw.callbacks[name](json.decode(json.encode(body or {})), function(r) answer = json.decode(json.encode(r)) end) end)
+        return answer
+    end
+    function send(action, data, here) wait(0.3) return nui('creatorSend', { action = action, data = data, here = here }) end
+    function panel() S.commands.stationcreator.run(1) wait(0.5) end
+    function message() for i = #fw.nui, 1, -1 do if fw.nui[i].type == 'creator' then return fw.nui[i] end end end
+    -- Fenster schließt sich, dann Tasten drücken, bis { placed } kommt
+    function place(body, ...)
+        wait(0.3)
+        local before = #fw.nui
+        fw.env.CreateThread(function() fw.callbacks.creatorPlace(json.decode(json.encode(body)), function() end) end)
+        for _, k in ipairs({ ... }) do M.run(300, 50) if type(k) == 'function' then k() else fw.keys[k] = 'once' end end
+        for _ = 1, 40 do
+            M.run(200, 50)
+            for i = before + 1, #fw.nui do
+                if fw.nui[i].type == 'creator' and fw.nui[i].placed ~= nil then
+                    for _, k in ipairs({ 38, 47, 172, 173, 174, 175, 177 }) do fw.keys[k] = nil end
+                    return fw.nui[i].placed
+                end
+            end
+        end
+        error('hängt: ' .. json.encode(body))
+    end
+end
+
 if part == 4 then
 section('/stationcreator')
 check('nur mit ACE-Recht', S.commands.stationcreator.options.restricted == 'group.admin')
 local good, why = ask(civ, 'creator', 'addStation', { label = 'Hack', coords = { x = 0, y = 0, z = 0 } })
 check('Zivil abgelehnt', good == false and why == 'Keine Berechtigung.' and S.files['data/stations.json']:find('Hack') == nil)
 move(fw, 500.0, 0.0)
-S.commands.stationcreator.run(1)
-wait(1)
 local function menu(title) for _, o in ipairs(fw.menu.options) do if o.title == title then return M.await(fw.env, o.onSelect) end end error('Menüpunkt fehlt: ' .. title .. ' in ' .. fw.menu.id) end
-fw.answers.input = { 'Wache 1', 'B' }
-menu('Neue Wache an meiner Position')
-check('Wache angelegt', fw.menu.title == 'Wache 1', fw.menu.title)
-local function point(many, one, x, y)
+local r = send('addStation', { label = 'Wache 1', group = 'B' }, true)
+check('ohne offenes Fenster geht nichts', r.ok == false and #S.Stations.list() == 0)
+panel()
+check('Fenster ist offen und hat den Fokus', fw.focus == true and message().open and message().kinds[1].key == 'garages')
+r = send('addStation', { label = 'Wache 1', group = 'B' }, true)
+local id = r.id
+check('Wache angelegt', r.ok and r.data.stations[1].label == 'Wache 1' and r.data.stations[1].x == 500.0, r.error)
+local function point(kind, x, y)
     move(fw, x, y)
     M.entities[fw.ped].heading = 90.0
-    menu(many)
-    menu(one .. ' an meiner Position hinzufügen')
-    M.await(fw.env, function() fw.env.lib.showContext('ms_firejob_creator_station') end)
+    place({ type = 'point', id = id, kind = kind }, 47)
 end
-point('Garagen', 'Garage', 505.0, 0.0)
-point('Ausparkpunkte', 'Ausparkpunkt', 512.0, 0.0)
-point('Spinde', 'Spind', 495.0, 0.0)
-point('Alarm-Terminals', 'Alarm-Terminal', 490.0, 0.0)
+point('garages', 505.0, 0.0)
+point('spawnPoints', 512.0, 0.0)
+point('lockers', 495.0, 0.0)
+point('alarms', 490.0, 0.0)
 local saved = json.decode(S.files['data/stations.json'])
 check('gespeichert mit Blickrichtung', #saved.stations == 1 and saved.stations[1].group == 'B' and saved.stations[1].spawnPoints[1].h == 90.0 and saved.stations[1].spawnPoints[1].x == 512.0, S.files['data/stations.json'])
 check('Sicherung der alten Datei', S.files['data/stations.backup.json'] ~= nil)
@@ -822,18 +852,17 @@ local function zone(p, label) for _, z in pairs(p.zones) do if M.options(p, z)[l
 wait(1)
 check('live bei allen, ohne Neustart', zone(fw2, 'Spind öffnen') ~= nil and #far.env.Stations.list() == 1)
 check('Zivil sieht keinen Spind', zone(civ, 'Spind öffnen') == nil)
-menu('Garagen') menu('Garage 1') move(fw, 506.0, 1.0) menu('An meine Position versetzen')
+move(fw, 506.0, 1.0) place({ type = 'point', id = id, kind = 'garages', slot = 1 }, 47)
 check('Punkt versetzt', S.Stations.list()[1].garages[1].x == 506.0 and #S.Stations.list()[1].garages == 1)
-menu('Garage 1') menu('Löschen')
+send('deletePoint', { id = id, kind = 'garages', index = 1 })
 check('Punkt gelöscht', #S.Stations.list()[1].garages == 0)
-menu('Garage an meiner Position hinzufügen')
-fw.answers.input = { 'Bahama Mamas', 25 }
+place({ type = 'point', id = id, kind = 'garages' }, 47)
+check('Name geändert', send('editStation', { id = id, label = 'Wache Mitte', group = 'B' }).data.stations[1].label == 'Wache Mitte')
 move(fw, 600.0, 0.0)
-S.commands.stationcreator.run(1)
-wait(1)
-menu('Brandmeldeanlagen')
-menu('Anlage an meiner Position hinzufügen')
+place({ type = 'point', bma = { label = 'Bahama Mamas', radius = 25 } }, 47)
 check('BMA gespeichert', json.decode(S.files['data/stations.json']).bma[1].label == 'Bahama Mamas')
+nui('creatorClose')
+check('Schließen gibt den Fokus zurück', fw.focus == false)
 
 section('Wache: Spind, Garage, Terminal')
 move(fw, 495.0, 0.0)
@@ -1302,124 +1331,149 @@ for _, kind in ipairs(S.Missions.types()) do check('Ansage für ' .. kind, C.Ann
 end
 
 if part == 13 then
-section('Creator: in der Umgebung auswählen')
+section('Creator: Prop in der Umgebung')
 for _, n in ipairs(C.Creator.npcs) do M.peds[M.joaat(n.model)] = true end
 M.peds[M.joaat('u_m_y_baygor')] = true
 local wall = vec(0, 1, 0)
 local function station() return S.Stations.list()[1] end
-local function find(title) wait(0.3) for _, o in ipairs(fw.menu.options) do if o.title == title then return o end end error('Menüpunkt fehlt: ' .. title .. ' in ' .. fw.menu.id) end
-local function menu(title) return M.await(fw.env, find(title).onSelect) end
--- Menüpunkt anklicken und danach die Tasten drücken
-local function use(title, ...)
-    local o, done, keys = find(title), false, { ... }
-    fw.env.CreateThread(function() o.onSelect() done = true end)
-    for _, k in ipairs(keys) do M.run(300, 50) if type(k) == 'function' then k() else fw.keys[k] = 'once' end end
-    for _ = 1, 40 do if done then for _, k in ipairs(keys) do fw.keys[k] = nil end return end M.run(200, 50) end
-    error('hängt: ' .. title)
-end
-local function page(kind) M.await(fw.env, function() S.commands.stationcreator.run(1) end) wait(0.3) menu('Testwache') menu(kind) end
+local id = station().id
 local function targetOf(p, label) for e in pairs(p.targets) do if M.options(p, e)[label] then return e end end end
 local function zone(p, label) for _, z in pairs(p.zones) do if M.options(p, z)[label] then return z end end end
 move(fw, 495.0, 0.0) move(fw2, 500.0, 3.0) move(civ, 500.0, -3.0)
 wait(1)
+panel()
 
-local cabinet = M.entity(3, 'prop_cabinet_01', 497.0, 2.0, 30.0, 45.0, false)
+local cabinet = M.entity(3, 'prop_cabinet_01', 497.0, 2.0, 30.5, 45.0, false)
 fw.aim = { at = vec(497.0, 1.6, 30.9), normal = wall, entity = cabinet }
-page('Spinde')
-use('In der Umgebung auswählen', function() check('Objekt wird umrandet und benannt', M.entities[cabinet].outline == true and fw.textui:find('prop_cabinet_01', 1, true) ~= nil, fw.textui) end, 38)
+local r = place({ type = 'world', id = id, kind = 'lockers' }, function()
+    check('Fenster zu beim Zielen', fw.focus == false and message().visible == false)
+    check('Prop wird umrandet und benannt', M.entities[cabinet].outline == true and fw.textui:find('prop_cabinet_01', 1, true) and fw.textui:find('durchschalten', 1, true), fw.textui)
+end, 38)
 local p = station().lockers[1]
-check('Spind hängt am Objekt', p and p.look.kind == 'world' and p.look.model == 'prop_cabinet_01' and p.x == 497.0 and p.z == 30.9)
+check('Spind hängt am Prop, mit Größe', p and p.look.kind == 'world' and p.look.model == 'prop_cabinet_01' and p.x == 497.0 and p.y == 2.0 and p.z == 30.5 and p.look.r == 0.87, p and p.look.r)
+check('Fenster zeigt den neuen Stand', r.ok and #r.data.stations[1].lockers == 1 and fw.focus == true)
 check('Umrandung und Hinweis wieder weg', M.entities[cabinet].outline == false and fw.textui == nil)
 wait(1)
-check('Spind geht dort auf', zone(fw2, 'Spind öffnen') ~= nil and zone(civ, 'Spind öffnen') == nil)
-move(fw2, 497.0, 1.0)
-check('Server lässt ihn benutzen', ask(fw2, 'locker', 'suit', station().id, 1, true) == true)
+local z = zone(fw2, 'Spind öffnen')
+check('Spind geht dort auf', z ~= nil and zone(civ, 'Spind öffnen') == nil)
+move(fw2, 497.0, -2.5)
+check('Server rechnet die Größe mit', ask(fw2, 'locker', 'suit', id, 1, true) == true)
+move(fw2, 497.0, -5.0) wait(0.3)
+check('aber nicht mehr', ask(fw2, 'locker', 'suit', id, 1, false) == false)
+move(fw2, 500.0, 3.0)
 
-local before = #station().lockers
-use('In der Umgebung auswählen', 177)
-check('Abbrechen ändert nichts', #station().lockers == before and fw.menu.id == 'ms_firejob_creator_points')
+check('Abbrechen ändert nichts', place({ type = 'world', id = id, kind = 'lockers' }, 177) == false and #station().lockers == 1 and fw.focus == true)
+
+section('Creator: mit den Pfeiltasten durchschalten')
+local near, far1 = M.entity(3, 'prop_bench_01a', 495.0, 1.0, 30.5, 0.0, false), M.entity(3, 'prop_table_04', 495.0, 14.0, 30.5, 0.0, false)
+local held = M.entity(3, 'prop_laptop_01a', 495.0, 0.5, 30.5, 0.0, false)
+M.entities[held].attached = { to = fw.ped }
+M.entity(3, 'prop_weit_weg', 495.0, 40.0, 30.5, 0.0, false)
 fw.aim = { at = vec(498.0, 0.0, 30.0) }
-use('In der Umgebung auswählen', 38)
-check('Boden: normaler Punkt auf Hüfthöhe', station().lockers[2].look == nil and station().lockers[2].z == 31.0)
+place({ type = 'world', id = id, kind = 'lockers' }, 175, function() check('das nächste zuerst', M.entities[near].outline == true, fw.textui) end, 175,
+    function() check('weiter', M.entities[cabinet].outline == true and M.entities[near].outline == false, fw.textui) end, 174, 174,
+    function() check('rückwärts herum bis zum letzten in Reichweite', M.entities[far1].outline == true, fw.textui) end, 38)
+check('per Pfeiltaste genommen', station().lockers[2] and station().lockers[2].look.model == 'prop_table_04')
+
+section('Creator: Punkte')
+place({ type = 'point', id = id, kind = 'lockers', slot = 2 }, 38)
+check('Boden: normaler Punkt auf Hüfthöhe', station().lockers[2].look == nil and station().lockers[2].z == 31.0 and station().lockers[2].x == 498.0)
+fw.aim = { at = vec(498.0, 5.0, 31.4), normal = wall }
+place({ type = 'point', id = id, kind = 'lockers', slot = 2 }, 38)
+check('Wand: Punkt genau dort, ohne Kreis', station().lockers[2].z == 31.4 and station().lockers[2].look.kind == 'world')
 
 section('Creator: NPCs')
-page('Alarm-Terminals')
-fw.answers.input = { 's_m_y_fireman_01', '', 'WORLD_HUMAN_CLIPBOARD' }
+local function npc(more, ...)
+    local body = { type = 'npc', id = id, kind = 'alarms', models = { 's_m_y_fireman_01', 'gibtsnicht', 's_m_m_doctor_01' }, index = 1 }
+    for k, v in pairs(more) do body[k] = v end
+    return place(body, ...)
+end
 fw.aim = { at = vec(503.0, 4.0, 30.0) }
-fw.keys[174] = 10
-use('NPC hinstellen', function() M.run(1000, 50) end, 38)
+npc({ heading = 0 }, 14, 14, 14, 38)
 p = station().alarms[1]
-check('NPC gespeichert', p and p.look.kind == 'npc' and p.look.scenario == 'WORLD_HUMAN_CLIPBOARD' and p.z == 31.0 and p.x == 503.0)
-check('gedreht', p.h == 30.0, p.h)
+check('NPC gespeichert', p and p.look.kind == 'npc' and p.look.model == 's_m_y_fireman_01' and p.look.scenario == 'WORLD_HUMAN_CLIPBOARD' and p.z == 31.0 and p.x == 503.0)
+check('mit dem Mausrad gedreht', p.h == 30.0, p.h)
 wait(3)
-local npc = targetOf(fw2, 'Alarm auslösen')
-check('NPC steht bei anderen und ist das Terminal', npc and M.entities[npc].name == nil and M.entities[npc].model == M.joaat('s_m_y_fireman_01') and M.entities[npc].scenario == 'WORLD_HUMAN_CLIPBOARD' and M.entities[npc].frozen and not M.entities[npc].net)
+local ped = targetOf(fw2, 'Alarm auslösen')
+check('NPC steht bei anderen und ist das Terminal', ped and M.entities[ped].model == M.joaat('s_m_y_fireman_01') and M.entities[ped].scenario == 'WORLD_HUMAN_CLIPBOARD' and M.entities[ped].frozen and not M.entities[ped].net)
 check('Zivil sieht den NPC, aber keine Option', targetOf(civ, 'Alarm auslösen') == nil and (function() for _, e in pairs(M.entities) do if e.owner == 4 and e.scenario then return true end end end)() == true)
 check('weit weg gibt es ihn nicht', (function() for _, e in pairs(M.entities) do if e.owner == 5 and e.scenario then return false end end return true end)())
 move(fw2, 700.0, 0.0) wait(3)
-check('verschwindet mit Abstand', targetOf(fw2, 'Alarm auslösen') == nil and M.entities[npc] == nil)
+check('verschwindet mit Abstand', targetOf(fw2, 'Alarm auslösen') == nil and M.entities[ped] == nil)
 move(fw2, 500.0, 3.0) wait(3)
 check('kommt wieder', targetOf(fw2, 'Alarm auslösen') ~= nil)
+npc({ slot = 1, scenario = '' }, 175, function() check('Blättern überspringt, was es nicht gibt', fw.textui:find('s_m_m_doctor_01', 1, true) and fw.textui:find('(3/3)', 1, true), fw.textui) end, 47)
+p = station().alarms[1]
+check('anderes Modell auf meiner Position', #station().alarms == 1 and p.look.model == 's_m_m_doctor_01' and p.x == 495.0 and p.look.scenario == nil)
 
-page('Garagen')
 local street = M.entity(1, 'u_m_y_baygor', 510.0, 5.0, 31.0, 0.0, false)
 fw.aim = { at = vec(510.0, 5.0, 31.2), normal = wall, entity = street }
-use('In der Umgebung auswählen', 47, function() fw.aim = { at = vec(511.0, 6.0, 30.0) } end, 38)
+move(fw, 505.0, 0.0)
+place({ type = 'world', id = id, kind = 'garages' }, 47, function() fw.aim = { at = vec(511.0, 6.0, 30.0) } end, 38)
 p = station().garages[2]
 check('NPC aus der Umgebung kopiert', p and p.look.kind == 'npc' and p.look.model == 'u_m_y_baygor' and p.x == 511.0, last(fw))
 fw.aim = { at = vec(500.0, -3.0, 31.2), normal = wall, entity = civ.ped }
-use('In der Umgebung auswählen', 47, 38, 177)
+place({ type = 'world', id = id, kind = 'garages' }, 47, 38, 177)
 check('Spieler lassen sich nicht auswählen', #station().garages == 2)
-menu('Garage 2')
-fw.aim = { at = vec(512.0, 7.0, 30.0) }
-use('Verschieben und drehen', 38)
-check('verschoben, Aussehen bleibt', station().garages[2].x == 512.0 and station().garages[2].look.model == 'u_m_y_baygor')
-menu('Garage 2') menu('Nur Kreis am Boden')
-check('wieder ein normaler Punkt', station().garages[2].look == nil)
 
-section('Creator: Objekte und Deko')
-page('Deko: NPCs und Objekte')
-fw.answers.input = { 'prop_table_03', 'gibtsnicht' }
-use('Objekt hinstellen')
-check('unbekanntes Modell', #station().decor == 0 and said(fw, 'gibtsnicht ist kein Objekt'))
-fw.answers.input = { 'prop_table_03', '' }
+section('Creator: Props und Deko')
 fw.aim = { at = vec(501.0, 1.0, 30.0) }
+check('unbekanntes Modell', place({ type = 'object', id = id, kind = 'decor', models = { 'gibtsnicht' } }) == false and #station().decor == 0 and said(fw, 'Das Modell gibtsnicht gibt es'))
 fw.keys[172] = 20
-use('Objekt hinstellen', function() M.run(1500, 50) end, 38)
+place({ type = 'object', id = id, kind = 'decor', models = { 'prop_table_03' } }, function() M.run(1500, 50) end, 38)
 p = station().decor[1]
 check('Deko mit Höhe', p and p.look.kind == 'object' and p.z == 31.5, p and p.z)
 wait(3)
 local desk
 for e, x in pairs(M.entities) do if x.owner == 2 and x.type == 3 and x.model == M.joaat('prop_table_03') then desk = e end end
-check('Objekt steht richtig, ohne Option', desk and math.abs(M.entities[desk].coords.z - 31.0) < 0.01 and fw2.targets[desk] == nil, desk and M.entities[desk].coords.z)
+check('Prop steht richtig, ohne Option', desk and math.abs(M.entities[desk].coords.z - 31.0) < 0.01 and fw2.targets[desk] == nil, desk and M.entities[desk].coords.z)
+move(fw, 495.0, 0.0)
 fw.aim = { at = vec(497.0, 1.6, 30.9), normal = wall, entity = cabinet }
-use('In der Umgebung auswählen', 47, function() fw.aim = { at = vec(499.0, 1.0, 30.0) } end, 38)
-check('Objekt kopiert', station().decor[2] and station().decor[2].look.model == 'prop_cabinet_01')
+place({ type = 'world', id = id, kind = 'decor' }, 38, function() fw.aim = { at = vec(499.0, 1.0, 30.0) } end, 38)
+check('Deko: vorhandenes Prop wird kopiert', station().decor[2] and station().decor[2].look.kind == 'object' and station().decor[2].look.model == 'prop_cabinet_01' and station().decor[2].x == 499.0)
+fw.aim = { at = vec(502.0, 2.0, 30.0) }
+place({ type = 'object', id = id, kind = 'lockers', models = { 'prop_ohne_kollision' } }, 38)
+wait(4)
+local function zoneAt(p, x) for _, v in pairs(p.zones) do if v.coords.x == x then return v end end end
+check('Prop ohne Kollision bekommt eine Zone', zoneAt(fw2, 502.0) ~= nil and M.options(fw2, zoneAt(fw2, 502.0))['Spind öffnen'] ~= nil)
+move(fw2, 700.0, 0.0) wait(3)
+check('Zone geht mit dem Prop weg', zoneAt(fw2, 502.0) == nil)
+move(fw2, 500.0, 3.0)
 
-page('Ausparkpunkte')
 fw.aim = { at = vec(520.0, 0.0, 30.0) }
-use('Stelle anvisieren', 38)
-check('Ausparkpunkt mit Fahrzeug-Vorschau', #station().spawnPoints == 2 and station().spawnPoints[2].x == 520.0)
-M.await(fw.env, function() S.commands.stationcreator.run(1) end) wait(0.3)
-menu('Brandmeldeanlagen')
-fw.answers.input = { 'Rathaus', 25 }
+place({ type = 'point', id = id, kind = 'spawnPoints' }, 38)
+check('Ausparkpunkt mit Fahrzeug-Vorschau', #station().spawnPoints == 2 and station().spawnPoints[2].x == 520.0 and station().spawnPoints[2].look == nil)
+local ghosts = 0
+for _, e in pairs(M.entities) do if e.owner == 1 and e.type == 2 then ghosts = ghosts + 1 end end
+check('Vorschau ist weg', ghosts == 0, ghosts)
+
+section('Creator: Brandmeldeanlage')
+fw.aim = { at = vec(497.0, 1.6, 30.9), normal = wall, entity = cabinet }
+r = place({ type = 'world', bma = { label = 'Rathaus', radius = 25 } }, 47, 38)
+local bma = json.decode(S.files['data/stations.json']).bma[1]
+check('Bedienfeld am Prop', bma and bma.x == 497.0 and bma.r == 0.87 and r.id == bma.id)
+wait(2)
+check('auslesen geht dort', zone(fw2, 'Brandmeldeanlage auslesen') and zone(fw2, 'Brandmeldeanlage auslesen').radius == 0.87)
 fw.aim = { at = vec(498.0, 5.0, 31.4), normal = wall }
-use('Bedienfeld in der Umgebung auswählen', 38)
-check('BMA an der Wand', json.decode(S.files['data/stations.json']).bma[1].z == 31.4)
+place({ type = 'point', bma = { id = bma.id, label = 'Rathaus', radius = 30 } }, 38)
+bma = json.decode(S.files['data/stations.json']).bma
+check('an die Wand versetzt', #bma == 1 and bma[1].z == 31.4 and bma[1].radius == 30 and bma[1].r == nil)
 
 section('Creator: Prüfung am Server')
-local id = station().id
+local missing = nui('creatorModels', { npc = { 's_m_y_fireman_01', 'prop_table_03' }, object = { 'gibtsnicht', 'prop_table_03', 's_m_y_fireman_01' } })
+check('Auswahl zeigt nur, was es gibt', #missing == 3, json.encode(missing))
 local function set(kind, look, index) wait(0.3) return ask(fw, 'creator', 'setPoint', { id = id, kind = kind, index = index, coords = { x = 500.0, y = 1.0, z = 31.0 }, look = look }) end
 check('Zivil nicht', ask(civ, 'creator', 'setPoint', { id = id, kind = 'lockers', coords = { x = 1, y = 1, z = 31 }, look = { kind = 'npc', model = 's_m_y_cop_01' } }) == false)
 check('Deko braucht ein Modell', set('decor', nil) == false and set('decor', { kind = 'npc', model = '<x>' }) == false and set('decor', { kind = 'world' }) == false)
 check('unbekannte Haltung fällt weg', set('decor', { kind = 'npc', model = 's_m_y_cop_01', scenario = 'BOESE', extra = 1 }) == true and station().decor[3].look.scenario == nil and station().decor[3].look.extra == nil)
-check('fehlendes Modell: Punkt bleibt benutzbar', set('lockers', { kind = 'object', model = 'gibtsnicht' }) == true and (wait(3) or zone(fw2, 'Spind öffnen') ~= nil))
+check('Größe ist begrenzt', set('lockers', { kind = 'world', model = 'x', r = 900 }) == true and station().lockers[#station().lockers].look.r == 3.0)
+check('fehlendes Modell: Punkt bleibt benutzbar', set('lockers', { kind = 'object', model = 'gibtsnicht' }) == true and (wait(3) or zoneAt(fw2, 500.0) ~= nil))
 local text = S.files['data/stations.json']
-check('gespeichert und wieder lesbar', json.decode(text).stations[1].alarms[1].look.model == 's_m_y_fireman_01' and #json.decode(text).stations[1].decor == 3)
+check('gespeichert und wieder lesbar', json.decode(text).stations[1].alarms[1].look.model == 's_m_m_doctor_01' and #json.decode(text).stations[1].decor == 3)
 M.await(fw.env, function() fw.env.fire('', 'onResourceStop', 'ms_firejob') end)
 local left = 0
 for _, e in pairs(M.entities) do if e.owner == 1 then left = left + 1 end end
-check('Client räumt NPCs und Objekte ab', left == 0, left)
+check('Client räumt alles ab und gibt den Fokus zurück', left == 0 and fw.focus == false, left)
 end
 
 if part == 8 then

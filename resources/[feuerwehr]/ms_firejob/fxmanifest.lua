@@ -5,13 +5,16 @@ lua54 'yes'
 name 'ms_firejob'
 author 'MatrisV Roleplay'
 description 'Feuerwehrjob: Brände, Pumpen und Schläuche, Drehleiter, Atemschutz, Einsätze, Wachen, BMA, Brandermittlung, Fuhrpark, Einsatzberichte, Trage, Rollstuhl und Krücken'
-version '1.2.0'
+version '1.3.0'
 
 ui_page 'web/index.html'
 files {
     'web/index.html',
     'web/style.css',
     'web/app.js',
+    'web/creator.js',
+    'web/creator.css',
+    'web/models.js',
     'web/voice/*.ogg',
 }
 

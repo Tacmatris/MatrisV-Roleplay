@@ -1,0 +1,71 @@
+/* Oberfläche vom /stationcreator (creator.js), aufgebaut wie der /invcreator */
+.fc { --accent: 248, 106, 102; --dim: #b9bec6; --line: rgba(255, 255, 255, .1); --field: rgba(0, 0, 0, .34); --radius: .8vh; position: fixed; inset: 0; z-index: 10; display: none; place-items: center; background: rgba(6, 7, 10, .5); font-size: max(12px, 1.5vh); line-height: 1.35; }
+.fc.is-open { display: grid; }
+.fc button, .fc input, .fc select { font: inherit; color: inherit; }
+.fc h2 { font-size: 2.3vh; }
+.fc h3 { font-size: 1.8vh; }
+.fc-panel { position: relative; display: grid; grid-template-columns: 34vh 1fr; width: min(142vh, 94vw); height: 84vh; overflow: hidden; border: 1px solid var(--line); border-radius: 1.3vh; background: #15181d; box-shadow: 0 2vh 6vh rgba(0, 0, 0, .6); }
+
+.fc-side { display: flex; flex-direction: column; gap: 1.2vh; min-height: 0; padding: 2vh; border-right: 1px solid var(--line); background: rgba(0, 0, 0, .2); }
+.fc-tabs { display: flex; flex-wrap: wrap; gap: .4vh; padding: .4vh; border-radius: var(--radius); background: var(--field); }
+.fc-tab { flex: 1 1 auto; padding: .8vh 1.1vh; border: 0; border-radius: .6vh; background: none; color: var(--dim); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.fc-two .fc-tab { flex: 1 1 0; padding: .8vh 0; }
+.fc-tab:hover { color: #fff; }
+.fc .fc-tab.is-active { background: rgba(var(--accent), .24); color: #fff; }
+.fc-zones { margin: 1.2vh 0; }
+.fc-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .5vh; overflow-y: auto; }
+.fc-entry { display: block; width: 100%; padding: 1vh 1.2vh; border: 1px solid transparent; border-radius: var(--radius); background: rgba(255, 255, 255, .05); text-align: left; cursor: pointer; }
+.fc-entry:hover { background: rgba(255, 255, 255, .09); }
+.fc-entry.is-active { border-color: rgba(var(--accent), .7); background: rgba(var(--accent), .14); }
+.fc-entry b, .fc-entry span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-entry span { color: var(--dim); font-size: .88em; }
+
+.fc-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.fc-form { flex: 1; min-height: 0; overflow-y: auto; padding: 2.4vh 2.8vh; }
+.fc-section { margin-bottom: 3vh; }
+.fc-section h3 { margin-bottom: 1.2vh; }
+.fc-hint { margin-bottom: 1.2vh; color: var(--dim); font-size: .94em; }
+.fc-row { display: flex; flex-wrap: wrap; gap: 1.2vh; margin-bottom: 1.4vh; }
+.fc-field { display: flex; flex-direction: column; gap: .5vh; flex: 1 1 20vh; min-width: 0; }
+.fc-field > span { color: var(--dim); font-size: .9em; }
+.fc input, .fc select { width: 100%; min-width: 0; height: 4vh; padding: 0 1.1vh; border: 1px solid var(--line); border-radius: var(--radius); background: var(--field); outline: none; }
+.fc input::placeholder { color: var(--dim); opacity: .7; }
+.fc input:focus, .fc select:focus, .fc button:focus-visible { outline: 2px solid rgba(var(--accent), .75); }
+.fc input::-webkit-inner-spin-button { display: none; }
+.fc option { background: #1c2026; color: #fff; }
+
+.fc-btn { height: 4vh; padding: 0 1.8vh; border: 1px solid var(--line); border-radius: var(--radius); background: rgba(255, 255, 255, .08); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.fc-btn:hover { background: rgba(255, 255, 255, .15); }
+.fc .fc-btn.is-primary { border-color: transparent; background: rgb(var(--accent)); color: #190807; }
+.fc-btn.is-primary:hover { background: #ff8b80; }
+.fc .fc-btn.is-danger { color: #ff9b92; }
+.fc-btn.is-small { height: 3.2vh; padding: 0 1.2vh; font-size: .92em; }
+
+.fc-lines { display: flex; flex-direction: column; gap: .6vh; }
+.fc-line { display: flex; align-items: center; gap: .8vh; padding: .7vh .7vh .7vh 1.3vh; border-radius: var(--radius); background: rgba(255, 255, 255, .05); }
+.fc-line select { flex: none; width: 19vh; height: 3.2vh; }
+.fc-spot { flex: 1; min-width: 0; }
+.fc-spot b, .fc-spot small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-spot small { color: var(--dim); font-variant-numeric: tabular-nums; }
+
+.fc-foot { display: flex; align-items: center; gap: 1vh; padding: 1.6vh 2.8vh; border-top: 1px solid var(--line); }
+.fc-msg { flex: 1; min-width: 0; color: var(--dim); }
+.fc-msg.is-error { color: #ff9b92; }
+.fc-msg.is-ok { color: #7fe0a4; }
+.fc-empty { display: grid; place-content: center; justify-items: center; gap: 1.4vh; height: 100%; color: var(--dim); }
+
+.fc-picker { position: absolute; inset: 0; display: none; flex-direction: column; background: #15181d; }
+.fc-picker.is-open { display: flex; }
+.fc-picker > header { display: flex; align-items: center; gap: 1.2vh; padding: 2vh 2.4vh; border-bottom: 1px solid var(--line); }
+.fc-picker > header h3 { white-space: nowrap; }
+.fc-picker > header input { flex: 1; }
+.fc-picker > .fc-hint { margin: 1.6vh 2.4vh 0; }
+.fc-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(24vh, 1fr)); align-content: start; gap: 1vh; padding: 1vh 2.4vh 2vh; }
+.fc-grid h4 { grid-column: 1 / -1; margin-top: 1vh; font-size: 1.6vh; }
+.fc-pick { display: flex; flex-direction: column; justify-content: center; gap: .3vh; min-height: 6vh; padding: .9vh; border: 1px solid transparent; border-radius: var(--radius); background: rgba(255, 255, 255, .05); cursor: pointer; }
+.fc-pick:hover { border-color: rgba(var(--accent), .6); background: rgba(255, 255, 255, .1); }
+.fc-pick b { font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.fc-pick small { color: var(--dim); font-size: .85em; overflow-wrap: anywhere; }
+
+.fc ::-webkit-scrollbar { width: .7vh; }
+.fc ::-webkit-scrollbar-thumb { border-radius: 1vh; background: rgba(var(--accent), .45); }

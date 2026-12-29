@@ -12,13 +12,20 @@ local function point(value)
     return { x = Util.round(c.x, 2), y = Util.round(c.y, 2), z = Util.round(c.z, 2), h = Util.round((Util.number(value.h or value.w, -720, 720) or 0.0) % 360, 1) }
 end
 
+-- Radius eines Props: um so viel darf man weiter von seiner Mitte weg sein
+local function size(value)
+    local r = Util.number(value, 0, 1000)
+    return r and Util.round(math.min(math.max(r, 0.4), 3.0), 2) or nil
+end
+
 -- Aussehen eines Punkts: NPC oder Objekt, das jeder Client selbst hinstellt, oder etwas, das in der Welt schon da ist
 local function cleanLook(raw)
     if type(raw) ~= 'table' then return nil end
     local model = math.type(raw.model) == 'integer' and raw.model or type(raw.model) == 'string' and #raw.model <= 60 and raw.model:match('^[%w_%-%.]+$') or nil
-    if raw.kind == 'world' then return { kind = 'world', model = model } end
+    local r = size(raw.r)
+    if raw.kind == 'world' then return { kind = 'world', model = model, r = r } end
     if raw.kind ~= 'npc' and raw.kind ~= 'object' or not model then return nil end
-    local look = { kind = raw.kind, model = model }
+    local look = { kind = raw.kind, model = model, r = raw.kind == 'object' and r or nil }
     if raw.kind == 'npc' then
         for _, pose in ipairs(Config.Creator.poses) do if pose.scenario == raw.scenario then look.scenario = raw.scenario end end
     end
@@ -59,7 +66,7 @@ local function load()
     for _, b in ipairs(raw.bma or {}) do
         local at, label = point(b), Util.text(b.label, 60)
         if at and label and type(b.id) == 'string' then
-            data.bma[#data.bma + 1] = { id = b.id, label = label, radius = Util.number(b.radius, 3, 150) or 25.0, x = at.x, y = at.y, z = at.z }
+            data.bma[#data.bma + 1] = { id = b.id, label = label, radius = Util.number(b.radius, 3, 150) or 25.0, x = at.x, y = at.y, z = at.z, r = size(b.r) }
         end
     end
 end
@@ -88,7 +95,7 @@ end
 function Stations.at(source, id, kind, index, distance)
     local station = KINDS[kind] and Stations.get(id)
     local p = station and station[kind][tonumber(index) or 0]
-    if p and FW.near(source, p, distance or 4.0) then return station, p end
+    if p and FW.near(source, p, (distance or 4.0) + (p.look and p.look.r or 0.0)) then return station, p end
 end
 
 load()
@@ -169,7 +176,7 @@ function creator.saveBMA(d)
         data.bma[#data.bma + 1] = b
     end
     b.label, b.radius = label or b.label, Util.number(d.radius, 3, 150) or b.radius
-    if at then b.x, b.y, b.z = at.x, at.y, at.z end
+    if at then b.x, b.y, b.z, b.r = at.x, at.y, at.z, size(d.r) end
     return true, b.id
 end
 

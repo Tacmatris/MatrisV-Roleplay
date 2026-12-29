@@ -1,7 +1,7 @@
 -- Wachen: Blips, Spinde, Alarm-Terminals und Fahrzeughalle. Nach jeder Änderung im /stationcreator wird alles neu aufgebaut.
 Stations = {}
 local stations, blips, zones, points = {}, {}, {}, {}
-local looks = {}       -- NPCs und Objekte der Wachen: { p, options, entity, busy }
+local looks = {}       -- NPCs und Objekte der Wachen: { p, options, entity, zone, busy }
 
 function Stations.list() return stations end
 
@@ -76,14 +76,23 @@ end
 -- Aufbau
 -- ---------------------------------------------------------------------------
 local function zone(p, options)
-    zones[#zones + 1] = exports.ox_target:addSphereZone({ coords = vec3(p.x, p.y, p.z), radius = Config.Station.interactRadius, options = options })
+    zones[#zones + 1] = exports.ox_target:addSphereZone({ coords = vec3(p.x, p.y, p.z), radius = p.look and p.look.r or Config.Station.interactRadius, options = options })
 end
 
 local function vanish(l)
     if not l.entity then return end
-    if l.options then exports.ox_target:removeLocalEntity(l.entity) end
+    if l.zone then exports.ox_target:removeZone(l.zone)
+    elseif l.options then exports.ox_target:removeLocalEntity(l.entity) end
     FW.delete(l.entity)
-    l.entity = nil
+    l.entity, l.zone = nil, nil
+end
+
+local function solid(entity)
+    for _ = 1, 10 do
+        if DoesEntityHavePhysics(entity) then return true end
+        Wait(50)
+    end
+    return false
 end
 
 -- Jeder Client stellt NPC und Objekt nur für sich hin, das Netzwerk merkt davon nichts
@@ -108,6 +117,12 @@ local function appear(l, all)
     end
     if l.entity and l.options then
         exports.ox_target:addLocalEntity(l.entity, l.options)
+        -- Props ohne Kollision kann man nicht anschauen, sie bekommen eine Zone
+        local entity = l.entity
+        if look.kind == 'object' and not solid(entity) and l.entity == entity then
+            exports.ox_target:removeLocalEntity(entity)
+            l.zone = exports.ox_target:addSphereZone({ coords = Pick.bounds(entity), radius = look.r or 1.0, options = l.options })
+        end
     elseif not l.entity then
         l.failed = true
         if l.options then      -- Modell fehlt: der Punkt bleibt trotzdem benutzbar

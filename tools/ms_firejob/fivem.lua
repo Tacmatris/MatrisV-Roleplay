@@ -318,6 +318,9 @@ local function client(source, natives)
         M.sv.fire(source, event, table.unpack(a, 1, a.n))
     end
     env.SendNUIMessage = function(m) p.nui[#p.nui + 1] = wire(m) end
+    p.callbacks = {}
+    env.RegisterNUICallback = function(name, f) p.callbacks[name] = f end
+    env.SetNuiFocus = function(on) p.focus = on end
     env.RegisterCommand = function(name, f) p.commands = p.commands or {} p.commands[name] = f end
 
     local def = {
@@ -329,14 +332,14 @@ local function client(source, natives)
         GetEntityCoords = function(e) return (place(e)) end, GetEntityHeading = function(e) return select(2, place(e)) end,
         IsEntityDead = function(e) return entities[e] ~= nil and entities[e].dead == true end, GetEntityHealth = function(e) return entities[e].health or 200 end,
         GetEntitySpeed = function(e) return entities[e].speed or 0.0 end, GetVehicleBodyHealth = function(e) return entities[e].body or 1000.0 end, GetEntityType = function(e) return entities[e] and entities[e].type or 0 end, GetEntityArchetypeName = function(e) return entities[e].name or '' end,
-        IsPedAPlayer = function(e) for _, o in pairs(M.players) do if o.ped == e then return true end end return false end, IsPedHuman = function() return true end,
+        IsPedAPlayer = function(e) for _, o in pairs(M.players) do if o.ped == e then return true end end return false end, IsPedHuman = function() return true end, IsEntityVisible = function() return true end, DoesEntityHavePhysics = function(e) return entities[e] ~= nil and entities[e].model ~= joaat('prop_ohne_kollision') end,
         IsModelAPed = function(h) return M.peds[h] == true end, IsModelAVehicle = function(h) return h == joaat('firetruk') end, TaskStartScenarioInPlace = function(e, s) entities[e].scenario = s end,
         SetEntityDrawOutline = function(e, on) entities[e].outline = on end, GetVehicleClass = function(e) return entities[e].class or 1 end,
         GetVehicleEngineHealth = function(e) return entities[e].engine or 1000.0 end, SetVehicleEngineHealth = function(e, h) entities[e].engine = h end, GetVehiclePetrolTankHealth = function(e) return entities[e].tank or 1000.0 end,
         SetVehiclePetrolTankHealth = function(e, h) entities[e].tank = h end, SetVehicleEngineOn = function(e, on) entities[e].running = on end, HasEntityCollidedWithAnything = function(e) return entities[e].hit == true end,
         IsEntityOnFire = function(e) return entities[e].burning == true end, GetEntitySubmergedLevel = function(e) return entities[e].wet or 0.0 end, DisableControlAction = function(_, c) p.disabled[c] = M.time end,
         SetVehicleDoorsLocked = function(e, l) entities[e].lock = l end, GetVehicleLivery = function(e) return entities[e].props and entities[e].props.livery or 0 end, GetVehicleMod = function(e, i) return i == 11 and entities[e].props and entities[e].props.modEngine or -1 end,
-        GetGamePool = function(pool) local l = {} for id, e in pairs(entities) do if pool == 'CObject' and e.type == 3 then l[#l + 1] = id end end return l end, RemoveBlip = function(b) p.gone = (p.gone or 0) + 1 end,
+        GetGamePool = function(pool) local l = {} for id, e in pairs(entities) do if pool == 'CObject' and e.type == 3 or pool == 'CPed' and e.type == 1 then l[#l + 1] = id end end return l end, RemoveBlip = function(b) p.gone = (p.gone or 0) + 1 end,
         SetNewWaypoint = function(x, y) p.waypoint = { x, y } end,
         ApplyDamageToPed = function(e, n) entities[e].health = math.max(0, (entities[e].health or 200) - n) end,
         NetworkGetPlayerIndexFromPed = function(e) for id, o in pairs(M.players) do if o.ped == e then return id end end return -1 end,

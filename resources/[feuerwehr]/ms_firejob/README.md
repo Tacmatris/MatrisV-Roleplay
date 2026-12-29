@@ -22,17 +22,17 @@ Einsatzberichte, Laborakte), `ms_frakkonto` oder eine andere Fraktionskasse, `ms
    ```
    `add_ace` nur, wenn die Zeile noch fehlt. Damit gibt ox_lib der Gruppe `group.admin` die Befehle unten.
 6. Im Spiel `/fwcheck`: listet Modelle und Effekte auf, die es auf dem Server nicht gibt.
-7. `/stationcreator`: Wache anlegen, danach Garage, Ausparkpunkt, Spind und Alarm-Terminal setzen. Jeder Punkt geht auf vier Arten:
-   - **In der Umgebung auswählen:** auf ein Objekt oder eine Wand zielen, `E`. Der Punkt sitzt dann genau dort, zum Beispiel an einem
-     vorhandenen Schrank. Mit `G` stellt man eine Kopie des anvisierten Objekts oder NPCs hin.
-   - **NPC hinstellen** oder **Objekt hinstellen:** aus der Liste in `config_creator.lua` oder mit eigenem Modell, Vorschau beim Zielen.
-     Mausrad oder Pfeile drehen, `↑` `↓` ändert bei Objekten die Höhe.
-   - **An meiner Position:** wie bisher, mit Kreis am Boden.
+7. `/stationcreator` öffnet ein Fenster, bedient wie der `/invcreator`: Wache anlegen, oben die Zone wählen (Garagen, Ausparkpunkte,
+   Spinde, Alarm-Terminals, Deko), dann:
+   - **NPC hinstellen** oder **Neues Prop hinstellen:** Modell in der Liste suchen oder eigenen Namen eintippen, danach im Spiel platzieren.
+     `←` `→` anderes Modell, Mausrad dreht (mit `Shift` fein), `↑` `↓` Höhe, `E` hinstellen, `G` auf die eigene Position.
+   - **Prop in der Umgebung wählen:** anschauen oder mit `←` `→` durchschalten, `E` nimmt es, `G` stellt eine Kopie davon hin. Auch NPCs lassen sich kopieren.
+   - **Nur einen Punkt setzen:** am Boden mit Kreis, an Wänden und auf Möbeln ohne.
 
-   Unter **Deko** stehen NPCs und Objekte ohne Funktion.
+   Jede Änderung ist sofort gespeichert und bei allen Spielern da.
 
 Vor dem ersten Dienst in der `config.lua` ansehen: `FireJobs`, `Outfits` (Nummern eurer Kleidung), `Vehicles`, `Garage`, `Locations`.
-Die Auswahl an NPCs und Objekten für den Creator steht in der `config_creator.lua`.
+Die Vorschläge an NPCs und Props für den Creator stehen in der `config_creator.lua`.
 Unfälle, Kasse, Berichte, Hydranten und Durchsage stehen in der `config_zusatz.lua`. Die Tabellen `ms_firejob_vehicles`,
 `ms_firejob_reports` und `ms_firejob_report_crew` legt das Script selbst an.
 

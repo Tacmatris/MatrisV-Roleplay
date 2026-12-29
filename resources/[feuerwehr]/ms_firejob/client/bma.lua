@@ -13,7 +13,7 @@ Stream.on('bma', {
             }
         end
         d.zone = exports.ox_target:addSphereZone({
-            coords = d.coords, radius = 0.7,
+            coords = d.coords, radius = d.r or 0.7,
             options = {
                 option('read', 'Brandmeldeanlage auslesen', 'tablet-screen-button', function() return Bridge.isFire() end),
                 option('reset', 'Anlage zurückstellen', 'rotate-left', function(b) return Bridge.isFire() and b.alarm end),
