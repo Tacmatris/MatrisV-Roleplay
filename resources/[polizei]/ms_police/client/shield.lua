@@ -1,6 +1,7 @@
 local cfg = Config.Shield
 local DICT, CLIP = cfg.anim.dict, cfg.anim.clip
 local FLAG = 2 + 16 + 32   -- Haltung am Ende behalten, nur Oberkörper, neben Laufen, Zielen und Schießen
+local NO_ARM_IK = 2         -- das Spiel darf die Arme nicht aus der Haltung ziehen
 local ONE_HANDED, NORMAL = joaat('Gang1H'), joaat('Default')
 local shields = {}   -- [Server-ID] = { object, ped, item, weapon }
 local active = false
@@ -16,7 +17,10 @@ local function detach(id)
     if not shield then return end
     shields[id] = nil
     if DoesEntityExist(shield.object) then DeleteEntity(shield.object) end
-    if DoesEntityExist(shield.ped) then SetWeaponAnimationOverride(shield.ped, NORMAL) end
+    if DoesEntityExist(shield.ped) then
+        SetWeaponAnimationOverride(shield.ped, NORMAL)
+        SetPedCanArmIk(shield.ped, true)
+    end
 end
 
 -- Pistole nur mit der rechten Hand führen, links ist der Schild. Gilt auf jedem Client,
@@ -63,6 +67,14 @@ CreateThread(function()
         for id in pairs(shields) do
             if not seen[id] then detach(id) end
         end
+    end
+end)
+
+-- Beim Zielen zieht das Spiel die linke Hand an die Pistole. Mit Schild soll sie am Schild bleiben.
+CreateThread(function()
+    while true do
+        for _, shield in pairs(shields) do SetPedCanArmIk(shield.ped, false) end
+        Wait(next(shields) and 0 or 400)
     end
 end)
 
@@ -116,7 +128,7 @@ local function raise(item)
                 lower()
                 Wait(1000)
             elseif not lib.progressActive() and not IsEntityPlayingAnim(ped, DICT, CLIP, 3) then
-                TaskPlayAnim(ped, DICT, CLIP, 8.0, -8.0, -1, FLAG, 0.0, false, false, false)
+                TaskPlayAnim(ped, DICT, CLIP, 8.0, -8.0, -1, FLAG, 0.0, false, NO_ARM_IK, false)
             end
             Wait(300)
         end
