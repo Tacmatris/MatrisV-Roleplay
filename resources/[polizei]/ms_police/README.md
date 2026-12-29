@@ -77,6 +77,7 @@ Die Tabellen legt das Script selbst an.
 | Nagelband auslegen | Item `spike_strips` benutzen (ohne Waffe in der Hand), es liegt in Blickrichtung |
 | Nagelband einrollen | mit `ox_target` anklicken |
 | Schild hoch / runter | Item `metal_riot_shield` oder `glass_riot_shield` benutzen |
+| Mit Schild schießen | Pistole, Taser oder Schlagwaffe wie gewohnt ziehen, zielen und schießen. Der Schild bleibt links, die Waffe rechts |
 | Spuren suchen | `WEAPON_FLASHLIGHT` in die Hand nehmen |
 | Spur sichern | nah heran, **E** (braucht einen leeren `evidence_bag`) |
 | Spuren auswerten | im Labor mit `ox_target` „Spuren auswerten“ |

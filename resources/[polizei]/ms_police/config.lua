@@ -165,6 +165,9 @@ Config.Shield = {
         metal_riot_shield = { model = 'prop_ballistic_shield', offset = vec3(0.0, -0.05, -0.10), rot = vec3(-30.0, 180.0, 40.0) },
         glass_riot_shield = { model = 'prop_riot_shield', offset = vec3(0.0, -0.05, -0.10), rot = vec3(-30.0, 180.0, 40.0) },
     },
+    -- Haltung mit Schild: links der Schild, rechts die Pistole. Bleibt auch beim Zielen und Schießen.
+    -- Gefällt sie nicht: statt beckon gehen auch glances, halt oder overthere
+    anim = { dict = 'combat@gestures@gang@pistol_1h@beckon', clip = '0' },
     -- Mit Schild nur einhändige Waffen
     weaponGroups = { 'GROUP_PISTOL', 'GROUP_STUNGUN', 'GROUP_MELEE' },
     allowSprint = false,

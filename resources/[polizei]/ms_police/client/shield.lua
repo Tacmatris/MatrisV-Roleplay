@@ -1,6 +1,8 @@
 local cfg = Config.Shield
-local DICT, CLIP = 'combat@gestures@gang@pistol_1h@beckon', '0'
-local shields = {}   -- [Server-ID] = { object, ped, item }
+local DICT, CLIP = cfg.anim.dict, cfg.anim.clip
+local FLAG = 2 + 16 + 32   -- Haltung am Ende behalten, nur Oberkörper, neben Laufen, Zielen und Schießen
+local ONE_HANDED, NORMAL = joaat('Gang1H'), joaat('Default')
+local shields = {}   -- [Server-ID] = { object, ped, item, weapon }
 local active = false
 local session = 0      -- zählt mit, damit nach schnellem Wechsel keine alte Schleife weiterläuft
 local allowed = {}
@@ -14,6 +16,16 @@ local function detach(id)
     if not shield then return end
     shields[id] = nil
     if DoesEntityExist(shield.object) then DeleteEntity(shield.object) end
+    if DoesEntityExist(shield.ped) then SetWeaponAnimationOverride(shield.ped, NORMAL) end
+end
+
+-- Pistole nur mit der rechten Hand führen, links ist der Schild. Gilt auf jedem Client,
+-- damit auch die anderen es so sehen, und nach jedem Waffenwechsel neu.
+local function oneHanded(shield)
+    local weapon = GetSelectedPedWeapon(shield.ped)
+    if shield.weapon == weapon then return end
+    shield.weapon = weapon
+    SetWeaponAnimationOverride(shield.ped, ONE_HANDED)
 end
 
 local function attach(id, ped, item)
@@ -45,6 +57,7 @@ CreateThread(function()
                     detach(id)
                     attach(id, ped, item)
                 end
+                if shields[id] then oneHanded(shields[id]) end
             end
         end
         for id in pairs(shields) do
@@ -66,6 +79,17 @@ local function checkWeapon(weapon)
     Police.notify('error', 'Mit dem Schild kannst du nur einhändige Waffen führen.')
 end
 
+-- Der eigene Schild darf beim Zielen und Schießen nicht im Weg sein, sonst trifft man ihn selbst.
+-- Treffer berechnet der Client des Schützen: Gegen andere Spieler schützt der Schild also weiter.
+local function clearShot()
+    local shield = shields[cache.serverId]
+    if not shield then return end
+    local open = IsControlPressed(0, 24) or IsControlPressed(0, 25) or IsPlayerFreeAiming(PlayerId())
+    if (shield.open or false) == open then return end
+    shield.open = open
+    SetEntityCollision(shield.object, not open, true)
+end
+
 local function raise(item)
     active = item
     session = session + 1
@@ -73,7 +97,6 @@ local function raise(item)
     local function up() return active and session == own end
     lib.requestAnimDict(DICT, 10000)
     if not up() then return end
-    SetWeaponAnimationOverride(cache.ped, joaat('Gang1H'))
     checkWeapon(exports.ox_inventory:getCurrentWeapon())
 
     CreateThread(function()
@@ -81,6 +104,7 @@ local function raise(item)
             DisableControlAction(0, 22, true)                         -- springen
             DisableControlAction(0, 44, true)                         -- Deckung
             if not cfg.allowSprint then DisableControlAction(0, 21, true) end
+            clearShot()
             Wait(0)
         end
     end)
@@ -92,13 +116,12 @@ local function raise(item)
                 lower()
                 Wait(1000)
             elseif not lib.progressActive() and not IsEntityPlayingAnim(ped, DICT, CLIP, 3) then
-                TaskPlayAnim(ped, DICT, CLIP, 8.0, -8.0, -1, 50, 0.0, false, false, false)
+                TaskPlayAnim(ped, DICT, CLIP, 8.0, -8.0, -1, FLAG, 0.0, false, false, false)
             end
             Wait(300)
         end
         if session ~= own then return end
         StopAnimTask(cache.ped, DICT, CLIP, 3.0)
-        SetWeaponAnimationOverride(cache.ped, joaat('Default'))
         RemoveAnimDict(DICT)
     end)
 end
@@ -121,8 +144,5 @@ end)
 AddEventHandler('onResourceStop', function(resource)
     if resource ~= GetCurrentResourceName() then return end
     for id in pairs(shields) do detach(id) end
-    if active then
-        StopAnimTask(cache.ped, DICT, CLIP, 3.0)
-        SetWeaponAnimationOverride(cache.ped, joaat('Default'))
-    end
+    if active then StopAnimTask(cache.ped, DICT, CLIP, 3.0) end
 end)
