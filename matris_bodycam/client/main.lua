@@ -32,19 +32,15 @@ end
 
 RegisterCommand('matris_panic', function() sendAlert('panic') end, false)
 RegisterCommand('matris_standort', function() sendAlert('location') end, false)
-local function toggleBodycam()
-    if (myFaction or recording) and not IsPauseMenuActive() then
-        TriggerServerEvent('matris_bodycam:toggle')
-    end
-end
-RegisterCommand('bodycam', toggleBodycam, false)
 
 RegisterKeyMapping('matris_panic', 'Panikbutton', 'keyboard', Config.Keys.panic)
 RegisterKeyMapping('matris_standort', 'Standort senden', 'keyboard', Config.Keys.location)
-RegisterKeyMapping('bodycam', 'Bodycam an/aus', 'keyboard', Config.Keys.bodycam)
 
--- fuer ox_inventory, siehe _items/ox_inventory.lua
-exports('useBodycam', function() toggleBodycam() end)
+-- Die Bodycam hat keine Taste. ox_inventory ruft das hier beim Benutzen des Items auf,
+-- siehe _items/ox_inventory.lua
+exports('useBodycam', function()
+    if myFaction or recording then TriggerServerEvent('matris_bodycam:toggle') end
+end)
 
 ---------------------------------------------------------------------------
 -- Bodycam
@@ -67,6 +63,7 @@ end)
 local stopTexts = {
     manual = 'Bodycam beendet. Video wird archiviert.',
     job = 'Bodycam beendet, weil du nicht mehr im Dienst bist. Video wird archiviert.',
+    item = 'Du hast die Bodycam nicht mehr dabei. Video wird archiviert.',
     limit = 'Bodycam hat die maximale Dauer erreicht. Video wird archiviert.',
 }
 

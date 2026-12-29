@@ -14,15 +14,12 @@ Config.RequireDuty = true
 Config.Keys = {
     panic    = 'PAGEUP',   -- Bild hoch
     location = 'PAGEDOWN', -- Bild runter
-    bodycam  = 'HOME',     -- Pos1
 }
 
 -- Bodycam-Item fuers Inventar. Einrichten: siehe Ordner _items
 -- Panik und Standort brauchen kein Item, sie laufen nur ueber die Tasten.
-Config.BodycamItem = {
-    name = 'bodycam',
-    required = true, -- false = die Bodycam-Taste geht auch ohne Item
-}
+-- Die Bodycam geht nur ueber das Item an und aus, es gibt keine Taste und keinen Befehl.
+Config.BodycamItem = 'bodycam'
 
 -- Der Schluessel (z.B. police) muss exakt der Job-Name aus eurer Datenbank sein.
 -- Jede Fraktion hat ihren eigenen Kanal: Ein Terminal zeigt nur Bodycams
@@ -83,9 +80,9 @@ Config.Panic = {
 
 Config.Location = {
     scope = 'own',
-    cooldown = 5,
-    duration = 60,
-    confirmTime = 15,
+    cooldown = 4,
+    duration = 60,   -- so lange bleibt der Blip auf der Karte
+    confirmTime = 5, -- so lange kann man mit E den Wegpunkt setzen
     blipSprite = 1, blipScale = 1.0, -- Farbe = blipColor der Fraktion
 }
 

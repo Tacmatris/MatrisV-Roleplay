@@ -278,6 +278,7 @@ function removeDir(dir) {
 const END_REASONS = {
     manual: 'Vom Träger beendet',
     job: 'Job gewechselt oder außer Dienst',
+    item: 'Bodycam abgegeben',
     limit: 'Maximale Dauer erreicht',
     disconnect: 'Verbindung getrennt',
 };

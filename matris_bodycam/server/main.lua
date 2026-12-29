@@ -137,7 +137,7 @@ local function stopCam(src, reason)
 end
 
 local function hasBodycamItem(src)
-    if not Config.BodycamItem.required or HasItem(src, Config.BodycamItem.name) then return true end
+    if HasItem(src, Config.BodycamItem) then return true end
     notify(src, 'Du hast keine Bodycam dabei.', 'error')
     return false
 end
@@ -154,8 +154,9 @@ local function toggleCam(src)
     startCam(src, faction, name, badge)
 end
 
+-- ox_inventory meldet die Benutzung ueber den Client, ESX und QBCore direkt hier
 RegisterNetEvent('matris_bodycam:toggle', function() toggleCam(source) end)
-OnItemUsed(Config.BodycamItem.name, function(src) toggleCam(src) end)
+OnItemUsed(Config.BodycamItem, function(src) toggleCam(src) end)
 
 -- kommt aus media.js, sobald ein Video fertig bei Discord liegt (oder nicht)
 AddEventHandler('matris_bodycam:archived', function(player, ok)
@@ -214,6 +215,13 @@ CreateThread(function()
             if now - cam.started >= Config.Recording.maxMinutes * 60 then expired[#expired + 1] = src end
         end
         for _, src in ipairs(expired) do stopCam(src, 'limit') end
+
+        -- Item abgegeben: ohne Item koennte der Spieler die Bodycam nicht mehr ausschalten
+        local lost = {}
+        for src in pairs(cams) do
+            if not HasItem(src, Config.BodycamItem) then lost[#lost + 1] = src end
+        end
+        for _, src in ipairs(lost) do stopCam(src, 'item') end
 
         local left = {}
         for src, terminal in pairs(terminals) do
