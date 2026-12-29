@@ -424,6 +424,28 @@ text = ''
 for _, it in ipairs(items) do text = text .. analyse(it.slot) end
 check('jetzt nennt das Labor den Namen', text:find('Toni Täter') and not text:find('nicht in der Kartei'))
 
+-- Mit ox_target an einer bestimmten Person
+do
+    local function target(src, item, id)
+        local before = #sent
+        run(600); net(src, 'ms_police:person', item, id)
+        for n = before + 1, #sent do if sent[n].name == 'ms_police:action' then return sent[n].args[2] end end
+    end
+    check('ohne Gerät kein Test', target(1, 'breathalyzer', 2) == nil and lastNotify(1) == 'Das hast du nicht dabei.')
+    give(cop, 60, 'breathalyzer'); give(crook, 60, 'breathalyzer')
+    newPlayer(3, 'Nah Dran', 'unemployed', 0, cop.coords + vec3(0.2, 0.0, 0.0))
+    check('Zivilist testet niemanden', target(2, 'breathalyzer', 1) == nil)
+    check('zu weit, selbst, gibt es nicht, Unsinn', target(1, 'breathalyzer', 1) == nil and target(1, 'breathalyzer', 99) == nil
+        and target(1, 'gold', 2) == nil and target(1, 'breathalyzer', {}) == nil)
+    crook.coords = cop.coords + vec3(50.0, 0.0, 0.0)
+    check('Person zu weit weg', target(1, 'breathalyzer', 2) == nil)
+    crook.coords = cop.coords + vec3(1.0, 0.0, 0.0)
+    check('getestet wird die gewählte Person, nicht die nächste', target(1, 'breathalyzer', 2) == 'Atemalkohol messen' and lastNotify(2) == 'Ein Beamter lässt dich in das Messgerät pusten.' and lastNotify(3) == nil)
+    run(4000)
+    check('Ergebnis kommt', select(2, call('ms_police:action:finish', 1, sent[#sent].args[1]))[1] == '0,00 ‰: nüchtern')
+    players[3], cop.inv[60], crook.inv[60] = nil, nil, nil
+end
+
 -- Ablaufzeit
 cop.coords = vec3(1.0, 0.0, 30.0); crook.coords = vec3(1.0, 0.0, 30.0)
 net(2, 'ms_police:gloves', false)
@@ -538,10 +560,20 @@ check('Bleiche wäscht auch die Hände', gsr[1] == 'Negativ: keine Schmauchspure
 
 -- Absperrungen
 give(cop, 23, 'barrier', nil, 2)
-check('Zivilist stellt nichts auf', select(2, use(2, 'barrier')) == 'Damit kannst du nicht umgehen.')
-check('Absperrung steht', use(1, 'barrier') == true and cop.inv[23].count == 1)
+usable.barrier(2)
+local spotAt = cop.coords + vec3(2.0, 0.0, 0.0)
+local function put(src, item, at, heading) run(1500); return call('ms_police:props:place', src, item, at, heading) end
+check('Zivilist stellt nichts auf', lastNotify(2) == 'Damit kannst du nicht umgehen.' and put(2, 'barrier', spotAt, 0.0) == false)
+usable.barrier(1)
+check('Client fragt nach dem Platz', sent[#sent].name == 'ms_police:props:deploy' and sent[#sent].args[1] == 'barrier')
+check('Unsinn wird abgelehnt', not put(1, 'barrier', nil, 0.0) and not put(1, 'barrier', spotAt, 0 / 0) and not put(1, 'gold', spotAt, 0.0) and not put(1, {}, spotAt, 0.0)
+    and not put(1, 'barrier', vec3(0 / 0, 0.0, 0.0), 0.0) and not put(1, 'cone', spotAt, 0.0) and cop.inv[23].count == 2)
+check('nicht zu weit weg', put(1, 'barrier', cop.coords + vec3(20.0, 0.0, 0.0), 0.0) == false and cop.inv[23].count == 2)
+local okP, _, more = put(1, 'barrier', spotAt, 450.0)
+check('Absperrung steht, eine ist noch da', okP and more == true and cop.inv[23].count == 1)
+check('nicht mehrere auf einmal', call('ms_police:props:place', 1, 'barrier', spotAt, 0.0) == false and cop.inv[23].count == 1)
 local placed = call('ms_police:props:list', 1)
-check('steht vor dem Beamten', #placed == 1 and placed[1].item == 'barrier' and math.abs(#(placed[1].coords - cop.coords) - Config.Props.gap) < 0.01)
+check('steht genau dort', #placed == 1 and placed[1].item == 'barrier' and #(placed[1].coords - spotAt) < 0.01 and placed[1].heading == 90.0)
 check('Zivilist baut nichts ab', not call('ms_police:props:pickup', 2, placed[1].id))
 check('Abbauen gibt das Item zurück, nur einmal', call('ms_police:props:pickup', 1, placed[1].id) and not call('ms_police:props:pickup', 1, placed[1].id) and cop.inv[23].count == 2)
 
@@ -937,6 +969,7 @@ do
     function IsModelInCdimage(m) return m ~= joaat('fehlt') end
     function IsModelAPed() return true end
     function IsModelAVehicle() return true end
+    dofile(ROOT .. 'client/place.lua')
     dofile(ROOT .. 'client/creator.lua')
 
     local function click(title, ...)
@@ -1010,6 +1043,24 @@ do
     check('Labor sitzt genau im Visier', Config.Lab.locations[3].coords.z == 30.0 and Config.Lab.locations[3].radius == 1.5)
     back(); click('Auf config.lua zurücksetzen')
     check('alles zurückgesetzt', Config.Garages[1].label == 'Fuhrpark Mission Row' and Config.Jobs.fib == nil and current.options[5].disabled)
+
+    -- Absperrungen platzieren
+    lib.points = { new = function(p) p.remove = function() end return p end }
+    lib.progressActive = function() return false end
+    Police.progress = function() Wait(1500) return true end
+    exports.ox_inventory.closeInventory = function() end
+    dofile(ROOT .. 'client/props.lua')
+    local function deploy() for _, fn in ipairs(events['ms_police:props:deploy']) do CreateThread(function() fn('cone_big') end) end end
+    give(cop, 61, 'cone_big', nil, 3)
+    aimAt = cop.coords + vec3(1.0, 1.0, -1.0); keysDown = { 38, 38, 177 }
+    local first = gone
+    deploy(); run(8000)
+    check('zwei hintereinander, dann Rücktaste', cop.inv[61].count == 1 and #call('ms_police:props:list', 1) == 2 and #keysDown == 0 and gone == first + 3)
+    aimAt = cop.coords + vec3(15.0, 0.0, -1.0); keysDown = { 38 }
+    deploy(); run(500)
+    check('zu weit weg lässt sich nicht setzen', cop.inv[61].count == 1 and #keysDown == 1)
+    aimAt = cop.coords + vec3(1.0, 0.0, -1.0); run(4000)
+    check('nach dem letzten ist Schluss', cop.inv[61] == nil and #call('ms_police:props:list', 1) == 3 and not Police.placing() and gone == first + 4)
     Police, DeleteEntity = serverPolice, realDelete
 end
 print = realprint2

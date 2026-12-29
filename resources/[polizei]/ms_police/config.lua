@@ -298,19 +298,27 @@ Config.Breathalyzer = {
 }
 
 -- ---------------------------------------------------------------------------
--- Absperrungen: Item benutzen = aufstellen, abbauen mit ox_target
+-- Absperrungen: Item benutzen = mit Vorschau platzieren, mehrere hintereinander, abbauen mit ox_target
 -- ---------------------------------------------------------------------------
 Config.Props = {
     policeOnly = true,
-    maxPerOfficer = 15,
+    maxPerOfficer = 30,
     lifetime = 120,            -- Minuten, danach verschwinden sie (ohne Item zurück)
     placeTime = 1500,          -- ms
     pickupTime = 1500,         -- ms
-    gap = 1.2,                 -- Meter vor dem Beamten
+    reach = 6.0,               -- so weit weg darf man etwas hinstellen (Meter)
+    -- [Item] = Bezeichnung und Modell. Weitere Sorten hier eintragen und das Item in ox_inventory anlegen.
     items = {
         barrier = { label = 'Absperrung', model = 'prop_barrier_work05' },
         cone = { label = 'Leitkegel', model = 'prop_roadcone02a' },
         worklight = { label = 'Scheinwerfer', model = 'prop_worklight_03a' },
+        cone_big = { label = 'Großer Leitkegel', model = 'prop_roadcone01a' },
+        road_pole = { label = 'Leitpfosten', model = 'prop_roadpole_01a' },
+        warning_light = { label = 'Warnleuchte', model = 'prop_warninglight_01' },
+        barrier_road = { label = 'Straßensperre', model = 'prop_barrier_work06a' },
+        barrier_arrow = { label = 'Pfeilsperre', model = 'prop_mp_arrow_barrier_01' },
+        barrier_water = { label = 'Kunststoffsperre', model = 'prop_barrier_wat_03b' },
+        barrier_concrete = { label = 'Betonsperre', model = 'prop_barier_conc_01a' },
     },
 }
 

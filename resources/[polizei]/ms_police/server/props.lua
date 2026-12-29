@@ -32,29 +32,35 @@ local function placeable(source)
     return coords, ped
 end
 
-for item, look in pairs(cfg.items) do
+for item in pairs(cfg.items) do
     ESX.RegisterUsableItem(item, function(source)
         local coords, reason = placeable(source)
         if not coords then return Police.notify(source, 'error', reason) end
-        Police.action(source, { label = ('%s aufstellen'):format(look.label), time = cfg.placeTime, anim = 'putdown', finish = function()
-            local at, ped = placeable(source)
-            if not at then return false, ped end
-            if not exports.ox_inventory:RemoveItem(source, item, 1) then return false, 'Das hast du nicht mehr dabei.' end
-
-            nextId = nextId + 1
-            local heading = GetEntityHeading(ped)
-            local rad = math.rad(heading)
-            props[nextId] = {
-                id = nextId, item = item, heading = heading,
-                coords = at + vec3(-math.sin(rad), math.cos(rad), 0.0) * cfg.gap,
-                owner = ESX.GetPlayerFromId(source).identifier,
-                expires = os.time() + cfg.lifetime * 60,
-            }
-            TriggerClientEvent('ms_police:props:add', -1, public(props[nextId]))
-            return true
-        end })
+        TriggerClientEvent('ms_police:props:deploy', source, item)
     end)
 end
+
+-- Gibt Erfolg, Meldung und ob noch ein weiteres Item da ist zurück
+lib.callback.register('ms_police:props:place', function(source, item, at, heading)
+    heading = tonumber(heading)
+    if type(item) ~= 'string' or not cfg.items[item] or type(at) ~= 'vector3' or not heading or not (math.abs(heading) <= 720) then
+        return false, 'Das geht hier nicht.'
+    end
+    local own, reason = placeable(source)
+    if not own then return false, reason end
+    if not (#(own - at) <= cfg.reach + 1.0) then return false, 'Das ist zu weit weg.' end
+    if not Police.throttle(source, 'props', cfg.placeTime - 300) then return false, 'Nicht so schnell.' end
+    if not exports.ox_inventory:RemoveItem(source, item, 1) then return false, 'Das hast du nicht mehr dabei.' end
+
+    nextId = nextId + 1
+    props[nextId] = {
+        id = nextId, item = item, coords = at, heading = heading % 360.0,
+        owner = ESX.GetPlayerFromId(source).identifier,
+        expires = os.time() + cfg.lifetime * 60,
+    }
+    TriggerClientEvent('ms_police:props:add', -1, public(props[nextId]))
+    return true, nil, Police.hasItem(source, item)
+end)
 
 lib.callback.register('ms_police:props:pickup', function(source, id)
     local prop = props[id]

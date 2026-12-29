@@ -1,9 +1,6 @@
--- Tests an der nächsten Person: Schmauchspuren und Atemalkohol
+-- Tests an einer Person: Schmauchspuren und Atemalkohol
 local function test(cfg, title, label, info, measure)
-    ESX.RegisterUsableItem(cfg.item, function(source)
-        if not Police.officer(source) then return Police.notify(source, 'error', 'Damit kannst du nicht umgehen.') end
-        local id = Police.nearest(source, cfg.distance)
-        if not id then return Police.notify(source, 'error', 'Es steht niemand nah genug bei dir.') end
+    Police.personItem(cfg, function(source, id)
         Police.notify(id, 'inform', info)
         Police.action(source, { label = label, time = cfg.time, anim = 'hand', finish = function()
             local target = Police.officer(source) and ESX.GetPlayerFromId(id)

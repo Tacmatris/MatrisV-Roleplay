@@ -12,7 +12,7 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    ```cfg
    ensure ms_police
    ```
-3. Sechs Items fehlen noch. In `ox_inventory/data/items.lua` ergänzen:
+3. Diese Items fehlen noch. In `ox_inventory/data/items.lua` ergänzen:
 
    ```lua
    ['gsr_test'] = { label = 'Schmauchspurentest', weight = 50, stack = true, close = true, client = { image = 'nui://ms_police/web/items/gsr_test.png' } },
@@ -21,6 +21,13 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    ['flashbang'] = { label = 'Blendgranate', weight = 400, stack = true, close = true, client = { image = 'nui://ms_police/web/items/flashbang.png' } },
    ['door_camera'] = { label = 'Tür-Kamera', weight = 500, stack = true, close = true, client = { image = 'nui://ms_police/web/items/door_camera.png' } },
    ['cone'] = { label = 'Leitkegel', weight = 100, stack = true, close = true, client = { image = 'nui://ms_police/web/items/cone.png' } },
+   ['cone_big'] = { label = 'Großer Leitkegel', weight = 300, stack = true, close = true, client = { image = 'nui://ms_police/web/items/cone_big.png' } },
+   ['road_pole'] = { label = 'Leitpfosten', weight = 200, stack = true, close = true, client = { image = 'nui://ms_police/web/items/road_pole.png' } },
+   ['warning_light'] = { label = 'Warnleuchte', weight = 300, stack = true, close = true, client = { image = 'nui://ms_police/web/items/warning_light.png' } },
+   ['barrier_road'] = { label = 'Straßensperre', weight = 2000, stack = true, close = true, client = { image = 'nui://ms_police/web/items/barrier_road.png' } },
+   ['barrier_arrow'] = { label = 'Pfeilsperre', weight = 2500, stack = true, close = true, client = { image = 'nui://ms_police/web/items/barrier_arrow.png' } },
+   ['barrier_water'] = { label = 'Kunststoffsperre', weight = 3000, stack = true, close = true, client = { image = 'nui://ms_police/web/items/barrier_water.png' } },
+   ['barrier_concrete'] = { label = 'Betonsperre', weight = 8000, stack = true, close = true, client = { image = 'nui://ms_police/web/items/barrier_concrete.png' } },
    ```
    `cone` steht schon in den Polizeishops, das Item dazu gibt es aber noch nicht.
    Die Hundepfeife `k9_whistle` und der Blitzer `speed_camera` sind schon da. Fehlt ein Item, meldet ms_police das beim Start in der Konsole.
@@ -35,6 +42,13 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    { name = 'flashbang', price = 200 },
    { name = 'door_camera', price = 400 },
    { name = 'speed_camera', price = 10 },
+   { name = 'cone_big', price = 20 },
+   { name = 'road_pole', price = 15 },
+   { name = 'warning_light', price = 25 },
+   { name = 'barrier_road', price = 60 },
+   { name = 'barrier_arrow', price = 80 },
+   { name = 'barrier_water', price = 70 },
+   { name = 'barrier_concrete', price = 150 },
    ```
    Putzlappen und Bleiche für alle, zum Beispiel im 24/7:
 
@@ -59,10 +73,10 @@ Die Tabellen legt das Script selbst an.
 | Spuren suchen | `WEAPON_FLASHLIGHT` in die Hand nehmen |
 | Spur sichern | nah heran, **E** (braucht einen leeren `evidence_bag`) |
 | Spuren auswerten | im Labor mit `ox_target` „Spuren auswerten“ |
-| Fingerabdruck und DNA einer Person aufnehmen | Item `fingerprint_scanner` benutzen, nimmt die nächste Person |
-| Auf Schmauchspuren testen | Item `gsr_test` benutzen, nimmt die nächste Person |
-| Alkoholtest | Item `breathalyzer` benutzen, nimmt die nächste Person |
-| Absperrung, Kegel, Scheinwerfer aufstellen | Item `barrier`, `cone` oder `worklight` benutzen |
+| Fingerabdruck und DNA einer Person aufnehmen | mit `fingerprint_scanner` im Inventar die Person mit `ox_target` anklicken, oder das Item benutzen (nimmt die nächste Person) |
+| Auf Schmauchspuren testen | genauso mit `gsr_test` |
+| Alkoholtest | genauso mit `breathalyzer` |
+| Absperrungen aufstellen | Item benutzen, mit Vorschau platzieren: **E** setzen, Mausrad oder Pfeiltasten drehen, Rücktaste fertig |
 | wieder abbauen | mit `ox_target` anklicken |
 | Tür auframmen | Item `police_raidram` vor der verschlossenen Tür benutzen |
 | Spürhund rufen / wegschicken | Item `k9_whistle` benutzen |
@@ -101,6 +115,12 @@ Die Tabellen legt das Script selbst an.
 - Gleiche Codes in mehreren Beweisen verknüpft das Labor von selbst („auch in B-00012“).
 - Eine Waffe am Boden zeigt ihre Abdrücke unter der Taschenlampe. Wer sie ohne Handschuhe in die Hand nimmt, hinterlässt eigene.
 - Abdrücke an Waffen und gesicherte Beweise überstehen einen Neustart, Spuren in der Welt nicht.
+
+## Absperrungen
+
+Zehn Sorten: `barrier`, `cone`, `cone_big`, `road_pole`, `worklight`, `warning_light`, `barrier_road`, `barrier_arrow`, `barrier_water` und
+`barrier_concrete`. Nach dem Setzen geht es gleich mit dem nächsten Stück weiter, solange noch eins im Inventar ist. Ein Beamter darf 30 Stück
+stehen haben, nach zwei Stunden verschwinden sie. Weitere Sorten: in `Config.Props.items` eine Zeile mit Modell ergänzen und das Item anlegen.
 
 ## Spürhund
 

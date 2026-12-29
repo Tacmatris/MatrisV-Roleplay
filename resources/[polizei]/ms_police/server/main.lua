@@ -79,6 +79,35 @@ function Police.nearest(source, distance)
     return best
 end
 
+function Police.hasItem(source, item)
+    local slots = exports.ox_inventory:Search(source, 'slots', item)
+    return slots ~= nil and slots ~= false and next(slots) ~= nil
+end
+
+-- Gerät, das man an einer Person benutzt: als Item an der nächsten Person oder mit ox_target an einer bestimmten.
+-- start(source, id) legt los, sobald alles geprüft ist.
+local personItems = {}
+function Police.personItem(cfg, start)
+    personItems[cfg.item] = function(source, id)
+        if not Police.officer(source) then return Police.notify(source, 'error', 'Damit kannst du nicht umgehen.') end
+        id = id or Police.nearest(source, cfg.distance)
+        local coords = id and id ~= source and Police.coords(id)
+        if not coords or GetPlayerRoutingBucket(id) ~= GetPlayerRoutingBucket(source) or not Police.near(source, coords, cfg.distance + 1.0) then
+            return Police.notify(source, 'error', 'Es steht niemand nah genug bei dir.')
+        end
+        start(source, id)
+    end
+    ESX.RegisterUsableItem(cfg.item, function(source) personItems[cfg.item](source) end)
+end
+
+RegisterNetEvent('ms_police:person', function(item, id)
+    local source = source
+    id = math.tointeger(tonumber(id))
+    if not id or type(item) ~= 'string' or not personItems[item] or not Police.throttle(source, 'person', 500) then return end
+    if not Police.hasItem(source, item) then return Police.notify(source, 'error', 'Das hast du nicht dabei.') end
+    personItems[item](source, id)
+end)
+
 -- Handlung mit Fortschrittsanzeige. Der Client zeigt sie nur an, Dauer und Ergebnis bestimmt der Server.
 -- action = { label, time, anim, prop, finish = function() return ok, Text oder Zeilen, Titel end }
 local actions, actionId = {}, 0

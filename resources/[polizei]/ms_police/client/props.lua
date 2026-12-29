@@ -79,6 +79,23 @@ local function add(data)
     })
 end
 
+-- Mehrere hintereinander, bis man abbricht oder keine mehr dabei hat
+RegisterNetEvent('ms_police:props:deploy', function(item)
+    local look = cfg.items[item]
+    if not look or cache.vehicle or lib.progressActive() or Police.placing() then return end
+    exports.ox_inventory:closeInventory()
+    local heading
+    while true do
+        local at = Police.place(look.label, 'object', look.model, { heading = heading, reach = cfg.reach })
+        if not at then return end
+        heading = at.w
+        if not Police.progress(('%s aufstellen'):format(look.label), cfg.placeTime, { dict = 'pickup_object', clip = 'putdown_low', flag = 1 }) then return end
+        local ok, message, left = lib.callback.await('ms_police:props:place', false, item, vec3(at.x, at.y, at.z), heading)
+        if not ok then return Police.notify('error', message or 'Das hat nicht geklappt.') end
+        if not left then return end
+    end
+end)
+
 RegisterNetEvent('ms_police:props:add', add)
 RegisterNetEvent('ms_police:props:remove', function(id)
     if props[id] then props[id]() end

@@ -2,8 +2,6 @@
 -- server/setup.lua. Jede Änderung gilt sofort für alle.
 local TITLE = 'Police Creator'
 local state            -- Stand vom Server: jobs, garages, labs, cams, esx, stored
-local placing = false
-local ghost
 
 local views = {}       -- [Name] = function(arg) gibt Titel, Einträge, Name und Argument der Seite darüber zurück
 local VEHICLE_TYPES = {
@@ -82,99 +80,8 @@ end
 -- ---------------------------------------------------------------------------
 -- In der Welt platzieren
 -- ---------------------------------------------------------------------------
-local BLOCKED = { 14, 15, 16, 17, 24, 25, 37, 38, 47, 140, 141, 142, 174, 175, 177, 200, 257 }
-
-local function removeGhost()
-    if ghost then DeleteEntity(ghost) end
-    ghost = nil
-end
-
-local function aim()
-    local from, rot = GetGameplayCamCoord(), GetGameplayCamRot(2)
-    local pitch, yaw = math.rad(rot.x), math.rad(rot.z)
-    local to = from + vec3(-math.sin(yaw) * math.cos(pitch), math.cos(yaw) * math.cos(pitch), math.sin(pitch)) * 40.0
-    -- 1 = Welt, 16 = Objekte
-    local handle = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 17, cache.ped, 4)
-    local _, hit, coords = GetShapeTestResult(handle)
-    return (hit == true or hit == 1) and coords or nil
-end
-
--- kind: 'ped', 'vehicle' und 'object' zeigen eine Vorschau, 'spot' ist ein Punkt am Boden, 'point' genau die Stelle im Visier.
--- Gespeichert wird wie bei /polpos die Höhe eines stehenden Spielers, nur bei 'point' die Stelle selbst.
-local function place(label, kind, modelName, heading, others, turn)
-    if placing then return nil end
-    placing = true
-
-    local lift = 0.0
-    local model = modelName and Police.model(modelName)
-    if model then
-        local c = GetEntityCoords(cache.ped)
-        if kind == 'ped' then
-            ghost, lift = CreatePed(4, model, c.x, c.y, c.z - 20.0, 0.0, false, false), 1.0
-        elseif kind == 'vehicle' then
-            ghost, lift = CreateVehicle(model, c.x, c.y, c.z - 20.0, 0.0, false, false), -GetModelDimensions(model).z
-        else
-            ghost, lift = CreateObjectNoOffset(model, c.x, c.y, c.z - 20.0, false, false, false), -GetModelDimensions(model).z
-        end
-        SetModelAsNoLongerNeeded(model)
-        FreezeEntityPosition(ghost, true)
-        SetEntityCollision(ghost, false, false)
-        SetEntityAlpha(ghost, 190, false)
-        if kind == 'ped' then SetBlockingOfNonTemporaryEvents(ghost, true) end
-    end
-
-    local turns = kind ~= 'spot' and kind ~= 'point'
-    heading = heading or GetEntityHeading(cache.ped)
-    Police.hint(('%s  \n[E] Setzen%s  \n[G] Meine Position nehmen  \n[Rücktaste] Fertig'):format(label,
-        turns and '  \n[Mausrad] oder [Pfeiltasten] Drehen' or ''))
-
-    local result
-    while not result do
-        Wait(0)
-        for _, control in ipairs(BLOCKED) do DisableControlAction(0, control, true) end
-        if IsEntityDead(cache.ped) or IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then break end
-
-        if IsDisabledControlJustPressed(0, 15) then heading = heading + 10.0 end
-        if IsDisabledControlJustPressed(0, 14) then heading = heading - 10.0 end
-        if IsDisabledControlPressed(0, 174) then heading = heading + 1.0 end
-        if IsDisabledControlPressed(0, 175) then heading = heading - 1.0 end
-        heading = heading % 360.0
-
-        for _, other in ipairs(others or {}) do
-            DrawMarker(1, other.x, other.y, other.z - 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.5, 1.5, 0.6, 240, 160, 40, 120, false, false, 2, false, nil, nil, false)
-        end
-
-        local at = aim()
-        if at then
-            if ghost then
-                SetEntityCoordsNoOffset(ghost, at.x, at.y, at.z + lift, false, false, false)
-                SetEntityHeading(ghost, heading + (turn or 0.0))
-            end
-            if kind == 'point' then
-                DrawMarker(28, at.x, at.y, at.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.15, 0.15, 0.15, 40, 110, 220, 160, false, false, 2, false, nil, nil, false)
-            else
-                DrawMarker(1, at.x, at.y, at.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.5, 1.5, 0.4, 40, 110, 220, 140, false, false, 2, false, nil, nil, false)
-            end
-            if turns then
-                -- Strich in Blickrichtung
-                local rad = math.rad(heading)
-                DrawLine(at.x, at.y, at.z + 0.3, at.x - math.sin(rad) * 4.0, at.y + math.cos(rad) * 4.0, at.z + 0.3, 40, 110, 220, 255)
-            end
-            if IsDisabledControlJustPressed(0, 38) then
-                result = vec4(at.x, at.y, at.z + (kind == 'point' and 0.0 or 1.0), heading)
-            end
-        end
-        if IsDisabledControlJustPressed(0, 47) then
-            local entity = cache.vehicle or cache.ped
-            local c = GetEntityCoords(entity)
-            result = vec4(c.x, c.y, c.z, GetEntityHeading(entity))
-        end
-    end
-
-    removeGhost()
-    Police.hint(nil)
-    placing = false
-    return result
+local function place(label, kind, model, heading, others, turn)
+    return Police.place(label, kind, model, { heading = heading, others = others, turn = turn })
 end
 
 local function teleport(coords)
@@ -743,10 +650,6 @@ for key, def in pairs(LISTS) do
 end
 
 RegisterNetEvent('ms_police:creator:open', function()
-    if placing or not send('data') then return end
+    if Police.placing() or not send('data') then return end
     open('main')
-end)
-
-AddEventHandler('onResourceStop', function(resource)
-    if resource == GetCurrentResourceName() then removeGhost() end
 end)

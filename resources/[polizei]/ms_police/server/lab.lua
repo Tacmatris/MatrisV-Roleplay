@@ -57,14 +57,11 @@ lib.callback.register('ms_police:lab:analyse', function(source, slotId)
 end)
 
 -- ---------------------------------------------------------------------------
--- Erkennungsdienst: Scanner-Item an der nächsten Person
+-- Erkennungsdienst: Scanner an einer Person
 -- ---------------------------------------------------------------------------
 local cfg = Config.Scanner
 
-ESX.RegisterUsableItem(cfg.item, function(source)
-    if not Police.officer(source) then return Police.notify(source, 'error', 'Damit kannst du nicht umgehen.') end
-    local id = Police.nearest(source, cfg.distance)
-    if not id then return Police.notify(source, 'error', 'Es steht niemand nah genug bei dir.') end
+Police.personItem(cfg, function(source, id)
     Police.notify(id, 'inform', 'Ein Beamter nimmt deine Fingerabdrücke und eine Speichelprobe.')
     Police.action(source, { label = 'Fingerabdruck und DNA aufnehmen', time = cfg.time, anim = 'hand', finish = function()
         local officer, target = Police.officer(source), ESX.GetPlayerFromId(id)
