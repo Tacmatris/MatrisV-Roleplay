@@ -142,9 +142,9 @@ Citizen.CreateThread(function()
 	while true do
 		if player_is_emerg_driver then
 			-- HORN ON CYCLE
-			if IsDisabledControlPressed(0, 80) and horn_on_cycle then
+			if LVC_KEYS:IsPressed('cycle') and horn_on_cycle then
 				if state_lxsiren[veh] ~= nil and state_lxsiren[veh] ~= 0 and not actv_manu then
-					while player_is_emerg_driver and IsDisabledControlPressed(0, 80) and state_lxsiren[veh] ~= nil and state_lxsiren[veh] ~= 0 do
+					while player_is_emerg_driver and LVC_KEYS:IsPressed('cycle') and state_lxsiren[veh] ~= nil and state_lxsiren[veh] ~= 0 do
 						Citizen.Wait(0)
 						if not actv_manu then
 							StartVehicleHorn(veh, 1, 0 , false)
@@ -256,7 +256,7 @@ RegisterCommand('lvclock', function(source, args)
 	end
 end)
 
-RegisterKeyMapping('lvclock', 'LVC: Lock out controls', 'keyboard', lockout_default_hotkey)
+RegisterKeyMapping('lvclock', 'LVC: Tasten sperren', 'keyboard', lockout_default_hotkey)
 
 ------------------------------------------------
 --Registers one key per siren POSITION (1-9), not per tone in the SIRENS table.
@@ -728,6 +728,7 @@ end)
 ---------------------------------------------------------------------
 Citizen.CreateThread(function()
 	while true do
+		LVC_KEYS:Update()
 		CleanupSounds()
 		DistantCopCarSirens(false)
 
@@ -741,6 +742,9 @@ Citizen.CreateThread(function()
 
 		----- IS IN VEHICLE -----
 		if is_driver then
+			if last_driven_veh == nil then
+				LVC_KEYS:Update()		--ignore keys pressed before entering the vehicle
+			end
 			last_driven_veh = veh
 			if state_indic[veh] == nil then
 				state_indic[veh] = ind_state_o
@@ -803,7 +807,7 @@ Citizen.CreateThread(function()
 					if not IsPauseMenuActive() then
 						if not key_lock and not radio_wheel_active then
 							------ TOG DFLT SRN LIGHTS ------
-							if IsDisabledControlJustReleased(0, 85) then
+							if LVC_KEYS:JustReleased('lights') then
 								if state_lights then
 									AUDIO:Play('Off', AUDIO.off_volume)
 									--	SET NUI IMAGES
@@ -828,7 +832,7 @@ Citizen.CreateThread(function()
 								AUDIO:ResetActivityTimer()
 								QueueBroadcast()
 							------ TOG LX SIREN ------
-							elseif IsDisabledControlJustReleased(0, 19) then
+							elseif LVC_KEYS:JustReleased('siren') then
 								if actv_lxsrnmute_temp and srntone_temp > 0 then
 									--	SIREN IS ON BUT INTERRUPTED BY AIRHORN, DO NOT RESUME
 									AUDIO:Play('Downgrade', AUDIO.downgrade_volume)
@@ -881,7 +885,7 @@ Citizen.CreateThread(function()
 								AUDIO:ResetActivityTimer()
 								QueueBroadcast()
 							-- POWERCALL
-							elseif IsDisabledControlJustReleased(0, 172) and not IsMenuOpen() then
+							elseif LVC_KEYS:JustReleased('aux') and not IsMenuOpen() then
 								if state_pwrcall[veh] == 0 then
 									if state_lights then
 										AUDIO:Play('Upgrade', AUDIO.upgrade_volume)
@@ -901,21 +905,21 @@ Citizen.CreateThread(function()
 							end
 							-- CYCLE LX SRN TONES
 							if state_lxsiren[veh] > 0 then
-								if IsDisabledControlJustReleased(0, 80) then
+								if LVC_KEYS:JustReleased('cycle') then
 									if not horn_on_cycle then
 										AUDIO:Play('Upgrade', AUDIO.upgrade_volume)
 									end
 									HUD:SetItemState('horn', false)
 									SetLxSirenStateForVeh(veh, UTIL:GetNextSirenTone(state_lxsiren[veh], veh, true))
 									QueueBroadcast()
-								elseif IsDisabledControlPressed(0, 80) then
+								elseif LVC_KEYS:IsPressed('cycle') then
 									HUD:SetItemState('horn', true)
 								end
 							end
 
 							-- MANU
 							if state_lxsiren[veh] < 1 then
-								if IsDisabledControlPressed(0, 80) then
+								if LVC_KEYS:IsPressed('cycle') then
 									AUDIO:ResetActivityTimer()
 									actv_manu = true
 									HUD:SetItemState('siren', true)
@@ -933,7 +937,7 @@ Citizen.CreateThread(function()
 							end
 
 							-- HORN
-							if IsDisabledControlPressed(0, 86) then
+							if LVC_KEYS:IsPressed('horn') then
 								if actv_manu or airhorn_behavior == 4 or (airhorn_behavior == 2 and state_lights) or (airhorn_behavior == 3 and (state_lxsiren[veh] > 0 or state_pwrcall[veh] > 0)) then
 									actv_horn = true
 								elseif not actv_horn and not actv_manu then
@@ -951,26 +955,26 @@ Citizen.CreateThread(function()
 
 							--AIRHORN AND MANU BUTTON SFX
 							if AUDIO.airhorn_button_SFX and (airhorn_behavior == 4 or (airhorn_behavior == 2 and state_lights) or (airhorn_behavior == 3 and (state_lxsiren[veh] > 0 or state_pwrcall[veh] > 0))) then
-								if IsDisabledControlJustPressed(0, 86) then
+								if LVC_KEYS:JustPressed('horn') then
 									AUDIO:Play('Press', AUDIO.upgrade_volume)
 								end
-								if IsDisabledControlJustReleased(0, 86) then
+								if LVC_KEYS:JustReleased('horn') then
 									AUDIO:Play('Release', AUDIO.upgrade_volume)
 								end
 							end
 							if AUDIO.manu_button_SFX and state_lxsiren[veh] == 0 then
-								if IsDisabledControlJustPressed(0, 80) then
+								if LVC_KEYS:JustPressed('cycle') then
 									AUDIO:Play('Press', AUDIO.upgrade_volume)
 								end
-								if IsDisabledControlJustReleased(0, 80) then
+								if LVC_KEYS:JustReleased('cycle') then
 									AUDIO:Play('Release', AUDIO.upgrade_volume)
 								end
 							end
 						elseif not radio_wheel_active then
-							if (IsDisabledControlJustReleased(0, 86) or
-								IsDisabledControlJustReleased(0, 172) or
-								IsDisabledControlJustReleased(0, 19) or
-								IsDisabledControlJustReleased(0, 85)) then
+							if (LVC_KEYS:JustReleased('horn') or
+								LVC_KEYS:JustReleased('aux') or
+								LVC_KEYS:JustReleased('siren') or
+								LVC_KEYS:JustReleased('lights')) then
 									if locked_press_count % reminder_rate == 0 then
 										AUDIO:Play('Locked_Press', AUDIO.lock_reminder_volume, true) -- lock reminder
 										HUD:ShowNotification('~y~~h~Reminder:~h~ ~s~Your siren control box is ~r~locked~s~.', true)
@@ -1026,7 +1030,7 @@ Citizen.CreateThread(function()
 				----- CONTROLS -----
 				if not IsPauseMenuActive() then
 					-- IND L
-					if IsDisabledControlJustReleased(0, left_signal_key) then -- INPUT_VEH_PREV_RADIO_TRACK
+					if LVC_KEYS:JustReleased('left') then
 						local cstate = state_indic[veh]
 						if cstate == ind_state_l then
 							state_indic[veh] = ind_state_o
@@ -1039,7 +1043,7 @@ Citizen.CreateThread(function()
 						last_ind_time = GetGameTimer()
 						QueueBroadcast()
 					-- IND R
-					elseif IsDisabledControlJustReleased(0, right_signal_key) then -- INPUT_VEH_NEXT_RADIO_TRACK
+					elseif LVC_KEYS:JustReleased('right') then
 						local cstate = state_indic[veh]
 						if cstate == ind_state_r then
 							state_indic[veh] = ind_state_o
@@ -1054,7 +1058,7 @@ Citizen.CreateThread(function()
 					end
 
 					-- IND H (hold to toggle, must not block this thread as siren controls are handled here as well)
-					if IsControlPressed(0, hazard_key) and GetLastInputMethod(0) then -- INPUT_FRONTEND_CANCEL / Backspace, last input was with kb
+					if LVC_KEYS:IsPressed('hazard') then
 						if hazard_press_time == nil then
 							hazard_press_time = GetGameTimer()
 							hazard_handled = false

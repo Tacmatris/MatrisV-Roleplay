@@ -57,12 +57,24 @@ main_siren_set_register_keys_set_defaults = true
 --	Sets the default keys of siren 1-9 to numrow 1-9. If disabled, the keys are listed in the FiveM settings without a default key.
 
 
+-------------------DEFAULT KEYS--------------------
+default_keys = {
+	lights	= 'Q',			-- Blaulicht an/aus
+	siren	= 'LMENU',		-- Sirene an/aus (Alt links)
+	cycle	= 'R',			-- Sirene wechseln / manueller Ton
+	horn	= 'E',			-- Horn
+	aux		= 'UP',			-- Zusatzsirene an/aus (Pfeil hoch)
+	left	= 'MINUS',		-- Blinker links
+	right	= 'EQUALS',		-- Blinker rechts
+	hazard	= 'BACK',		-- Warnblinker, halten (Ruecktaste)
+}
+--	Default keys for RegisterKeyMapping, every player may change them in GTA V > Settings > Key Bindings > FiveM.
+--		Changes only affect players who join for the first time, existing players keep the keys which are saved on their computer.
+--		List of Keys: https://pastebin.com/u9ewvWWZ
+
 --------------TURN SIGNALS / HAZARDS---------------
-hazard_key = 202	
-left_signal_key = 84
-right_signal_key = 83
 hazard_hold_duration = 750
---	Time in milliseconds backspace must be pressed to turn on / off hazard lights. 
+--	Time in milliseconds the hazard key must be pressed to turn on / off hazard lights. 
 
 
 ----------------SOUND EFFECT VOLUMES---------------
