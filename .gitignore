@@ -1,0 +1,4 @@
+# Fremdes Modell: Autor untersagt das Hochladen auf andere Seiten, daher nie einchecken
+/resources/\[vehicles\]/dkitsune/stream/*
+!/resources/\[vehicles\]/dkitsune/stream/LIESMICH.txt
+/dist/

@@ -1,0 +1,1 @@
+Die Modell- und Texturdateien (.yft/.ytd) liegen nicht im Repo, weil der Mod-Autor Uploads untersagt. Sie sind in der ZIP enthalten oder mit tools/dkitsune neu baubar.
