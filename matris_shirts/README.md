@@ -8,12 +8,34 @@ Namen `mp_m_freemode_01_matris_shirts`, die Vanilla-Hemden bleiben unverändert.
 
 ## Installation
 
-1. Ordner `matris_shirts` nach `resources/` kopieren.
-2. `ensure matris_shirts` in die `server.cfg` eintragen und den Server neu starten.
-3. Im Spiel testen: `/hemd 0 0` (Modell 0-3, Design 0-25). Der Befehl zeigt auch die globale Oberteil-ID für Kleidungsläden an.
-4. Für den Live-Betrieb `Config.TestCommand = false` in der `config.lua` setzen.
+1. Ordner `matris_shirts` nach `resources/` kopieren. Die `fxmanifest.lua` muss direkt in `resources/.../matris_shirts/` liegen, nicht einen Ordner tiefer.
+2. In der `server.cfg` **vor** `ensure illenium-appearance` eintragen: `ensure matris_shirts`
+3. **Server komplett neu starten und mit FiveM neu verbinden.** `ensure` oder `restart` im laufenden Betrieb reicht nicht: GTA liest neue Kleidung nur beim Laden des Spielermodells ein.
+4. Im Spiel testen: `/hemd 0 0` (Modell 0-3, Design 0-25). Der Befehl zeigt auch die globale Oberteil-ID an.
+5. Für den Live-Betrieb `Config.TestCommand = false` in der `config.lua` setzen.
 
-Kleidungsmenüs, die alle Oberteile (Komponente 11) durchzählen, zeigen die Hemden automatisch hinter den vorhandenen an.
+## illenium-appearance
+
+Die Hemden erscheinen ohne weitere Einstellung am Ende der Jackenliste (männlicher Charakter).
+
+Ab illenium-appearance 6.0 gibt es zusätzlich eigene Menübereiche („Miami & Hawaii Hemden“, „Cayo Perico Hemden“), und der
+Körper wird passend zum Hemd umgestellt. Dafür in `illenium-appearance/fxmanifest.lua` als letzte Zeile in `client_scripts` ergänzen:
+
+```lua
+client_scripts {
+  -- ... vorhandene Zeilen ...
+  "@matris_shirts/integration/illenium.lua",
+}
+```
+
+- Der Körper je Modell steht in `integration/illenium.lua` (`ARMS`). Eigene Einträge in `Config.AutoArmsOverrides.male` haben Vorrang.
+- Ab 6.0 speichert illenium Kollektion und Nummer, das Hemd bleibt also richtig, wenn weitere Kleidungspakete dazukommen.
+- Version 5.x kennt weder Menübereiche noch Körper-Automatik: Hemd am Ende der Jackenliste wählen, Körper von Hand auf 15 (offen) oder 0 (geschlossen) stellen.
+
+## Wenn die Kleidung nicht geladen wird
+
+`/hemdinfo` schreibt eine Diagnose in die F8-Konsole. Bei „Hemden in der Kollektion: 4“ ist alles geladen, bei 0 fehlt die
+Kollektion. Dann zuerst Schritt 3 der Installation wiederholen.
 
 ## Modelle (Komponente 11)
 
