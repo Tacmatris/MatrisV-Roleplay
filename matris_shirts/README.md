@@ -32,10 +32,21 @@ client_scripts {
 - Ab 6.0 speichert illenium Kollektion und Nummer, das Hemd bleibt also richtig, wenn weitere Kleidungspakete dazukommen.
 - Version 5.x kennt weder Menübereiche noch Körper-Automatik: Hemd am Ende der Jackenliste wählen, Körper von Hand auf 15 (offen) oder 0 (geschlossen) stellen.
 
-## Wenn die Kleidung nicht geladen wird
+## Voraussetzung: Serverschlüssel mit Kleidungs-Freigabe
 
-`/hemdinfo` schreibt eine Diagnose in die F8-Konsole. Bei „Hemden in der Kollektion: 4“ ist alles geladen, bei 0 fehlt die
-Kollektion. Dann zuerst Schritt 3 der Installation wiederholen.
+FiveM lädt Addon-Kleidung nur, wenn der Serverschlüssel die Freigabe `subdir_file_mapping` hat (Cfx.re Element Club, ab Argentum)
+oder der Server höchstens 10 Slots hat (`sv_maxclients 10`). Das gilt für jede Addon-Kleidung, nicht nur für diese Hemden.
+Beim Verbinden steht in der F8-Konsole `Server feature policy is ...`; dort muss `[subdir_file_mapping]` vorkommen.
+
+## Fehlersuche
+
+| Anzeichen | Ursache | Lösung |
+|---|---|---|
+| T-Shirt mit Schachbrettmuster | Modell und Textur werden nicht gefunden | Freigabe oben prüfen, danach die Serverkonsole |
+| Serverkonsole: „... Kleidungsdateien fehlen“ | Ordner unvollständig hochgeladen | kompletten Ordner neu hochladen |
+| `/hemdinfo`: „Hemden in der Kollektion: 0“ | Kollektion nicht geladen | Server neu starten, neu verbinden |
+
+`/hemdinfo` schreibt die Diagnose in die F8-Konsole, der Server prüft beim Start alle 109 Dateien.
 
 ## Modelle (Komponente 11)
 
