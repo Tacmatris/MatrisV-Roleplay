@@ -1,4 +1,7 @@
 # Fremdes Modell: Autor untersagt das Hochladen auf andere Seiten, daher nie einchecken
 /resources/\[vehicles\]/dkitsune/stream/*
 !/resources/\[vehicles\]/dkitsune/stream/LIESMICH.txt
+# Grundmodell anderer Autoren, daher ebenfalls nicht einchecken
+/resources/\[vehicles\]/dinkasre/stream/*
+!/resources/\[vehicles\]/dinkasre/stream/LIESMICH.txt
 /dist/

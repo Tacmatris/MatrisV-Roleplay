@@ -1,0 +1,1 @@
+Die Modell- und Texturdateien (.yft/.ytd) liegen nicht im Repo, weil das Grundmodell von anderen Autoren stammt. Sie sind in der ZIP enthalten oder mit tools/dinkasre neu baubar.
