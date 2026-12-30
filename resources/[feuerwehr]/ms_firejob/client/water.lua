@@ -6,7 +6,9 @@ local held                         -- { id, kind, length, slow, from }
 
 local truckModels = {}
 for model, data in pairs(Config.Vehicles) do truckModels[joaat(model) & 0xFFFFFFFF] = data end
-function Water.config(entity) return truckModels[GetEntityModel(entity) & 0xFFFFFFFF] end
+-- Nur echte Fahrzeuge. Was der /stationcreator als Deko hinstellt, gibt es nur bei diesem Client.
+function Water.config(entity) return NetworkGetEntityIsNetworked(entity) and truckModels[GetEntityModel(entity) & 0xFFFFFFFF] or nil end
+function Water.model(model) return truckModels[joaat(model) & 0xFFFFFFFF] end
 function Water.held() return held end
 
 local function atPoint(entity, name)
@@ -137,6 +139,23 @@ for model in pairs(cfg.hydrants) do
     hydrantNames[joaat(model) & 0xFFFFFFFF] = model
 end
 exports.ox_target:addModel(models, truckOptions)
+
+-- Löschfahrzeuge aus dem /stationcreator. Einmal angemeldete Modelle bleiben bei ox_target, ohne Eintrag zeigen sie nichts mehr an.
+local known = {}
+for _, model in ipairs(models) do known[model] = true end
+RegisterNetEvent('ms_firejob:trucks', function(list)
+    truckModels = {}
+    for model, data in pairs(Config.Vehicles) do truckModels[joaat(model) & 0xFFFFFFFF] = data end
+    local new = {}
+    for _, t in ipairs(list) do
+        truckModels[joaat(t.model) & 0xFFFFFFFF] = Util.truck(t)
+        if not known[t.model] then known[t.model], new[#new + 1] = true, t.model end
+    end
+    if #new == 0 then return end
+    exports.ox_target:addModel(new, truckOptions)
+    Monitor.addModels(new)
+end)
+
 exports.ox_target:addModel(hydrants, {
     {
         name = 'ms_firejob:hydrant', label = 'Standrohr setzen und B-Leitung anschließen', icon = 'fa-solid fa-fire-hydrant', distance = 2.0, items = items.hoseB,

@@ -5,7 +5,7 @@ lua54 'yes'
 name 'ms_firejob'
 author 'MatrisV Roleplay'
 description 'Feuerwehrjob: Brände, Pumpen und Schläuche, Drehleiter, Atemschutz, Einsätze, Wachen, BMA, Brandermittlung, Fuhrpark, Einsatzberichte, Trage, Rollstuhl und Krücken'
-version '1.3.0'
+version '1.4.0'
 
 ui_page 'web/index.html'
 files {
@@ -23,6 +23,7 @@ shared_scripts {
     'config.lua',
     'config_zusatz.lua',
     'config_creator.lua',
+    'config_meldungen.lua',
     'shared/util.lua',
     'bridge/framework.lua',
     'bridge/inventory.lua',
@@ -40,6 +41,7 @@ client_scripts {
     'client/place.lua',
     'client/tools.lua',
     'client/crash.lua',
+    'client/realfires.lua',
     'client/missions.lua',
     'client/arson.lua',
     'client/bma.lua',
@@ -71,6 +73,7 @@ server_scripts {
     'server/hydrants.lua',
     'server/missions.lua',
     'server/arson.lua',
+    'server/realfires.lua',
     'server/bma.lua',
     'server/stations.lua',
     'server/fleet.lua',

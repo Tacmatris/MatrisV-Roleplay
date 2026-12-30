@@ -191,7 +191,7 @@ Config.Protection = {          -- so viel vom Schaden kommt noch durch
 -- Kleidung: [Komponente] = { drawable, texture }, props genauso. Bitte an eure Kleidung anpassen, die Werte sind GTA-Standard.
 Config.Outfits = {
     turnout = {
-        label = 'Einsatzkleidung',
+        label = 'Einsatzkleidung', bottle = true,      -- bottle = diese Kleidung hat schon eine Atemschutzflasche auf dem Rücken
         male = { components = { [3] = { 4, 0 }, [4] = { 120, 0 }, [6] = { 24, 0 }, [8] = { 151, 0 }, [11] = { 314, 0 } }, props = { [0] = { 137, 0 } } },
         female = { components = { [3] = { 3, 0 }, [4] = { 126, 0 }, [6] = { 24, 0 }, [8] = { 187, 0 }, [11] = { 325, 0 } }, props = { [0] = { 136, 0 } } },
     },
@@ -381,6 +381,7 @@ Config.Garage = {
     platePrefix = 'FW',
     storeRadius = 25.0,        -- so nah an der Garage muss das Fahrzeug zum Einparken stehen
     warpIntoVehicle = true,
+    -- Startliste. Nach der ersten Änderung unter "Fahrzeuge" im /stationcreator gilt die Liste in data/stations.json.
     -- type: 'automobile' | 'bike' | 'heli' | 'boat', price = Kaufpreis aus der Fraktionskasse (Config.Fleet in config_zusatz.lua)
     vehicles = {
         { model = 'firetruk', label = 'LF 20', grade = 0, type = 'automobile' },
@@ -456,12 +457,12 @@ Config.Medical = {
 
 -- ---------------------------------------------------------------------------
 -- Modelle in der Hand oder am Körper, jeder Client zeigt sie selbst an.
--- bone: 57005 = rechte Hand, 24818 = Rücken
+-- bone: 57005 = rechte Hand, 24818 = Rücken. order = Reihenfolge der Drehungen (rotationOrder von AttachEntityToEntity), ohne Angabe 1.
 -- ---------------------------------------------------------------------------
 Config.Carry = {
     nozzle = { models = { 'w_mg_firehose', 'w_am_fire_exting' }, bone = 57005, pos = vec3(0.12, 0.05, 0.0), rot = vec3(-80.0, 0.0, 0.0) },
     spreader = { models = { 'prop_spreaders', 'prop_tool_consaw' }, bone = 57005, pos = vec3(0.12, 0.05, 0.0), rot = vec3(0.0, 220.0, 200.0) },
     chainsaw = { models = { 'prop_tool_consaw' }, bone = 57005, pos = vec3(0.15, 0.03, 0.0), rot = vec3(-90.0, 0.0, 0.0) },
-    scba = { models = { 'p_s_scuba_tank_s' }, bone = 24818, pos = vec3(-0.28, -0.24, 0.0), rot = vec3(180.0, 90.0, 0.0) },
+    scba = { models = { 'p_s_scuba_tank_s' }, bone = 24818, pos = vec3(-0.28, -0.24, 0.0), rot = vec3(180.0, 90.0, 0.0), order = 2 },
     crutch = { models = { 'prop_mads_crutch01', 'prop_cs_walking_stick' }, boneIndex = 70, pos = vec3(1.18, -0.36, -0.20), rot = vec3(-20.0, -87.0, -20.0) },
 }

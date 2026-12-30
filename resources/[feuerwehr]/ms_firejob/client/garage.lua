@@ -130,7 +130,7 @@ end
 
 local function shop(id, index, data)
     local options = { { title = data.balance and ('Fraktionskasse: %s'):format(money(data.balance)) or 'Dein Job hat keine Fraktionskasse', icon = 'sack-dollar', readOnly = true } }
-    for choice, v in ipairs(Config.Garage.vehicles) do
+    for _, v in ipairs(data.offers or {}) do
         if IsModelInCdimage(joaat(v.model)) then
             local price = v.price or 0
             local cost = price > 0 and money(price) or 'kostenlos'
@@ -138,7 +138,7 @@ local function shop(id, index, data)
                 title = v.label, icon = icon(v.type), arrow = true, disabled = price > (data.balance or 0), description = ('%s, fahren ab Rang %d'):format(cost, v.grade or 0),
                 onSelect = function()
                     if ask(v.label, price > 0 and ('Für %s aus der Fraktionskasse kaufen?'):format(cost) or 'Kostenlos anschaffen?', 'Kaufen') then
-                        FW.request('garage', 'buy', id, index, choice, v.model, price)
+                        FW.request('garage', 'buy', id, index, v.id, v.model, price)
                     end
                     Garage.open(id, index)
                 end,
@@ -207,7 +207,7 @@ function Garage.open(id, index)
 
     for _, unit in ipairs(data.units) do
         if IsModelInCdimage(joaat(unit.model)) then
-            local truck, locked = Config.Vehicles[unit.model], grade < unit.grade
+            local truck, locked = Water.model(unit.model), grade < unit.grade
             local facts = {}
             if unit.plate then facts[1] = unit.plate end
             if unit.out then facts[#facts + 1] = ('unterwegs mit %s'):format(unit.out.name)

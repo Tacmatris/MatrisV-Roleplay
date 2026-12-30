@@ -212,7 +212,7 @@ AddEventHandler('onResourceStop', function(resource)
 end)
 
 -- /fwcheck: Was fehlt auf diesem Server?
-RegisterNetEvent('ms_firejob:check', function()
+RegisterNetEvent('ms_firejob:check', function(vehicles)
     local bad, seen = {}, {}
     local function models(list, note)
         local found = false
@@ -223,7 +223,7 @@ RegisterNetEvent('ms_firejob:check', function()
     models(Config.Ladder.basket, 'Korb')
     for _, p in pairs(Config.Placeables) do models(p.models, p.label) end
     for name, c in pairs(Config.Carry) do models(c.models, name) end
-    for _, v in ipairs(Config.Garage.vehicles) do models(v.model, 'Garage') end
+    for _, v in ipairs(vehicles) do models(v.model, 'Garage') end
     models({ Config.Medical.stretcher.model, Config.Medical.stretcher.fallback }, 'Trage')
     models(Config.Medical.wheelchair.model, 'Rollstuhl')
     for name, t in pairs(Config.FireTypes) do
@@ -231,5 +231,12 @@ RegisterNetEvent('ms_firejob:check', function()
             if not pcall(lib.requestNamedPtfxAsset, fx[1], 5000) then bad[#bad + 1] = ('Effekt %s (%s)'):format(fx[1], name) end
         end
     end
-    FW.result('Feuerwehr-Prüfung', #bad > 0 and bad or { 'Alle Modelle und Effekte sind da.' })
+    if #bad == 0 then bad[1] = 'Alle Modelle und Effekte sind da.' end
+    -- Zum Eintragen in Config.Outfits und Config.ScbaClothes
+    local worn = {}
+    for _, component in ipairs({ 1, 3, 4, 5, 6, 8, 9, 11 }) do
+        worn[#worn + 1] = ('[%d] = { %d, %d }'):format(component, GetPedDrawableVariation(cache.ped, component), GetPedTextureVariation(cache.ped, component))
+    end
+    bad[#bad + 1] = ('Deine Kleidung: %s'):format(table.concat(worn, ', '))
+    FW.result('Feuerwehr-Prüfung', bad)
 end)

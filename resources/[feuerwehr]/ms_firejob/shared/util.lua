@@ -89,3 +89,15 @@ function Util.sprayRange(bar, mode, kind)
     local range = math.min(kind == 'M' and 55.0 or 32.0, 5.0 + bar * (kind == 'M' and 4.5 or 3.0))
     return mode == 'spray' and range * 0.55 or range
 end
+
+-- Löschfahrzeug aus dem /stationcreator: { model, label, water, foam, y = Heck }. Steht das Modell auch in Config.Vehicles, bleiben von dort
+-- Abgänge, Drehleiter und Werfer, sonst sitzen Pumpe und Abgänge am Heck.
+function Util.truck(t)
+    local out = {}
+    for key, value in pairs(Config.Vehicles[t.model] or {}) do out[key] = value end
+    out.model, out.label, out.water, out.foam = t.model, t.label or out.label, t.water, t.foam
+    out.outlets = out.outlets or 4
+    out.outlet = out.outlet or vec3(0.0, t.y, 0.0)
+    out.panel = out.panel or vec3(0.0, t.y - 0.2, 0.0)
+    return out
+end

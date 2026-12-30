@@ -1,4 +1,5 @@
 -- Fahrzeughalle: Einsatzfahrzeuge aus- und einparken, kaufen und verkaufen. Den Fuhrpark selbst verwaltet server/fleet.lua.
+Garage = {}
 local cfg = Config.Garage
 -- out[Kennzeichen] = { entity, plate, owner, name, unit, driver, ready }
 -- ready = das gespeicherte Tuning ist am Fahrzeug, erst dann wird neues gespeichert
@@ -12,6 +13,9 @@ local function outside(plate)
     if exists(out[plate]) then return out[plate] end
     out[plate] = nil
 end
+
+-- Unterwegs oder gerade beim Ausparken
+function Garage.outside(plate) return reserved[plate] or outside(plate) end
 
 -- Nach einem Neustart des Scripts stehen Fahrzeuge noch draußen
 CreateThread(function()
@@ -31,9 +35,13 @@ local function own(identifier)
     return n
 end
 
-local function freeSpawn(station)
-    local vehicles = GetAllVehicles()
-    for _, spawn in ipairs(station.spawnPoints) do
+-- Der nächste freie Ausparkpunkt zur Garage, an der man steht
+local function freeSpawn(station, garage)
+    local vehicles, spawns = GetAllVehicles(), {}
+    for i, s in ipairs(station.spawnPoints) do spawns[i] = { s, #(vec3(s.x, s.y, s.z) - vec3(garage.x, garage.y, garage.z)) } end
+    table.sort(spawns, function(a, b) return a[2] < b[2] end)
+    for _, entry in ipairs(spawns) do
+        local spawn = entry[1]
         local free = true
         for _, vehicle in ipairs(vehicles) do
             if #(GetEntityCoords(vehicle) - vec3(spawn.x, spawn.y, spawn.z)) < 4.0 then free = false break end
@@ -69,21 +77,22 @@ FW.on('garage', {
             end
             data.fleet, data.buyer = true, Bridge.isBoss(source)
             data.balance = data.buyer and Treasury.balance(player.job.name) or nil
+            data.offers = data.buyer and Stations.vehicles() or nil
         else
-            for i, v in ipairs(cfg.vehicles) do data.units[i] = { id = i, label = v.label, grade = v.grade or 0, model = v.model, type = v.type } end
+            for i, v in ipairs(Stations.vehicles()) do data.units[i] = { id = v.id, label = v.label, grade = v.grade, model = v.model, type = v.type } end
         end
         return true, data
     end,
 
     spawn = function(source, stationId, index, id)
-        local station, player = at(source, stationId, index)
+        local station, player, garage = at(source, stationId, index)
         if not station then return false, player end
         local unit, entry
         if Fleet.active() then
             unit = Fleet.unit(id, player.job.name, station)
             entry = unit
         else
-            entry = cfg.vehicles[tonumber(id) or 0]
+            entry = Stations.vehicle(id)
         end
         if not entry then return false, 'Dieses Fahrzeug gibt es nicht mehr.' end
         if player.job.grade < (entry.grade or 0) then return false, 'Dein Rang reicht dafür nicht.' end
@@ -91,7 +100,7 @@ FW.on('garage', {
         local plate = unit and unit.plate or Fleet.newPlate(out)
         if busy[source] or not plate then return false end
         if reserved[plate] or outside(plate) then return false, 'Das Fahrzeug ist schon unterwegs.' end
-        local spawn = freeSpawn(station)
+        local spawn = freeSpawn(station, garage)
         if not spawn then return false, #station.spawnPoints == 0 and 'Diese Wache hat noch keinen Ausparkpunkt.' or 'Alle Stellplätze sind belegt.' end
 
         busy[source], reserved[plate] = true, true

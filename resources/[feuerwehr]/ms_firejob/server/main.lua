@@ -53,14 +53,22 @@ function FW.offset(entity, offset)
     return vec3(c.x + offset.x * math.cos(h) - offset.y * math.sin(h), c.y + offset.x * math.sin(h) + offset.y * math.cos(h), c.z + offset.z)
 end
 
--- [Hash des Modells] = Eintrag aus Config.Vehicles
+-- [Hash des Modells] = Eintrag aus Config.Vehicles oder aus dem /stationcreator
 local truckModels, rescueModels = {}, {}
-for model, cfg in pairs(Config.Vehicles) do
-    cfg.model = model
-    truckModels[joaat(model) & 0xFFFFFFFF] = cfg
-    rescueModels[joaat(model) & 0xFFFFFFFF] = true
+
+-- trucks = Löschfahrzeuge aus dem /stationcreator, garage = alle Fahrzeuge der Garagen
+function FW.setVehicles(trucks, garage)
+    truckModels, rescueModels = {}, {}
+    for model, cfg in pairs(Config.Vehicles) do
+        cfg.model = model
+        truckModels[joaat(model) & 0xFFFFFFFF] = cfg
+    end
+    for _, t in ipairs(trucks) do truckModels[joaat(t.model) & 0xFFFFFFFF] = Util.truck(t) end
+    for hash in pairs(truckModels) do rescueModels[hash] = true end
+    for _, model in ipairs(Config.RescueVehicles) do rescueModels[joaat(model) & 0xFFFFFFFF] = true end
+    for _, v in ipairs(garage) do rescueModels[joaat(v.model) & 0xFFFFFFFF] = true end
 end
-for _, model in ipairs(Config.RescueVehicles) do rescueModels[joaat(model) & 0xFFFFFFFF] = true end
+FW.setVehicles({}, {})
 
 function FW.truckConfig(entity) return truckModels[GetEntityModel(entity) & 0xFFFFFFFF] end
 

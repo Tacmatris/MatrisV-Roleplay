@@ -15,7 +15,7 @@ end
 
 CreateThread(function()
     if cfg.enabled and not DB.available() then
-        print('^3[ms_firejob] oxmysql läuft nicht: kein Fahrzeugkauf, alle Fahrzeuge aus Config.Garage.vehicles stehen bereit.^0')
+        print('^3[ms_firejob] oxmysql läuft nicht: kein Fahrzeugkauf, alle Fahrzeuge der Liste stehen bereit.^0')
     end
     if Fleet.active() then
         local made = DB.run('query', [[
@@ -93,28 +93,35 @@ local function startProps(entry)
     return props
 end
 
+-- Fahrzeug in der Datenbank anlegen. Gibt es zurück, nil wenn es nicht geklappt hat.
+local function create(job, station, entry, price, by)
+    local plate = Fleet.newPlate()
+    if not plate then return nil end
+    local new = {
+        plate = plate, job = job, station = station.id, model = entry.model, label = entry.label, grade = entry.grade or 0, type = entry.type or 'automobile',
+        price = price, props = startProps(entry),
+    }
+    new.id = DB.run('insert', 'INSERT INTO `ms_firejob_vehicles` (`plate`, `job`, `station`, `model`, `label`, `grade`, `type`, `price`, `props`, `bought_by`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        { new.plate, new.job, new.station, new.model, new.label, new.grade, new.type, new.price, json.encode(new.props), Util.text(by, 80) or 'Unbekannt' })
+    if not new.id then return nil end
+    units[new.id] = new
+    return new
+end
+
 local buying = {}      -- [job] = true: immer nur ein Kauf gleichzeitig
 
-function Fleet.buy(source, player, station, index, model, price)
+-- id, model und price stehen so im Angebot, das die Person gesehen hat
+function Fleet.buy(source, player, station, id, model, price)
     wait()
     if broken then return false, 'Die Datenbank war beim Start nicht erreichbar.' end
-    local entry, job = Config.Garage.vehicles[tonumber(index) or 0], player.job.name
-    if not entry or entry.model ~= model or (entry.price or 0) ~= price then return false, 'Das Angebot hat sich geändert, öffne die Garage noch einmal.' end
+    local entry, job = Stations.vehicle(id), player.job.name
+    if not entry or entry.model ~= model or entry.price ~= price then return false, 'Das Angebot hat sich geändert, öffne die Garage noch einmal.' end
     if buying[job] then return false, 'Einen Moment bitte.' end
     buying[job] = true
     local paid, reason, unit
     local ok, err = pcall(function()
-        local plate = Fleet.newPlate()
-        if not plate then return end
         paid, reason = Treasury.take(job, price)
-        if not paid then return end
-        local new = {
-            plate = plate, job = job, station = station.id, model = entry.model, label = entry.label, grade = entry.grade or 0, type = entry.type or 'automobile',
-            price = price, props = startProps(entry),
-        }
-        new.id = DB.run('insert', 'INSERT INTO `ms_firejob_vehicles` (`plate`, `job`, `station`, `model`, `label`, `grade`, `type`, `price`, `props`, `bought_by`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            { new.plate, new.job, new.station, new.model, new.label, new.grade, new.type, new.price, json.encode(new.props), Util.text(player.name, 80) or 'Unbekannt' })
-        if new.id then units[new.id], unit = new, new end
+        if paid then unit = create(job, station, entry, price, player.name) end
     end)
     buying[job] = nil
     if not ok then print(('^1[ms_firejob] Fahrzeugkauf: %s^0'):format(err)) end
@@ -128,17 +135,54 @@ end
 
 function Fleet.sellPrice(unit) return math.floor(unit.price * cfg.sellShare) end
 
-function Fleet.sell(source, unit)
-    if broken or units[unit.id] ~= unit then return false, 'Dieses Fahrzeug gibt es nicht mehr.' end
+local function drop(unit)
+    if broken or units[unit.id] ~= unit then return false end
     units[unit.id], dirty[unit.id] = nil, nil      -- sofort weg, damit niemand zweimal verkauft
-    if (DB.run('update', 'DELETE FROM `ms_firejob_vehicles` WHERE `id` = ?', { unit.id }) or 0) == 0 then
-        units[unit.id] = unit
-        return false, 'Der Verkauf hat nicht geklappt.'
-    end
+    if (DB.run('update', 'DELETE FROM `ms_firejob_vehicles` WHERE `id` = ?', { unit.id }) or 0) > 0 then return true end
+    units[unit.id] = unit
+    return false
+end
+
+function Fleet.sell(source, unit)
+    if not drop(unit) then return false, 'Der Verkauf hat nicht geklappt.' end
     local amount = Fleet.sellPrice(unit)
     local credited = Treasury.add(unit.job, amount)
     print(('[ms_firejob] %s hat %s (%s) von %s verkauft: %d $'):format(GetPlayerName(source), unit.label, unit.plate, unit.job, credited and amount or 0))
     return true, ('%s verkauft.'):format(unit.label)
+end
+
+-- ---------------------------------------------------------------------------
+-- Für den /stationcreator
+-- ---------------------------------------------------------------------------
+function Fleet.overview()
+    wait()
+    local out = {}
+    for _, unit in pairs(units) do
+        out[#out + 1] = { id = unit.id, plate = unit.plate, job = unit.job, station = unit.station, model = unit.model, label = unit.label, grade = unit.grade, out = Garage.outside(unit.plate) ~= nil }
+    end
+    table.sort(out, function(a, b)
+        if a.label ~= b.label then return a.label < b.label end
+        return a.plate < b.plate
+    end)
+    return out
+end
+
+-- Kaufpreis 0, damit niemand ein geschenktes Fahrzeug zu Geld macht
+function Fleet.grant(job, station, entry, by)
+    wait()
+    if broken then return false, 'Die Datenbank war beim Start nicht erreichbar.' end
+    local unit = create(job, station, entry, 0, by)
+    if not unit then return false, 'Das Fahrzeug ließ sich nicht speichern.' end
+    return true, unit.plate
+end
+
+function Fleet.remove(id)
+    wait()
+    local unit = units[math.tointeger(tonumber(id) or 0)]
+    if not unit then return false, 'Dieses Fahrzeug gibt es nicht mehr.' end
+    if Garage.outside(unit.plate) then return false, 'Das Fahrzeug ist gerade unterwegs.' end
+    if not drop(unit) then return false, 'Das hat nicht geklappt.' end
+    return true, unit.plate
 end
 
 function Fleet.edit(unit, label, grade)

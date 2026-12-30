@@ -56,7 +56,7 @@ local function gong(call, clips)
 end
 
 -- options = { title, text, coords, code, prio = 1..3, group = 'A' | 'B' | 'all' | nil (nächste Wache), place, medical, fire, mission,
---             voice = Schlüssel aus Config.Announcement.keywords }
+--             voice = Schlüssel aus Config.Announcement.keywords, minutes = schließt sich nach dieser Zeit, wenn niemand ausgerückt ist }
 function Alarm.create(options)
     local coords = Util.vec3(options.coords)
     if not coords then return nil end
@@ -65,7 +65,7 @@ function Alarm.create(options)
         id = nextId, title = Util.text(options.title, 80) or 'Einsatz', text = Util.text(options.text, 300), coords = coords, code = Util.text(options.code, 12) or 'F-1',
         prio = math.floor(Util.number(options.prio, 1, 3) or 2), place = Util.text(options.place, 60), medical = options.medical == true,
         group = (options.group == 'all' or cfg.groups[options.group]) and options.group or nearestGroup(coords),
-        fire = options.fire, mission = options.mission, crash = options.crash, bma = options.bma, time = os.time(), units = {}, names = {}, crew = {},
+        fire = options.fire, mission = options.mission, crash = options.crash, accident = options.accident, bma = options.bma, minutes = Util.number(options.minutes, 1, 600), time = os.time(), units = {}, names = {}, crew = {},
     }
     calls[call.id] = call
     local clips = speech(call, options.voice)
@@ -170,16 +170,18 @@ FW.item(Config.Items.pager, function(source)
     if FW.isFire(source) then TriggerClientEvent('ms_firejob:alarm:menu', source) end
 end)
 
+-- Alarm für einen Brand. options wie bei Fires.start
+function Alarm.fire(fire, options)
+    if not Fires.list[fire.id] then return end
+    return Alarm.create({
+        title = fire.label, text = ('Gemeldet: %s'):format(Config.FireTypes[fire.type].label), coords = fire.origin, code = options.medical and 'F-MENSCH' or 'F-BRAND',
+        prio = 1, fire = fire.id, medical = options.medical, group = options.group, place = options.place, voice = options.voice or options.medical and 'rescue_fire' or 'fire',
+    })
+end
+
 AddEventHandler('ms_firejob:fireStarted', function(fire, dispatch, options)
     -- Gebäude mit Brandmeldeanlage alarmieren selbst (server/bma.lua)
-    if not dispatch or BMA.covering(fire.origin, fire.bucket) then return end
-    SetTimeout(3000, function()
-        if not Fires.list[fire.id] then return end
-        Alarm.create({
-            title = fire.label, text = ('Gemeldet: %s'):format(Config.FireTypes[fire.type].label), coords = fire.origin, code = options.medical and 'F-MENSCH' or 'F-BRAND',
-            prio = 1, fire = fire.id, medical = options.medical, group = options.group, place = options.place, voice = options.medical and 'rescue_fire' or 'fire',
-        })
-    end)
+    if dispatch and not BMA.covering(fire.origin, fire.bucket) then SetTimeout(3000, function() Alarm.fire(fire, options) end) end
 end)
 
 AddEventHandler('ms_firejob:fireEnded', function(fire, reason)
@@ -193,7 +195,8 @@ CreateThread(function()
     while true do
         Wait(60000)
         for id, call in pairs(calls) do
-            if os.time() - call.time > cfg.keepMinutes * 60 and not (call.fire and Fires.list[call.fire]) then Alarm.close(id) end
+            local minutes = call.minutes and next(call.units) == nil and call.minutes or cfg.keepMinutes
+            if os.time() - call.time > minutes * 60 and not (call.fire and Fires.list[call.fire]) then Alarm.close(id) end
         end
     end
 end)

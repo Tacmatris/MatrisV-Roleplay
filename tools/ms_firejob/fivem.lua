@@ -41,6 +41,10 @@ local function joaat(s)
     return (h + (h << 15)) & 0xFFFFFFFF
 end
 M.joaat = joaat
+-- Fahrzeugmodelle, die es im Test gibt
+M.cars = {}
+for _, c in ipairs({ { name = 'firetruk', class = 18, label = 'Fire Truck' }, { name = 'ambulance', class = 18, label = 'Ambulance' }, { name = 'lguard', class = 18 }, { name = 'asea', label = 'Asea' },
+    { name = 'polmav', class = 15, kind = 'heli', label = 'Police Maverick' }, { name = 'eigenes_hlf', class = 18 }, { name = 'freight', class = 21, label = 'Freight Train' } }) do M.cars[joaat(c.name)] = c end
 
 -- ---------------------------------------------------------------- Welt
 local entities, nextEntity = {}, 100
@@ -333,7 +337,10 @@ local function client(source, natives)
         IsEntityDead = function(e) return entities[e] ~= nil and entities[e].dead == true end, GetEntityHealth = function(e) return entities[e].health or 200 end,
         GetEntitySpeed = function(e) return entities[e].speed or 0.0 end, GetVehicleBodyHealth = function(e) return entities[e].body or 1000.0 end, GetEntityType = function(e) return entities[e] and entities[e].type or 0 end, GetEntityArchetypeName = function(e) return entities[e].name or '' end,
         IsPedAPlayer = function(e) for _, o in pairs(M.players) do if o.ped == e then return true end end return false end, IsPedHuman = function() return true end, IsEntityVisible = function() return true end, DoesEntityHavePhysics = function(e) return entities[e] ~= nil and entities[e].model ~= joaat('prop_ohne_kollision') end,
-        IsModelAPed = function(h) return M.peds[h] == true end, IsModelAVehicle = function(h) return h == joaat('firetruk') end, TaskStartScenarioInPlace = function(e, s) entities[e].scenario = s end,
+        IsModelAPed = function(h) return M.peds[h] == true end, IsModelAVehicle = function(h) return M.cars[h] ~= nil end, GetAllVehicleModels = function() local l = {} for _, c in pairs(M.cars) do l[#l + 1] = c.name end return l end,
+        GetVehicleClassFromName = function(h) return M.cars[h].class or 1 end, GetDisplayNameFromVehicleModel = function(h) return M.cars[h].name end, GetLabelText = function(name) return M.cars[joaat(name)].label or 'NULL' end,
+        IsThisModelACar = function(h) return M.cars[h].kind == nil end, IsThisModelAHeli = function(h) return M.cars[h].kind == 'heli' end, IsThisModelABike = function(h) return M.cars[h].kind == 'bike' end,
+        GetPedDrawableVariation = function(e, c) return entities[e].wear and entities[e].wear[c] or 0 end, GetPedTextureVariation = function() return 0 end, SetPedComponentVariation = function(e, c, d) entities[e].wear = entities[e].wear or {} entities[e].wear[c] = d end, TaskStartScenarioInPlace = function(e, s) entities[e].scenario = s end,
         SetEntityDrawOutline = function(e, on) entities[e].outline = on end, GetVehicleClass = function(e) return entities[e].class or 1 end,
         GetVehicleEngineHealth = function(e) return entities[e].engine or 1000.0 end, SetVehicleEngineHealth = function(e, h) entities[e].engine = h end, GetVehiclePetrolTankHealth = function(e) return entities[e].tank or 1000.0 end,
         SetVehiclePetrolTankHealth = function(e, h) entities[e].tank = h end, SetVehicleEngineOn = function(e, on) entities[e].running = on end, HasEntityCollidedWithAnything = function(e) return entities[e].hit == true end,
@@ -354,7 +361,7 @@ local function client(source, natives)
         SetEntityCoordsNoOffset = function(e, x, y, z) entities[e].coords = vec(x, y, z) end, SetEntityHeading = function(e, h) entities[e].heading = h % 360 end,
         FreezeEntityPosition = function(e, on) if entities[e] then entities[e].frozen = on end end,
         DeleteEntity = function(e) assert(e == nil or not entities[e] or not entities[e].net or true) entities[e] = nil end,
-        AttachEntityToEntity = function(e, to, _, x, y, z, _, _, turn) assert(entities[e] and entities[to], 'Anhängen ohne Entity') entities[e].attached = { to = to, offset = vec(x, y, z), turn = turn } end,
+        AttachEntityToEntity = function(e, to, _, x, y, z, _, _, turn, _, _, _, _, order) assert(entities[e] and entities[to], 'Anhängen ohne Entity') entities[e].attached = { to = to, offset = vec(x, y, z), turn = turn, order = order } end,
         DetachEntity = function(e) if entities[e] and entities[e].attached then entities[e].coords, entities[e].heading = place(e) entities[e].attached = nil end end,
         IsEntityAttached = function(e) return entities[e] ~= nil and entities[e].attached ~= nil end, IsEntityAttachedToEntity = function(e, to) return entities[e].attached ~= nil and entities[e].attached.to == to end,
         GetEntityAttachedTo = function(e) return entities[e].attached and entities[e].attached.to or 0 end,

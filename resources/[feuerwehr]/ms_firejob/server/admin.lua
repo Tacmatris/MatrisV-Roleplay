@@ -48,5 +48,5 @@ lib.addCommand('feuereinsatz', {
 end)
 
 lib.addCommand('fwcheck', { help = 'Prüft, ob alle Modelle und Effekte der Feuerwehr auf dem Server vorhanden sind', restricted = 'group.admin' }, function(source)
-    if source > 0 then TriggerClientEvent('ms_firejob:check', source) end
+    if source > 0 then TriggerClientEvent('ms_firejob:check', source, Stations.vehicles()) end
 end)

@@ -9,7 +9,7 @@
 .fc-side { display: flex; flex-direction: column; gap: 1.2vh; min-height: 0; padding: 2vh; border-right: 1px solid var(--line); background: rgba(0, 0, 0, .2); }
 .fc-tabs { display: flex; flex-wrap: wrap; gap: .4vh; padding: .4vh; border-radius: var(--radius); background: var(--field); }
 .fc-tab { flex: 1 1 auto; padding: .8vh 1.1vh; border: 0; border-radius: .6vh; background: none; color: var(--dim); font-weight: 600; white-space: nowrap; cursor: pointer; }
-.fc-two .fc-tab { flex: 1 1 0; padding: .8vh 0; }
+.fc-side .fc-tab { flex: 1 0 40%; }
 .fc-tab:hover { color: #fff; }
 .fc .fc-tab.is-active { background: rgba(var(--accent), .24); color: #fff; }
 .fc-zones { margin: 1.2vh 0; }
@@ -47,6 +47,13 @@
 .fc-spot { flex: 1; min-width: 0; }
 .fc-spot b, .fc-spot small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fc-spot small { color: var(--dim); font-variant-numeric: tabular-nums; }
+
+.fc-section h4 { margin: 2.4vh 0 1vh; font-size: 1.6vh; }
+.fc-todo { margin-bottom: 1.2vh; padding: 1vh 1.3vh; border: 1px solid rgba(255, 193, 94, .4); border-radius: var(--radius); background: rgba(255, 193, 94, .1); }
+.fc-model { display: flex; align-items: center; gap: 1.2vh; height: 4vh; }
+.fc-model b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fc-inline select { flex: 1 1 24vh; width: auto; }
+.fc :disabled { opacity: .5; cursor: default; }
 
 .fc-foot { display: flex; align-items: center; gap: 1vh; padding: 1.6vh 2.8vh; border-top: 1px solid var(--line); }
 .fc-msg { flex: 1; min-width: 0; color: var(--dim); }

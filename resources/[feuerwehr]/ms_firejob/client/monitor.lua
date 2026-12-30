@@ -73,15 +73,19 @@ RegisterNetEvent('ms_firejob:pa:menu', function()
     openMenu()
 end)
 
+Monitor = {}
+function Monitor.addModels(models)
+    exports.ox_target:addModel(models, {
+        {
+            name = 'ms_firejob:board', label = 'Atemschutzüberwachung', icon = 'fa-solid fa-lungs', distance = 3.0,
+            canInteract = function(entity) return Bridge.isFire() and not cache.vehicle and Water.config(entity) ~= nil end,
+            onSelect = function(data) openMenu(NetworkGetNetworkIdFromEntity(data.entity)) end,
+        },
+    })
+end
 local models = {}
 for model in pairs(Config.Vehicles) do models[#models + 1] = model end
-exports.ox_target:addModel(models, {
-    {
-        name = 'ms_firejob:board', label = 'Atemschutzüberwachung', icon = 'fa-solid fa-lungs', distance = 3.0,
-        canInteract = function() return Bridge.isFire() and not cache.vehicle end,
-        onSelect = function(data) openMenu(NetworkGetNetworkIdFromEntity(data.entity)) end,
-    },
-})
+Monitor.addModels(models)
 
 -- ---------------------------------------------------------------------------
 -- Eigener Totmannwarner

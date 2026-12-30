@@ -1,7 +1,7 @@
 -- Wachen: Blips, Spinde, Alarm-Terminals und Fahrzeughalle. Nach jeder Änderung im /stationcreator wird alles neu aufgebaut.
 Stations = {}
 local stations, blips, zones, points = {}, {}, {}, {}
-local looks = {}       -- NPCs und Objekte der Wachen: { p, options, entity, zone, busy }
+local looks = {}       -- NPCs, Objekte und Deko-Fahrzeuge der Wachen: { p, options, entity, zone, busy }
 
 function Stations.list() return stations end
 
@@ -111,6 +111,18 @@ local function appear(l, all)
             SetPedDefaultComponentVariation(ped)
             if look.scenario and IsPedHuman(ped) then TaskStartScenarioInPlace(ped, look.scenario, 0, true) end
             l.entity = ped
+        end
+    elseif model and look.kind == 'vehicle' and IsModelAVehicle(model) then
+        local vehicle = CreateVehicle(model, p.x, p.y, p.z - 1.0 - GetModelDimensions(model).z, p.h, false, false)
+        SetModelAsNoLongerNeeded(model)
+        if vehicle ~= 0 then
+            SetVehicleOnGroundProperly(vehicle)
+            FreezeEntityPosition(vehicle, true)
+            SetEntityInvincible(vehicle, true)
+            SetVehicleDoorsLocked(vehicle, 2)
+            SetVehicleUndriveable(vehicle, true)
+            SetVehicleDirtLevel(vehicle, 0.0)
+            l.entity = vehicle
         end
     elseif model and look.kind == 'object' then
         l.entity = FW.object(look.model, vec3(p.x, p.y, p.z - 1.0 - GetModelDimensions(model).z), p.h)

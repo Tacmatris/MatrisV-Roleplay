@@ -22,16 +22,24 @@ Einsatzberichte, Laborakte), `ms_frakkonto` oder eine andere Fraktionskasse, `ms
    ```
    `add_ace` nur, wenn die Zeile noch fehlt. Damit gibt ox_lib der Gruppe `group.admin` die Befehle unten.
 6. Im Spiel `/fwcheck`: listet Modelle und Effekte auf, die es auf dem Server nicht gibt.
-7. `/stationcreator` öffnet ein Fenster, bedient wie der `/invcreator`: Wache anlegen, oben die Zone wählen (Garagen, Ausparkpunkte,
-   Spinde, Alarm-Terminals, Deko), dann:
+7. `/stationcreator` öffnet ein Fenster, bedient wie der `/invcreator`. Links stehen Wachen, Fahrzeuge und Brandmelder.
+   Wache anlegen, oben die Zone wählen (Garagen, Ausparkpunkte, Spinde, Alarm-Terminals, Deko), dann:
    - **NPC hinstellen** oder **Neues Prop hinstellen:** Modell in der Liste suchen oder eigenen Namen eintippen, danach im Spiel platzieren.
      `←` `→` anderes Modell, Mausrad dreht (mit `Shift` fein), `↑` `↓` Höhe, `E` hinstellen, `G` auf die eigene Position.
    - **Prop in der Umgebung wählen:** anschauen oder mit `←` `→` durchschalten, `E` nimmt es, `G` stellt eine Kopie davon hin. Auch NPCs lassen sich kopieren.
    - **Nur einen Punkt setzen:** am Boden mit Kreis, an Wänden und auf Möbeln ohne.
 
-   Jede Änderung ist sofort gespeichert und bei allen Spielern da.
+   - **Garage einrichten:** erst den Punkt setzen, an dem man sie öffnet, danach nacheinander die Ausparkpunkte. Rücktaste beendet.
+     Ausgeparkt wird am nächsten freien Punkt zur Garage.
+   - **Fahrzeuge:** Modell aus allen Fahrzeugen vom Server auswählen, auch eigene, dazu Name, Kaufpreis, Rang, Lackierung und auf Wunsch Pumpe mit
+     Wasser und Schaummittel. Die Liste gilt für alle Garagen. Unter **Wachen, Garagen** stellt **Fahrzeug einsetzen** eins direkt und ohne
+     Bezahlung in die Garage. Bei **Deko** lassen sich geparkte Fahrzeuge ohne Funktion hinstellen.
+
+   Jede Änderung ist sofort gespeichert und bei allen Spielern da. Nach der ersten Änderung an der Fahrzeugliste gilt sie statt
+   `Config.Garage.vehicles` aus der `config.lua`.
 
 Vor dem ersten Dienst in der `config.lua` ansehen: `FireJobs`, `Outfits` (Nummern eurer Kleidung), `Vehicles`, `Garage`, `Locations`.
+Meldungen bei Unfällen und brennenden Fahrzeugen und die Atemschutzflasche der Kleidung stehen in der `config_meldungen.lua`.
 Die Vorschläge an NPCs und Props für den Creator stehen in der `config_creator.lua`.
 Unfälle, Kasse, Berichte, Hydranten und Durchsage stehen in der `config_zusatz.lua`. Die Tabellen `ms_firejob_vehicles`,
 `ms_firejob_reports` und `ms_firejob_report_crew` legt das Script selbst an.
@@ -39,6 +47,8 @@ Unfälle, Kasse, Berichte, Hydranten und Durchsage stehen in der `config_zusatz.
 **Update von 1.0:** Alles ersetzen außer den eigenen `config*.lua` und dem Ordner `data`. In der eigenen `config.lua` bei `Config.Garage.vehicles` den
 Kaufpreis ergänzen, zum Beispiel `price = 35000`. Ohne Preis ist ein Fahrzeug kostenlos. Vor dem ersten Dienst kauft die Leitung an der
 Garage die Fahrzeuge, bis dahin ist die Halle leer. Wer das nicht will, setzt `Config.Fleet.enabled = false`.
+
+**Update auf 1.4:** Alles ersetzen außer den eigenen `config*.lua` und dem Ordner `data`. Neu ist die `config_meldungen.lua`, sie muss mit.
 
 ## Bedienung
 
@@ -54,7 +64,8 @@ Garage die Fahrzeuge, bis dahin ist die Halle leer. Wer das nicht will, setzt `C
 | Atemschutzüberwachung | Am Löschfahrzeug oder mit dem Item `scba_board`: Tafel mit Druck, Restzeit und Trupp aller Geräte im Funkbereich. Über das Menü Trupps eintragen und den Rückzug befehlen. |
 | Totmannwarner | Steckt in jedem Atemschutzgerät. 30 Sekunden ohne Bewegung: Voralarm. 12 Sekunden später heult es, alle im Dienst sehen die Stelle auf der Karte. `J` quittiert, `/mayday` löst sofort aus. Bei Bewusstlosen stellt ihn eine andere Feuerwehrkraft am Körper ab. |
 | Unfall | Abstützen, Tür spreizen, versorgen, schneiden, befreien. Jeder Schritt braucht sein Item. |
-| Echter Unfall | Wer mit über 90 km/h schwer aufprallt, klemmt im Auto fest, solange Feuerwehr im Dienst ist. Der Alarm kommt von selbst. Abstützen, Tür aufspreizen, Karosserie aufschneiden, herausziehen. Nach 10 Minuten, oder wenn niemand mehr im Dienst ist, befreit man sich mit `X` selbst. |
+| Echter Unfall | Wer mit über 90 km/h schwer aufprallt, klemmt im Auto fest, solange Feuerwehr im Dienst ist. Der Alarm kommt von selbst. Abstützen, Tür aufspreizen, Karosserie aufschneiden, herausziehen. Nach 10 Minuten, oder wenn niemand mehr im Dienst ist, befreit man sich mit `X` selbst. Unfälle ab 50 km/h ohne Eingeklemmte kommen als Meldung „Verkehrsunfall“. |
+| Echter Brand | Brennt oder explodiert ein Fahrzeug oder eine Zapfsäule, wird daraus ein Brand mit Alarm, solange Feuerwehr im Dienst ist. |
 | Fuhrpark | An der **Fahrzeughalle**: ausparken, zurückholen. Die Leitung kauft und verkauft über die Fraktionskasse und ändert Name und Rang. Tuning wird gespeichert. |
 | Einsatzberichte | Entstehen von selbst mit Zeiten und Beteiligten. `/einsatzberichte` oder am Alarm-Terminal: Text ergänzen darf, wer dabei war, und die Leitung. `/einsatzstatistik` zeigt Einsätze, Ankunftszeit und Rangliste. |
 | Hydrantenkarte | `/hydranten` blendet sie ein. Wer im Dienst an einem Hydranten vorbeikommt, trägt ihn von selbst ein. Die nächsten drei stehen auch in den Einsatzdetails. |
@@ -67,11 +78,11 @@ Garage die Fahrzeuge, bis dahin ist die Halle leer. Wer das nicht will, setzt `C
 
 | Befehl (Admin) | |
 | --- | --- |
-| `/stationcreator` | Wachen und Brandmeldeanlagen einrichten |
+| `/stationcreator` | Wachen, Garagen, Fahrzeuge und Brandmeldeanlagen einrichten |
 | `/feuer start [art] [größe]`, `/feuer stop`, `/feuer alle` | Brand legen, nächsten Brand löschen, alle löschen |
 | `/feuereinsatz <art>` | `fire`, `rescue_fire`, `accident`, `tree`, `oil`, `hazmat`, `cat`, `crane`, `hiker`, `zufall`, `stop` |
 | `/unfall [id]` | klemmt dich oder eine andere Person im Auto ein, zum Testen |
-| `/fwcheck` | fehlende Modelle und Effekte |
+| `/fwcheck` | fehlende Modelle und Effekte, dazu die Nummern der Kleidung, die du gerade trägst |
 
 ## Für andere Scripts (Server)
 
@@ -113,6 +124,6 @@ sie belasten das Netzwerk nicht. Ohne Einsatz in der Nähe schlafen die Schleife
 | `server/`, `client/` | je Thema eine Datei, auf beiden Seiten gleich benannt: `fires`, `water`, `ladder`, `gear`, `missions` … |
 | `data/hydrants.json` | gefundene Hydranten |
 | `web/voice/` | Durchsagen, erzeugt mit [Piper](https://github.com/OHF-Voice/piper1-gpl) und der freien Stimme „Thorsten“ |
-| `data/stations.json` | Wachen und Anlagen, geschrieben vom `/stationcreator`. Die vorige Fassung liegt in `stations.backup.json`. |
+| `data/stations.json` | Wachen, Anlagen und Fahrzeugliste, geschrieben vom `/stationcreator`. Die vorige Fassung liegt in `stations.backup.json`. |
 
-Test ohne Spiel, vom Hauptordner aus: `lua5.4 tools/ms_firejob/test.lua 1` (Teile 1 bis 13, 10 und 11 mit einer leeren MariaDB, siehe `tools/ms_firejob/db.lua`).
+Test ohne Spiel, vom Hauptordner aus: `lua5.4 tools/ms_firejob/test.lua 1` (Teile 1 bis 14, 10 und 11 mit einer leeren MariaDB, siehe `tools/ms_firejob/db.lua`).

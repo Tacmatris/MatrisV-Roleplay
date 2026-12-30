@@ -50,11 +50,13 @@ function BMA.trigger(id, cause, real)
     return true
 end
 
-AddEventHandler('ms_firejob:fireStarted', function(fire)
+AddEventHandler('ms_firejob:fireStarted', function(fire, dispatch, options)
     local b = BMA.covering(fire.origin, fire.bucket)
     if not b then return end
     SetTimeout(math.floor(Util.random(cfg.detectDelay[1], cfg.detectDelay[2]) * 1000), function()
-        if Fires.list[fire.id] then BMA.trigger(b.id, 'Rauch und Hitze, Brand bestätigt', true) end
+        if not Fires.list[fire.id] then return end
+        -- Steht die Anlage noch vom letzten Mal auf Alarm, meldet sie nichts Neues. Der Brand soll trotzdem nicht unbemerkt bleiben.
+        if not BMA.trigger(b.id, 'Rauch und Hitze, Brand bestätigt', true) and dispatch then Alarm.fire(fire, options) end
     end)
 end)
 

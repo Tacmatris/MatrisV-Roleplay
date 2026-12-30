@@ -8,6 +8,7 @@ local scenes = {}      -- [id] = { coords, bucket, helpers, rescued, closed }
 local rolls = {}       -- [netId] = { time, hit }: alle im Fahrzeug teilen sich einen Wurf
 local cooldown = {}    -- [identifier] = os.time, ab dann wieder möglich
 local sceneId = 0
+local accidents, reported = {}, {}     -- Unfälle ohne Eingeklemmte: [Nummer] = { coords, bucket, time, involved, call }, [identifier] = os.time, ab dann wieder
 
 -- Feuerwehrleute, die helfen könnten: im Dienst und nicht selbst eingeklemmt
 local function helpers(source)
@@ -35,6 +36,13 @@ local function sceneFor(coords, bucket)
         if scenes[scene.id] ~= scene then return end
         local n = 0
         for _, t in pairs(trapped) do if t.scene == scene then n = n + 1 end end
+        -- Der Unfall ist schon gemeldet, jetzt klemmt dort doch jemand fest
+        for id, a in pairs(accidents) do
+            if a.bucket == bucket and #(a.coords - scene.coords) <= cfg.sceneRadius then
+                accidents[id] = nil
+                if a.call then Alarm.close(a.call) end
+            end
+        end
         Alarm.create({
             title = 'Verkehrsunfall, Person eingeklemmt', text = n > 1 and ('%d Personen sind eingeklemmt.'):format(n) or 'Eine Person ist eingeklemmt.', coords = scene.coords,
             code = 'TH', prio = 1, medical = true, crash = scene.id, voice = 'accident',
@@ -118,15 +126,54 @@ function Crash.tell(scene, text)
     for source, t in pairs(trapped) do if t.scene.id == scene then FW.notify(source, 'inform', text, 'Feuerwehr') end end
 end
 
-RegisterNetEvent('ms_firejob:crash', function(netId, drop)
+local function reassure(source)
+    if GetPlayerName(source) and #Bridge.firefighters() > 0 then FW.notify(source, 'inform', 'Dein Unfall wurde der Leitstelle gemeldet.', 'Feuerwehr') end
+end
+
+-- Meldung über einen Unfall, bei dem niemand festklemmt. Mehrere Autos an einer Stelle sind ein Einsatz.
+local function report(source, player, entity, peak, drop)
+    local r = cfg.report
+    if not r or not r.enabled or peak < r.minSpeed or drop < r.minDrop or Util.has(r.ignoreJobs, player.job.name) or (reported[player.identifier] or 0) > os.time() then return end
+    local coords, bucket = GetEntityCoords(entity), GetPlayerRoutingBucket(source)
+    reported[player.identifier] = os.time() + r.cooldown * 60
+    for _, a in pairs(accidents) do
+        if a.bucket == bucket and #(a.coords - coords) <= cfg.sceneRadius then
+            a.involved[#a.involved + 1] = source
+            if a.call then reassure(source) end
+            return
+        end
+    end
+    local accident = { coords = coords, bucket = bucket, time = os.time(), involved = { source } }
+    local id = #accidents + 1
+    while accidents[id] do id = id + 1 end
+    accidents[id] = accident
+    SetTimeout(math.floor(cfg.alarmDelay * 1000), function()
+        if accidents[id] ~= accident then return end
+        for _, scene in pairs(scenes) do if scene.bucket == bucket and #(scene.coords - coords) <= cfg.sceneRadius then return end end
+        accident.call = Alarm.create({
+            title = 'Verkehrsunfall', text = 'Schwerer Aufprall gemeldet. Verletzte möglich.', coords = coords, code = 'TH-VU', prio = 2, medical = true, accident = id,
+            voice = 'crash', minutes = r.minutes,
+        })
+        for _, person in ipairs(accident.involved) do reassure(person) end
+    end)
+end
+
+-- peak = Tempo vor dem Aufprall, drop = so viel davon hat er weggenommen
+RegisterNetEvent('ms_firejob:crash', function(netId, drop, peak)
     local source = source
-    if not cfg.enabled or trapped[source] or not FW.throttle(source, 'crash', 3000) then return end
+    if trapped[source] or not FW.throttle(source, 'crash', 3000) then return end
     local entity, id = FW.vehicle(netId)
     drop = Util.number(drop, 0, 1000)
-    if not entity or not drop or drop < cfg.minDrop or GetVehiclePedIsIn(GetPlayerPed(source), false) ~= entity then return end
-    if GetVehicleType(entity) ~= 'automobile' or GetEntityHealth(GetPlayerPed(source)) <= 0 then return end
-    local player = Bridge.player(source)
-    if not player or Util.has(cfg.ignoreJobs, player.job.name) or (cooldown[player.identifier] or 0) > os.time() then return end
+    peak = Util.number(peak, 0, 1000) or drop
+    if not entity or not drop then return end
+    local player, kind = Bridge.player(source), GetVehicleType(entity)
+    if not player or kind ~= 'automobile' and kind ~= 'bike' then return end
+    -- Vom Motorrad fliegt man beim Aufprall herunter
+    if GetVehiclePedIsIn(GetPlayerPed(source), false) ~= entity and not (kind == 'bike' and FW.near(source, GetEntityCoords(entity), 60.0)) then return end
+    report(source, player, entity, peak, drop)
+    -- Ab hier geht es ums Einklemmen
+    if not cfg.enabled or peak < cfg.minSpeed or drop < cfg.minDrop or kind ~= 'automobile' or GetEntityHealth(GetPlayerPed(source)) <= 0 then return end
+    if Util.has(cfg.ignoreJobs, player.job.name) or (cooldown[player.identifier] or 0) > os.time() then return end
     if helpers(source) < math.max(1, cfg.minOnDuty) then return end
     local roll = rolls[id]
     if not roll or os.time() - roll.time > 5 then
@@ -177,7 +224,13 @@ CreateThread(function()
         for source, t in pairs(trapped) do if t.gone >= 3 then left[#left + 1] = source end end
         for _, source in ipairs(left) do release(source, 'left') end
         for id, roll in pairs(rolls) do if os.time() - roll.time > 10 then rolls[id] = nil end end
+        for id, a in pairs(accidents) do if os.time() - a.time > (cfg.report and cfg.report.minutes or 15) * 60 then accidents[id] = nil end end
+        for id, time in pairs(reported) do if time < os.time() then reported[id] = nil end end
     end
+end)
+
+AddEventHandler('ms_firejob:callEnded', function(call)
+    if call.accident then accidents[call.accident] = nil end
 end)
 
 AddEventHandler('playerDropped', function() release(source, 'left') end)

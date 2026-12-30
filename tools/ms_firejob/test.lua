@@ -1,5 +1,5 @@
 -- Test für ms_firejob ohne Spiel. Aufruf aus dem Hauptordner der Repository:
---   lua5.4 tools/ms_firejob/test.lua <Teil 1 bis 13> [Datei mit gültigen Client-Natives, einer je Zeile]
+--   lua5.4 tools/ms_firejob/test.lua <Teil 1 bis 14> [Datei mit gültigen Client-Natives, einer je Zeile]
 -- Die Teile sind unabhängig und können gleichzeitig laufen. 10 und 11 brauchen eine leere Datenbank (siehe db.lua), je Teil eine eigene.
 local here = arg[0]:match('^(.*)/[^/]+$') or '.'
 package.path = here .. '/?.lua;' .. package.path
@@ -8,7 +8,7 @@ local DB = require('db')
 M.path = os.getenv('MS_FIREJOB') or (here .. '/../../resources/[feuerwehr]/ms_firejob')
 M.ground = 30.0
 local vec = M.vec
-local part = tonumber(arg[1]) or error('Welcher Teil? 1 bis 13')
+local part = tonumber(arg[1]) or error('Welcher Teil? 1 bis 14')
 math.randomseed(7)
 
 -- ---------------------------------------------------------------- JSON
@@ -211,7 +211,7 @@ local function wait(s) M.run(s * 1000) end
 local function until_(seconds, f) local stop = M.time + seconds * 1000 while M.time < stop do if f() then return true end M.run(500) end return f() end
 
 local S = M.server({
-    exports = external, files = { ['data/stations.json'] = (part == 10 or part == 12 or part == 13) and json.encode({ bma = {}, stations = { {
+    exports = external, files = { ['data/stations.json'] = (part == 10 or part >= 12) and json.encode({ bma = {}, stations = { {
         id = 'wache1', label = 'Testwache', group = 'A', x = 500.0, y = 0.0, z = 30.0, garages = { { x = 506.0, y = 0.0, z = 30.0 } }, spawnPoints = { { x = 512.0, y = 0.0, z = 30.0, h = 90.0 } },
         lockers = {}, alarms = {},
     } } }) or assert(io.open(M.path .. '/data/stations.json')):read('a') },
@@ -794,7 +794,7 @@ end
 
 -- Creator-Fenster: so ruft web/creator.js das Spiel auf
 local nui, send, place, panel, message
-if part == 4 or part == 13 then
+if part == 4 or part >= 13 then
     function nui(name, body)
         local answer
         M.await(fw.env, function() fw.callbacks[name](json.decode(json.encode(body or {})), function(r) answer = json.decode(json.encode(r)) end) end)
@@ -901,11 +901,11 @@ local own = M.entities[fw.ped].vehicle
 check('Fahrzeug am Ausparkpunkt mit Fahrer', own and M.entities[own].plate:find('^FW') and M.entities[own].coords.x == 512.0 and M.entities[own].heading == 90.0, last(fw))
 fw.env.ClearPedTasksImmediately(fw.ped)
 move(fw, 506.0, 1.0)
-check('nur ein Fahrzeug', (ask(fw, 'garage', 'spawn', S.Stations.list()[1].id, 1, 1)) == false)
+check('nur ein Fahrzeug', select(2, ask(fw, 'garage', 'spawn', S.Stations.list()[1].id, 1, 'c1')):find('schon ein Fahrzeug') ~= nil)
 M.choose(fw, zone(fw, 'Fahrzeug einparken'), 'Fahrzeug einparken')
 check('eingeparkt', M.entities[own] == nil, last(fw))
 move(fw2, 506.0, 1.0)
-check('Rang wird geprüft', select(2, ask(fw2, 'garage', 'spawn', S.Stations.list()[1].id, 1, 4)) == 'Dein Rang reicht dafür nicht.')
+check('Rang wird geprüft', select(2, ask(fw2, 'garage', 'spawn', S.Stations.list()[1].id, 1, 'c4')) == 'Dein Rang reicht dafür nicht.')
 
 move(fw, 490.0, 0.0)
 fw.answers.input = { 'B', 'Technische Hilfe', 'Baum', '2', false }
@@ -1138,13 +1138,13 @@ check('zu teuer ist gesperrt', find(shop, 'Rettungshubschrauber').disabled == tr
 pick(fw, shop, 'Kommandowagen')
 check('gekauft und abgebucht', vault.fire == 65000 and #rows() == 1 and rows()[1].price == 35000 and rows()[1].plate:find('^FW%d%d%d%d%d%d$'), last(fw))
 wait(1)
-check('zu wenig Geld', select(2, ask(fw, 'garage', 'buy', id, 1, 4, 'polmav', 450000)):find('nicht genug') and vault.fire == 65000)
+check('zu wenig Geld', select(2, ask(fw, 'garage', 'buy', id, 1, 'c4', 'polmav', 450000)):find('nicht genug') and vault.fire == 65000)
 wait(1)
-check('falscher Preis vom Client', select(2, ask(fw, 'garage', 'buy', id, 1, 3, 'lguard', 1)):find('geändert') and vault.fire == 65000)
-check('ohne Rang kein Kauf', ask(fw2, 'garage', 'buy', id, 1, 1, 'firetruk', 0) == false and #rows() == 1)
+check('falscher Preis vom Client', select(2, ask(fw, 'garage', 'buy', id, 1, 'c3', 'lguard', 1)):find('geändert') and vault.fire == 65000)
+check('ohne Rang kein Kauf', ask(fw2, 'garage', 'buy', id, 1, 'c1', 'firetruk', 0) == false and #rows() == 1)
 wait(1)
 DB.broken = 'INSERT INTO `ms_firejob_vehicles`'
-ask(fw, 'garage', 'buy', id, 1, 3, 'lguard', 35000)
+ask(fw, 'garage', 'buy', id, 1, 'c3', 'lguard', 35000)
 DB.broken = nil
 check('Datenbankfehler: Geld zurück', vault.fire == 65000 and #rows() == 1, vault.fire)
 check('Fehler steht in der Konsole', #M.errors == 1 and M.errors[1]:find('Testfehler') ~= nil)
@@ -1197,6 +1197,47 @@ pick(fw, fw.menus.ms_firejob_unit_1, 'Verkaufen')
 check('verkauft, halber Preis zurück', #rows() == 1 and vault.fire == 65000 + 17500, vault.fire)
 wait(1)
 check('nicht zweimal verkaufen', ask(fw, 'garage', 'sell', id, 1, 1) == false and vault.fire == 82500)
+end
+
+if part == 10 then
+section('Creator: Fahrzeuge in die Garage stellen')
+local id = S.Stations.list()[1].id
+local function rows() return DB.run('query', 'SELECT * FROM `ms_firejob_vehicles` ORDER BY `id`', {}) end
+local function create(action, d) wait(0.3) return ask(fw, 'creator', action, d) end
+local before, money = #rows(), vault.fire
+check('Zivil nicht', ask(civ, 'creator', 'addUnit', { id = id, vehicle = 'c1', job = 'fire' }) == false and #rows() == before)
+check('nur für Feuerwehrjobs', create('addUnit', { id = id, vehicle = 'c1', job = 'police' }) == false and #rows() == before)
+local ok, plate, view = create('addUnit', { id = id, vehicle = 'c4', job = 'fire' })
+local row = rows()[#rows()]
+check('eingesetzt, ohne die Kasse', ok and row.plate == plate and row.model == 'polmav' and row.type == 'heli' and row.price == 0 and vault.fire == money, plate)
+local seen
+for _, u in ipairs(view.units) do if u.plate == plate then seen = u end end
+check('steht im Fenster', seen and seen.station == id and seen.out == false and #view.vehicles == #C.Garage.vehicles)
+move(fw, 506.0, 1.0)
+wait(1)
+M.await(fw.env, fw.env.Garage.open, id, 1)
+local option
+for _, o in ipairs(fw.menu.options) do if o.title == 'Rettungshubschrauber' then option = o end end
+check('steht in der Garage', option ~= nil and not option.disabled)
+M.await(fw.env, option.onSelect)
+wait(4)
+check('unterwegs lässt es sich nicht entfernen', select(2, create('deleteUnit', { unit = seen.id })) == 'Das Fahrzeug ist gerade unterwegs.' and #rows() == before + 1)
+fw.env.ClearPedTasksImmediately(fw.ped)
+move(fw, 506.0, 1.0)
+wait(1)
+check('eingeparkt', ask(fw, 'garage', 'store', id, 1) == true, last(fw))
+check('verschenktes Fahrzeug bringt kein Geld', (wait(1) or ask(fw, 'garage', 'sell', id, 1, seen.id)) == true and vault.fire == money and #rows() == before, last(fw))
+ok, plate = create('addUnit', { id = id, vehicle = 'c1', job = 'fire' })
+check('entfernen', create('deleteUnit', { unit = rows()[#rows()].id }) == true and #rows() == before)
+create('saveVehicle', { id = 'c3', model = 'lguard', label = 'ELW 1', price = 5000, grade = 0, type = 'automobile' })
+wait(1)
+M.await(fw.env, fw.env.Garage.open, id, 1)
+local offer
+for _, o in ipairs(fw.menus.ms_firejob_shop.options) do if o.title == 'ELW 1' then offer = o end end
+check('neuer Preis gilt an der Garage', offer and offer.description:find('5.000 $', 1, true) and select(2, ask(fw, 'garage', 'buy', id, 1, 'c3', 'lguard', 35000)):find('geändert') ~= nil)
+wait(1)
+M.await(fw.env, offer.onSelect)
+check('gekauft', vault.fire == money - 5000 and rows()[#rows()].label == 'ELW 1', vault.fire)
 end
 
 if part == 11 then
@@ -1604,6 +1645,238 @@ check('Verbindungsabbruch räumt auf', #board(fw) == 0 and volume(fw, 'pass') ==
 pick(fw, 'Tafel ausblenden')
 wait(1)
 check('Tafel ausgeblendet', board(fw) == nil)
+end
+if part == 14 then
+section('Atemschutzflasche')
+local function wear(p, list) M.entities[p.ped].wear = list end
+local function tank() return fw2.env.Attach.get(1, 'scba') end
+wear(fw, { [11] = 5, [8] = 15 })
+give(fw, 'scba', 1, { bar = 300 }) use(fw, 'scba')
+wait(8)
+local t = tank()
+check('auf normaler Kleidung hängt das Gerät am Rücken', X.GetAir(1) ~= nil and t ~= nil, last(fw))
+-- Drehreihenfolge wie in GTA: 2 = Y, dann X, dann Z. x des Knochens zeigt die Wirbelsäule hinauf.
+check('aufrecht: richtige Drehreihenfolge', M.entities[t].attached.order == 2 and C.Carry.scba.rot.x == 180.0 and C.Carry.scba.rot.y == 90.0)
+wear(fw, { [11] = 314, [8] = 151 })
+wait(2)
+check('Kleidung mit Flasche: kein zweites Gerät', tank() == nil and X.GetAir(1) ~= nil)
+wear(fw, { [11] = 60, [8] = 151 })
+wait(2)
+check('auch mit anderer Jacke', tank() == nil)
+wear(fw, { [11] = 60, [8] = 15 })
+wait(2)
+check('umgezogen: Gerät ist wieder da', tank() ~= nil)
+M.entities[fw.ped].model = M.joaat('s_m_y_fireman_01')
+wait(2)
+check('Feuerwehr-Ped hat seine eigene', tank() == nil)
+M.entities[fw.ped].model = M.joaat('mp_m_freemode_01')
+C.Outfits.turnout.male.components[8] = nil
+fw2.env.Config.Outfits.turnout.male.components[8] = nil
+wear(fw, { [11] = 314, [8] = 15 })
+wait(2)
+check('eigene Einsatzkleidung mit bottle = true', tank() == nil)
+fw2.env.Config.Outfits.turnout.bottle = false
+wait(2)
+check('bottle = false: Gerät hängt wieder', tank() ~= nil)
+use(fw, 'scba')
+wait(2)
+check('abgelegt', tank() == nil)
+
+section('Meldung bei jedem Brand')
+local alarms = {}
+S.AddEventHandler('ms_firejob:onAlarm', function(_, call) alarms[#alarms + 1] = call end)
+local function fresh() alarms = {} end
+local function lastAlarm() return alarms[#alarms] end
+move(fw, 0.0, 0.0) move(fw2, 3.0, 0.0) move(civ, 1500.0, 0.0)
+S.commands.feuer.run(1, { aktion = 'start' })
+wait(4)
+check('/feuer start alarmiert', #alarms == 1 and said(fw2, 'Gemeldet: Feststoffbrand'), last(fw2))
+X.StopAllFires()
+wait(1)
+fresh()
+local function boom(p, kind, x, z) S.source = p.source S.fire(nil, 'explosionEvent', tostring(p.source), { explosionType = kind, posX = x, posY = 0.0, posZ = z or 30.8 }) S.source = nil end
+boom(civ, 7, 1505.0)
+wait(5)
+check('explodiertes Auto brennt und alarmiert', #alarms == 1 and lastAlarm().title == 'Fahrzeugbrand' and math.abs(lastAlarm().z - 30.0) < 0.01 and X.IsFireNear(vec(1505.0, 0.0, 30.0), 2.0) ~= nil, #alarms)
+local clips = {}
+for _, x in ipairs(fw.nui) do if x.type == 'announce' then clips = x.clips end end
+boom(civ, 7, 1510.0)
+wait(6)
+check('dieselbe Stelle nur einmal', #alarms == 1 and #X.GetFires() == 1, #alarms)
+boom(civ, 7, 1540.0, 80.0)
+wait(6)
+check('in der Luft explodiert: kein Brand', #X.GetFires() == 1)
+boom(civ, 18, 1560.0)
+boom(civ, 7, 2500.0)
+wait(6)
+check('Schüsse und weit entfernte Explosionen zählen nicht', #X.GetFires() == 1)
+X.StopAllFires()
+wait(1)
+fresh()
+local function sit(p, vehicle, seat) M.entities[p.ped].vehicle, M.entities[p.ped].seat, M.entities[vehicle].seats[seat] = vehicle, seat, p.ped end
+local car = M.entity(2, 'asea', 1600.0, 0.0, 30.6, 0.0, true)
+sit(civ, car, -1)
+wait(3)
+M.entities[car].engine, M.entities[car].speed = -200.0, 20.0
+wait(4)
+check('fährt noch: abwarten', #alarms == 0)
+M.entities[car].speed = 0.0
+civ.env.ClearPedTasksImmediately(civ.ped)
+wait(7)
+check('brennendes Auto alarmiert, auch nach dem Aussteigen', #alarms == 1 and lastAlarm().title == 'Fahrzeugbrand' and lastAlarm().x == 1600.0, #alarms)
+X.StopAllFires()
+M.entities[car].engine = nil
+for _, p in ipairs({ fw, fw2 }) do p.job.duty = false S.Bridge.refresh(p.source) end
+wait(60)
+fresh()
+boom(civ, 7, 1505.0)
+wait(6)
+check('ohne Feuerwehr im Dienst brennt nichts weiter', #X.GetFires() == 0 and #alarms == 0)
+for _, p in ipairs({ fw, fw2 }) do p.job.duty = nil S.Bridge.refresh(p.source) end
+S.exported.RegisterBMA({ label = 'Bank', coords = vec(700.0, 0.0, 30.0), radius = 25.0 })
+X.StartFire({ coords = vec(702.0, 0.0, 30.0), size = 1, max = 1 })
+wait(22)
+check('Brandmeldeanlage meldet', #alarms == 1 and lastAlarm().title == 'BMA-Alarm: Bank', #alarms)
+X.StopAllFires()
+wait(2)
+X.StartFire({ coords = vec(705.0, 0.0, 30.0), size = 1, max = 1, label = 'Tresorraum' })
+wait(22)
+check('Anlage nicht zurückgestellt: neuer Brand kommt trotzdem an', #alarms == 2 and lastAlarm().title == 'Tresorraum', #alarms)
+X.StopAllFires()
+X.RemoveBMA(1)
+
+section('Meldung bei jedem Unfall')
+C.Crash.chance = 0
+local function hit(vehicle, from, to, damage)
+    local e = M.entities[vehicle]
+    e.speed, e.body = from / 3.6, 1000.0
+    M.run(400, 50)
+    e.speed, e.body = to / 3.6, 1000.0 - damage
+    M.run(1500, 50)
+    e.speed = 0.0
+end
+fresh()
+sit(civ, car, -1) sit(medic, car, 0)
+wait(1)
+hit(car, 45, 0, 300)
+wait(7)
+check('kleiner Rempler: keine Meldung', #alarms == 0)
+local before = #dispatched
+hit(car, 70, 0, 300)
+wait(7)
+check('Unfall ohne Eingeklemmte wird gemeldet', #alarms == 1 and lastAlarm().title == 'Verkehrsunfall' and lastAlarm().prio == 2 and not X.IsTrapped(4), #alarms)
+check('Feuerwehr sieht es, Rettungsdienst über das Tablet', said(fw, 'Schwerer Aufprall') and dispatched[#dispatched].job == 'ambulance' and #dispatched == before + 2, last(fw))
+check('Unfallfahrer bekommt Bescheid', said(civ, 'der Leitstelle gemeldet'), last(civ))
+hit(car, 70, 0, 300)
+wait(7)
+check('dieselbe Person meldet nicht gleich wieder', #alarms == 1)
+sit(far, M.entity(2, 'asea', 1620.0, 0.0, 30.6, 0.0, true), -1)
+M.run(1000, 50)
+hit(M.entities[far.ped].vehicle, 80, 0, 300)
+wait(7)
+check('zweites Auto an derselben Stelle ist derselbe Einsatz', #alarms == 1)
+wait(C.Crash.report.minutes * 60 + 65)
+M.await(fw.env, fw.commands.einsatz)
+local open = 0
+for _, o in ipairs(fw.menu.options) do if o.title == 'Verkehrsunfall' then open = open + 1 end end
+check('schließt sich, wenn niemand ausrückt', open == 0)
+fresh()
+local bike = M.entity(2, 'bike', 1800.0, 0.0, 30.6, 0.0, true)
+M.entities[bike].kind, M.entities[bike].class = 'bike', 8
+move(far, 1800.0, 0.0)
+civ.env.ClearPedTasksImmediately(civ.ped) far.env.ClearPedTasksImmediately(far.ped)
+sit(far, bike, -1)
+M.run(1000, 50)
+M.entities[bike].speed = 100 / 3.6
+M.run(400, 50)
+M.entities[bike].speed, M.entities[bike].hit = 0.0, true
+far.env.ClearPedTasksImmediately(far.ped)
+wait(8)
+check('vom Motorrad geschleudert', #alarms == 1 and lastAlarm().title == 'Verkehrsunfall', #alarms)
+fresh()
+C.Crash.chance = 1
+S.source = nil
+wait(1)
+sit(medic, car, -1)
+M.entities[car].coords = vec(2200.0, 0.0, 30.6)
+wait(200)
+hit(car, 150, 0, 300)
+wait(8)
+check('klemmt jemand fest, kommt nur diese Meldung', X.IsTrapped(3) and #alarms == 1 and lastAlarm().title == 'Verkehrsunfall, Person eingeklemmt', lastAlarm() and lastAlarm().title)
+X.FreeTrapped(3)
+medic.env.ClearPedTasksImmediately(medic.ped)
+check('Schummeln: fremdes Auto', (function() fresh() medic.env.TriggerServerEvent('ms_firejob:crash', bike, 200, 200) wait(8) return #alarms == 0 end)())
+
+section('Creator: Fahrzeuge')
+local id = S.Stations.list()[1].id
+local function station() return S.Stations.list()[1] end
+move(fw, 495.0, 0.0) move(fw2, 500.0, 3.0)
+wait(1)
+panel()
+check('Liste aus der config.lua', #message().data.vehicles == #C.Garage.vehicles and message().data.vehicles[1].id == 'c1' and message().data.units == nil and message().jobs[1] == 'fire')
+local cars = nui('creatorVehicles')
+check('Auswahl kennt alle Fahrzeuge vom Server, Einsatzfahrzeuge zuerst', #cars == 6 and cars[1].group == 'Einsatzfahrzeuge' and cars[1].model == 'ambulance' and cars[1].label == 'Ambulance' and cars[5].group == 'Alle Fahrzeuge' and cars[2].label == nil, json.encode(cars))
+local r = send('saveVehicle', { model = 'gibtsnicht', label = 'X', price = 0, grade = 0 })
+check('unbekanntes Modell', r.ok == false and r.error:find('gibtsnicht') ~= nil and S.files['data/stations.json']:find('vehicles') == nil, r.error)
+r = send('saveVehicle', { model = 'Eigenes_HLF', label = 'HLF 20/16', price = 90000, grade = 2, livery = 3, truck = { water = 3000, foam = 150 } })
+local new = S.Stations.vehicle(r.id)
+check('eigenes Löschfahrzeug aufgenommen', r.ok and #r.data.vehicles == #C.Garage.vehicles + 1 and new.model == 'eigenes_hlf' and new.type == 'automobile' and new.livery == 3 and new.truck.water == 3000 and new.truck.y == -0.5, r.error)
+local saved = json.decode(S.files['data/stations.json'])
+check('gespeichert', #saved.vehicles == 5 and saved.vehicles[5].label == 'HLF 20/16')
+r = send('saveVehicle', { model = 'polmav', label = 'Christoph 1', price = 0, grade = 0, type = 'automobile' })
+check('Art kommt vom Modell', S.Stations.vehicle(r.id).type == 'heli')
+check('löschen', send('deleteVehicle', { id = r.id }).ok and S.Stations.vehicle(r.id) == nil and #S.Stations.vehicles() == 5)
+check('ändern', send('saveVehicle', { id = new.id, model = 'eigenes_hlf', label = 'HLF 1', price = 0, grade = 0, truck = { water = 3000, foam = 150 } }).ok and S.Stations.vehicle(new.id).label == 'HLF 1' and #S.Stations.vehicles() == 5)
+wait(0.3)
+check('Server nimmt keinen Unsinn', ask(fw, 'creator', 'saveVehicle', { model = '<b>', label = 'x' }) == false and (wait(0.3) or ask(fw, 'creator', 'saveVehicle', { model = 'asea', label = '' })) == false)
+wait(0.3)
+ask(fw, 'creator', 'saveVehicle', { id = 'c2', model = 'ambulance', label = 'RTW', price = 1e30, grade = -5, type = 'ufo', truck = { water = 1e9, foam = 'x', y = 400 } })
+local odd = S.Stations.vehicle('c2')
+check('Werte sind begrenzt', odd.price == 0 and odd.grade == 0 and odd.type == 'automobile' and odd.truck.water == 2000 and odd.truck.foam == 0 and odd.truck.y == -4.3)
+check('Zivil nicht', ask(civ, 'creator', 'deleteVehicle', { id = 'c1' }) == false and S.Stations.vehicle('c1') ~= nil)
+check('ohne Datenbank kein Einsetzen', send('addUnit', { id = id, vehicle = 'c1', job = 'fire' }).ok == false)
+
+section('Creator: Garage einrichten')
+while #station().garages > 0 do send('deletePoint', { id = id, kind = 'garages', index = 1 }) end
+while #station().spawnPoints > 0 do send('deletePoint', { id = id, kind = 'spawnPoints', index = 1 }) end
+fw.aim = { at = vec(506.0, 0.0, 30.0) }
+r = place({ type = 'point', id = id, kind = 'garages', spawns = true }, 38, function() fw.aim = { at = vec(530.0, 0.0, 30.0) } M.run(600, 50) end, 38,
+    function() fw.aim = { at = vec(515.0, 0.0, 30.0) } M.run(600, 50) check('sagt, was dran ist', fw.textui and fw.textui:find('2. Ausparkpunkt', 1, true), fw.textui) end, 38, function() M.run(600, 50) end, 177)
+check('Garage und zwei Ausparkpunkte in einem Zug', r and r.ok and #station().garages == 1 and #station().spawnPoints == 2 and station().spawnPoints[2].x == 515.0, #station().spawnPoints)
+r = place({ id = id, kind = 'garages', spawns = true }, function() fw.aim = { at = vec(545.0, 0.0, 30.0) } M.run(600, 50) end, 38, function() M.run(600, 50) end, 177)
+check('weitere Ausparkpunkte', r and r.ok and #station().spawnPoints == 3 and #station().garages == 1)
+check('sofort abgebrochen ändert nichts', place({ id = id, kind = 'garages', spawns = true }, function() M.run(600, 50) end, 177) == false and #station().spawnPoints == 3)
+fw.aim = { at = vec(508.0, 8.0, 30.0) }
+r = place({ type = 'vehicle', id = id, kind = 'decor', models = { 'eigenes_hlf' }, heading = 90 }, 38)
+check('Fahrzeug als Deko', r and r.ok and station().decor[1] and station().decor[1].look.kind == 'vehicle' and station().decor[1].look.model == 'eigenes_hlf' and station().decor[1].h == 90.0)
+check('Fahrzeuge nur als Deko', (wait(0.3) or ask(fw, 'creator', 'setPoint', { id = id, kind = 'lockers', coords = { x = 500.0, y = 1.0, z = 31.0 }, look = { kind = 'vehicle', model = 'asea' } })) and station().lockers[1].look == nil)
+wait(3)
+local parked
+for e, x in pairs(M.entities) do if x.owner == 2 and x.type == 2 and x.model == M.joaat('eigenes_hlf') then parked = e end end
+check('steht bei anderen, abgeschlossen und fest', parked and M.entities[parked].frozen and M.entities[parked].lock == 2 and not M.entities[parked].net)
+move(fw2, 508.0, 7.0)
+check('geparktes Deko-Fahrzeug hat keine Pumpe', M.options(fw2, parked)['Pumpe bedienen'] == nil and M.options(fw2, parked)['Atemschutzüberwachung'] == nil)
+nui('creatorClose')
+move(fw, 506.0, 1.0)
+wait(1)
+M.await(fw.env, fw.env.Garage.open, id, 1)
+local option
+for _, o in ipairs(fw.menu.options) do if o.title == 'HLF 1' then option = o end end
+check('neues Fahrzeug steht in der Garage, mit Tankinhalt', option and option.description:find('3000 l Wasser', 1, true), option and option.description)
+M.await(fw.env, option.onSelect)
+wait(3)
+local own = M.entities[fw.ped].vehicle
+check('erscheint am nächsten Ausparkpunkt', own and M.entities[own].coords.x == 515.0 and M.entities[own].model == M.joaat('eigenes_hlf'), last(fw))
+fw.env.ClearPedTasksImmediately(fw.ped)
+local at = fw.env.GetOffsetFromEntityInWorldCoords(own, 0.0, -1.0, 0.0)
+move(fw, at.x, at.y)
+wait(1)
+check('eigenes Löschfahrzeug hat Pumpe und Tafel', M.options(fw, own)['Pumpe bedienen'] ~= nil and M.options(fw, own)['Atemschutzüberwachung'] ~= nil)
+give(fw, 'hose_b', 1)
+local okB, why = ask(fw, 'water', 'takeTruck', own, 'B')
+check('Schlauch lässt sich abnehmen, Tank ist voll', okB ~= false and X.GetTruckTank(own) ~= nil, tostring(why))
+wait(1)
+S.Stations.vehicle(new.id).truck = nil
 end
 end
 

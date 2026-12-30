@@ -204,6 +204,7 @@ local function place(title, kind, models, index, heading)
     local function done(x, y, z, h, spot)
         local look = spot
         if kind == 'npc' then look = { kind = 'npc', model = model }
+        elseif kind == 'vehicle' then look = { kind = 'vehicle', model = model }
         elseif kind == 'object' then look = { kind = 'object', model = model, r = select(2, Pick.bounds(ghost)) } end
         return { x = x, y = y, z = z, h = h }, look
     end

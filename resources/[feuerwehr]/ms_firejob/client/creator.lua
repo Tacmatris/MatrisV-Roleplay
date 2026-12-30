@@ -1,15 +1,15 @@
--- /stationcreator: Wachen und Brandmeldeanlagen im Spiel einrichten. Die Oberfläche ist web/creator.js, gezielt wird in client/pick.lua.
+-- /stationcreator: Wachen, Garagen, Fahrzeuge und Brandmeldeanlagen im Spiel einrichten. Die Oberfläche ist web/creator.js, gezielt wird in client/pick.lua.
 -- Jede Änderung gilt sofort: der Server prüft das Recht, speichert data/stations.json und schickt allen den neuen Stand.
 local data = { stations = {}, bma = {} }
 local open, placing, preview = false, false, false
 
 -- pick = was sich für diese Zone hinstellen lässt
 local KINDS = {
-    { key = 'garages', one = 'Garage', many = 'Garagen', hint = 'Hier parkt man Fahrzeuge aus und ein.' },
-    { key = 'spawnPoints', one = 'Ausparkpunkt', many = 'Ausparkpunkte', hint = 'Hier erscheint das ausgeparkte Fahrzeug. Beim Setzen siehst du ein Löschfahrzeug als Vorschau.', pick = 'vehicle' },
+    { key = 'garages', one = 'Garage', many = 'Garagen', hint = 'Hier parkt man Fahrzeuge aus und ein. Dazu gehört mindestens ein Ausparkpunkt.' },
+    { key = 'spawnPoints', one = 'Ausparkpunkt', many = 'Ausparkpunkte', hint = 'Hier erscheint das ausgeparkte Fahrzeug, immer am nächsten freien Punkt zur Garage. Beim Setzen siehst du ein Fahrzeug als Vorschau.', pick = 'vehicle' },
     { key = 'lockers', one = 'Spind', many = 'Spinde', hint = 'Kleidung, Ausrüstung und PA-Flaschen.' },
     { key = 'alarms', one = 'Alarm-Terminal', many = 'Alarm-Terminals', hint = 'Löschzug A, B oder Vollalarm auslösen, dazu Einsatzliste und Berichte.' },
-    { key = 'decor', one = 'Deko', many = 'Deko', hint = 'NPCs und Props ohne Funktion, nur zum Einrichten.', pick = 'decor' },
+    { key = 'decor', one = 'Deko', many = 'Deko', hint = 'NPCs, Props und geparkte Fahrzeuge ohne Funktion, nur zum Einrichten.', pick = 'decor' },
 }
 
 local function kindOf(key)
@@ -47,8 +47,13 @@ RegisterNetEvent('ms_firejob:creator', function(fresh)
     local groups = {}
     for key, label in pairs(Config.Alarm.groups) do groups[#groups + 1] = { key = key, label = label } end
     table.sort(groups, function(a, b) return a.label < b.label end)
+    local jobs, trucks = {}, {}
+    for job in pairs(Config.FireJobs) do jobs[#jobs + 1] = job end
+    table.sort(jobs)
+    for model, t in pairs(Config.Vehicles) do trucks[model] = { water = t.water, foam = t.foam } end
     SetNuiFocus(true, true)
     post({
+        jobs = jobs, trucks = trucks,
         open = true, data = data, kinds = KINDS, groups = groups, defaultGroup = Config.Alarm.defaultGroup, preview = preview,
         npcs = Config.Creator.npcs, objects = Config.Creator.objects, poses = Config.Creator.poses,
     })
@@ -61,9 +66,57 @@ RegisterNUICallback('creatorClose', function(_, cb)
     SetNuiFocus(false, false)
 end)
 
+-- Art des Fahrzeugs, wie sie CreateVehicleServerSetter braucht
+local function vehicleType(hash)
+    if IsThisModelAHeli(hash) then return 'heli' end
+    if IsThisModelAPlane(hash) then return 'plane' end
+    if IsThisModelABoat(hash) or IsThisModelAJetski(hash) then return 'boat' end
+    if IsThisModelABike(hash) or IsThisModelABicycle(hash) then return 'bike' end
+    if IsThisModelACar(hash) or IsThisModelAQuadbike(hash) or IsThisModelAnAmphibiousCar(hash) or IsThisModelAnAmphibiousQuadbike(hash) then return 'automobile' end
+    return 'trailer'
+end
+
+-- Was der Server über ein Modell nicht wissen kann: ob es das gibt, die Art und bei Löschfahrzeugen das Heck
+local function inspect(d)
+    local model = type(d.model) == 'string' and d.model:lower() or ''
+    if not Pick.valid('vehicle', model) then return ('Das Fahrzeug %s gibt es auf diesem Server nicht.'):format(model) end
+    d.model, d.type = model, vehicleType(joaat(model))
+    if type(d.truck) == 'table' then
+        local hash = FW.model(model)
+        if not hash then return 'Das Modell lädt nicht.' end
+        d.truck.y = GetModelDimensions(hash).y
+        SetModelAsNoLongerNeeded(hash)
+    end
+end
+
+-- Alle Fahrzeuge, die es auf diesem Server gibt, auch eigene. Einsatzfahrzeuge zuerst.
+local garageModels
+RegisterNUICallback('creatorVehicles', function(_, cb)
+    if not garageModels then
+        garageModels = {}
+        for _, model in ipairs(GetAllVehicleModels()) do
+            local hash = joaat(model)
+            local class = GetVehicleClassFromName(hash)
+            if class ~= 21 and not IsThisModelATrain(hash) then
+                local label = GetLabelText(GetDisplayNameFromVehicleModel(hash))
+                garageModels[#garageModels + 1] = { model = model:lower(), label = label ~= 'NULL' and label ~= '' and label or nil, group = class == 18 and 'Einsatzfahrzeuge' or 'Alle Fahrzeuge' }
+            end
+        end
+        table.sort(garageModels, function(a, b)
+            if a.group ~= b.group then return a.group == 'Einsatzfahrzeuge' end
+            return a.model < b.model
+        end)
+    end
+    cb(garageModels)
+end)
+
 RegisterNUICallback('creatorSend', function(d, cb)
     if not open or type(d.data) ~= 'table' then return cb({ ok = false, error = 'Der Creator ist nicht offen.' }) end
     if d.here then d.data.coords = here() end
+    if d.action == 'saveVehicle' then
+        local problem = inspect(d.data)
+        if problem then return cb({ ok = false, error = problem, data = data }) end
+    end
     cb(send(d.action, d.data))
 end)
 
@@ -87,7 +140,7 @@ end)
 -- ---------------------------------------------------------------------------
 -- In der Welt auswählen und hinstellen
 -- ---------------------------------------------------------------------------
--- d = { type = 'npc' | 'object' | 'world' | 'point', models, index, heading, scenario } für eine Zone { id, kind, slot } oder eine Anlage { bma }
+-- d = { type = 'npc' | 'object' | 'vehicle' | 'world' | 'point', models, index, heading, scenario } für eine Zone { id, kind, slot } oder eine Anlage { bma }
 local function pick(d)
     local models, index = d.models or {}, math.floor(tonumber(d.index) or 1)
     index = math.max(1, math.min(index, math.max(#models, 1)))
@@ -103,8 +156,8 @@ local function pick(d)
     if not kind then return nil end
     local heading = tonumber(d.heading)
     if kind.pick == 'vehicle' then
-        local first = Config.Garage.vehicles[1]
-        return Pick.place(kind.one, 'vehicle', { first and first.model or 'firetruk', 'firetruk' }, 1, heading)
+        local first = data.vehicles and data.vehicles[1]
+        return Pick.place(d.title or kind.one, 'vehicle', { first and first.model or 'firetruk', 'firetruk' }, 1, heading)
     end
     local what, scenario = d.type, d.scenario
     if what == 'world' then
@@ -113,24 +166,43 @@ local function pick(d)
         if not hit.copy then return hit.coords, hit.look end
         what, models, index, heading = hit.copy, { hit.model }, 1, hit.h
     end
-    if what ~= 'npc' and what ~= 'object' then return Pick.place(kind.one, 'point', {}, 1, heading) end
+    if what ~= 'npc' and what ~= 'object' and (what ~= 'vehicle' or kind.pick ~= 'decor') then return Pick.place(kind.one, 'point', {}, 1, heading) end
     local coords, look = Pick.place(kind.one, what, models, index, heading)
     if look and what == 'npc' then look.scenario = scenario or Config.Creator.poses[1] and Config.Creator.poses[1].scenario end
     return coords, look
 end
 
+-- Ausparkpunkte nacheinander setzen, bis man abbricht. Gibt die letzte Antwort zurück.
+local function placeSpawns(id, heading, result)
+    while true do
+        local count = 0
+        for _, s in ipairs(data.stations) do if s.id == id then count = #s.spawnPoints end end
+        if count >= Config.Station.maxPoints then return result end
+        Wait(300)      -- der Server bremst schnelle Anfragen, und E soll nicht doppelt zählen
+        local coords = pick({ kind = 'spawnPoints', heading = heading, title = ('%d. Ausparkpunkt, mit Rücktaste fertig'):format(count + 1) })
+        if not coords then return result end
+        heading = coords.h
+        result = send('setPoint', { id = id, kind = 'spawnPoints', coords = coords })
+        if not result.ok then return result end
+    end
+end
+
+-- d.spawns = danach gleich die Ausparkpunkte setzen, ohne d.type nur diese
 RegisterNUICallback('creatorPlace', function(d, cb)
     cb(1)
     if not open or placing then return end
     placing = true
     show(false)
-    local coords, look = pick(d)
     local result
+    if d.spawns and not d.type then result = placeSpawns(d.id, tonumber(d.heading)) end
+    local coords, look
+    if d.type then coords, look = pick(d) end
     if coords and d.bma then
         result = send('saveBMA', { id = d.bma.id, label = d.bma.label, radius = d.bma.radius, coords = coords, r = look and look.r or nil })
     elseif coords then
         result = send('setPoint', { id = d.id, kind = d.kind, index = d.slot, coords = coords, look = look })
     end
+    if coords and result and result.ok and d.spawns then result = placeSpawns(d.id, coords.h, result) end
     -- Sonst öffnet die Rücktaste direkt das Pausenmenü
     Wait(150)
     placing = false
