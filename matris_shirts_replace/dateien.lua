@@ -1,7 +1,7 @@
 -- Name und Groesse aller Dateien in stream/ (fuer die Pruefung in server.lua)
 StreamFiles = {
-    ['mp_m_freemode_01_mp_m_heist4^jbib_003_u.ydd'] = 3225693,
-    ['mp_m_freemode_01_mp_m_heist4^jbib_004_u.ydd'] = 3252431,
+    ['mp_m_freemode_01_mp_m_heist4^jbib_003_u.ydd'] = 3227993,
+    ['mp_m_freemode_01_mp_m_heist4^jbib_004_u.ydd'] = 3254789,
     ['mp_m_freemode_01_mp_m_heist4^jbib_diff_003_a_uni.ytd'] = 2110389,
     ['mp_m_freemode_01_mp_m_heist4^jbib_diff_003_b_uni.ytd'] = 2033779,
     ['mp_m_freemode_01_mp_m_heist4^jbib_diff_003_c_uni.ytd'] = 2204899,

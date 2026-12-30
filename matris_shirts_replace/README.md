@@ -52,8 +52,11 @@ Körper beim offenen Hemd auf 15 stellen, sonst fehlt vorne der Oberkörper.
 
 ## Physik
 
+![Bewegung](preview/physik.gif)
+
 Wind-/Bewegungsanimation des GTA-Ped-Shaders (Micro-Movement): Kragen, Schultern und Brust sind fest, Saum, Ärmelenden und
-Vorderkanten schwingen. Offen bis 12 mm, geschlossen bis ca. 4 mm. Keine Cloth-Simulation (`.yld`).
+Vorderkanten schwingen. Offen bis ca. 37 mm, geschlossen bis ca. 16 mm. Der Saum steht 16-20 mm weiter vom Körper ab, damit
+der Stoff nicht in Hose und Bauch schwingt. Keine Cloth-Simulation (`.yld`).
 
 ## Credits
 
