@@ -48,8 +48,16 @@ function Police.progress(label, duration, anim, disable, prop)
 end
 
 -- Modell laden, ohne dass ein Fehler das ganze Script anhält. nil, wenn es das Modell nicht gibt.
+-- name darf eine Liste sein: Es zählt das erste Modell, das es auf dem Server gibt.
 local missing = {}
 function Police.model(name)
+    if type(name) == 'table' then
+        local list = name
+        name = list[#list]
+        for _, entry in ipairs(list) do
+            if IsModelInCdimage(joaat(entry)) then name = entry break end
+        end
+    end
     local ok, model = pcall(lib.requestModel, name, 10000)
     if ok then return model end
     if not missing[name] then print(('[ms_police] Modell %s konnte nicht geladen werden.'):format(name)) end

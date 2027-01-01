@@ -185,6 +185,8 @@ Er misst Fahrzeuge, die bis 25 m vor ihm vorbeifahren, und verschwindet nach ein
 `ic3d_billing`, Tabelle `billing`) an den Halter, bei Fahrzeugen ohne Halter und bei Firmenwagen an den Fahrer. Beamte im Dienst und der
 Rettungsdienst werden nicht geblitzt. Toleranz und feste Blitzer stehen in `Config.SpeedCamera`.
 
+- **Modell:** Das Radargerät auf dem Stativ kommt aus der Resource `BzZz_Pdradar` (Prop von BzZz, liegt nicht in diesem Repo). Sie gehört in die
+  `server.cfg` vor `ms_police`. Ohne sie steht dort eine Filmkamera aus dem Spiel. Andere Modelle: `Config.SpeedCamera.model`.
 - **Bußgelder:** `/policecreator` → „Bußgelder“ oder `Config.SpeedCamera.fines`. Jede Stufe gilt ab einer Überschreitung (nach Abzug der Toleranz):
   Betrag und ob der Führerschein weg ist. Ohne Anpassung kostet es ab 61 km/h zu viel 1800 $ und den Führerschein.
 - **Führerschein:** Gelöscht wird der des Fahrers, nicht der des Halters. Welche Klassen, steht in `Config.SpeedCamera.licences`. Danach muss er die
