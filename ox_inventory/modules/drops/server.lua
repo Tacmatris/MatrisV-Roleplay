@@ -9,6 +9,8 @@ local Items = require 'modules.items.server'
 local Inventory = require 'modules.inventory.server'
 local Backpack = require 'modules.backpack.server'
 local TriggerEventHooks = require 'modules.hooks.server'
+local Throwing = require 'modules.throwing.shared'
+local MoneyBags = require 'modules.moneybags.shared'
 
 local cfg = Shared.cfg
 local activeSlots = Inventory.ActiveSlots
@@ -97,6 +99,16 @@ local function checkMotion(source, motion)
 	}
 end
 
+---Ein gezielter Wurf: Weiter als erlaubt fliegt nichts, egal was der Client behauptet.
+---@param motion table
+---@param name string
+---@param grams number
+local function limitThrow(motion, name, grams)
+	motion.throw = true
+	motion.drag = Throwing.drag(name)
+	motion.velocity = Shared.clamp(motion.velocity, Throwing.maxSpeed(name, grams))
+end
+
 ---@param id string
 ---@param motion table
 local function awaitSettle(id, motion)
@@ -104,7 +116,7 @@ local function awaitSettle(id, motion)
 		source = motion.owner,
 		start = motion.coords,
 		expires = GetGameTimer() + SETTLE_TIME,
-		thrown = motion.vehicle ~= nil,
+		thrown = motion.vehicle ~= nil or motion.throw ~= nil,
 	}
 end
 
@@ -120,8 +132,9 @@ local function canSettle(source, record, pending, coords)
 	-- Ohne Wurf faellt es nur nach unten
 	local start = pending and pending.start or record.coords
 	local reach = pending and pending.thrown and MAX_TRAVEL or 15.0
+	local rise = pending and pending.thrown and 60.0 or 5.0 -- ein Wurf kann auf einem Dach landen
 
-	return #(coords.xy - start.xy) <= reach and coords.z - start.z < 5.0 and start.z - coords.z < MAX_TRAVEL
+	return #(coords.xy - start.xy) <= reach and coords.z - start.z < rise and start.z - coords.z < MAX_TRAVEL
 end
 
 ---Ein Client meldet, wo das Prop liegen geblieben ist. Danach sehen es alle an derselben Stelle, gleich gedreht
@@ -208,7 +221,10 @@ lib.callback.register('ox_inventory:dropItem', function(source, data)
 
 	if not item then return false end
 
-	if not Shared.canDrop(fromData.name) then
+	-- Werfen kann man alles, hinlegen nur, was ein eigenes Prop hat
+	local isThrow = type(data.motion) == 'table' and data.motion.throw == true
+
+	if not isThrow and not Shared.canDrop(fromData.name) then
 		return false, 'no_prop'
 	end
 
@@ -255,6 +271,9 @@ lib.callback.register('ox_inventory:dropItem', function(source, data)
 	if playerInventory.items[slot] ~= fromData or fromData.count < count then return false end
 
 	local motion = checkMotion(source, data.motion)
+
+	if isThrow and not motion.vehicle then limitThrow(motion, toData.name, toData.weight) end
+
 	local inventory = Inventory.Create(dropId, ('Drop %s'):format(dropId:gsub('%D', '')), 'drop', shared.dropslots, toData.weight, math.max(shared.dropweight, toData.weight), false, { toData })
 
 	if not inventory then return false end
@@ -285,6 +304,7 @@ lib.callback.register('ox_inventory:dropItem', function(source, data)
 		prop = checkProp(toData.name, data.prop),
 		count = count,
 		label = toData.metadata.label or toData.label,
+		bag = MoneyBags.get(toData.name) and true or nil,
 		items = Inventory.DropContents(inventory),
 	}
 
@@ -310,6 +330,133 @@ lib.callback.register('ox_inventory:dropItem', function(source, data)
 			}
 		}
 	}
+end)
+
+---Laesst ein Item fallen, das in keinem Inventar mehr liegt (z.B. das alte Magazin beim Nachladen).
+---@param source number
+---@param name string
+---@param count number
+---@param metadata table
+---@param motion table? vom Client
+---@return string? dropId
+function Drops.create(source, name, count, metadata, motion)
+	local item = Items(name)
+
+	if not item then return end
+
+	local slotData = {
+		name = item.name, label = item.label, slot = 1, count = count, description = item.description,
+		metadata = metadata or {}, stack = item.stack, close = item.close,
+	}
+
+	slotData.weight = Inventory.SlotWeight(item, slotData)
+	motion = checkMotion(source, motion)
+	motion.velocity = Shared.clamp(motion.velocity, 12.0)
+
+	local dropId = Inventory.GenerateId('drop')
+	local inventory = Inventory.Create(dropId, ('Drop %s'):format(dropId:gsub('%D', '')), 'drop', shared.dropslots, slotData.weight, math.max(shared.dropweight, slotData.weight), false, { slotData })
+
+	if not inventory then return end
+
+	inventory.coords = motion.coords
+
+	local record = {
+		coords = motion.coords,
+		instance = Player(source).state.instance,
+		item = item.name,
+		count = count,
+		label = slotData.metadata.label or item.label,
+		bag = MoneyBags.get(item.name) and true or nil,
+		items = Inventory.DropContents(inventory),
+	}
+
+	Inventory.Drops[dropId] = record
+
+	awaitSettle(dropId, motion)
+	TriggerClientEvent('ox_inventory:createDrop', -1, dropId, record, source, nil, motion)
+
+	return dropId
+end
+
+---Darf dieser Spieler in die Tasche auf dem Boden schauen? Fuer server.lua.
+---@param source number
+---@param dropId any
+---@return OxInventory? container, table? record
+function Drops.openBag(source, dropId)
+	local record = type(dropId) == 'string' and Inventory.Drops[dropId]
+	local drop = record and Inventory(dropId)
+	local slotData = drop and drop.items[1]
+
+	if not slotData or drop.busy or not MoneyBags.get(slotData.name) or not slotData.metadata.container then return end
+	if not record.settled or #(GetEntityCoords(GetPlayerPed(source)) - record.coords) > 5.0 then return end
+	if record.instance and record.instance ~= Player(source).state.instance then return end
+
+	return Inventory.GetContainerFromSlot(drop, 1), record
+end
+
+---Das geworfene Item ist beim Aufprall zerbrochen. Nur der Werfer darf das melden.
+RegisterNetEvent('ox_inventory:dropBroke', function(dropId, coords)
+	local source = source
+	local record = type(dropId) == 'string' and Inventory.Drops[dropId]
+	local pending = record and settling[dropId]
+	local rule = record and Throwing.breaking(record.item or '')
+
+	coords = Shared.vector(coords)
+
+	if not rule or not coords or not pending or pending.source ~= source or not pending.thrown or record.settled then return end
+	if #(coords - pending.start) > MAX_TRAVEL then return end
+
+	local drop = Inventory(dropId)
+
+	if drop then
+		-- Inhalt ist weg. Das Prop bleibt je nach Art noch liegen, deshalb hier kein removeDrop
+		drop.items = {}
+		drop.weight = 0
+		drop.type = 'broken'
+		Inventory.Remove(drop)
+	end
+
+	Inventory.Drops[dropId] = nil
+
+	local splitter = rule.mode == 'splitter'
+	local id = dropId
+
+	if splitter then
+		settling[dropId] = nil
+
+		if rule.shards == false then
+			return TriggerClientEvent('ox_inventory:dropBroken', -1, dropId, coords, true)
+		end
+
+		-- Uebrig bleiben Scherben
+		id = Inventory.GenerateId('litter')
+
+		while Litter[id] do id = Inventory.GenerateId('litter') end
+
+		local shards = Throwing.cfg.breaking.shards
+
+		record = {
+			coords = coords,
+			instance = record.instance,
+			model = Shared.hash(shards[math.random(#shards)]),
+		}
+
+		settling[id] = { source = source, start = coords, expires = GetGameTimer() + SETTLE_TIME, thrown = false }
+	end
+
+	record.litter = true
+	record.broken = true
+	record.time = os.time()
+	Litter[id] = record
+
+	TriggerClientEvent('ox_inventory:dropBroken', -1, dropId, coords, splitter)
+
+	if splitter then
+		TriggerClientEvent('ox_inventory:createLitter', -1, id, record, source, {
+			owner = source, coords = coords + vec3(0.0, 0.0, 0.05), velocity = vec3(0.0, 0.0, 0.0),
+			rotation = vec3(0.0, 0.0, math.random(0, 359) + 0.0), side = 1,
+		})
+	end
 end)
 
 ---Sucht zuerst einen passenden Stapel, dann einen freien Slot.
@@ -366,6 +513,11 @@ lib.callback.register('ox_inventory:pickupDrop', function(source, dropId)
 	end
 
 	if next(drop.items, dropSlot) then return 'open' end
+
+	-- Jemand durchsucht gerade die Tasche
+	local content = slotData.metadata.container and Inventory(slotData.metadata.container)
+
+	if content and next(content.openedBy) then return false, 'Jemand durchsucht die Tasche gerade.' end
 
 	local item = Items(slotData.name)
 
@@ -487,13 +639,14 @@ RegisterNetEvent('ox_inventory:pickupLitter', function(id)
 	local source = source
 	local record = Litter[id]
 
-	if not record or not cfg.litter.pickup or not canReach(source, record) then return end
+	if not record or record.broken or not cfg.litter.pickup or not canReach(source, record) then return end
 
 	removeLitter(id)
 end)
 
 CreateThread(function()
 	local lifetime = cfg.litter.despawnMinutes * 60
+	local brokenTime = Throwing.cfg.breaking.minutes * 60
 
 	while true do
 		Wait(30000)
@@ -501,7 +654,7 @@ CreateThread(function()
 		local now = os.time()
 
 		for id, record in pairs(Litter) do
-			if now - record.time >= lifetime then removeLitter(id) end
+			if now - record.time >= (record.broken and brokenTime or lifetime) then removeLitter(id) end
 		end
 
 		for id in pairs(settling) do

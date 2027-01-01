@@ -1,0 +1,194 @@
+/* ==========================================================================
+   OX-STORE  ·  Einkaufszettel, Produkt-Hinweis, Kartenleser, Angebot, Zielen
+   Farben kommen aus dem Skin, siehe ox-skin.css
+   ========================================================================== */
+.oxs-store {
+  --s-accent: var(--oxs-accent, 248, 106, 102);
+  --s-accent2: var(--oxs-accent-2, 252, 144, 103);
+  --s-text: var(--oxs-text, #fff3ee);
+  --s-dim: var(--oxs-text-dim, #d9a9b4);
+  --s-panel: rgba(24, 11, 23, 0.92);
+
+  position: fixed;
+  inset: 0;
+  z-index: 99980;
+  pointer-events: none;
+  font-family: var(--oxs-font, "Outfit", "Roboto", "Segoe UI", Arial, sans-serif);
+  font-size: max(12px, 1.5vh);
+  line-height: 1.3;
+  color: var(--s-text);
+  user-select: none;
+}
+.oxs-store [hidden] { display: none !important; }
+
+.oxs-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.9em;
+  height: 1.9em;
+  padding: 0 0.45em;
+  box-sizing: border-box;
+  border-radius: 0.4em;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-weight: 600;
+  font-size: 0.9em;
+}
+
+/* ---------------------------- Einkaufszettel ----------------------------- */
+.oxs-cart {
+  position: absolute;
+  left: 2vh;
+  top: 50%;
+  transform: translateY(-50%);
+  width: max(230px, 29vh);
+  /* ueber der Minimap bleiben */
+  max-height: 48vh;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-radius: 1.1vh;
+  background: var(--s-panel);
+  border: 1px solid rgba(var(--s-accent2), 0.25);
+  overflow: hidden;
+}
+.oxs-cart-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 1.3vh 1.5vh 1vh;
+}
+.oxs-cart-head b { font-size: 1.15em; font-weight: 600; }
+.oxs-cart-head span { color: var(--s-dim); font-variant-numeric: tabular-nums; }
+.oxs-cart-list {
+  margin: 0;
+  padding: 0 0.7vh;
+  list-style: none;
+  overflow: hidden;
+  flex: 1 1 auto;
+}
+.oxs-cart-list li {
+  display: grid;
+  grid-template-columns: 3.4vh 1fr auto;
+  align-items: center;
+  gap: 0.9vh;
+  min-height: 4vh;
+  padding: 0.25vh 0.8vh;
+  box-sizing: border-box;
+  border-radius: 0.7vh;
+}
+.oxs-cart-list li.is-on { background: rgba(var(--s-accent), 0.28); }
+.oxs-cart-list img { width: 3.2vh; height: 3.2vh; object-fit: contain; }
+.oxs-cart-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oxs-cart-name i { font-style: normal; color: var(--s-dim); margin-right: 0.35em; }
+.oxs-cart-price { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.oxs-cart-empty { padding: 0.4vh 1.5vh 1vh; color: var(--s-dim); }
+.oxs-cart-total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.6vh;
+  padding: 1vh 1.5vh;
+  border-top: 1px dashed rgba(255, 255, 255, 0.22);
+  font-weight: 600;
+  font-size: 1.1em;
+  font-variant-numeric: tabular-nums;
+}
+.oxs-cart-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5vh 1.2vh;
+  padding: 0 1.5vh 1.2vh;
+  color: var(--s-dim);
+  font-size: 0.88em;
+}
+.oxs-cart-keys span { display: inline-flex; align-items: center; gap: 0.4em; }
+
+/* Das offene Inventar liegt an derselben Stelle */
+.oxs-store.is-inventory .oxs-cart,
+.oxs-store.is-inventory .oxs-prompt { display: none; }
+
+/* ---------------------------- Produkt-Hinweis ---------------------------- */
+.oxs-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 24vh;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1.1vh;
+  padding: 0.9vh 1.6vh 0.9vh 1vh;
+  border-radius: 1vh;
+  background: var(--s-panel);
+  border: 1px solid rgba(var(--s-accent2), 0.25);
+  white-space: nowrap;
+}
+.oxs-prompt img { width: 4vh; height: 4vh; object-fit: contain; }
+.oxs-prompt div { display: grid; }
+.oxs-prompt b { font-weight: 600; }
+.oxs-prompt small { font-size: 0.95em; color: var(--s-dim); font-variant-numeric: tabular-nums; }
+
+/* ------------------------------ Kartenleser ------------------------------ */
+.oxs-terminal {
+  position: absolute;
+  left: 50%;
+  bottom: 9vh;
+  transform: translateX(-50%);
+  min-width: 34vh;
+  padding: 1.6vh 2.4vh;
+  box-sizing: border-box;
+  border-radius: 1.1vh;
+  background: var(--s-panel);
+  border: 1px solid rgba(var(--s-accent2), 0.25);
+  text-align: center;
+}
+.oxs-terminal strong { display: block; font-size: 2em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.oxs-terminal p { margin: 0.3vh 0 0; color: var(--s-dim); }
+.oxs-terminal.is-paid { border-color: #4ade80; }
+.oxs-terminal.is-paid p { color: #86efac; }
+.oxs-terminal.is-denied { border-color: #f87171; }
+.oxs-terminal.is-denied p { color: #fca5a5; }
+
+/* -------------------------------- Angebot -------------------------------- */
+.oxs-offer {
+  position: absolute;
+  left: 50%;
+  bottom: 16vh;
+  transform: translateX(-50%);
+  width: max(300px, 42vh);
+  box-sizing: border-box;
+  border-radius: 1.1vh;
+  background: var(--s-panel);
+  border: 1px solid rgba(var(--s-accent2), 0.25);
+  overflow: hidden;
+}
+.oxs-offer-body { display: flex; align-items: center; gap: 1.5vh; padding: 1.5vh 1.8vh 1.1vh; }
+.oxs-offer-body img { width: 7vh; height: 7vh; object-fit: contain; }
+.oxs-offer-body p { margin: 0; color: var(--s-dim); }
+.oxs-offer-body b { display: block; font-size: 1.1em; font-weight: 600; }
+.oxs-offer-body strong { display: block; font-size: 1.5em; font-weight: 600; font-variant-numeric: tabular-nums; }
+.oxs-offer-keys { display: flex; gap: 2vh; padding: 0 1.8vh 1.4vh; }
+.oxs-offer-keys span { display: inline-flex; align-items: center; gap: 0.5em; }
+.oxs-offer-time { height: 0.5vh; background: rgba(255, 255, 255, 0.12); }
+.oxs-offer-time i { display: block; height: 100%; background: rgb(var(--s-accent2)); transform-origin: left; }
+
+/* --------------------------------- Zielen -------------------------------- */
+.oxs-aim {
+  position: absolute;
+  left: 50%;
+  bottom: 5vh;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 1vh;
+  padding: 1.3vh 1.8vh;
+  border-radius: 1.1vh;
+  background: var(--s-panel);
+  border: 1px solid rgba(var(--s-accent2), 0.25);
+}
+.oxs-aim b { font-weight: 600; }
+.oxs-aim-row { display: grid; grid-template-columns: 3.6em 1fr 4em; align-items: center; gap: 1.2vh; }
+.oxs-aim-row > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.oxs-bar { height: 0.8vh; border-radius: 1vh; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.oxs-bar i { display: block; height: 100%; background: rgb(var(--s-accent2)); }
+.oxs-aim-keys { display: flex; flex-wrap: wrap; gap: 0.6vh 1.4vh; color: var(--s-dim); font-size: 0.9em; }
+.oxs-aim-keys span { display: inline-flex; align-items: center; gap: 0.4em; }

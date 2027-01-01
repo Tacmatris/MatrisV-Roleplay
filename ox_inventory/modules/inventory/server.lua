@@ -55,6 +55,7 @@ function OxInventory:closeInventory(noEvent)
 	self.open = false
 	self.currentShop = nil
 	self.containerSlot = nil
+	self.groundBag = nil
 
 	if not noEvent then
 		TriggerClientEvent('ox_inventory:closeInventory', self.id, true)
@@ -440,6 +441,7 @@ end
 local Items = require 'modules.items.server'
 local Backpack = require 'modules.backpack.server'
 local WeaponLimit = require 'modules.weaponlimit.shared'
+local Magazines = require 'modules.magazines.shared'
 local DropRules = require 'modules.drops.shared'
 
 CreateThread(function()
@@ -474,7 +476,8 @@ function Inventory.SlotWeight(item, slot, ignoreCount)
 		local ammoWeight = Items(item.ammoname)?.weight
 
 		if ammoWeight then
-			weight += (ammoWeight * slot.metadata.ammo)
+			-- Magazine stapeln sich, eine Waffe gibt es pro Slot nur einmal
+			weight += (ammoWeight * slot.metadata.ammo) * (item.magazine and not ignoreCount and slot.count or 1)
 		end
 	end
 
@@ -1512,6 +1515,11 @@ function Inventory.CanCarryItem(inv, item, count, metadata)
 
 			local weight = metadata and metadata.weight or item.weight
 
+			-- Ein volles Magazin wiegt mehr als ein leeres
+			if item.magazine and type(metadata) == 'table' then
+				weight = Inventory.SlotWeight(item, { count = 1, metadata = table.clone(metadata) })
+			end
+
 			if next(itemSlots) or emptySlots > 0 then
 				if not count then count = 1 end
 				if not item.stack and emptySlots < count then return false end
@@ -1672,6 +1680,7 @@ exports('CreateDropFromPlayer', function(playerId)
 end)
 
 local TriggerEventHooks = require 'modules.hooks.server'
+local MoneyBags = require 'modules.moneybags.shared'
 
 ---@class SwapSlotData
 ---@field count number
@@ -1826,11 +1835,19 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 				end
 			end
 
-			local container, containerItem = (not sameInventory and playerInventory.containerSlot) and (fromInventory.type == 'container' and fromInventory or toInventory)
+			-- Eine Tasche auf dem Boden gehoert keinem Spieler, ihr Gewicht zaehlt zum Drop
+			local groundBag = not playerInventory.containerSlot and playerInventory.groundBag and Inventory(playerInventory.groundBag)
+			local container, containerItem = (not sameInventory and (playerInventory.containerSlot or groundBag)) and (fromInventory.type == 'container' and fromInventory or toInventory)
 
 			if container then
-				containerItem = playerInventory.items[playerInventory.containerSlot]
+				containerItem = groundBag and groundBag.items[1] or playerInventory.items[playerInventory.containerSlot]
+
+				local fits, message = MoneyBags.checkSwap(containerItem, toInventory, fromData, toData, data.count)
+
+				if not fits then return false, message end
 			end
+
+			local containerOwner = groundBag or playerInventory
 
 			local hookPayload = {
 				source = source,
@@ -1863,7 +1880,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 								return
 							end
 
-							Inventory.ContainerWeight(containerItem, toContainer and toWeight or fromWeight, playerInventory)
+							Inventory.ContainerWeight(containerItem, toContainer and toWeight or fromWeight, containerOwner)
 						end
 
 						if fromOtherPlayer then
@@ -1912,7 +1929,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 						toInventory.weight = totalWeight
 
 						if container then
-							Inventory.ContainerWeight(containerItem, toInventory.type == 'container' and toInventory.weight or fromInventory.weight, playerInventory)
+							Inventory.ContainerWeight(containerItem, toInventory.type == 'container' and toInventory.weight or fromInventory.weight, containerOwner)
 						end
 
 						if fromOtherPlayer then
@@ -1962,7 +1979,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 						toInventory.weight += toData.weight
 
 						if container then
-							Inventory.ContainerWeight(containerItem, toContainer and toInventory.weight or fromInventory.weight, playerInventory)
+							Inventory.ContainerWeight(containerItem, toContainer and toInventory.weight or fromInventory.weight, containerOwner)
 						end
 
 						if fromOtherPlayer then
@@ -1991,7 +2008,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 			local items = {}
 
 			if fromInventory.player and not fromOtherPlayer then
-				if toInventory.type == 'container' and containerItem then
+				if toInventory.type == 'container' and containerItem and not groundBag then
 					items[#items + 1] = {
 						item = containerItem,
 						inventory = playerInventory.id
@@ -2000,7 +2017,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 			end
 
 			if toInventory.player and not toOtherPlayer then
-				if fromInventory.type == 'container' and containerItem then
+				if fromInventory.type == 'container' and containerItem and not groundBag then
 					items[#items + 1] = {
 						item = containerItem,
 						inventory = playerInventory.id
@@ -2013,6 +2030,9 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 
 			if fromInventory.changed ~= nil then fromInventory.changed = true end
 			if toInventory.changed ~= nil then toInventory.changed = true end
+
+			-- Wie viel Geld ist jetzt in der Tasche?
+			if container and containerItem then MoneyBags.update(containerItem, container) end
 
             CreateThread(function()
                 if sameInventory then
@@ -2083,7 +2103,7 @@ lib.callback.register('ox_inventory:swapItems', function(source, data)
 
 			Backpack.refresh(playerInventory)
 
-			return containerItem and containerItem.weight or true, resp, weaponSlot
+			return containerItem and not groundBag and containerItem.weight or true, resp, weaponSlot
 		end
 	end
 end)
@@ -2615,6 +2635,8 @@ local function giveItem(playerId, slot, target, count)
 	end
 end
 
+Inventory.GiveItem = giveItem
+
 lib.callback.register('ox_inventory:giveItem', giveItem)
 RegisterServerEvent('ox_inventory:giveItem', function(...) giveItem(source, ...) end)
 
@@ -2662,6 +2684,9 @@ local function updateWeapon(source, action, value, slot, specialAmmo)
 				inventory.weapon = nil
 				return
 			end
+
+			-- Waffen mit Magazin werden nur ueber modules/magazines geladen
+			if action == 'load' and Magazines.forWeapon(weapon.name) then return end
 
 			if action == 'load' and weapon.metadata.durability > 0 then
 				local ammo = Items(weapon.name).ammoname
@@ -2737,6 +2762,12 @@ lib.callback.register('ox_inventory:removeAmmoFromWeapon', function(source, slot
 	local slotData = inventory.items[slot]
 
 	if not slotData or not slotData.metadata.ammo or slotData.metadata.ammo < 1 then return end
+
+	if Magazines.get(slotData.name) then
+		return require('modules.magazines.server').unload(source, slot, 1)
+	elseif Magazines.forWeapon(slotData.name) then
+		return require('modules.magazines.server').eject(inventory, slot)
+	end
 
 	local item = Items(slotData.name)
 

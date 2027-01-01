@@ -1,0 +1,272 @@
+if not lib then return end
+
+---/ladeneditor: Ware in Regale stellen, Kassen und Koerbe setzen, Props zuordnen, neue Laeden anlegen.
+---Der Server prueft bei jeder Aktion die Rechte.
+local Editor = {}
+
+local Stores = require 'modules.stores.shared'
+local Drops = require 'modules.drops.client'
+local Carry = require 'modules.carry.client'
+local Utils = require 'modules.utils.client'
+local Items = require 'modules.items.client'
+
+local cfg = Stores.cfg
+
+---@type { stores: table, entries: table, setEditing: fun(state: boolean), cameraRay: fun(): vector3, vector3; labelOf: fun(name: string): string }
+local context
+
+local function notify(kind, text)
+	lib.notify({ id = 'store_editor', type = kind, description = text })
+end
+
+---@param distance number
+---@param ignore number?
+---@return boolean hit, vector3 coords, number entity
+local function aim(distance, ignore)
+	local from, direction = context.cameraRay()
+	local to = from + direction * distance
+	local handle = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 | 16, ignore or cache.ped, 4)
+	local _, hit, coords, _, entity = GetShapeTestResult(handle)
+
+	hit = hit == true or hit == 1
+
+	return hit, hit and coords or to, entity
+end
+
+---@param kind string
+---@param data table
+local function save(kind, data)
+	local success, message = lib.callback.await('ox_inventory:storeEdit', false, kind, data)
+
+	notify(success and 'success' or 'error', success and 'Gespeichert.' or message or 'Das hat nicht geklappt.')
+
+	return success
+end
+
+---Item auswaehlen, mit Suche. Ohne Preis in data/stores.lua wird er abgefragt.
+---@param title string
+---@return string? item, number? price
+local function pickItem(title)
+	local options = {}
+
+	for name, item in pairs(Items) do
+		if type(item) == 'table' and item.label then
+			local product = Stores.product(name)
+
+			options[#options + 1] = { value = name, label = product and ('%s (%d $)'):format(item.label, product.price) or ('%s [%s]'):format(item.label, name), known = product ~= nil }
+		end
+	end
+
+	table.sort(options, function(a, b)
+		if a.known ~= b.known then return a.known end
+
+		return a.label < b.label
+	end)
+
+	local input = lib.inputDialog(title, {
+		{ type = 'select', label = 'Item', options = options, searchable = true, required = true },
+	})
+
+	if not input then return end
+
+	local name = input[1]
+
+	if Stores.product(name) then return name end
+
+	local price = lib.inputDialog(('Preis für %s'):format(Items[name].label), {
+		{ type = 'number', label = 'Preis in $', min = 0, default = 5, required = true },
+	})
+
+	if price then return name, tonumber(price[1]) end
+end
+
+---Prop an die Stelle setzen, auf die man schaut.
+---@param model number?
+---@param text string
+---@param onPlace fun(coords: vector3, heading: number): boolean? true = weiter setzen, false = fertig ohne Menue
+local function placement(model, text, onPlace)
+	local ghost = model and Carry.create(model, GetEntityCoords(cache.ped))
+	local heading = 0.0
+	local quiet = false
+
+	if ghost then SetEntityAlpha(ghost, 190, false) end
+
+	lib.showTextUI(text, { position = 'bottom-center' })
+	context.setEditing(true)
+
+	while true do
+		Wait(0)
+		DisableControlAction(0, 14, true)
+		DisableControlAction(0, 15, true)
+		DisableControlAction(0, 24, true)
+		DisableControlAction(0, 38, true)
+		DisableControlAction(0, 177, true)
+		DisableControlAction(0, 200, true)
+
+		local _, coords = aim(6.0, ghost)
+
+		if IsDisabledControlJustPressed(0, 15) then heading += 7.5 elseif IsDisabledControlJustPressed(0, 14) then heading -= 7.5 end
+
+		if ghost then
+			local min = GetModelDimensions(model)
+
+			SetEntityHeading(ghost, heading)
+			SetEntityCoordsNoOffset(ghost, coords.x, coords.y, coords.z - min.z + 0.002, false, false, false)
+			coords = GetEntityCoords(ghost)
+		else
+			DrawMarker(28, coords.x, coords.y, coords.z, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.08, 0.08, 0.08, 255, 150, 60, 200, false, false, 2, false, nil, nil, false)
+		end
+
+		if IsDisabledControlJustPressed(0, 38) then
+			local again = onPlace(coords, heading % 360)
+
+			quiet = again == false
+
+			if not again then break end
+		elseif IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then
+			break
+		end
+	end
+
+	if ghost then Utils.DeleteEntity(ghost) end
+
+	lib.hideTextUI()
+	context.setEditing(false)
+
+	if not quiet then Editor.show() end
+end
+
+local function placeProduct()
+	local name, price = pickItem('Ware ins Regal stellen')
+
+	if not name then return Editor.show() end
+
+	local model = Drops.getModel(name)
+
+	if not model then
+		notify('error', 'Dieses Item hat kein Prop (data/itemprops.lua).')
+		return Editor.show()
+	end
+
+	placement(model, ('%s  \n[E] Hinstellen, Mausrad: drehen, [Rücktaste] Fertig'):format(context.labelOf(name)), function(coords, heading)
+		save('product', { x = coords.x, y = coords.y, z = coords.z, h = heading, item = name, price = price })
+
+		return true
+	end)
+end
+
+---Ein Prop aus der Map anschauen und sagen, welches Item es ist.
+local function assignProp()
+	placement(nil, 'Prop anschauen  \n[E] Auswählen, [Rücktaste] Abbrechen', function()
+		local _, _, entity = aim(6.0)
+
+		if not entity or entity == 0 or GetEntityType(entity) ~= 3 then
+			notify('error', 'Das ist fest in der Map, das lässt sich nicht auswählen. Stell dort stattdessen eigene Ware hin.')
+			return true
+		end
+
+		local model = GetEntityModel(entity)
+
+		CreateThread(function()
+			Wait(100)
+
+			local name, price = pickItem('Welches Item ist das?')
+
+			if name then save('assign', { model = model, item = name, price = price }) end
+
+			Editor.show()
+		end)
+
+		return false
+	end)
+end
+
+---@param kind 'register' | 'basket'
+---@param text string
+local function placePoint(kind, text)
+	placement(nil, ('%s  \n[E] Setzen, [Rücktaste] Abbrechen'):format(text), function(coords)
+		save(kind, { x = coords.x, y = coords.y, z = coords.z })
+	end)
+end
+
+local function newStore()
+	local types = {}
+
+	for key, entry in pairs(cfg.types) do types[#types + 1] = { value = key, label = entry.label } end
+
+	table.sort(types, function(a, b) return a.label < b.label end)
+
+	local input = lib.inputDialog('Neuer Laden (Mitte = deine Position)', {
+		{ type = 'input', label = 'Name', max = 60 },
+		{ type = 'select', label = 'Art', options = types, required = true },
+		{ type = 'slider', label = 'Größe in Metern', min = 5, max = 80, default = 18, required = true },
+	})
+
+	if input then
+		local coords = GetEntityCoords(cache.ped)
+
+		save('store', { x = coords.x, y = coords.y, z = coords.z, label = input[1], type = input[2], radius = input[3] })
+	end
+
+	Editor.show()
+end
+
+local function listEntries()
+	local names = { product = 'Ware', register = 'Kasse', basket = 'Korbständer', store = 'Laden', assign = 'Prop-Zuordnung' }
+	local coords = GetEntityCoords(cache.ped)
+	local options = {}
+
+	for id, entry in pairs(context.entries) do
+		local data = entry.data
+		local distance = data.x and #(coords - vec3(data.x, data.y, data.z))
+
+		if not distance or distance < 60.0 then
+			options[#options + 1] = {
+				title = ('%s: %s'):format(names[entry.kind], data.item and context.labelOf(data.item) or data.label or ('Nr. %d'):format(id)),
+				description = distance and ('%.1f m entfernt. Anklicken zum Löschen.'):format(distance) or 'Anklicken zum Löschen.',
+				icon = 'trash',
+				distance = distance or 0.0,
+				onSelect = function()
+					if lib.alertDialog({ header = 'Löschen?', content = 'Der Eintrag wird für alle entfernt.', centered = true, cancel = true }) == 'confirm' then
+						lib.callback.await('ox_inventory:storeDelete', false, id)
+					end
+
+					Wait(200)
+					listEntries()
+				end,
+			}
+		end
+	end
+
+	table.sort(options, function(a, b) return a.distance < b.distance end)
+
+	if #options == 0 then options[1] = { title = 'Hier ist noch nichts angelegt.', readOnly = true } end
+
+	lib.registerContext({ id = 'ox_inventory_store_entries', title = 'Angelegt (60 m)', menu = 'ox_inventory_store_editor', options = options })
+	lib.showContext('ox_inventory_store_entries')
+end
+
+function Editor.show()
+	lib.registerContext({
+		id = 'ox_inventory_store_editor',
+		title = 'Ladeneditor',
+		options = {
+			{ title = 'Ware ins Regal stellen', icon = 'jar', onSelect = placeProduct },
+			{ title = 'Vorhandenes Prop als Ware', icon = 'hand-pointer', description = 'Alle gleichen Props in allen Läden werden zu dieser Ware.', onSelect = assignProp },
+			{ title = 'Kasse setzen', icon = 'cash-register', onSelect = function() placePoint('register', 'Auf die Kasse schauen') end },
+			{ title = 'Korbständer setzen', icon = 'basket-shopping', onSelect = function() placePoint('basket', 'Dahin schauen, wo man den Korb bekommt') end },
+			{ title = 'Neuer Laden', icon = 'store', onSelect = newStore },
+			{ title = 'Angelegtes löschen', icon = 'trash', onSelect = listEntries },
+		},
+	})
+
+	lib.showContext('ox_inventory_store_editor')
+end
+
+---@param data table
+function Editor.open(data)
+	context = data
+	Editor.show()
+end
+
+return Editor

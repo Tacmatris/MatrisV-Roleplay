@@ -8,6 +8,7 @@ local Drops = {}
 local Shared = require 'modules.drops.shared'
 local Utils = require 'modules.utils.client'
 local Physics = require 'modules.dropphysics.shared'
+local Throwing = require 'modules.throwing.shared'
 
 local cfg = Shared.cfg
 
@@ -99,6 +100,13 @@ local function modelFor(data)
 	if not model and data.item then model, index = Drops.getModel(data.item, data.prop) end
 
 	if isUsable(model) then return model, index end
+
+	-- Geworfenes Item ohne eigenes Prop
+	if data.item then
+		model = Shared.hash(Throwing.cfg.fallbackProp)
+
+		if isUsable(model) then return model end
+	end
 
 	model = cfg.bagModel and Shared.hash(cfg.bagModel) or client.dropmodel
 
@@ -300,6 +308,15 @@ end
 ---@param flags number
 ---@return boolean resting
 local function stepBody(entity, body, flags)
+	-- Der Luftwiderstand aus data/throwing.lua gilt nur im Flug, danach rollt es wie immer
+	if body.airDrag then
+		if body.impact > 0 then
+			body.drag, body.airDrag = body.groundDrag, nil
+		else
+			body.drag = body.airDrag
+		end
+	end
+
 	local resting = Physics.step(body, GetFrameTime(), function(x1, y1, z1, x2, y2, z2)
 		local hit, coords, normal = raycast(vec3(x1, y1, z1), vec3(x2, y2, z2), flags, entity)
 
@@ -319,8 +336,9 @@ end
 ---@param floor number Bodenhoehe am Startpunkt
 ---@param thrown boolean aus einem Fahrzeug geworfen
 ---@param isActive fun(): boolean false, sobald das Prop geloescht oder vom Server platziert wurde
+---@param far boolean? gezielter Wurf: Dort hinten ist die Map evtl. noch nicht begehbar
 ---@return boolean
-local function simulate(entity, body, floor, thrown, isActive)
+local function simulate(entity, body, floor, thrown, isActive, far)
 	SetEntityCollision(entity, false, true)
 	FreezeEntityPosition(entity, true)
 
@@ -334,7 +352,7 @@ local function simulate(entity, body, floor, thrown, isActive)
 		if not isActive() then return false end
 
 		-- Zu Fuss prallt es anfangs auch an Autos ab. Liegen bleiben darf es dort nicht, sonst schwebt es nach dem Wegfahren.
-		local flags = not thrown and body.time < 1.5 and 1 | 2 | 16 or 1 | 16
+		local flags = (far and body.time < 7.0 or not thrown and body.time < 1.5) and 1 | 2 | 16 or 1 | 16
 
 		if stepBody(entity, body, flags) then
 			if flags & 2 == 0 then return true end
@@ -343,11 +361,16 @@ local function simulate(entity, body, floor, thrown, isActive)
 
 			if not raycast(coords + vec3(0.0, 0.0, 0.1), coords - vec3(0.0, 0.0, body.reach + 0.1), 2, entity) then return true end
 
-			body.resting, body.calm, body.time = false, 0, 1.5
+			body.resting, body.calm, body.time = false, 0, 7.0
 		end
 
 		if GetGameTimer() - checked > 200 then
 			checked = GetGameTimer()
+
+			if far then
+				RequestCollisionAtCoord(body.x, body.y, body.z)
+				RequestCollisionAtCoord(body.x + body.vx, body.y + body.vy, body.z)
+			end
 
 			if fellThroughWorld(entity, origin) then break end
 
@@ -453,7 +476,8 @@ local function createZone(dropId, drop)
 
 	local data = drop.data
 
-	if data.litter and not cfg.litter.pickup then return end
+	-- Scherben und Kaputtes laesst sich nicht aufheben
+	if data.broken or data.litter and not cfg.litter.pickup then return end
 
 	local min, max = GetModelDimensions(GetEntityModel(drop.entity))
 	local label, icon
@@ -467,25 +491,51 @@ local function createZone(dropId, drop)
 		label, icon = 'Durchsuchen', 'fas fa-bag-shopping'
 	end
 
+	local options = {
+		{
+			name = dropId,
+			label = label,
+			icon = icon,
+			distance = cfg.pickupDistance,
+			canInteract = function()
+				return not cache.vehicle and not PlayerData.dead
+			end,
+			onSelect = function()
+				pickup(dropId)
+			end,
+		}
+	}
+
+	-- Duffletasche, Geldsack, Koffer: Jeder darf hineinschauen, ohne sie mitzunehmen
+	if data.bag then
+		options[2] = {
+			name = ('%s_search'):format(dropId),
+			label = 'Durchsuchen',
+			icon = 'fas fa-magnifying-glass',
+			distance = cfg.pickupDistance,
+			canInteract = function()
+				return not cache.vehicle and not PlayerData.dead and not LocalPlayer.state.invBusy
+			end,
+			onSelect = function()
+				if lib.progressBar({
+					duration = 2500,
+					label = 'Tasche wird durchsucht',
+					canCancel = true,
+					disable = { move = true, combat = true, car = true },
+					anim = { dict = 'amb@medic@standing@kneel@base', clip = 'base' },
+				}) then
+					client.openInventory('groundbag', dropId)
+				end
+			end,
+		}
+	end
+
 	drop.zone = exports.ox_target:addSphereZone({
 		coords = centreOf(drop.entity),
 		radius = math.min(math.max(#(max - min) * 0.6, 0.35), 1.3),
 		drawSprite = false, -- kein Punkt ueber dem Prop
 		debug = false,
-		options = {
-			{
-				name = dropId,
-				label = label,
-				icon = icon,
-				distance = cfg.pickupDistance,
-				canInteract = function()
-					return not cache.vehicle and not PlayerData.dead
-				end,
-				onSelect = function()
-					pickup(dropId)
-				end,
-			}
-		}
+		options = options,
 	})
 end
 
@@ -554,15 +604,11 @@ local LEFT_HAND, RIGHT_HAND = 18905, 57005
 -- Knochen, an denen GTA selbst Props in die Handflaeche haengt
 local GRIP = { [LEFT_HAND] = 60309, [RIGHT_HAND] = 28422 }
 
----Haengt das gehaltene Prop an eine Hand: mit der Mitte in die Handflaeche, Flaches hochkant, Grosses am oberen Rand.
----@param bone number
-local function attachHeld(bone)
-	if not held or held.bone == bone or not DoesEntityExist(held.entity) then return end
-
-	held.bone = bone
-
-	local centre, half = modelBox(held.model)
-	local index = GetPedBoneIndex(cache.ped, GRIP[bone])
+---So liegt ein Prop in der Handflaeche (relativ zum Knochen aus GRIP).
+---@param model number
+---@return number x, number y, number z, number pitch
+function Drops.gripOffset(model)
+	local centre, half = modelBox(model)
 	local x, y, z, pitch, height = -centre.x, -centre.y, -centre.z, 0.0, half.z
 
 	-- Karten, Tueten, Handys: liegen im Model flach, in der Hand haelt man sie aufrecht
@@ -571,6 +617,19 @@ local function attachHeld(bone)
 	end
 
 	if height > 0.2 then z += 0.08 - height end
+
+	return x, y, z, pitch
+end
+
+---Haengt das gehaltene Prop an eine Hand: mit der Mitte in die Handflaeche, Flaches hochkant, Grosses am oberen Rand.
+---@param bone number
+local function attachHeld(bone)
+	if not held or held.bone == bone or not DoesEntityExist(held.entity) then return end
+
+	held.bone = bone
+
+	local index = GetPedBoneIndex(cache.ped, GRIP[bone])
+	local x, y, z, pitch = Drops.gripOffset(held.model)
 
 	if index == -1 then index = GetPedBoneIndex(cache.ped, bone) end
 
@@ -627,6 +686,7 @@ local function letGo(motion)
 	SetEntityRotation(entity, motion.rotation.x, motion.rotation.y, motion.rotation.z, 2, true)
 
 	prop.body = createBody(entity, prop.material, motion.coords, motion.velocity, motion.spin)
+	prop.body.airDrag, prop.body.groundDrag = motion.drag, prop.body.drag
 	placeBody(entity, prop.body)
 
 	CreateThread(function()
@@ -728,15 +788,31 @@ local function spawn(dropId, motion)
 	local floor = ground and ground.z or origin.z - 1.0
 
 	drop.moving = true
-	body = body or createBody(entity, Shared.material(data), origin, velocity, motion and motion.spin)
+
+	if not body then
+		body = createBody(entity, Shared.material(data), origin, velocity, motion and motion.spin)
+		body.airDrag, body.groundDrag = motion and motion.drag, body.drag
+	end
+
+	local rule = isOwner and motion and (motion.throw or motion.vehicle) and data.item and Throwing.breaking(data.item)
+	local broke = false
 
 	-- Nicht mehr aktiv, sobald der Server die Endposition geschickt hat oder das Prop weg ist
 	local function isActive()
-		return drop.entity == entity and drop.moving and DoesEntityExist(entity)
+		if drop.entity ~= entity or not drop.moving or not DoesEntityExist(entity) then return false end
+
+		-- Zu hart aufgeschlagen: Der Server macht daraus Scherben
+		if rule and not broke and body.impact >= rule.speed then
+			broke = true
+			log('Prop %s zerbricht, Aufprall %.1f', dropId, body.impact)
+			TriggerServerEvent('ox_inventory:dropBroke', dropId, vec3(body.x, body.y, body.z))
+		end
+
+		return true
 	end
 
 	CreateThread(function()
-		local landed = simulate(entity, body, floor, thrown, isActive)
+		local landed = simulate(entity, body, floor, thrown, isActive, motion and motion.throw)
 
 		if not landed then
 			log('Prop %s: Flug abgebrochen (noch da: %s)', dropId, DoesEntityExist(entity))
@@ -946,6 +1022,40 @@ end)
 
 RegisterNetEvent('ox_inventory:removeDrop', function(dropId)
 	Drops.remove(dropId)
+end)
+
+---Aufprall, den man hoert und sieht.
+---@param coords vector3
+---@param glass boolean
+local function playBreak(coords, glass)
+	local distance = #(GetEntityCoords(cache.ped) - coords)
+
+	if distance > 60.0 then return end
+
+	SendNUIMessage({ action = 'oxsSound', name = glass and 'glass' or 'crack', volume = 1.0 - distance / 60.0 })
+
+	if pcall(lib.requestNamedPtfxAsset, 'core', 1000) then
+		UseParticleFxAsset('core')
+		StartParticleFxNonLoopedAtCoord(glass and 'ent_dst_glass_bulb' or 'ent_dst_elec_crackle', coords.x, coords.y, coords.z, 0.0, 0.0, 0.0, 1.0, false, false, false)
+		RemoveNamedPtfxAsset('core')
+	end
+end
+
+RegisterNetEvent('ox_inventory:dropBroken', function(dropId, coords, gone)
+	if source == '' then return end
+
+	local drop = drops[dropId]
+
+	if drop and isVisible(drop.data) then
+		playBreak(drop.entity and DoesEntityExist(drop.entity) and GetEntityCoords(drop.entity) or coords, gone)
+	end
+
+	if gone or not drop then return Drops.remove(dropId) end
+
+	-- Bleibt als kaputter Gegenstand liegen
+	drop.data.broken = true
+	drop.data.litter = true
+	removeZone(drop)
 end)
 
 RegisterNetEvent('ox_inventory:dropSettled', function(dropId, coords, rotation, prop)
@@ -1324,7 +1434,8 @@ end
 -- ---------------------------------------------------------------------------
 ---@param slot number
 ---@param count number? leer oder 0 = alles
-function Drops.drop(slot, count)
+---@param force boolean? Auch Items ohne eigenes Prop (beim Werfen)
+function Drops.drop(slot, count, force)
 	if busy or not PlayerData.loaded or PlayerData.dead or PlayerData.cuffed then return end
 	if LocalPlayer.state.invBusy or lib.progressActive() then return end
 
@@ -1340,6 +1451,8 @@ function Drops.drop(slot, count)
 
 	-- Das eingestellte Prop gilt fuer alle, auch wenn es sich hier gerade nicht laden laesst
 	if Shared.canDrop(item.name) then model, prop = Drops.getModel(item.name) end
+
+	if not model and force then model = modelFor({ item = item.name }) end
 
 	if not model then
 		return lib.notify({ id = 'no_prop', type = 'error', description = NO_PROP })
@@ -1398,6 +1511,7 @@ function Drops.drop(slot, count)
 		local motion = cache.vehicle and vehicleMotion(cache.vehicle, hand) or handMotion(model, nil, true)
 
 		motion.spin = randomSpin(material)
+		motion.throw = force or nil
 
 		letGo(motion)
 
@@ -1429,6 +1543,137 @@ function Drops.drop(slot, count)
 	releaseHeld()
 
 	if not ok then warn(('Item konnte nicht abgelegt werden: %s'):format(err)) end
+end
+
+-- ---------------------------------------------------------------------------
+-- Werfen
+-- ---------------------------------------------------------------------------
+---Grosse Sachen haelt der Charakter mit beiden Haenden vor dem Koerper.
+local function attachBothHands()
+	if not held or not DoesEntityExist(held.entity) then return end
+
+	local centre, half = modelBox(held.model)
+
+	held.bone = nil
+	AttachEntityToEntity(held.entity, cache.ped, 0, -centre.x, 0.28 + half.y - centre.y, 0.12 - centre.z, 0.0, 0.0, 0.0, true, true, false, true, 2, true)
+end
+
+---Zielen und werfen. Mausrad = Weite, Q/E = wie fest, Linksklick = los, Rechtsklick = abbrechen.
+---@param slot number
+---@param count number?
+function Drops.throw(slot, count)
+	if busy or not PlayerData.loaded or PlayerData.dead or PlayerData.cuffed then return end
+	if LocalPlayer.state.invBusy or lib.progressActive() then return end
+
+	local item = PlayerData.inventory[slot]
+
+	if not item?.name then return end
+
+	local name = item.name
+
+	count = math.floor(tonumber(count) or 1)
+
+	if count < 1 then count = 1 elseif count > item.count then count = item.count end
+
+	-- Aus dem Auto fliegt es wie bisher durchs Fenster
+	if cache.vehicle then return Drops.drop(slot, count, true) end
+
+	if IsPedRagdoll(cache.ped) or IsPedFalling(cache.ped) or IsPedSwimming(cache.ped) then return end
+
+	local grams = item.weight / item.count * count
+	local range = Throwing.range(name, grams)
+
+	if LocalPlayer.state.invOpen then client.closeInventory() end
+
+	if range <= 0 then
+		lib.notify({ id = 'throw_heavy', type = 'inform', description = 'Das ist zu schwer zum Werfen.' })
+		return Drops.drop(slot, count, true)
+	end
+
+	busy = true
+
+	local anims = Throwing.cfg.anims
+	local both = grams >= Throwing.cfg.twoHands
+	local thrown = false
+
+	local ok, err = pcall(function()
+		if count == item.count then hooks.disarm(slot) end
+
+		local model, prop = loadModelFor({ item = name })
+		local material = Shared.material({ item = name })
+		local stance = both and anims.carry or anims.aim
+
+		hold(model, RIGHT_HAND, material)
+
+		if both then attachBothHands() end
+
+		lib.requestAnimDict(stance.dict)
+
+		local Aim = require 'modules.throwing.client'
+		local aim = Aim.run({
+			label = item.metadata?.label or item.label,
+			range = range,
+			drag = Throwing.drag(name),
+			stance = stance,
+			ground = groundBelow,
+			hand = function() return heldPosition() or GetEntityCoords(cache.ped) + vec3(0.0, 0.0, 0.5) end,
+		})
+
+		if not aim then return ClearPedSecondaryTask(cache.ped) end
+
+		local current = PlayerData.inventory[slot]
+
+		if current?.name ~= name or current.count < count then return ClearPedSecondaryTask(cache.ped) end
+
+		local anim = both and anims.both or aim.hardness < 0.34 and anims.soft or aim.hardness < 0.67 and anims.medium or anims.hard
+
+		playThrow(anim, anim.duration)
+		Wait(anim.release)
+
+		local motion = handMotion(model, nil, false)
+		local speed, angle = Throwing.solve(aim.distance, aim.hardness, Throwing.drag(name), motion.coords.z - aim.target.z)
+		local direction = vec3(aim.target.x - motion.coords.x, aim.target.y - motion.coords.y, 0.0)
+
+		direction = #direction > 0.1 and direction / #direction or GetEntityForwardVector(cache.ped)
+
+		motion.velocity = direction * (math.cos(angle) * speed) + vec3(0.0, 0.0, math.sin(angle) * speed)
+		motion.spin = randomSpin(material)
+		motion.throw = true
+		motion.drag = Throwing.drag(name)
+
+		letGo(motion)
+
+		local success, response = lib.callback.await('ox_inventory:dropItem', false, { slot = slot, count = count, motion = motion, prop = Shared.candidates(name) and prop or nil })
+
+		if success then
+			thrown = true
+			hooks.updateInventory(response.items, response.weight)
+
+			local deadline = GetGameTimer() + 1000
+
+			while held and GetGameTimer() < deadline do Wait(0) end
+		end
+	end)
+
+	busy = false
+	releaseHeld()
+
+	if not ok then warn(('Item konnte nicht geworfen werden: %s'):format(err)) end
+
+	return thrown
+end
+
+---Wo das alte Magazin beim Nachladen herunterfaellt.
+---@param name string
+---@return table? motion
+function Drops.ejectMotion(name)
+	if cache.vehicle then return end
+
+	local model = Drops.getModel(name)
+
+	if not model or not loadModel(model) then return end
+
+	return handMotion(model, RIGHT_HAND, false)
 end
 
 ---Laesst einen leeren Becher fallen. Auch fuer andere Scripts: exports.ox_inventory:dropLitter('prop_cs_paper_cup')

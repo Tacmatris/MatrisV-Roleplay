@@ -115,7 +115,7 @@ function Physics.new(size, material, x, y, z, rx, ry, rz, vx, vy, vz, wx, wy, wz
 		drag = material.drag or 0.005,
 		rolling = material.rolling or 0.05,
 		spinDrag = material.spinDrag or 0.4,
-		time = 0, calm = 0, resting = false,
+		time = 0, calm = 0, resting = false, impact = 0,
 	}
 end
 
@@ -265,6 +265,10 @@ local function substep(b, planes, count, dt)
 
 					local ux, uy, uz = b.vx + b.wy * rz - b.wz * ry, b.vy + b.wz * rx - b.wx * rz, b.vz + b.wx * ry - b.wy * rx
 					local vn = ux * nx + uy * ny + uz * nz
+
+					-- Haertester Aufprall bisher (fuer Glas und andere zerbrechliche Sachen)
+					if round == 1 and -vn > b.impact then b.impact = -vn end
+
 					local k, ex, ey, ez = response(rx, ry, rz, nx, ny, nz)
 					local e = round == 1 and vn < -0.6 and b.bounce or 0
 					local j = -(1 + e) * vn / k

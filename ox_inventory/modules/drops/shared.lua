@@ -8,6 +8,29 @@ Shared.cfg = lib.load('data.drops')
 local props = lib.load('data.itemprops') or {}
 local materials = lib.load('data.itemphysics') or {}
 
+-- Waren, Geldtaschen und Magazine bringen ihr Prop selbst mit
+for name, item in pairs(lib.load('data.items_extra') or {}) do
+	if item.ground and not props[name] then props[name] = item.ground end
+	if item.fall and not materials[name] then materials[name] = item.fall end
+end
+
+do
+	local magazines = lib.load('data.magazines') or {}
+
+	for name, magazine in pairs(magazines.magazines or {}) do
+		props[name] = props[name] or magazine.prop
+		materials[name] = materials[name] or 'small'
+	end
+
+	for name, ammo in pairs(magazines.ammo or {}) do
+		props[name] = props[name] or ammo.prop
+		materials[name] = materials[name] or 'box'
+	end
+end
+
+---@type table<string, string>
+Shared.materialNames = materials
+
 ---@param name string
 function Shared.isWeapon(name)
 	return name:sub(1, 7):upper() == 'WEAPON_'

@@ -88,7 +88,49 @@ for type, data in pairs(data('weapons')) do
 	end
 end
 
-for k, v in pairs(data 'items') do
+-- Magazine und fehlende Munition (data/magazines.lua)
+do
+	local magazines = data 'magazines'
+
+	for name, ammo in pairs(magazines.ammo or {}) do
+		if not ItemList[name] then
+			ItemList[name] = {
+				name = name, label = ammo.label, weight = ammo.weight or 0,
+				stack = true, close = true, ammo = true, count = not isServer and 0 or nil,
+			}
+		end
+	end
+
+	for name, magazine in pairs(magazines.magazines or {}) do
+		ItemList[name] = {
+			name = name,
+			label = magazine.label,
+			weight = magazine.weight or 0,
+			stack = true,
+			close = true,
+			magazine = true,
+			size = magazine.size,
+			ammoname = magazine.ammo,
+			description = magazine.description,
+			count = not isServer and 0 or nil,
+		}
+	end
+end
+
+local itemData = data 'items'
+
+-- Zusaetzliche Items (data/items_extra.lua). Was es schon gibt, behaelt seine eigenen Werte.
+for k, v in pairs(data 'items_extra') do
+	local existing = itemData[k]
+
+	if not existing then
+		itemData[k] = v
+	elseif v.client and not existing.client and not existing.server and not existing.consume then
+		existing.client = v.client
+	end
+end
+
+for k, v in pairs(itemData) do
 	v.name = k
 	local success, response = pcall(newItem, v)
 

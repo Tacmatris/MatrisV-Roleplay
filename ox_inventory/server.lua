@@ -19,6 +19,9 @@ require 'modules.shops.server'
 local Drops = require 'modules.drops.server'
 
 require 'modules.creator.server'
+require 'modules.magazines.server'
+require 'modules.moneybags.server'
+require 'modules.stores.server'
 
 ---@param player table
 ---@param data table?
@@ -159,6 +162,16 @@ local function openInventory(source, invType, data, ignoreSecurityChecks)
 					right = Inventory.Create(data.metadata.container, data.label, invType, data.metadata.size[1], 0, data.metadata.size[2], false)
 				end
 			else left.containerSlot = nil end
+		elseif invType == 'groundbag' then
+			-- Duffletasche, die auf dem Boden liegt: Jeder darf hineinschauen
+			local record
+
+			right, record = Drops.openBag(source, data)
+
+			if right then
+				left.groundBag = data
+				closestCoords = record.coords
+			end
 		else right = Inventory(data) end
 
 		if not right then return end

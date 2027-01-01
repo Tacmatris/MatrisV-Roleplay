@@ -6,7 +6,12 @@ require 'modules.interface.client'
 local Utils = require 'modules.utils.client'
 local Weapon = require 'modules.weapon.client'
 local Drops = require 'modules.drops.client'
+local Magazines = require 'modules.magazines.client'
+local MoneyBags = require 'modules.moneybags.client'
 local currentWeapon
+
+require 'modules.carry.client'
+require 'modules.stores.client'
 
 exports('getCurrentWeapon', function()
 	return currentWeapon
@@ -454,6 +459,27 @@ local function useSlot(slot)
 	local data = Items[item.name]
 	if not data then return end
 
+	-- Magazine, und Munition fuer Waffen mit Magazin: Menue zum Fuellen
+	if data.magazine or data.ammo and Magazines.usesMagazine(item.name, currentWeapon) then
+		if canUseItem(false) then
+			if invOpen then client.closeInventory() end
+
+			CreateThread(function() Magazines.use(slot) end)
+		end
+
+		return
+	end
+
+	if MoneyBags.is(item.name) then
+		if canUseItem(false) then
+			if invOpen then client.closeInventory() end
+
+			CreateThread(function() MoneyBags.menu(slot) end)
+		end
+
+		return
+	end
+
 	if canUseItem(data.ammo and true) then
 		if data.component and not currentWeapon then
 			return lib.notify({ id = 'weapon_hand_required', type = 'error', description = locale('weapon_hand_required') })
@@ -783,6 +809,8 @@ local function registerCommands()
 
 			if currentWeapon.ammo then
 				if currentWeapon.metadata.durability > 0 then
+					if Magazines.forWeapon(currentWeapon.name) then return Magazines.reload() end
+
 					local slotId = Inventory.GetSlotIdWithItem(currentWeapon.ammo, { type = currentWeapon.metadata.specialAmmo }, false)
 
 					if slotId then
@@ -977,6 +1005,12 @@ RegisterNetEvent('ox_inventory:inventoryConfiscated', function(message)
 	updateInventory(items, 0)
 end)
 
+
+Magazines.init({
+	getWeapon = function() return currentWeapon end,
+	canUse = canUseItem,
+	setUsing = function(state) usingItem = state end,
+})
 
 Drops.init({
 	disarm = function(slot)
@@ -1279,7 +1313,11 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 					if weaponAmmo then
 						TriggerServerEvent('ox_inventory:updateWeapon', 'ammo', weaponAmmo)
 
-						if client.autoreload and currentWeapon.ammo and GetAmmoInPedWeapon(playerPed, currentWeapon.hash) == 0 then
+						if client.autoreload and currentWeapon.ammo and Magazines.forWeapon(currentWeapon.name) then
+							if GetAmmoInPedWeapon(playerPed, currentWeapon.hash) == 0 then
+								CreateThread(function() Magazines.reload(nil, true) end)
+							end
+						elseif client.autoreload and currentWeapon.ammo and GetAmmoInPedWeapon(playerPed, currentWeapon.hash) == 0 then
 							local slotId = Inventory.GetSlotIdWithItem(currentWeapon.ammo, { type = currentWeapon.metadata.specialAmmo }, false)
 
 							if slotId then
@@ -1312,6 +1350,9 @@ RegisterNetEvent('ox_inventory:setPlayerInventory', function(currentDrops, inven
 								currentWeapon.metadata.ammo = currentAmmo
 								currentWeapon.metadata.durability = currentWeapon.metadata.durability - (durabilityDrain * math.abs((weaponAmmo or 0.1) - currentAmmo))
 							end
+
+							-- Magazine mit mehr Schuss, als GTA dieser Waffe zugesteht: ohne Nachlade-Animation weiterschiessen
+							Magazines.keepFeeding(currentWeapon, currentAmmo)
 						end
 
 						if currentAmmo <= 0 then
@@ -1435,6 +1476,14 @@ RegisterNUICallback('removeAmmo', function(slot, cb)
 	if success and slot == currentWeapon?.slot then
 		SetPedAmmo(playerPed, currentWeapon.hash, 0)
 	end
+end)
+
+RegisterNUICallback('throwItem', function(data, cb)
+	cb(1)
+
+	if not invOpen then return end
+
+	CreateThread(function() Drops.throw(data.slot, (tonumber(data.count) or 0) > 0 and data.count or 1) end)
 end)
 
 RegisterNUICallback('useItem', function(slot, cb)

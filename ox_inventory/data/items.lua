@@ -4513,7 +4513,7 @@ return {
 	['scratchcard'] = {
 		label = 'Rubbellos',
 		weight = 10,
-		stack = false,
+		stack = true,
 		close = true,
 		description = nil
 	},

@@ -159,6 +159,7 @@ local function setItemDurability(item, metadata)
 end
 
 local TriggerEventHooks = require 'modules.hooks.server'
+local Magazines = require 'modules.magazines.shared'
 
 ---@param inv inventory
 ---@param item OxServerItem
@@ -191,7 +192,9 @@ function Items.Metadata(inv, item, metadata, count)
 	else
 		local container = Items.containers[item.name]
 
-		if container then
+		if item.magazine then
+			metadata = Magazines.metadata(item.name, metadata.ammo)
+		elseif container then
 			count = 1
 			metadata.container = metadata.container or GenerateText(3)..os.time()
 			metadata.size = container.size
@@ -253,6 +256,9 @@ function Items.CheckMetadata(metadata, item, name, ostime)
 		metadata.size = Items.containers[name]?.size or {5, 1000}
 		metadata.bag = nil
 	end
+
+	-- Label und Groesse koennen sich in data/magazines.lua geaendert haben
+	if item.magazine then return Magazines.metadata(name, metadata.ammo) end
 
 	local durability = metadata.durability
 

@@ -84,4 +84,13 @@ setContainerProperties('giftbox_white', {
 	maxWeight = 3000,
 })
 
+-- Geldsaecke, Duffletaschen, Geldkoffer
+for name, bag in pairs(lib.load('data.moneybags').bags) do
+	setContainerProperties(name, {
+		slots = bag.slots,
+		maxWeight = bag.maxWeight,
+		whitelist = bag.only,
+	})
+end
+
 return containers

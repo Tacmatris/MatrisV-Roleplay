@@ -99,7 +99,7 @@
 
   var CATEGORIES = [
     ['weapon', [
-      'weapon_*', 'waffe_*', 'ammo-*', 'ammo_*', 'box_ammo_*', 'weapon_parts',
+      'weapon_*', 'waffe_*', 'ammo-*', 'ammo_*', 'box_ammo_*', 'weapon_parts', 'mag_*', 'speedloader_*',
       'c4', 'bomb', 'explosive_charge', 'thermite_charge', 'thermal_charge',
       'riotshield*', '*_riot_shield', 'spikes', 'spike_strips'
     ]],
@@ -128,6 +128,7 @@
       'secure_card', 'scard_*', 'sim_card', 'scratchcard', 'printer_paper', 'evidence_bag'
     ]],
     ['valuable', [
+      'moneybag', 'dufflebag_*', 'cashcase',
       'money', 'black_money', 'um_money', 'bag_blackmoney', '*_cent', '1_dollar', 'goldcoin',
       'gold*', 'silver*', 'platin*', 'diamond*', 'ruby*', 'emerald*', 'jewels', '*ring',
       'crowex*', 'piraten*', '*_ore', 'iron', 'copper', 'aluminium', 'iron_bar', 'casino_*chip*',
@@ -147,7 +148,10 @@
       'xmascookie*', 'candy*', 'phatc_*', 'ps_qs', 'erdbeere', 'lime', 'dragonfruit', 'jogurt',
       'raw_beef', 'raw_chicken', 'meat', 'ketchup', 'senf', 'zucker', 'sugar', 'caramel', 'cream',
       'gurken', 'zwiebel', 'potato', 'weintrauben*', 'raspberry', 'tomatenpassiert', 'semmelbroesel',
+      'cornflakes', 'instantnudeln', '*suppe', '*dose', 'dosenravioli', 'eier_pack', 'obstmix', 'gummibaerchen', '*_riegel',
+      'kaugummi', 'kekse', 'erdnuesse', 'muesliriegel',
       // Getränke
+      'mineralwasser', 'limo_flasche', 'kakao', 'pisswasser',
       'water', 'cola', 'ecola', 'sprunk', 'coffe*', 'coffee_*', 'espresso', 'cappuccino', 'latte',
       'americano', 'mocha', 'macchiato', 'frappe', 'irish_coffee', 'milk', 'milkshake*', '*saft',
       'smoothie', '*beer*', '*wine*', 'wine_*', 'whisk*', 'vodka*', 'tequila', 'gin', 'gintonic',
