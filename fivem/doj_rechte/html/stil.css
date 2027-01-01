@@ -1,0 +1,15 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+[hidden]{display:none!important}
+#ansicht{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)}
+/* Breite hängt an der Bildschirmhöhe, damit die Schrift auf jedem Monitor gleich groß wirkt (auch Ultrawide) */
+.fenster{width:min(94vw,138vh);height:94vh;display:flex;flex-direction:column;border:1px solid #45283f;border-radius:1vh;overflow:hidden;background:#100a11;box-shadow:0 2vh 6vh rgba(0,0,0,.6)}
+#blatt{flex:1;min-height:0;overflow-y:scroll;outline:0}
+#blatt img{display:block;width:100%;height:auto;user-select:none}
+#blatt::-webkit-scrollbar{width:1.2vh}
+#blatt::-webkit-scrollbar-track{background:#100a11}
+#blatt::-webkit-scrollbar-thumb{background:#ff9a72;border-radius:1vh;border:.25vh solid #100a11}
+.leiste{display:flex;align-items:center;justify-content:space-between;padding:.8vh 1.6vh;background:#1f1020;border-top:1px solid #45283f;color:#c9aebb;font:1.6vh Arial,sans-serif}
+button{font:inherit;font-weight:700;color:#22081a;background:linear-gradient(105deg,#ff5c6a,#ffa970);border:0;border-radius:.5vh;padding:.8vh 1.6vh;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+kbd{font:inherit;border:1px solid currentColor;border-radius:.3vh;padding:.1vh .6vh;margin-right:.5vh}
