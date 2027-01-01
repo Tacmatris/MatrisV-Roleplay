@@ -1,5 +1,5 @@
 /* ==========================================================================
-   OX-STORE  ·  Einkaufszettel, Produkt-Hinweis, Kartenleser, Angebot, Zielen
+   OX-STORE  ·  Einkaufszettel, Kartenleser, Angebot, Zielen
    Bekommt alles per SendNUIMessage, sendet selbst nichts zurueck.
    Toene werden hier erzeugt, es sind keine Sounddateien noetig.
    ========================================================================== */
@@ -9,26 +9,20 @@
   var root = document.createElement('div');
   root.className = 'oxs-store';
   root.innerHTML =
-    '<section class="oxs-cart" hidden>' +
+    '<section class="oxs-cart" hidden><div class="oxs-cart-paper">' +
       '<div class="oxs-cart-head"><b>Einkaufszettel</b><span></span></div>' +
       '<ul class="oxs-cart-list"></ul>' +
-      '<div class="oxs-cart-empty">Der Korb ist leer.</div>' +
+      '<div class="oxs-cart-empty">noch nichts im Korb</div>' +
       '<div class="oxs-cart-total"><span>Summe</span><span></span></div>' +
-      '<div class="oxs-cart-keys"><span><kbd class="oxs-key">↑</kbd><kbd class="oxs-key">↓</kbd>Auswählen</span><span><kbd class="oxs-key">⌫</kbd>Zurücklegen</span></div>' +
-    '</section>' +
-    '<section class="oxs-prompt" hidden><kbd class="oxs-key"></kbd><img alt=""><div><b></b><small></small></div></section>' +
+      '<div class="oxs-cart-keys">↑ ↓ auswählen, Rücktaste: zurücklegen</div>' +
+    '</div></section>' +
     '<section class="oxs-terminal" hidden><strong></strong><p></p></section>' +
     '<section class="oxs-offer" hidden>' +
       '<div class="oxs-offer-body"><img alt=""><div><p>Dir wird angeboten</p><b></b><strong></strong></div></div>' +
       '<div class="oxs-offer-keys"><span><kbd class="oxs-key">Y</kbd>Annehmen</span><span><kbd class="oxs-key">X</kbd>Ablehnen</span></div>' +
       '<div class="oxs-offer-time"><i></i></div>' +
     '</section>' +
-    '<section class="oxs-aim" hidden>' +
-      '<b></b>' +
-      '<div class="oxs-aim-row"><span>Weite</span><div class="oxs-bar"><i></i></div><span></span></div>' +
-      '<div class="oxs-aim-row"><span>Kraft</span><div class="oxs-bar"><i></i></div><span></span></div>' +
-      '<div class="oxs-aim-keys"><span><kbd class="oxs-key">Mausrad</kbd>Weite</span><span><kbd class="oxs-key">Q</kbd><kbd class="oxs-key">E</kbd>Kraft</span><span><kbd class="oxs-key">Linksklick</kbd>Werfen</span><span><kbd class="oxs-key">Rechtsklick</kbd>Abbrechen</span></div>' +
-    '</section>';
+    '<section class="oxs-aim" hidden><div class="oxs-bar"><i></i></div><div class="oxs-bar"><i></i></div></section>';
 
   function $(selector) { return root.querySelector(selector); }
 
@@ -46,7 +40,7 @@
   }
 
   // ------------------------------------------------------------------ Zettel
-  var ROWS = 7;
+  var ROWS = 8;
 
   function cart(data) {
     var box = $('.oxs-cart');
@@ -56,7 +50,7 @@
     var items = Array.isArray(data.items) ? data.items : [];
     var list = $('.oxs-cart-list');
 
-    $('.oxs-cart-head span').textContent = data.count + ' von ' + data.limit;
+    $('.oxs-cart-head span').textContent = data.count + '/' + data.limit;
     $('.oxs-cart-empty').hidden = items.length > 0;
     $('.oxs-cart-total').hidden = $('.oxs-cart-keys').hidden = items.length === 0;
     $('.oxs-cart-total span:last-child').textContent = money(data.total);
@@ -67,35 +61,17 @@
     list.textContent = '';
     items.slice(start, start + ROWS).forEach(function (item, index) {
       var row = document.createElement('li');
-      var image = document.createElement('img');
       var name = document.createElement('span');
       var price = document.createElement('span');
 
       if (start + index === data.selected) row.className = 'is-on';
-      setImage(image, item.image);
-      image.alt = '';
       name.className = 'oxs-cart-name';
-      if (item.count > 1) {
-        var count = document.createElement('i');
-        count.textContent = item.count + '×';
-        name.appendChild(count);
-      }
-      name.appendChild(document.createTextNode(item.label));
+      name.textContent = (item.count > 1 ? item.count + 'x ' : '') + item.label;
       price.className = 'oxs-cart-price';
       price.textContent = money(item.price * item.count);
-      row.append(image, name, price);
+      row.append(name, price);
       list.appendChild(row);
     });
-  }
-
-  function prompt(data) {
-    $('.oxs-prompt').hidden = !data;
-    if (!data) return;
-    $('.oxs-prompt kbd').textContent = data.key;
-    $('.oxs-prompt img').hidden = !data.image;
-    setImage($('.oxs-prompt img'), data.image);
-    $('.oxs-prompt b').textContent = data.title;
-    $('.oxs-prompt small').textContent = data.text || '';
   }
 
   var TERMINAL = {
@@ -125,13 +101,11 @@
 
   function aim(data) {
     $('.oxs-aim').hidden = !data;
+    root.classList.toggle('is-aiming', !!data);
     if (!data) return;
-    var rows = root.querySelectorAll('.oxs-aim-row');
-    $('.oxs-aim > b').textContent = data.label;
-    rows[0].querySelector('i').style.width = (data.distance / data.range * 100) + '%';
-    rows[0].lastElementChild.textContent = Math.round(data.distance) + ' m';
-    rows[1].querySelector('i').style.width = (data.hardness * 100) + '%';
-    rows[1].lastElementChild.textContent = data.hardness < 0.34 ? 'locker' : data.hardness < 0.67 ? 'mittel' : 'fest';
+    var bars = root.querySelectorAll('.oxs-aim i');
+    bars[0].style.width = (data.distance / data.range * 100) + '%';
+    bars[1].style.width = (data.hardness * 100) + '%';
   }
 
   // ------------------------------------------------------------------- Toene
@@ -209,7 +183,6 @@
       case 'setupInventory': return root.classList.add('is-inventory');
       case 'closeInventory': return root.classList.remove('is-inventory');
       case 'oxsCart': return cart(message.data);
-      case 'oxsPrompt': return prompt(message.data);
       case 'oxsTerminal': return terminal(message.data);
       case 'oxsOffer': return offer(message.data);
       case 'oxsAim': return aim(message.data);

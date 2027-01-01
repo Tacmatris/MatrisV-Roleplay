@@ -23,13 +23,17 @@ Probier es erst auf einem Testserver aus.
 
 ## Läden
 
-- Ware im Regal anschauen und **E** drücken. Der Charakter greift zu, das Prop verschwindet aus dem Regal und ist in der Hand.
+- **ox_target** öffnen (Standard: ALT), ein Produkt anschauen und „nehmen“ anklicken. Der Charakter holt genau dieses Teil vom Regal.
 - Ohne Korb geht ein Teil, Rubbellose bis 10. Den Korb (20 Teile) gibt es an der Kasse.
 - Einkaufszettel: **Pfeil hoch/runter** wählt aus, **Rücktaste** legt zurück ins Regal.
-- An der Kasse **E**, dann bar oder Karte. Für die Karte braucht man das Item `debitcard`. Die Karte mit der Maus an das Lesegerät halten, bis es piept.
+- Kasse mit ox_target anschauen, dann bar oder Karte. Für die Karte braucht man das Item `debitcard`. Die Karte mit der Maus an das Lesegerät halten, bis es piept.
 - Wer mit unbezahlter Ware geht, löst bei `police`, `lssd` und `usms` einen Alarm aus.
 
-Bei Kühlschränken und manchen Regalen steckt die Ware fest im GTA-Modell. Dort wählt man aus einer Liste, und das Regal bleibt optisch voll.
+Viele Regal-Props in GTA sind eine ganze Reihe aus einem Stück. So geht das Script damit um (`goods` in `data/stores.lua`):
+
+- **Einzelnes Produkt:** verschwindet, wenn man es nimmt.
+- **Reihe gleicher Produkte:** wird durch einzelne Props ersetzt, es fehlt nur das genommene Teil. Sieht das in einem Laden nicht gut aus, stell `splitRows = false`.
+- **Alles Größere** (Regal, Ständer, Kühlschrank): bleibt immer stehen. Das Produkt kommt trotzdem in die Hand. Bei gemischten Regalen wählt man aus einer Liste.
 
 ### /ladeneditor (Admin)
 
@@ -48,7 +52,7 @@ Werfer, Muskete, Feuerlöscher und Ähnliches laden weiter ohne Magazin (Liste `
 
 ## Werfen
 
-Rechtsklick auf ein Item, **Werfen**. **Mausrad** = Weite, **Q/E** = Kraft, **Linksklick** wirft, **Rechtsklick** bricht ab.
+Rechtsklick auf ein Item, **Werfen**. Links zeigen zwei kleine Balken die Weite (oben) und die Kraft (unten). **Mausrad** = Weite, **Q/E** = Kraft, **Linksklick** wirft, **Rechtsklick** bricht ab.
 
 Volle Wasserflasche bis 100 m, Waffen bis 50 m. Motoren und alles ab 25 kg fallen direkt hin. Glas zersplittert, Geräte gehen kaputt; beides kann man nicht mehr aufheben.
 

@@ -24,8 +24,11 @@ local selected = 1
 local busy = false
 local editing = false
 
----@type { entity?: number, kind: string, item?: string, list?: string, coords: vector3, model?: number, id?: number, radius: number }[]
+---@type { entity?: number, kind: string, item?: string, list?: string, coords: vector3, model?: number, origin?: vector3, index?: number, id?: number, radius: number }[]
 local spots = {}
+---Warenreihen, die in einzelne Produkte zerlegt sind: Reihe -> ihre Props
+---@type table<number, table<number, number>>
+local rows = {}
 ---@type table<number, number> Editor-Ware -> Prop
 local placed = {}
 ---@type table<number, boolean> Props, die gerade unsichtbar sind, weil sie jemand genommen hat
@@ -146,9 +149,10 @@ end
 ---Hat jemand genau dieses Prop genommen?
 ---@param model number
 ---@param coords vector3
-local function isTaken(model, coords)
+---@param index number? Platz in einer Warenreihe
+local function isTaken(model, coords, index)
 	for _, entry in pairs(taken) do
-		if entry.model == model and #(coords - vec3(entry.coords.x, entry.coords.y, entry.coords.z)) < 0.09 then return true end
+		if entry.model == model and entry.index == index and #(coords - vec3(entry.coords.x, entry.coords.y, entry.coords.z)) < 0.09 then return true end
 	end
 
 	return false
@@ -165,6 +169,159 @@ local function setHidden(entity, state)
 		SetEntityVisible(entity, not state, false)
 		SetEntityCollision(entity, not state, true)
 	end
+end
+
+---Was fuer ein Prop ist das?
+---  single  ein einzelnes Produkt: verschwindet, wenn es jemand nimmt
+---  row     eine Reihe gleicher Produkte: wird durch einzelne Props ersetzt
+---  bulk    alles Groessere (Regal, Staender, Stapel): bleibt immer stehen
+---@class StoreLayout
+---@field kind 'single' | 'row' | 'bulk'
+---@field product? number
+---@field yaw? number
+---@field places? vector3[]
+
+---@type table<number, StoreLayout>
+local layouts = {}
+
+---@param model number
+---@param item string
+---@return StoreLayout
+local function layoutOf(model, item)
+	local layout = layouts[model]
+
+	if layout then return layout end
+
+	layout = { kind = 'bulk' }
+
+	local min, max = GetModelDimensions(model)
+	local size = max - min
+	local largest = math.max(size.x, size.y, size.z)
+	local product = Drops.getModel(item)
+
+	if not product or not pcall(lib.requestModel, product, 3000) then
+		if largest <= cfg.goods.maxSingle then layout.kind = 'single' end
+
+		-- Nicht merken: Vielleicht laedt das Prop beim naechsten Mal
+		return layout
+	end
+
+	local low, high = GetModelDimensions(product)
+	local unit = high - low
+	local volume, unitVolume = size.x * size.y * size.z, math.max(unit.x * unit.y * unit.z, 1e-7)
+
+	SetModelAsNoLongerNeeded(product)
+
+	if largest <= cfg.goods.maxSingle and (product == model or volume <= unitVolume * 2.5) then
+		layout.kind = 'single'
+	elseif cfg.goods.splitRows and product ~= model and math.abs(size.z / unit.z - 1) <= 0.2 then
+		-- Genau ein Produkt hoch: Wie viele stehen neben- und hintereinander? Quer nur, wenn das deutlich besser passt.
+		local best
+
+		for _, yaw in ipairs({ 0.0, 90.0 }) do
+			local width, depth = yaw == 0.0 and unit.x or unit.y, yaw == 0.0 and unit.y or unit.x
+			local columns, lines = math.floor(size.x / (width * 1.03) + 0.15), math.floor(size.y / (depth * 1.03) + 0.15)
+			local covered = columns * width / size.x * (lines * depth / size.y)
+
+			if columns * lines >= 2 and columns * lines <= cfg.goods.maxPerRow and covered >= 0.5 and (not best or covered > best.covered + 0.2) then
+				best = { yaw = yaw, columns = columns, lines = lines, covered = covered }
+			end
+		end
+
+		if best then
+			local centre = (low + high) / 2
+			local x = best.yaw == 0.0 and centre.x or -centre.y
+			local y = best.yaw == 0.0 and centre.y or centre.x
+			local places = {}
+
+			for line = 1, best.lines do
+				for column = 1, best.columns do
+					places[#places + 1] = vec3(
+						min.x + size.x * (column - 0.5) / best.columns - x,
+						min.y + size.y * (line - 0.5) / best.lines - y,
+						min.z - low.z
+					)
+				end
+			end
+
+			layout = { kind = 'row', product = product, yaw = best.yaw, places = places }
+		end
+	end
+
+	layouts[model] = layout
+
+	return layout
+end
+
+---@param entity number die Reihe
+local function removeRow(entity)
+	local row = rows[entity]
+
+	if not row then return end
+
+	rows[entity] = nil
+	setHidden(entity, false)
+
+	for _, prop in pairs(row) do
+		if DoesEntityExist(prop) then Utils.DeleteEntity(prop) end
+	end
+end
+
+---Ersetzt eine Warenreihe durch einzelne Props. Erst wenn alle stehen, wird die Reihe selbst unsichtbar.
+---@param entity number
+---@param model number
+---@param position vector3
+---@param layout StoreLayout
+---@return table<number, number>? props Platz -> Prop
+local function buildRow(entity, model, position, layout)
+	local row = rows[entity]
+
+	if not row then
+		local used = 0
+
+		for _, other in pairs(rows) do
+			for _ in pairs(other) do used += 1 end
+		end
+
+		if used + #layout.places > cfg.goods.maxProps then return end
+		if not pcall(lib.requestModel, layout.product, 3000) or not current or not DoesEntityExist(entity) then return end
+
+		row = {}
+		rows[entity] = row
+	elseif not HasModelLoaded(layout.product) and not pcall(lib.requestModel, layout.product, 3000) then
+		return row
+	end
+
+	local rotation = GetEntityRotation(entity, 2)
+
+	for index = 1, #layout.places do
+		local prop = row[index]
+		local exists = prop and DoesEntityExist(prop)
+
+		if isTaken(model, position, index) then
+			if exists then Utils.DeleteEntity(prop) end
+
+			row[index] = nil
+		elseif not exists then
+			local place = layout.places[index]
+			local coords = GetOffsetFromEntityInWorldCoords(entity, place.x, place.y, place.z)
+
+			prop = CreateObjectNoOffset(layout.product, coords.x, coords.y, coords.z, false, true, false)
+			row[index] = prop and prop ~= 0 and prop or nil
+
+			if row[index] then
+				SetEntityAsMissionEntity(prop, true, true)
+				SetEntityRotation(prop, rotation.x, rotation.y, rotation.z + layout.yaw, 2, false)
+				SetEntityCollision(prop, false, false)
+				FreezeEntityPosition(prop, true)
+			end
+		end
+	end
+
+	SetModelAsNoLongerNeeded(layout.product)
+	setHidden(entity, true)
+
+	return row
 end
 
 ---@param entry table
@@ -197,11 +354,8 @@ local function removePlaced(id)
 end
 
 ---Alles, was man in diesem Laden gerade anfassen kann.
-local function scan()
-	local store = current
-
-	if not store then return end
-
+---@param store table
+local function collect(store)
 	local found, hasGoods, hasRegister = {}, false, false
 	local own = {}
 
@@ -239,6 +393,10 @@ local function scan()
 		if not entries[id] then removePlaced(id) end
 	end
 
+	for entity in pairs(rows) do
+		if not DoesEntityExist(entity) then removeRow(entity) end
+	end
+
 	for _, entity in ipairs(GetGamePool('CObject')) do
 		-- Was Scripts hinstellen (z.B. weggeworfene Items), ist keine Ware
 		if not own[entity] and DoesEntityExist(entity) and not IsEntityAMissionEntity(entity) then
@@ -253,12 +411,26 @@ local function scan()
 					local centre, radius = boundsOf(entity)
 
 					if item then
-						local gone = isTaken(model, position)
+						local layout = layoutOf(model, item)
+						local row = layout.kind == 'row' and buildRow(entity, model, position, layout)
 
 						hasGoods = true
-						setHidden(entity, gone)
 
-						if not gone then found[#found + 1] = { entity = entity, kind = 'prop', item = item, model = model, coords = centre, origin = position, radius = radius } end
+						if row then
+							for index, prop in pairs(row) do
+								local middle, size = boundsOf(prop)
+
+								found[#found + 1] = { entity = prop, kind = 'prop', item = item, model = model, coords = middle, origin = position, index = index, radius = size }
+							end
+						elseif layout.kind == 'single' then
+							local gone = isTaken(model, position)
+
+							setHidden(entity, gone)
+
+							if not gone then found[#found + 1] = { entity = entity, kind = 'prop', item = item, model = model, coords = centre, origin = position, radius = radius } end
+						else
+							found[#found + 1] = { entity = entity, kind = 'bulk', item = item, model = model, coords = centre, origin = position, radius = radius }
+						end
 					elseif list then
 						hasGoods = true
 						found[#found + 1] = { entity = entity, kind = 'shelf', list = list, coords = centre, radius = radius }
@@ -276,8 +448,34 @@ local function scan()
 	-- Keine Kasse gefunden: dann gilt die Stelle aus data/stores.lua
 	if not hasRegister then found[#found + 1] = { kind = 'register', coords = store.coords, radius = 0.6, fallback = true } end
 
+	-- Waehrend des Ladens hat der Spieler den Laden verlassen
+	if current ~= store then return end
+
 	store.hasGoods = hasGoods
 	spots = found
+end
+
+local scanning, again = false, false
+
+local function scan()
+	if scanning then
+		again = true
+		return
+	end
+
+	scanning = true
+
+	repeat
+		again = false
+
+		if current then
+			local ok, err = pcall(collect, current)
+
+			if not ok then warn(('Ladenregale: %s'):format(err)) end
+		end
+	until not again
+
+	scanning = false
 end
 
 -- ---------------------------------------------------------------------------
@@ -292,37 +490,75 @@ local function cameraRay()
 	return GetGameplayCamCoord(), vec3(-math.sin(yaw) * flat, math.cos(yaw) * flat, math.sin(pitch))
 end
 
+---Wo trifft der Blick dieses Prop? Gerechnet wird mit seiner Groesse, viele Regal-Props haben keine eigene Kollision.
+---@param entity number
+---@param position vector3
+---@param direction vector3
+---@return number? along Meter bis zum Treffer
+local function hitBox(entity, position, direction)
+	local min, max = GetModelDimensions(GetEntityModel(entity))
+	local far = position + direction
+	local from = GetOffsetFromEntityGivenWorldCoords(entity, position.x, position.y, position.z)
+	local step = GetOffsetFromEntityGivenWorldCoords(entity, far.x, far.y, far.z) - from
+	local near, limit = 0.0, 10.0
+
+	for _, axis in ipairs({ 'x', 'y', 'z' }) do
+		local origin, slope = from[axis], step[axis]
+
+		if math.abs(slope) < 1e-6 then
+			if origin < min[axis] or origin > max[axis] then return end
+		else
+			local first, second = (min[axis] - origin) / slope, (max[axis] - origin) / slope
+
+			if first > second then first, second = second, first end
+
+			near, limit = math.max(near, first), math.min(limit, second)
+
+			if near > limit then return end
+		end
+	end
+
+	return near
+end
+
 ---Was der Spieler gerade anschaut und mit der Hand erreicht.
----@return table?
+---@return table? spot, vector3? point genau diese Stelle
 local function lookAt()
 	local position, direction = cameraRay()
 	local ped = GetEntityCoords(cache.ped)
-	local best, bestScore
+	local best, bestScore, bestPoint
 
 	for i = 1, #spots do
 		local spot = spots[i]
 		local goods = spot.kind == 'prop' or spot.kind == 'placed'
-		local reach = cfg.reach + (goods and 0.0 or spot.radius * 0.6)
+		local score, point
 
-		if #(ped - spot.coords) <= reach then
+		if (spot.kind == 'bulk' or spot.kind == 'shelf') and spot.entity then
+			local along = #(ped - spot.coords) <= cfg.reach + spot.radius and DoesEntityExist(spot.entity) and hitBox(spot.entity, position, direction)
+
+			if along then
+				point = position + direction * along
+
+				-- Einzelne Ware geht vor Reihen, Reihen gehen vor dem Regal dahinter
+				if #(ped - point) <= cfg.reach then score = (spot.kind == 'bulk' and 1.0 or 2.0) + along * 0.01 end
+			end
+		elseif #(ped - spot.coords) <= cfg.reach + (goods and 0.0 or spot.radius * 0.6) then
 			local offset = spot.coords - position
 			local along = offset.x * direction.x + offset.y * direction.y + offset.z * direction.z
 
 			if along > 0 then
 				-- Abstand der Mitte zur Blickrichtung, gemessen an der Groesse des Props
-				local distance = #(offset - direction * along)
-				local size = math.max(0.1, math.min(spot.radius, goods and 0.3 or 1.1))
-				local score = distance / size
+				local distance = #(offset - direction * along) / math.max(0.1, math.min(spot.radius, goods and 0.3 or 1.1))
 
-				-- Regale liegen hinter der Ware: Einzelne Ware geht immer vor
-				if not goods then score += 1.0 end
-
-				if score < (goods and 1.0 or 2.0) and (not bestScore or score < bestScore) then best, bestScore = spot, score end
+				-- Steht etwas hintereinander, zaehlt das vordere
+				if distance < 1.0 then score, point = goods and distance * 0.7 + along * 0.1 or distance, spot.coords end
 			end
 		end
+
+		if score and (not bestScore or score < bestScore) then best, bestScore, bestPoint = spot, score, point end
 	end
 
-	return best
+	return best, bestPoint
 end
 
 local outlined
@@ -342,18 +578,6 @@ local function outline(entity)
 	end
 end
 
-local lastPrompt
-
----@param data table?
-local function prompt(data)
-	local key = data and ('%s|%s|%s'):format(data.title, data.text or '', data.key) or nil
-
-	if key == lastPrompt then return end
-
-	lastPrompt = key
-	SendNUIMessage({ action = 'oxsPrompt', data = data })
-end
-
 -- ---------------------------------------------------------------------------
 -- Nehmen
 -- ---------------------------------------------------------------------------
@@ -362,6 +586,42 @@ local function grabAnim(height)
 	local clip = height > 1.35 and 'shoplift_high' or height > 0.75 and 'shoplift_mid' or 'shoplift_low'
 
 	Utils.PlayAnim(0, 'anim@am_hold_up@male', clip, 4.0, 4.0, 1200, 48, 0.0, false, false, false)
+end
+
+---Das Produkt loest sich vom Regal und wandert in die Hand.
+---@param item string
+---@param from vector3
+local function pullOut(item, from)
+	local model = Drops.getModel(item)
+
+	if not model or not pcall(lib.requestModel, model, 1500) then return end
+
+	local entity = CreateObjectNoOffset(model, from.x, from.y, from.z, false, true, false)
+
+	SetModelAsNoLongerNeeded(model)
+
+	if not entity or entity == 0 then return end
+
+	SetEntityAsMissionEntity(entity, true, true)
+	SetEntityCollision(entity, false, false)
+	FreezeEntityPosition(entity, true)
+	SetEntityHeading(entity, GetEntityHeading(cache.ped))
+
+	local started = GetGameTimer()
+
+	while true do
+		local part = (GetGameTimer() - started) / 380
+
+		if part >= 1 then break end
+
+		local hand = GetPedBoneCoords(cache.ped, 57005, 0.1, 0.02, 0.0)
+		local coords = from + (hand - from) * (part * part * (3 - 2 * part))
+
+		SetEntityCoordsNoOffset(entity, coords.x, coords.y, coords.z, false, false, false)
+		Wait(0)
+	end
+
+	Utils.DeleteEntity(entity)
 end
 
 ---@param data table
@@ -383,19 +643,19 @@ local function take(data, coords)
 
 	if success then
 		PlaySoundFrontend(-1, 'PICK_UP', 'HUD_FRONTEND_DEFAULT_SOUNDSET', true)
+		pullOut(data.item, coords)
 	else
 		notify('error', err or 'Das geht gerade nicht.')
 	end
 
-	Wait(350)
+	Wait(100)
 	busy = false
 end
 
 ---Ware, die fest im Regal-Modell steckt, oder Ware hinter der Theke.
 ---@param key string Liste aus data/stores.lua
 ---@param coords vector3
----@param back string?
-local function openList(key, coords, back)
+local function openList(key, coords)
 	local list = cfg.lists[key]
 
 	if not list then return end
@@ -422,7 +682,7 @@ local function openList(key, coords, back)
 		end
 	end
 
-	lib.registerContext({ id = id, title = list.label, menu = back, options = options })
+	lib.registerContext({ id = id, title = list.label, options = options })
 	lib.showContext(id)
 end
 
@@ -435,7 +695,6 @@ local function pay(spot, method)
 	if busy or not current then return end
 
 	busy = true
-	prompt()
 	outline()
 
 	local storeId = current.id
@@ -478,8 +737,27 @@ local function basket(take)
 	busy = false
 end
 
+---@param label string
+---@param icon string
+---@param action fun()
+---@return table
+local function option(label, icon, action)
+	return {
+		name = ('ox_inventory_store_%s'):format(label),
+		label = label,
+		icon = ('fas fa-%s'):format(icon),
+		-- Ob es nah genug ist, entscheidet lookAt
+		distance = 25.0,
+		onSelect = function() CreateThread(action) end,
+	}
+end
+
+---@type { spot: table, point: vector3 }?
+local focus
+
 ---@param spot table
-local function openRegister(spot)
+---@return table[]
+local function registerOptions(spot)
 	local kind = cfg.types[current.type]
 	local options = {}
 	local count = cart and Stores.count(cart) or 0
@@ -487,14 +765,14 @@ local function openRegister(spot)
 	if count > 0 then
 		local total = money(Stores.total(cart))
 
-		options[1] = { title = 'Bar bezahlen', description = total, icon = 'money-bill-wave', onSelect = function() pay(spot, 'cash') end }
-		options[2] = { title = 'Mit Karte bezahlen', description = total, icon = 'credit-card', onSelect = function() pay(spot, 'card') end }
+		options[1] = option(('Bar bezahlen (%s)'):format(total), 'money-bill-wave', function() pay(spot, 'cash') end)
+		options[2] = option(('Mit Karte bezahlen (%s)'):format(total), 'credit-card', function() pay(spot, 'card') end)
 	end
 
 	if not cart?.basket then
-		options[#options + 1] = { title = 'Einkaufskorb nehmen', description = ('Platz für %d Teile'):format(cfg.maxBasket), icon = 'basket-shopping', onSelect = function() basket(true) end }
+		options[#options + 1] = option('Einkaufskorb nehmen', 'basket-shopping', function() basket(true) end)
 	elseif count == 0 then
-		options[#options + 1] = { title = 'Einkaufskorb zurückgeben', icon = 'basket-shopping', onSelect = function() basket(false) end }
+		options[#options + 1] = option('Einkaufskorb zurückgeben', 'basket-shopping', function() basket(false) end)
 	end
 
 	local function addLists(keys)
@@ -502,7 +780,7 @@ local function openRegister(spot)
 			local key = keys[i]
 
 			if cfg.lists[key] then
-				options[#options + 1] = { title = cfg.lists[key].label, icon = 'store', arrow = true, onSelect = function() openList(key, spot.coords, 'ox_inventory_register') end }
+				options[#options + 1] = option(cfg.lists[key].label, 'store', function() openList(key, spot.coords) end)
 			end
 		end
 	end
@@ -512,39 +790,80 @@ local function openRegister(spot)
 	-- Kein einziges Produkt im Laden gefunden (fremdes MLO): dann gibt es alles an der Kasse
 	if not current.hasGoods then addLists(kind.fallback) end
 
-	lib.registerContext({ id = 'ox_inventory_register', title = current.label or kind.label, options = options })
-	lib.showContext('ox_inventory_register')
+	return options
 end
 
+---Was ox_target an dieser Stelle anbietet.
 ---@param spot table
-local function use(spot)
-	if spot.kind == 'prop' then
-		take({ kind = 'prop', item = spot.item, model = spot.model, coords = spot.origin }, spot.coords)
-	elseif spot.kind == 'placed' then
-		take({ kind = 'placed', item = spot.item, id = spot.id }, spot.coords)
-	elseif spot.kind == 'shelf' then
-		openList(spot.list, spot.coords)
-	elseif spot.kind == 'register' then
-		openRegister(spot)
-	elseif spot.kind == 'basket' then
-		if not cart?.basket then basket(true) elseif Stores.count(cart) == 0 then basket(false) end
-	end
-end
-
----@param spot table
----@return table?
-local function describe(spot)
+---@return table[]
+local function optionsFor(spot)
 	if spot.item then
-		return { key = 'E', title = labelOf(spot.item), text = money(Stores.product(spot.item)?.price or 0), image = imageOf(spot.item) }
-	elseif spot.kind == 'shelf' then
-		return { key = 'E', title = cfg.lists[spot.list].label, text = 'Ware aussuchen' }
-	elseif spot.kind == 'register' then
-		local count = cart and Stores.count(cart) or 0
+		local label = ('%s nehmen (%s)'):format(labelOf(spot.item), money(Stores.product(spot.item)?.price or 0))
 
-		return { key = 'E', title = 'Kasse', text = count > 0 and ('Bezahlen: %s'):format(money(Stores.total(cart))) or 'Einkaufskorb und Theke' }
+		return {
+			option(label, 'hand', function()
+				local point = focus and focus.spot == spot and focus.point or spot.coords
+
+				if spot.kind == 'placed' then return take({ kind = 'placed', item = spot.item, id = spot.id }, spot.coords) end
+
+				take({ kind = 'prop', item = spot.item, model = spot.model, coords = spot.origin, index = spot.index, bulk = spot.kind == 'bulk' }, point)
+			end),
+		}
+	elseif spot.kind == 'shelf' then
+		return {
+			option(('%s: Ware aussuchen'):format(cfg.lists[spot.list].label), 'hand', function()
+				openList(spot.list, focus and focus.spot == spot and focus.point or spot.coords)
+			end),
+		}
+	elseif spot.kind == 'register' then
+		return registerOptions(spot)
+	elseif not cart?.basket then
+		return { option('Einkaufskorb nehmen', 'basket-shopping', function() basket(true) end) }
+	elseif Stores.count(cart) == 0 then
+		return { option('Einkaufskorb zurückgeben', 'basket-shopping', function() basket(false) end) }
 	end
 
-	return { key = 'E', title = 'Einkaufskorb', text = cart?.basket and 'Zurückgeben' or 'Nehmen' }
+	return {}
+end
+
+local zone, zoneKey
+
+---Zeigt die Auswahl fuer das angeschaute Prop in ox_target. Dafuer reicht eine einzige Zone, die mit dem Blick wandert:
+---So funktioniert es auch bei Props ohne Kollision, und es steht immer nur ein Produkt zur Wahl.
+---@param spot table?
+---@param point vector3?
+local function setFocus(spot, point)
+	focus = spot and { spot = spot, point = point } or nil
+
+	local key = spot and ('%s|%s|%s|%s|%s|%s|%s'):format(spot.kind, spot.entity or '', spot.id or '', spot.item or '', cart and cart.basket and 1 or 0,
+		cart and Stores.total(cart) or 0, cart and Stores.count(cart) or 0) or nil
+
+	if key == zoneKey then return end
+
+	zoneKey = key
+
+	if zone then
+		exports.ox_target:removeZone(zone)
+		zone = nil
+	end
+
+	-- Ganze Regale bekommen keinen Rahmen, nur das Produkt, das man auch bekommt
+	outline(spot and (spot.kind == 'prop' or spot.kind == 'placed') and spot.entity or nil)
+
+	local options = spot and optionsFor(spot)
+
+	if options and #options > 0 then
+		zone = exports.ox_target:addSphereZone({ coords = point, radius = 15.0, options = options })
+	end
+end
+
+---Haelt der Spieler gerade das Auge offen?
+---@return boolean
+local function isTargeting()
+	local ok, active = pcall(function() return exports.ox_target:isActive() end)
+
+	-- Alte Versionen von ox_target koennen das nicht beantworten
+	return not ok or active == true
 end
 
 -- ---------------------------------------------------------------------------
@@ -553,10 +872,11 @@ end
 local function leave()
 	current = nil
 	spots = {}
+	setFocus()
 	outline()
-	prompt()
 
 	for id in pairs(placed) do removePlaced(id) end
+	for entity in pairs(rows) do removeRow(entity) end
 	for entity in pairs(hidden) do setHidden(entity, false) end
 end
 
@@ -575,37 +895,24 @@ local function enter(store)
 	end)
 
 	CreateThread(function()
-		local spot, checked = nil, 0
-
 		while current == store do
-			Wait(0)
-
 			local blocked = busy or editing or cache.vehicle or PlayerData.dead or not PlayerData.loaded or LocalPlayer.state.invOpen
-				or LocalPlayer.state.invBusy or IsNuiFocused() or IsPauseMenuActive() or lib.progressActive()
+				or LocalPlayer.state.invBusy or IsPauseMenuActive() or lib.progressActive()
 
-			if blocked then
-				spot = nil
-				Wait(100)
-			elseif GetGameTimer() - checked > 60 then
-				checked = GetGameTimer()
-				spot = lookAt()
-			end
+			if blocked or not isTargeting() then
+				setFocus()
+				Wait(120)
+			elseif IsNuiFocused() then
+				-- Maus ist frei, um etwas anzuklicken: Die Auswahl bleibt stehen
+				Wait(50)
+			else
+				local spot, point = lookAt()
 
-			-- Gerade vom Server weggenommen oder aus der Welt verschwunden
-			if spot and spot.entity and (hidden[spot.entity] or not DoesEntityExist(spot.entity)) then spot = nil end
+				-- Gerade vom Server weggenommen oder aus der Welt verschwunden
+				if spot and spot.entity and (hidden[spot.entity] or not DoesEntityExist(spot.entity)) then spot = nil end
 
-			outline(spot and spot.entity)
-			prompt(spot and describe(spot) or nil)
-
-			if spot then
-				DisableControlAction(0, 38, true)
-
-				if IsDisabledControlJustPressed(0, 38) then
-					local target = spot
-
-					CreateThread(function() use(target) end)
-					spot = nil
-				end
+				setFocus(spot, point)
+				Wait(30)
 			end
 		end
 	end)
@@ -680,7 +987,7 @@ RegisterNetEvent('ox_inventory:storeProp', function(key, record)
 		for i = 1, #spots do
 			local spot = spots[i]
 
-			if spot.entity and spot.model == record.model and isTaken(spot.model, spot.origin) then setHidden(spot.entity, true) end
+			if spot.entity and spot.kind == 'prop' and spot.model == record.model and isTaken(spot.model, spot.origin, spot.index) then setHidden(spot.entity, true) end
 		end
 	end
 

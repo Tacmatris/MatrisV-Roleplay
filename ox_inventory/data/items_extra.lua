@@ -57,36 +57,36 @@ return {
 	-- ------------------------------------------------------------------
 	-- Essen
 	-- ------------------------------------------------------------------
-	cornflakes = essen('Cornflakes', 375, 180000, { 'v_ret_247_cereal1', 'v_res_fa_cereal01' }, 'box', { description = 'Knusprig, auch ohne Milch.' }),
-	instantnudeln = essen('Instant-Nudeln', 90, 160000, { 'v_ret_247_noodle1', 'prop_ff_noodle_01' }, 'food', { prop = 'pommes', description = 'Deckel auf, Wasser drauf, fertig.' }),
-	tomatensuppe = essen('Dose Tomatensuppe', 400, 190000, { 'v_ret_247_tomsoup1', 'v_res_fa_tintomsoup' }, 'can', { thirst = 40000 }),
-	gemuesesuppe = essen('Dose Gemüsesuppe', 400, 190000, 'v_ret_247_vegsoup1', 'can', { thirst = 40000 }),
-	tomatendose = essen('Gehackte Tomaten', 400, 90000, 'v_ret_247_choptom', 'can', { thirst = 30000 }),
-	maisdose = essen('Dosenmais', 300, 110000, 'v_ret_247_swtcorn2', 'can'),
-	thunfischdose = essen('Thunfisch in der Dose', 160, 150000, 'v_ret_247_tuna', 'can'),
-	eier_pack = essen('Eier (Packung)', 600, 120000, 'v_ret_247_eggs', 'food', { description = 'Vorsicht, zerbrechlich.' }),
+	cornflakes = essen('Cornflakes', 375, 180000, { 'v_res_fa_cereal01', 'v_res_tt_cereal01' }, 'box', { description = 'Knusprig, auch ohne Milch.' }),
+	instantnudeln = essen('Instant-Nudeln', 90, 160000, { 'v_res_fa_potnoodle', 'prop_ff_noodle_01' }, 'food', { prop = 'pommes', description = 'Deckel auf, Wasser drauf, fertig.' }),
+	tomatensuppe = essen('Dose Tomatensuppe', 400, 190000, { 'v_res_fa_tintomsoup' }, 'can', { thirst = 40000 }),
+	gemuesesuppe = essen('Dose Gemüsesuppe', 400, 190000, { 'v_res_fa_tintomsoup' }, 'can', { thirst = 40000 }),
+	tomatendose = essen('Gehackte Tomaten', 400, 90000, { 'v_res_fa_tintomsoup' }, 'can', { thirst = 30000 }),
+	maisdose = essen('Dosenmais', 300, 110000, { 'v_res_fa_tincorn' }, 'can'),
+	thunfischdose = essen('Thunfisch in der Dose', 160, 150000, { 'v_res_fa_tincorn' }, 'can'),
+	eier_pack = essen('Eier (Packung)', 600, 120000, { 'v_ret_247_eggs', 'v_res_tt_cbbox' }, 'food', { description = 'Vorsicht, zerbrechlich.' }),
 	obstmix = essen('Obstmix', 300, 130000, { 'v_ret_247_fruit', 'prop_fruit_basket' }, 'fruit', { thirst = 60000 }),
-	gummibaerchen = essen('Gummibärchen', 200, 60000, { 'v_ret_247_sweetcount', 'v_ret_ml_sweet1' }, 'bag'),
+	gummibaerchen = essen('Gummibärchen', 200, 60000, { 'ng_proc_food_chips01b', 'v_ret_ml_sweet1' }, 'bag'),
 	ego_riegel = essen('EgoChaser Riegel', 50, 70000, 'prop_choc_ego', 'small', { prop = snack('prop_choc_ego') }),
 	meteorite_riegel = essen('Meteorite Riegel', 50, 70000, 'prop_choc_meto', 'small', { prop = snack('prop_choc_meto') }),
-	kaugummi = essen('Kaugummi', 15, 5000, { 'v_ret_ml_sweet7', 'prop_candy_pqs' }, 'small'),
-	kekse = essen('Kekse', 200, 90000, { 'v_ret_ml_sweet4', 'v_res_fa_bread03' }, 'food'),
-	erdnuesse = essen('Geröstete Erdnüsse', 150, 90000, { 'v_ret_ml_sweet9', 'prop_choc_pq' }, 'bag', { description = 'Macht durstig.', thirst = -20000 }),
-	muesliriegel = essen('Müsliriegel', 40, 80000, { 'v_ret_ml_sweet2', 'prop_choc_pq' }, 'small', { prop = snack('prop_choc_pq') }),
-	dosenravioli = essen('Dose Ravioli', 450, 230000, { 'v_ret_247_choptom', 'v_ret_247_tomsoup1' }, 'can'),
+	kaugummi = essen('Kaugummi', 15, 5000, 'prop_candy_pqs', 'small'),
+	kekse = essen('Kekse', 200, 90000, { 'prop_ld_snack_01', 'v_res_fa_bread03' }, 'food'),
+	erdnuesse = essen('Geröstete Erdnüsse', 150, 90000, { 'ng_proc_food_chips01c', 'prop_choc_pq' }, 'bag', { description = 'Macht durstig.', thirst = -20000 }),
+	muesliriegel = essen('Müsliriegel', 40, 80000, 'prop_choc_pq', 'small', { prop = snack('prop_choc_pq') }),
+	dosenravioli = essen('Dose Ravioli', 450, 230000, 'v_res_fa_tintomsoup', 'can'),
 
 	-- ------------------------------------------------------------------
 	-- Trinken
 	-- ------------------------------------------------------------------
 	mineralwasser = trinken('Mineralwasser 0,5 l', 530, 330000, { 'prop_ld_flow_bottle', 'prop_water_bottle' }, 'plastic', { prop = flasche('prop_ld_flow_bottle') }),
-	limo_flasche = trinken('Zitronenlimo', 530, 240000, { 'v_ret_247_popbot4', 'prop_ld_flow_bottle' }, 'plastic', { prop = flasche('prop_ld_flow_bottle') }),
+	limo_flasche = trinken('Zitronenlimo', 530, 240000, { 'prop_ld_flow_bottle', 'v_ret_247_popbot4' }, 'plastic', { prop = flasche('prop_ld_flow_bottle') }),
 	apfelsaft = trinken('Apfelsaft', 1050, 280000, { 'prop_cs_milk_01', 'v_res_tt_milk' }, 'box', { prop = 'milk' }),
 	kakao = trinken('Kakao', 520, 220000, { 'prop_cs_milk_01', 'v_res_tt_milk' }, 'box', { prop = 'milk' }),
-	am_beer = trinken('A.M. Beer', 650, 120000, { 'prop_beer_am', 'v_ret_ml_beeram' }, 'glass', { prop = 'beer' }),
-	jakeys_beer = trinken("Jakey's", 650, 120000, { 'prop_beer_jakey', 'v_ret_ml_beerjak1' }, 'glass', { prop = 'beer' }),
-	logger_beer = trinken('Logger Beer', 650, 120000, { 'prop_beer_logger', 'v_ret_ml_beerlog1' }, 'glass', { prop = 'beer' }),
-	pisswasser = trinken('Pißwasser', 650, 120000, { 'prop_beer_pissh', 'v_ret_ml_beerpis1' }, 'glass', { prop = 'beer' }),
-	pride_beer = trinken('Pride Brew', 650, 120000, { 'prop_beer_pride', 'v_ret_ml_beerpride' }, 'glass', { prop = 'beer' }),
+	am_beer = trinken('A.M. Beer', 650, 120000, 'prop_beer_am', 'glass', { prop = 'beer' }),
+	jakeys_beer = trinken("Jakey's", 650, 120000, 'prop_beer_jakey', 'glass', { prop = 'beer' }),
+	logger_beer = trinken('Logger Beer', 650, 120000, 'prop_beer_logger', 'glass', { prop = 'beer' }),
+	pisswasser = trinken('Pißwasser', 650, 120000, 'prop_beer_pissh', 'glass', { prop = 'beer' }),
+	pride_beer = trinken('Pride Brew', 650, 120000, 'prop_beer_pride', 'glass', { prop = 'beer' }),
 
 	-- Gibt es schon, war aber nicht essbar
 	ketchup = essen('Ketchup', 50, 15000, nil, nil),
@@ -96,11 +96,11 @@ return {
 	-- ------------------------------------------------------------------
 	-- Haushalt & Drogerie (nicht essbar)
 	-- ------------------------------------------------------------------
-	waschmittel = { label = 'Waschmittel', weight = 1200, ground = { 'v_ret_247_soappowder2', 'prop_detergent_01a' }, fall = 'box' },
-	shampoo = { label = 'Shampoo', weight = 300, ground = { 'v_ret_247_pharmstuff', 'v_serv_bs_shampoo' }, fall = 'plastic' },
-	deo = { label = 'Deo', weight = 150, ground = 'v_ret_247_pharmdeo', fall = 'can' },
-	pflaster = { label = 'Pflaster', weight = 30, ground = 'v_ret_247_pharmbox', fall = 'small' },
-	mundspuelung = { label = 'Mundspülung', weight = 550, ground = 'v_ret_247_pharmbetta', fall = 'plastic' },
+	waschmittel = { label = 'Waschmittel', weight = 1200, ground = { 'v_res_fa_washlq', 'prop_detergent_01a' }, fall = 'box' },
+	shampoo = { label = 'Shampoo', weight = 300, ground = { 'v_serv_bs_shampoo', 'prop_toilet_shamp_01' }, fall = 'plastic' },
+	deo = { label = 'Deo', weight = 150, ground = { 'v_serv_bs_spray', 'v_ret_247_pharmdeo' }, fall = 'can' },
+	pflaster = { label = 'Pflaster', weight = 30, ground = { 'v_res_tt_pharm1', 'v_ret_247_pharmbox' }, fall = 'small' },
+	mundspuelung = { label = 'Mundspülung', weight = 550, ground = { 'v_res_tt_pharm2', 'v_ret_247_pharmbetta' }, fall = 'plastic' },
 
 	-- ------------------------------------------------------------------
 	-- Geldtaschen (Regeln: data/moneybags.lua)

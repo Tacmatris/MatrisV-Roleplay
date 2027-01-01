@@ -202,7 +202,7 @@ end
 
 ---@param source number
 ---@param storeId string
----@param data { kind: 'prop' | 'placed' | 'list', item?: string, model?: number, coords?: vector3, id?: number }
+---@param data { kind: 'prop' | 'placed' | 'list', item?: string, model?: number, coords?: vector3, index?: number, bulk?: boolean, id?: number }
 lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 	local cart, store, inventory = cartFor(source, storeId)
 
@@ -218,8 +218,16 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 		local model = DropRules.hash(data.model)
 
 		name = itemOfModel(model)
-		key = ('%s:%s:%.1f:%.1f:%.1f'):format(storeId, model, coords.x, coords.y, coords.z)
-		record = { store = storeId, model = model, coords = coords }
+
+		-- Aus einem ganzen Staender oder Regal genommen: Der bleibt stehen, es fehlt also nichts
+		if data.bulk ~= true then
+			local index = data.index
+
+			if index ~= nil and (math.type(index) ~= 'integer' or index < 1 or index > cfg.goods.maxPerRow) then return false end
+
+			key = ('%s:%s:%.1f:%.1f:%.1f:%d'):format(storeId, model, coords.x, coords.y, coords.z, index or 0)
+			record = { store = storeId, model = model, coords = coords, index = index }
+		end
 	elseif data.kind == 'placed' then
 		local entry = entries[data.id]
 

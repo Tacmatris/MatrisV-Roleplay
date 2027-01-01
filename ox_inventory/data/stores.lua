@@ -2,7 +2,7 @@
 --  Laeden: Die Ware steht im Regal, man nimmt sie in die Hand und bezahlt an der Kasse
 --
 --  Woher kommt die Ware?
---    1. Props, die einzeln im Laden stehen (Liste "props"). Sie verschwinden beim Nehmen.
+--    1. Props, die im Laden stehen (Liste "props"). Mit ox_target nimmt man sie einzeln herunter, es fehlt dann nur dieses Teil.
 --    2. Ware, die ein Admin mit /ladeneditor in die Regale stellt. Funktioniert in jedem Laden und jedem MLO.
 --    3. Regale und Kuehlschraenke, bei denen die Ware fest im Modell steckt (Liste "shelves"):
 --       Dort sucht man sich das Produkt aus einer Liste aus, das Prop kommt in die Hand.
@@ -25,6 +25,19 @@ return {
 		grip = nil,
 		-- so viele Produkte sieht man hoechstens im Korb liegen
 		visible = 12,
+	},
+
+	-- Viele Regal-Props sind in GTA eine ganze Reihe aus einem Stueck
+	goods = {
+		-- Bis zu dieser Groesse (Meter) gilt ein Prop als einzelnes Produkt und darf verschwinden.
+		-- Alles Groessere bleibt immer stehen, es verschwindet nie ein ganzes Regal.
+		maxSingle = 0.45,
+		-- Reihen gleicher Produkte durch einzelne Props ersetzen: Dann fehlt genau das Teil, das man nimmt.
+		-- false = Reihen bleiben, wie sie sind, das Produkt kommt trotzdem in die Hand
+		splitRows = true,
+		maxPerRow = 40,
+		-- hoechstens so viele Einzelprops in einem Laden
+		maxProps = 350,
 	},
 
 	-- Genommene Ware steht nach so vielen Minuten wieder im Regal

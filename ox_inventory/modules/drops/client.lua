@@ -63,6 +63,18 @@ local function isUsable(model)
 	return model and model ~= 0 and IsModelInCdimage(model) and IsModelValid(model)
 end
 
+---Ladenregal-Props ("v_ret_...") sind oft eine ganze Warenreihe. In die Hand und auf den Boden gehoert nur ein einzelnes Teil.
+---@param name string | number
+---@param hash number
+local function isBulk(name, hash)
+	if type(name) ~= 'string' or name:sub(1, 6) ~= 'v_ret_' then return false end
+
+	local min, max = GetModelDimensions(hash)
+	local size = max - min
+
+	return math.max(size.x, size.y, size.z) > 0.45
+end
+
 ---Das erste eingetragene Prop, das dieser Client wirklich kennt.
 ---@param name string
 ---@param prop number? Eintrag, den der Server fuer alle Spieler festgelegt hat
@@ -75,11 +87,19 @@ function Drops.getModel(name, prop)
 			return Shared.hash(candidates[prop]), prop
 		end
 
+		local fallback, fallbackIndex
+
 		for i = 1, #candidates do
 			local hash = Shared.hash(candidates[i])
 
-			if isUsable(hash) then return hash, i end
+			if isUsable(hash) then
+				if not isBulk(candidates[i], hash) then return hash, i end
+
+				if not fallback then fallback, fallbackIndex = hash, i end
+			end
 		end
+
+		if fallback then return fallback, fallbackIndex end
 	end
 
 	if Shared.isWeapon(name) then
