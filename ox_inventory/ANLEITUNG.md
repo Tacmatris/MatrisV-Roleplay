@@ -78,7 +78,7 @@ Sitzt Korb oder Tasche nicht gut in der Hand, trag in `data/stores.lua` (`basket
 grip = { pos = vec3(0.3, 0.0, 0.0), rot = vec3(0.0, -90.0, 0.0) }
 ```
 
-GTA hat keinen Einkaufskorb und kein Kartenterminal. Das Script nimmt ähnliche Props (Wäschekorb, Tastenfeld). Streamst du eigene, trag sie bei `basket.models` und `terminal` ganz vorn ein.
+GTA hat keinen Einkaufskorb und kein Kartenterminal. Das Script nimmt ähnliche Props (Wäschekorb, Tastenfeld). Streamst du eigene, trag sie bei `basket.models` und `terminal` ganz vorn ein. Liegt ein eigenes Kartenterminal verkehrt herum auf der Theke, dreh es mit `turn` (Grad). `terminalLean` bestimmt, wie stark das Gerät zum Spieler geneigt ist.
 
 ## Für andere Scripts (Server)
 

@@ -64,12 +64,16 @@ return {
 
 	-- Kartenleser fuer die Kameraansicht: das erste Model, das der Client kennt.
 	-- GTA selbst hat kein Kartenterminal. 'bzzz_prop_payment_terminal' ist ein kostenloses Prop von BzZz, wird es gestreamt, nimmt das Script es.
-	-- rot dreht das Model zur Kamera
+	-- Es liegt auf der Theke neben der Kasse und schaut schraeg zum Spieler.
+	-- lies = true: Beim Model zeigen die Tasten schon nach oben (Handgeraet), sonst ist es ein Wandgeraet und wird hingelegt.
+	-- turn dreht es auf der Theke, falls es verkehrt herum liegt (Grad, zum Beispiel 180.0)
 	terminal = {
-		{ model = 'bzzz_prop_payment_terminal', rot = vec3(60.0, 0.0, 180.0) },
-		{ model = 'ch_prop_casino_keypad_01', rot = vec3(0.0, 0.0, 0.0) },
-		{ model = 'prop_ld_keypad_01', rot = vec3(0.0, 0.0, 0.0) },
+		{ model = 'bzzz_prop_payment_terminal', lies = true, turn = 0.0 },
+		{ model = 'ch_prop_casino_keypad_01' },
+		{ model = 'prop_ld_keypad_01' },
 	},
+	-- So weit ist das Lesegeraet zum Spieler geneigt (Grad, 0 = ganz flach)
+	terminalLean = 25.0,
 	card = 'prop_cs_credit_card',
 
 	-- Kassen: Hier zahlt man und bekommt den Korb

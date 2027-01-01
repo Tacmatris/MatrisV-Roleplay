@@ -711,6 +711,7 @@ local function pay(spot, method)
 
 		Checkout[method]({
 			coords = spot.coords,
+			entity = spot.entity,
 			total = total,
 			text = money(total),
 			pay = function() return lib.callback.await('ox_inventory:storePay', false, storeId, method) end,
