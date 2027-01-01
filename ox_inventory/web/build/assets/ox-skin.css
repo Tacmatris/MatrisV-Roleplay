@@ -1,0 +1,1868 @@
+/* ==========================================================================
+   OX-SKIN  ·  Individuelles UI für ox_inventory
+   --------------------------------------------------------------------------
+   Datei:   web/build/assets/ox-skin.css
+   Lädt NACH der originalen index-xxxx.css und überschreibt sie gezielt.
+   Alle Regeln beginnen mit ".oxs" (Klasse am <html>-Element). Dadurch sind
+   sie "stärker" als das Original – ohne dass du das Original anfassen musst.
+
+   INHALT
+     1.  Zentrale Variablen  (Größe, Kategorien, Texte)       ← hier anpassen
+     2.  Theme A: Dark Neumorphism / Cyberpunk  ("cyber")
+     2b. Theme D: Sunset-Verlauf (Standard)      ("sunset")
+     3.  Theme B: Clean Minimalist               ("minimal")
+     4.  Theme C: Transparent Glassmorphism      ("glass")
+     5.  Basis & Schrift
+     6.  Layout zweiseitig (Spieler | Steuerung | Zweitinventar)
+     7.  Raster & Slots (Skalierung)
+     8.  Slot-Inhalte (Name, Nummer, Gewicht/Anzahl)
+     9.  NUR Spieler-Inventar (Rahmen, Header-Abzeichen, Hotbar 1–5)
+    10.  Zweitinventar (Kofferraum, Kiste, Boden …)
+    11.  Gewichtsanzeige (Grün → Gelb → Rot)
+    12.  Haltbarkeit & defekte Items
+    13.  Item-Kategorien (Farbakzente)
+    14.  Waffen- & Ausrüstungs-Glow
+    15.  Interaktion (Hover, Fokus, Drag & Drop)
+    16.  Steuerspalte, Tooltip, Kontextmenü, Hilfe-Dialog
+    17.  Hotbar-Popup (TAB) & Item-Benachrichtigungen
+    18.  Scrollbars
+    19.  Layout einseitig  (html[data-oxs-layout="single"])
+    20.  Kompakt-/Minimalist-Modus (html.oxs-compact)
+    21.  Bearbeitungsmenü (Zahnrad / /invconfig) inkl. Farbwähler
+    22.  Animationen & "weniger Bewegung"
+    23.  Spieler-Optionen (Muster, Position, Anzeige, Verschieben)
+
+   Farbwerte, die mit "-rgb" enden oder als "R, G, B" geschrieben sind, sind
+   absichtlich OHNE rgb() – so kann der Code die Deckkraft frei wählen:
+   rgba(var(--oxs-accent), 0.4)  →  Akzentfarbe mit 40 % Deckkraft.
+   ========================================================================== */
+
+
+/* ==========================================================================
+   1. ZENTRALE VARIABLEN  –  die wichtigsten Stellschrauben
+   ========================================================================== */
+.oxs {
+  /* ---- GRÖSSE --------------------------------------------------------------
+     --oxs-scale wird vom Einstellungs-Menü gesetzt (0.7 – 1.4).
+     Wenn du ohne Menü arbeitest: hier fest eintragen, z. B. 0.85.          */
+  --oxs-scale: 1;
+
+  /* Grundgröße eines Slots. 10.2vh = Original von ox_inventory.
+     vh = % der Bildschirmhöhe → wächst automatisch mit der Auflösung.     */
+  --oxs-slot-base: 10.2vh;
+
+  /* Spalten & sichtbare Reihen pro Inventar (Rest wird gescrollt)          */
+  --oxs-cols: 5;
+  --oxs-rows: 5;
+
+  /* Abstand zwischen Slots                                                 */
+  --oxs-gap-base: 0.45vh;
+
+  /* Item-Icon im Slot: Anteil an der Slotgröße (0.68 = 68 %)               */
+  --oxs-icon-ratio: 0.68;
+
+  /* Schriftgrößen. max(MINDESTGRÖSSE, skalierte Größe) sorgt dafür, dass
+     Text auch bei 70 % Größe noch lesbar bleibt.                           */
+  --oxs-fs-xs: max(10px, calc(1.05vh * var(--oxs-scale) * var(--oxs-font-scale)));  /* Gewicht/Anzahl */
+  --oxs-fs-sm: max(10px, calc(1.15vh * var(--oxs-scale) * var(--oxs-font-scale)));  /* Item-Name      */
+  --oxs-fs-md: max(12px, calc(1.45vh * var(--oxs-scale) * var(--oxs-font-scale)));  /* Überschriften  */
+  --oxs-fs-lg: max(13px, calc(1.75vh * var(--oxs-scale) * var(--oxs-font-scale)));  /* Inventar-Titel */
+
+  /* Abrundung (wird von Themes überschrieben)                              */
+  --oxs-radius: 0.8vh;
+
+  /* Spieler-Regler (werden von ox-skin.js gesetzt, hier die Standardwerte) */
+  --oxs-font-scale: 1;        /* Schriftgröße                              */
+  --oxs-glow-mult: 1;         /* Glow-Stärke                               */
+  --oxs-bg-opacity: 1;        /* Deckkraft der Inventar-Fläche (0 – 1)     */
+  --oxs-slot-opacity: 1;      /* Deckkraft der Slots (0 – 1)               */
+  --oxs-panel-gap-mult: 1;    /* Abstand zwischen den Inventaren           */
+  --oxs-gap-mult: 1;          /* Abstand zwischen Slots                    */
+  --oxs-bw: 1px;              /* Rahmenstärke der Slots                    */
+
+  /* Abgeleitete Werte – NICHT ändern, sie rechnen mit den Reglern oben    */
+  --oxs-glow-strength: calc(var(--oxs-glow-base, 1) * var(--oxs-glow-mult));
+  --oxs-slot-bg: rgba(var(--oxs-slot-rgb), calc(var(--oxs-slot-a) * var(--oxs-slot-opacity)));
+  --oxs-slot-bg-hover: rgba(var(--oxs-slot-hover-rgb), calc(var(--oxs-slot-hover-a) * (0.35 + 0.65 * var(--oxs-slot-opacity))));
+  --oxs-label-bg: rgba(var(--oxs-label-rgb), calc(var(--oxs-label-a) * (0.25 + 0.75 * var(--oxs-slot-opacity))));
+
+  /* Animations-Tempo                                                        */
+  --oxs-speed: 0.18s;
+  --oxs-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* ---- KATEGORIE-FARBEN (R, G, B) --------------------------------------- */
+  --oxs-cat-weapon:   255, 77, 94;    /* Rot      – Waffen & Munition        */
+  --oxs-cat-food:     61, 220, 132;   /* Grün     – Essen & Getränke         */
+  --oxs-cat-medical:  46, 214, 190;   /* Türkis   – Medizin                  */
+  --oxs-cat-tool:     77, 163, 255;   /* Blau     – Werkzeuge & Technik      */
+  --oxs-cat-document: 143, 168, 255;  /* Hellblau – Dokumente, Schlüssel     */
+  --oxs-cat-drug:     199, 125, 255;  /* Lila     – Drogen & Pflanzen        */
+  --oxs-cat-valuable: 255, 201, 77;   /* Gold     – Geld, Schmuck, Erze      */
+
+  /* ---- GLOW für Waffen / Ausrüstung (R, G, B) ---------------------------- */
+  --oxs-weapon-glow: 255, 190, 70;    /* Gold */
+  --oxs-equip-glow:  0, 225, 255;     /* Cyan */
+
+  /* ---- HALTBARKEIT ------------------------------------------------------- */
+  --oxs-broken:     255, 50, 70;      /* Farbe für "defekt" (R, G, B)        */
+  --oxs-dura-sat:   88%;              /* Sättigung des Haltbarkeitsbalkens   */
+  --oxs-dura-light: 52%;              /* Helligkeit des Haltbarkeitsbalkens  */
+
+  /* ---- TEXTE (in Anführungszeichen!) ------------------------------------- */
+  --oxs-text-player-badge: "◆ PERSÖNLICHES INVENTAR";
+  --oxs-text-broken:       "DEFEKT";
+}
+
+
+/* ==========================================================================
+   2. THEME A  ·  DARK NEUMORPHISM / CYBERPUNK
+   Dunkle, "weiche" Oberflächen (Neumorphismus) mit Neon-Magenta & Cyan.
+   ========================================================================== */
+.oxs[data-oxs-theme="cyber"] {
+  --oxs-font: "Rajdhani", "Roboto", "Segoe UI", Arial, sans-serif;
+  --oxs-font-weight-label: 600;
+  --oxs-text: #ece6ff;
+  --oxs-text-dim: #9d93bd;
+  --oxs-accent: 255, 42, 141;               /* Neon-Magenta */
+  --oxs-accent-2: 0, 240, 255;              /* Neon-Cyan    */
+  --oxs-radius: 1vh;
+
+  /* Panels (Hintergrund hinter einem Inventar) */
+  --oxs-panel-bg: linear-gradient(160deg, rgba(28, 22, 44, 0.94), rgba(14, 11, 24, 0.96));
+  --oxs-panel-border: 1px solid rgba(255, 255, 255, 0.04);
+  --oxs-panel-shadow: 0 1.2vh 3vh rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+
+  /* Spieler-Panel (exklusiv) */
+  --oxs-player: 255, 42, 141;               /* Rahmenfarbe eigenes Inventar */
+  --oxs-player-bg: linear-gradient(160deg, rgba(36, 20, 52, 0.96), rgba(14, 10, 26, 0.97));
+  --oxs-player-border: 1px solid rgba(var(--oxs-player), 0.55);
+  --oxs-player-shadow: 0 0 2.2vh rgba(var(--oxs-player), 0.25), 0 1.2vh 3vh rgba(0, 0, 0, 0.6),
+                       inset 0 0 2vh rgba(var(--oxs-player), 0.06);
+
+  /* Slots – die zwei Schatten (dunkel unten rechts, hell oben links)
+     erzeugen den typischen Neumorphismus-"Kissen"-Look.                   */
+  --oxs-slot-rgb: 26, 21, 41;       --oxs-slot-a: 1;
+  --oxs-slot-hover-rgb: 36, 28, 57; --oxs-slot-hover-a: 1;
+  --oxs-slot-border: rgba(255, 255, 255, 0.035);
+  --oxs-slot-shadow: 0.35vh 0.35vh 0.8vh rgba(0, 0, 0, 0.6), -0.25vh -0.25vh 0.7vh rgba(140, 110, 255, 0.06),
+                     inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 -1.2vh 1.6vh rgba(0, 0, 0, 0.25);
+
+  --oxs-label-rgb: 10, 7, 18;       --oxs-label-a: 0.78;
+  --oxs-label-text: #e9e2ff;
+  --oxs-number-bg: linear-gradient(135deg, rgb(var(--oxs-hotbar)), rgb(var(--oxs-accent)));
+  --oxs-number-text: #0b0614;
+  --oxs-hotbar: 0, 240, 255;
+
+  --oxs-control-bg: linear-gradient(145deg, #1d1730, #130f1f);
+  --oxs-control-border: rgba(var(--oxs-accent-2), 0.28);
+  --oxs-control-hover-border: rgb(var(--oxs-accent-2));
+
+  --oxs-pop-bg: rgba(18, 13, 30, 0.97);
+  --oxs-pop-border: 1px solid rgba(var(--oxs-accent), 0.45);
+  --oxs-pop-shadow: 0 0 1.6vh rgba(var(--oxs-accent), 0.25), 0 1vh 2.4vh rgba(0, 0, 0, 0.6);
+
+  --oxs-bar-track: rgba(0, 0, 0, 0.55);
+  --oxs-scroll-thumb: linear-gradient(rgb(var(--oxs-accent)), rgb(var(--oxs-accent-2)));
+  --oxs-header-tracking: 0.08em;
+  --oxs-glow-base: 1;                       /* 0 = kein Neon-Glow */
+}
+
+
+/* ==========================================================================
+   3. THEME B  ·  CLEAN MINIMALIST
+   Mattes Schwarz/Grau, weiße Schrift, keine Effekte, klare Linien.
+   ========================================================================== */
+.oxs[data-oxs-theme="minimal"] {
+  --oxs-font: "Inter", "Roboto", "Segoe UI", Arial, sans-serif;
+  --oxs-font-weight-label: 500;
+  --oxs-text: #f4f4f5;
+  --oxs-text-dim: #8c8c94;
+  --oxs-accent: 244, 244, 245;              /* Weiß   */
+  --oxs-accent-2: 161, 161, 170;            /* Grau   */
+  --oxs-radius: 0.45vh;
+
+  --oxs-panel-bg: rgba(14, 14, 16, 0.92);
+  --oxs-panel-border: 1px solid #232326;
+  --oxs-panel-shadow: 0 0.8vh 2.4vh rgba(0, 0, 0, 0.45);
+
+  --oxs-player: 244, 244, 245;
+  --oxs-player-bg: rgba(18, 18, 20, 0.95);
+  --oxs-player-border: 1px solid rgba(var(--oxs-player), 0.22);
+  --oxs-player-shadow: 0 0.8vh 2.4vh rgba(0, 0, 0, 0.5), inset 0 2px 0 rgba(var(--oxs-player), 0.85);
+
+  --oxs-slot-rgb: 27, 27, 30;       --oxs-slot-a: 1;
+  --oxs-slot-hover-rgb: 36, 36, 40; --oxs-slot-hover-a: 1;
+  --oxs-slot-border: #2a2a2e;
+  --oxs-slot-shadow: 0 0 0 0 transparent;
+
+  --oxs-label-rgb: 18, 18, 20;      --oxs-label-a: 1;
+  --oxs-label-text: #d4d4d8;
+  --oxs-number-bg: rgb(var(--oxs-hotbar));
+  --oxs-number-text: #0a0a0b;
+  --oxs-hotbar: 244, 244, 245;
+
+  --oxs-control-bg: #1b1b1e;
+  --oxs-control-border: #2e2e33;
+  --oxs-control-hover-border: rgb(var(--oxs-accent));
+
+  --oxs-pop-bg: #141416;
+  --oxs-pop-border: 1px solid #2e2e33;
+  --oxs-pop-shadow: 0 1vh 2.4vh rgba(0, 0, 0, 0.5);
+
+  --oxs-bar-track: #2a2a2e;
+  --oxs-scroll-thumb: #4a4a50;
+  --oxs-header-tracking: 0.04em;
+  --oxs-glow-base: 0;
+}
+
+
+/* ==========================================================================
+   4. THEME C  ·  TRANSPARENT GLASSMORPHISM
+   Milchglas-Optik: halbtransparente Flächen, helle Kanten, Lichtreflex.
+   HINWEIS: backdrop-filter verwischt nur NUI-Elemente, die darunter liegen
+   (z. B. Slots unter einem Tooltip) – NICHT die Spielwelt. Die Spielwelt
+   wird von FiveM separat unter die NUI gelegt. Der Glas-Look entsteht daher
+   hauptsächlich über Verläufe, Kanten und Reflexe.
+   ========================================================================== */
+.oxs[data-oxs-theme="glass"] {
+  --oxs-font: "Outfit", "Roboto", "Segoe UI", Arial, sans-serif;
+  --oxs-font-weight-label: 500;
+  --oxs-text: #ffffff;
+  --oxs-text-dim: rgba(255, 255, 255, 0.62);
+  --oxs-accent: 150, 200, 255;              /* Eisblau  */
+  --oxs-accent-2: 205, 170, 255;            /* Flieder  */
+  --oxs-radius: 1.4vh;
+
+  --oxs-panel-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04) 45%, rgba(120, 150, 255, 0.07));
+  --oxs-panel-border: 1px solid rgba(255, 255, 255, 0.2);
+  --oxs-panel-shadow: 0 1.4vh 3.4vh rgba(0, 10, 40, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35),
+                      inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+  --oxs-panel-blur: blur(14px) saturate(140%);
+
+  --oxs-player-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05) 45%, rgba(150, 200, 255, 0.12));
+  --oxs-player: 190, 220, 255;
+  --oxs-player-border: 1px solid rgba(var(--oxs-player), 0.5);
+  --oxs-player-shadow: 0 0 2.4vh rgba(var(--oxs-player), 0.22), 0 1.4vh 3.4vh rgba(0, 10, 40, 0.4),
+                       inset 0 1px 0 rgba(255, 255, 255, 0.5);
+
+  --oxs-slot-rgb: 255, 255, 255;       --oxs-slot-a: 0.085;
+  --oxs-slot-hover-rgb: 255, 255, 255; --oxs-slot-hover-a: 0.16;
+  --oxs-slot-border: rgba(255, 255, 255, 0.16);
+  --oxs-slot-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), inset 0 -1.4vh 2vh rgba(255, 255, 255, 0.03),
+                     0 0.4vh 1vh rgba(0, 10, 40, 0.18);
+
+  --oxs-label-rgb: 255, 255, 255;      --oxs-label-a: 0.1;
+  --oxs-label-text: #ffffff;
+  --oxs-number-bg: rgba(var(--oxs-hotbar), 0.95);
+  --oxs-number-text: #0d1630;
+  --oxs-hotbar: 150, 200, 255;
+
+  --oxs-control-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+  --oxs-control-border: rgba(255, 255, 255, 0.22);
+  --oxs-control-hover-border: rgba(255, 255, 255, 0.7);
+
+  --oxs-pop-bg: linear-gradient(150deg, rgba(40, 52, 90, 0.82), rgba(20, 26, 50, 0.86));
+  --oxs-pop-border: 1px solid rgba(255, 255, 255, 0.24);
+  --oxs-pop-shadow: 0 1.2vh 3vh rgba(0, 10, 40, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+
+  --oxs-bar-track: rgba(255, 255, 255, 0.12);
+  --oxs-scroll-thumb: rgba(255, 255, 255, 0.45);
+  --oxs-header-tracking: 0.05em;
+  --oxs-glow-base: 0.6;
+}
+
+
+/* ==========================================================================
+   3b. THEME D  ·  SUNSET  (Standard)
+   Farbverlauf nach Vorlage: fast Schwarz (#110911) -> Aubergine (#300e2d)
+   -> Weinrot (#731b49) -> Rosé (#d94762) -> Koralle (#f86a66) -> Orange (#fc9067)
+   ========================================================================== */
+.oxs[data-oxs-theme="sunset"] {
+  --oxs-font: "Outfit", "Roboto", "Segoe UI", Arial, sans-serif;
+  --oxs-font-weight-label: 600;
+  --oxs-text: #fff3ee;
+  --oxs-text-dim: #d9a9b4;
+  --oxs-accent: 248, 106, 102;              /* Koralle  #f86a66 */
+  --oxs-accent-2: 252, 144, 103;            /* Orange   #fc9067 */
+  --oxs-radius: 1.1vh;
+
+  /* Panels: dunkel links -> warm rechts (wie auf dem Bild) */
+  --oxs-panel-bg: linear-gradient(100deg, rgba(17, 9, 17, 0.97) 0%, rgba(48, 14, 45, 0.96) 32%,
+                  rgba(115, 27, 73, 0.95) 62%, rgba(217, 71, 98, 0.93) 86%, rgba(248, 106, 102, 0.93) 100%);
+  --oxs-panel-border: 1px solid rgba(252, 144, 103, 0.18);
+  --oxs-panel-shadow: 0 1.2vh 3vh rgba(10, 2, 10, 0.6), inset 0 1px 0 rgba(255, 200, 180, 0.08);
+
+  /* Spieler-Panel */
+  --oxs-player: 248, 106, 102;
+  --oxs-player-bg: linear-gradient(100deg, rgba(17, 9, 17, 0.98) 0%, rgba(48, 14, 45, 0.97) 30%,
+                   rgba(115, 27, 73, 0.96) 60%, rgba(217, 71, 98, 0.94) 85%, rgba(252, 144, 103, 0.94) 100%);
+  --oxs-player-border: 1px solid rgba(var(--oxs-player), 0.55);
+  --oxs-player-shadow: 0 0 2.4vh rgba(var(--oxs-player), 0.28), 0 1.2vh 3vh rgba(10, 2, 10, 0.65),
+                       inset 0 0 2vh rgba(var(--oxs-player), 0.07);
+
+  /* Slots: dunkle Kacheln, damit Icons & Text auf dem hellen Verlauf lesbar bleiben */
+  --oxs-slot-rgb: 14, 6, 15;        --oxs-slot-a: 0.62;
+  --oxs-slot-hover-rgb: 58, 16, 48; --oxs-slot-hover-a: 0.88;
+  --oxs-slot-border: rgba(255, 190, 170, 0.10);
+  --oxs-slot-shadow: 0.3vh 0.3vh 0.8vh rgba(8, 1, 8, 0.55), inset 0 1px 0 rgba(255, 200, 180, 0.07),
+                     inset 0 -1.2vh 1.6vh rgba(0, 0, 0, 0.22);
+
+  --oxs-label-rgb: 12, 4, 12;       --oxs-label-a: 0.82;
+  --oxs-label-text: #ffe9e2;
+  --oxs-number-bg: linear-gradient(135deg, rgb(var(--oxs-hotbar)), rgb(var(--oxs-accent)));
+  --oxs-number-text: #1a0914;
+  --oxs-hotbar: 252, 144, 103;
+
+  --oxs-control-bg: linear-gradient(145deg, #34102f, #170a18);
+  --oxs-control-border: rgba(var(--oxs-accent-2), 0.32);
+  --oxs-control-hover-border: rgb(var(--oxs-accent-2));
+
+  --oxs-pop-bg: rgba(26, 10, 26, 0.97);
+  --oxs-pop-border: 1px solid rgba(var(--oxs-accent), 0.5);
+  --oxs-pop-shadow: 0 0 1.6vh rgba(var(--oxs-accent), 0.26), 0 1vh 2.4vh rgba(8, 1, 8, 0.65);
+
+  --oxs-bar-track: rgba(0, 0, 0, 0.5);
+  --oxs-scroll-thumb: linear-gradient(rgb(var(--oxs-accent-2)), rgb(var(--oxs-accent)));
+  --oxs-header-tracking: 0.06em;
+  --oxs-glow-base: 0.9;
+
+  --oxs-weapon-glow: 252, 144, 103;
+  --oxs-equip-glow: 255, 214, 170;
+}
+
+
+/* ==========================================================================
+   5. BASIS & SCHRIFT
+   ========================================================================== */
+.oxs .app-wrapper,
+.oxs .app-wrapper *,
+.oxs .tooltip-wrapper *,
+.oxs .context-menu-list *,
+.oxs .inventory-control-input,
+.oxs .inventory-control-button,
+.oxs .tooltip-wrapper,
+.oxs .context-menu-list,
+.oxs .useful-controls-dialog,
+.oxs .oxs-settings {
+  font-family: var(--oxs-font);
+}
+
+.oxs .app-wrapper {
+  color: var(--oxs-text);
+}
+
+/* Abgeleitete Größen – auf jedem Panel neu berechnet, damit das
+   Einseiten-Layout das Zweitinventar separat verkleinern kann.            */
+.oxs,
+.oxs .inventory-grid-wrapper {
+  --oxs-panel-scale: 1;
+  --oxs-mode-scale: 1;
+  --oxs-slot: calc(var(--oxs-slot-base) * var(--oxs-scale) * var(--oxs-panel-scale) * var(--oxs-mode-scale));
+  --oxs-gap: calc(var(--oxs-gap-base) * var(--oxs-scale) * var(--oxs-gap-mult));
+  --oxs-icon: calc(var(--oxs-slot) * var(--oxs-icon-ratio));
+}
+
+
+/* ==========================================================================
+   6. LAYOUT ZWEISEITIG  ·  [Spieler]  [Steuerung]  [Zweitinventar]
+   ========================================================================== */
+.oxs .inventory-wrapper {
+  gap: calc(2.2vh * var(--oxs-scale) * var(--oxs-panel-gap-mult));
+}
+
+/* Gemeinsamer Panel-Look für beide Inventare.
+   Hintergrund, Rahmen und Schatten liegen auf einer eigenen Ebene (::after).
+   So kann der Spieler die Fläche transparent machen (--oxs-bg-opacity),
+   ohne dass Slots, Icons und Text mit verblassen.                         */
+.oxs .inventory-grid-wrapper {
+  --oxs-layer-bg: var(--oxs-panel-bg);
+  --oxs-layer-border: var(--oxs-panel-border);
+  --oxs-layer-shadow: var(--oxs-panel-shadow);
+  position: relative;
+  isolation: isolate;
+  gap: calc(0.8vh * var(--oxs-scale));
+  padding: calc(1.3vh * var(--oxs-scale));
+  border-radius: calc(var(--oxs-radius) * 1.4);
+  background: none;
+  border: none;
+  box-shadow: none;
+  animation: oxs-panel-in 0.32s var(--oxs-ease) both;
+  transition: opacity var(--oxs-speed), transform var(--oxs-speed);
+}
+.oxs .inventory-grid-wrapper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--oxs-pattern, none), var(--oxs-layer-bg);
+  border: var(--oxs-layer-border);
+  box-shadow: var(--oxs-layer-shadow);
+  -webkit-backdrop-filter: var(--oxs-panel-blur, none);
+  backdrop-filter: var(--oxs-panel-blur, none);
+  opacity: var(--oxs-bg-opacity);
+  transition: opacity var(--oxs-speed);
+  pointer-events: none;
+}
+/* Ohne Fläche: Schrift im Header bekommt einen Schatten für Lesbarkeit */
+.oxs .inventory-grid-header-wrapper p {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, calc(0.9 - 0.9 * var(--oxs-bg-opacity)));
+}
+
+/* Kopfzeile: Titel links, Gewicht rechts */
+.oxs .inventory-grid-header-wrapper {
+  /* width 0 + min-width 100 %: Die Kopfzeile passt sich dem Raster an,
+     statt das Panel durch lange Titel in die Breite zu ziehen.            */
+  width: 0;
+  min-width: 100%;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  row-gap: 0.3vh;
+  margin-bottom: 0.6vh;
+}
+.oxs .inventory-grid-header-wrapper p {
+  font-size: var(--oxs-fs-lg);
+  font-weight: 600;
+  letter-spacing: var(--oxs-header-tracking);
+  text-transform: uppercase;
+  color: var(--oxs-text);
+}
+.oxs .inventory-grid-header-wrapper p + p {
+  font-size: var(--oxs-fs-md);
+  font-weight: 500;
+  color: var(--oxs-text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* ==========================================================================
+   7. RASTER & SLOTS  (Skalierung)
+   ========================================================================== */
+.oxs .inventory-grid-container {
+  grid-template-columns: repeat(var(--oxs-cols), var(--oxs-slot));
+  grid-auto-rows: var(--oxs-slot);
+  gap: var(--oxs-gap);
+  /* Höhe = sichtbare Reihen × Slot + Abstände (+ etwas Luft für Glow) */
+  height: calc(var(--oxs-slot) * var(--oxs-rows) + var(--oxs-gap) * (var(--oxs-rows) - 1));
+  padding: 0.3vh 0.5vh 0.3vh 0.3vh;
+  margin: -0.3vh -0.5vh -0.3vh -0.3vh;
+  transition: height var(--oxs-speed) var(--oxs-ease);
+}
+
+/* Jede Box-Shadow-Ebene ist eine eigene Variable. So können Zustände
+   (Glow, Kategorie-Rand, Abdunklung) gleichzeitig wirken, ohne sich
+   gegenseitig zu überschreiben.                                            */
+.oxs .inventory-slot,
+.oxs .hotbar-item-slot,
+.oxs .item-notification-item-box {
+  --oxs-sh-glow: 0 0 0 0 transparent;
+  --oxs-sh-ring: 0 0 0 0 transparent;
+  --oxs-sh-hot:  0 0 0 0 transparent;
+  --oxs-sh-dim:  0 0 0 0 transparent;
+  /* Nur Longhands! Das Item-Icon setzt React als Inline-background-image –
+     eine "background:"-Kurzschreibweise würde hier nichts bringen.        */
+  background-color: var(--oxs-slot-bg);
+  background-repeat: no-repeat;
+  background-position: center 42%;
+  background-size: var(--oxs-icon);
+  border: var(--oxs-bw) solid var(--oxs-slot-border);
+  border-radius: var(--oxs-radius);
+  color: var(--oxs-text);
+  box-shadow: var(--oxs-sh-glow), var(--oxs-sh-ring), var(--oxs-sh-hot), var(--oxs-sh-dim), var(--oxs-slot-shadow);
+  overflow: hidden;
+  transition: transform var(--oxs-speed) var(--oxs-ease),
+              box-shadow var(--oxs-speed) var(--oxs-ease),
+              border-color var(--oxs-speed), background-color var(--oxs-speed),
+              background-size var(--oxs-speed) var(--oxs-ease);
+}
+
+/* Inhalt immer ÜBER den Effekt-Ebenen (::before / ::after) */
+.oxs .item-slot-wrapper {
+  position: relative;
+  z-index: 2;
+  transition: opacity var(--oxs-speed);
+}
+
+
+/* ==========================================================================
+   8. SLOT-INHALTE  (Name, Slotnummer, Gewicht/Anzahl)
+   ========================================================================== */
+/* Namensleiste unten */
+.oxs .inventory-slot-label-box {
+  background: var(--oxs-label-bg);
+  color: var(--oxs-label-text);
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 0 0 calc(var(--oxs-radius) - 1px) calc(var(--oxs-radius) - 1px);
+}
+.oxs .inventory-slot-label-text {
+  font-size: var(--oxs-fs-sm);
+  font-weight: var(--oxs-font-weight-label);
+  letter-spacing: 0.03em;
+  padding: 0.25vh 0.4vh;
+}
+
+/* Gewicht & Anzahl oben rechts */
+.oxs .item-slot-info-wrapper {
+  padding: 0.35vh 0.45vh;
+  gap: 0.35vh;
+}
+.oxs .item-slot-info-wrapper p,
+.oxs .item-slot-wrapper p {
+  font-size: var(--oxs-fs-xs);
+  font-weight: 600;
+  color: var(--oxs-text);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  font-variant-numeric: tabular-nums;
+}
+.oxs .item-slot-info-wrapper p:first-child {
+  color: var(--oxs-text-dim);
+}
+
+/* Slotnummer (1–5) oben links */
+.oxs .inventory-slot-number {
+  background: var(--oxs-number-bg);
+  color: var(--oxs-number-text);
+  font-size: var(--oxs-fs-xs);
+  font-weight: 700;
+  height: auto;
+  min-width: calc(1.7vh * var(--oxs-scale));
+  line-height: 1;
+  text-align: center;
+  padding: 0.35vh 0.5vh;
+  border-radius: calc(var(--oxs-radius) - 1px) 0 calc(var(--oxs-radius) * 0.8) 0;
+}
+
+/* Preise im Shop */
+.oxs .item-slot-price-wrapper p,
+.oxs .item-slot-currency-wrapper p {
+  font-size: var(--oxs-fs-sm);
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+}
+.oxs .item-slot-currency-wrapper p { color: var(--oxs-text); }
+
+
+/* ==========================================================================
+   9. NUR SPIELER-INVENTAR
+   Das Spieler-Inventar ist IMMER das erste Panel im .inventory-wrapper.
+   Alles hier betrifft ausschließlich dein eigenes Inventar.
+   ========================================================================== */
+.oxs .inventory-wrapper > .inventory-grid-wrapper:first-child {
+  --oxs-layer-bg: var(--oxs-player-bg);
+  --oxs-layer-border: var(--oxs-player-border);
+  --oxs-layer-shadow: var(--oxs-player-shadow);
+}
+
+/* Leuchtende Akzentlinie oben am Panel */
+.oxs .inventory-wrapper > .inventory-grid-wrapper:first-child::before {
+  content: "";
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  top: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgb(var(--oxs-player)), rgb(var(--oxs-accent-2)), transparent);
+  box-shadow: 0 0 calc(1.2vh * var(--oxs-glow-strength)) rgba(var(--oxs-player), 0.8);
+  opacity: var(--oxs-bg-opacity);
+  pointer-events: none;
+}
+
+/* Abzeichen-Zeile über dem Titel ("◆ PERSÖNLICHES INVENTAR") */
+.oxs .inventory-wrapper > .inventory-grid-wrapper:first-child .inventory-grid-header-wrapper::before {
+  content: var(--oxs-text-player-badge);
+  flex: 0 0 100%;
+  font-family: var(--oxs-font);
+  font-size: var(--oxs-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: rgb(var(--oxs-player));
+  text-shadow: 0 0 calc(0.8vh * var(--oxs-glow-strength)) rgba(var(--oxs-player), 0.7);
+}
+
+/* Gewicht im Spieler-Header färbt sich mit dem Füllstand (siehe Abschnitt 11) */
+.oxs .inventory-wrapper > .inventory-grid-wrapper:first-child .inventory-grid-header-wrapper p + p {
+  color: hsl(var(--oxs-weight-hue, 130), 75%, 66%);
+  transition: color 0.3s;
+}
+
+/* ---- SCHNELLZUGRIFF / HOTBAR: Slots 1–5 des Spielers -------------------- */
+.oxs .inventory-wrapper > .inventory-grid-wrapper:first-child .inventory-grid-container {
+  counter-reset: oxs-slot;
+}
+.oxs .inventory-wrapper > .inventory-grid-wrapper:first-child .inventory-slot {
+  counter-increment: oxs-slot;
+}
+.oxs .inventory-wrapper > .inventory-grid-wrapper:first-child .inventory-slot:nth-child(-n+5) {
+  border-color: rgba(var(--oxs-hotbar), 0.45);
+  --oxs-sh-hot: inset 0 -0.35vh 0 rgba(var(--oxs-hotbar), 0.75),
+                0 0 calc(1vh * var(--oxs-glow-strength)) rgba(var(--oxs-hotbar), 0.22);
+}
+/* Leere Hotbar-Slots zeigen ihre Nummer als "Geisterziffer" */
+.oxs .inventory-wrapper > .inventory-grid-wrapper:first-child .inventory-slot:nth-child(-n+5):empty::after {
+  content: counter(oxs-slot);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--oxs-font);
+  font-size: calc(var(--oxs-slot) * 0.38);
+  font-weight: 700;
+  color: rgba(var(--oxs-hotbar), 0.16);
+}
+
+
+/* ==========================================================================
+   10. ZWEITINVENTAR  (Kofferraum, Handschuhfach, Kiste, Boden, Shop …)
+   Steht im Wrapper immer NACH der Steuerspalte (.inventory-control).
+   ========================================================================== */
+.oxs .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper p:first-child {
+  color: var(--oxs-text-dim);
+}
+
+/* Typ-Abzeichen (wird von ox-skin.js aus der NUI-Nachricht gelesen) */
+.oxs .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before {
+  flex: 0 0 100%;
+  font-family: var(--oxs-font);
+  font-size: var(--oxs-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--oxs-text-dim);
+  opacity: 0.85;
+}
+.oxs[data-oxs-secondary="trunk"]       .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before { content: "▣ KOFFERRAUM"; }
+.oxs[data-oxs-secondary="glovebox"]    .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before { content: "▣ HANDSCHUHFACH"; }
+.oxs[data-oxs-secondary="stash"]       .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before { content: "▣ LAGER"; }
+.oxs[data-oxs-secondary="drop"]        .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before,
+.oxs[data-oxs-secondary="newdrop"]     .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before { content: "▽ BODEN"; }
+.oxs[data-oxs-secondary="shop"]        .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before { content: "$ GESCHÄFT"; }
+.oxs[data-oxs-secondary="crafting"]    .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before { content: "⚒ WERKBANK"; }
+.oxs[data-oxs-secondary="otherplayer"] .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before { content: "◇ ANDERE PERSON"; }
+.oxs[data-oxs-secondary="dumpster"]    .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before { content: "▣ MÜLLTONNE"; }
+.oxs[data-oxs-secondary="container"]   .inventory-control ~ .inventory-grid-wrapper .inventory-grid-header-wrapper::before { content: "▣ BEHÄLTER"; }
+
+
+/* ==========================================================================
+   11. GEWICHTSANZEIGE  ·  Grün → Gelb → Rot
+   ox-skin.js setzt am Panel:
+     data-oxs-weight = ok | warn | high | full | over
+     --oxs-weight-hue = 130 (grün) … 0 (rot)
+   ========================================================================== */
+.oxs .weight-bar {
+  height: calc(0.75vh * var(--oxs-scale));
+  min-height: 4px;
+  background: var(--oxs-bar-track);
+  border: none;
+  border-radius: 99px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.oxs .weight-bar > div {
+  background: linear-gradient(90deg,
+              hsl(var(--oxs-weight-hue, 130), 80%, 40%),
+              hsl(var(--oxs-weight-hue, 130), 90%, 58%)) !important;
+  border-radius: 99px;
+  box-shadow: 0 0 calc(0.8vh * var(--oxs-glow-strength)) hsla(var(--oxs-weight-hue, 130), 90%, 55%, 0.7);
+}
+/* Fast voll / überladen: Balken & Gewicht pulsieren rot */
+.oxs .inventory-grid-wrapper[data-oxs-weight="full"] .weight-bar,
+.oxs .inventory-grid-wrapper[data-oxs-weight="over"] .weight-bar {
+  animation: oxs-pulse-bar 1.1s ease-in-out infinite;
+}
+.oxs .inventory-grid-wrapper[data-oxs-weight="over"] .inventory-grid-header-wrapper p + p {
+  color: rgb(var(--oxs-broken));
+  animation: oxs-blink 1.1s ease-in-out infinite;
+}
+
+
+/* ==========================================================================
+   12. HALTBARKEIT & DEFEKTE ITEMS
+   ox-skin.js setzt am Slot:  data-oxs-dura = good | worn | critical | broken
+   und am Balken die Variable --oxs-hue (0 = Rot … 130 = Grün).
+   ========================================================================== */
+.oxs .durability-bar {
+  height: calc(0.42vh * var(--oxs-scale));
+  min-height: 3px;
+  margin: 0 0.5vh 0.35vh;
+  border-radius: 99px;
+  background: var(--oxs-bar-track);
+}
+.oxs .durability-bar > div {
+  background: linear-gradient(90deg,
+              hsl(var(--oxs-hue, 120), var(--oxs-dura-sat), calc(var(--oxs-dura-light) - 8%)),
+              hsl(var(--oxs-hue, 120), var(--oxs-dura-sat), var(--oxs-dura-light))) !important;
+  border-radius: 99px;
+  box-shadow: 0 0 calc(0.6vh * var(--oxs-glow-strength)) hsla(var(--oxs-hue, 120), 90%, 55%, 0.75);
+}
+
+/* Abgenutzt (unter 50 %): dezenter gelber Innenrand */
+.oxs [data-oxs-dura="worn"] {
+  --oxs-sh-ring: inset 0 0 0 1px rgba(255, 200, 60, 0.28);
+}
+
+/* Kritisch (unter 20 %): pulsierender roter Warnrahmen */
+.oxs [data-oxs-dura="critical"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgba(var(--oxs-broken), 0.7), inset 0 0 1.4vh rgba(var(--oxs-broken), 0.25);
+  animation: oxs-pulse-soft 1.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* DEFEKT (0 %): rotes Overlay + Riss-Effekt + pulsierender Rand + Schriftzug */
+.oxs [data-oxs-dura="broken"] {
+  border-color: rgba(var(--oxs-broken), 0.85);
+  --oxs-sh-glow: 0 0 1.2vh rgba(var(--oxs-broken), 0.35);
+}
+.oxs [data-oxs-dura="broken"]::after {
+  content: var(--oxs-text-broken);
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 12%;
+  border-radius: inherit;
+  font-family: var(--oxs-font);
+  font-size: max(9px, calc(var(--oxs-slot) * 0.12));
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #fff;
+  text-shadow: 0 0 6px rgba(var(--oxs-broken), 1), 0 1px 2px #000;
+  /* Ebene 1: Riss (SVG)  ·  Ebene 2: roter Schleier */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg stroke='rgba(0,0,0,0.55)' stroke-width='2.6'%3E%3Cpath d='M64 0 56 17 64 27 50 43 58 52 45 69 50 80 39 100'/%3E%3Cpath d='M56 17 41 22 30 14'/%3E%3Cpath d='M50 43 68 49 83 45 100 52'/%3E%3Cpath d='M58 52 72 64 77 79'/%3E%3Cpath d='M45 69 29 66 14 74 0 70'/%3E%3C/g%3E%3Cg stroke='rgba(255,235,235,0.85)' stroke-width='1.1'%3E%3Cpath d='M64 0 56 17 64 27 50 43 58 52 45 69 50 80 39 100'/%3E%3Cpath d='M56 17 41 22 30 14'/%3E%3Cpath d='M50 43 68 49 83 45 100 52'/%3E%3Cpath d='M58 52 72 64 77 79'/%3E%3Cpath d='M45 69 29 66 14 74 0 70'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") center / 100% 100% no-repeat,
+    radial-gradient(ellipse at center, rgba(var(--oxs-broken), 0.18), rgba(60, 0, 10, 0.55));
+  box-shadow: inset 0 0 0 1px rgba(var(--oxs-broken), 0.9);
+  animation: oxs-pulse-broken 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+/* Name des defekten Items durchgestrichen & rötlich */
+.oxs [data-oxs-dura="broken"] .inventory-slot-label-text {
+  color: rgb(255, 150, 160);
+  text-decoration: line-through;
+  text-decoration-color: rgba(var(--oxs-broken), 0.9);
+}
+
+
+/* ==========================================================================
+   13. ITEM-KATEGORIEN  ·  farbiger Seitenstreifen + getönter Rand
+   An/Aus über das Menü (Klasse .oxs-cats am <html>).
+   Zuordnung der Items: CATEGORIES in ox-skin.js.
+   ========================================================================== */
+.oxs [data-oxs-cat="weapon"]   { --oxs-cat: var(--oxs-cat-weapon); }
+.oxs [data-oxs-cat="food"]     { --oxs-cat: var(--oxs-cat-food); }
+.oxs [data-oxs-cat="medical"]  { --oxs-cat: var(--oxs-cat-medical); }
+.oxs [data-oxs-cat="tool"]     { --oxs-cat: var(--oxs-cat-tool); }
+.oxs [data-oxs-cat="document"] { --oxs-cat: var(--oxs-cat-document); }
+.oxs [data-oxs-cat="drug"]     { --oxs-cat: var(--oxs-cat-drug); }
+.oxs [data-oxs-cat="valuable"] { --oxs-cat: var(--oxs-cat-valuable); }
+
+/* Seitenstreifen links */
+.oxs.oxs-cats [data-oxs-cat]::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 14%;
+  bottom: 14%;
+  width: calc(0.32vh * var(--oxs-scale));
+  min-width: 2px;
+  border-radius: 0 3px 3px 0;
+  background: rgb(var(--oxs-cat));
+  box-shadow: 0 0 calc(0.9vh * var(--oxs-glow-strength)) rgba(var(--oxs-cat), 0.9);
+  pointer-events: none;
+}
+/* Leicht getönter Rand in Kategoriefarbe */
+.oxs.oxs-cats .inventory-slot[data-oxs-cat],
+.oxs.oxs-cats .hotbar-item-slot[data-oxs-cat] {
+  border-color: rgba(var(--oxs-cat), 0.38);
+}
+
+
+/* ==========================================================================
+   14. WAFFEN- & AUSRÜSTUNGS-GLOW
+   data-oxs-kind="weapon"    → Gold-Glow  (alle WEAPON_… Items)
+   data-oxs-kind="equipment" → Cyan-Glow  (Liste EQUIPMENT in ox-skin.js)
+   ========================================================================== */
+.oxs [data-oxs-kind="weapon"] {
+  border-color: rgba(var(--oxs-weapon-glow), 0.75) !important;
+  --oxs-sh-glow: 0 0 calc(1.3vh * (0.35 + var(--oxs-glow-strength))) rgba(var(--oxs-weapon-glow), 0.38),
+                 inset 0 0 calc(1.6vh * var(--oxs-scale)) rgba(var(--oxs-weapon-glow), 0.12);
+}
+.oxs [data-oxs-kind="equipment"] {
+  border-color: rgba(var(--oxs-equip-glow), 0.7) !important;
+  --oxs-sh-glow: 0 0 calc(1.3vh * (0.35 + var(--oxs-glow-strength))) rgba(var(--oxs-equip-glow), 0.34),
+                 inset 0 0 calc(1.6vh * var(--oxs-scale)) rgba(var(--oxs-equip-glow), 0.1);
+}
+/* Kleines Eck-Abzeichen oben links (nur in Nicht-Hotbar-Slots sichtbar,
+   damit die Slotnummer frei bleibt)                                        */
+.oxs [data-oxs-kind] > .item-slot-wrapper > .item-slot-header-wrapper::before {
+  content: "";
+  margin-right: auto;
+  width: calc(0.9vh * var(--oxs-scale));
+  height: calc(0.9vh * var(--oxs-scale));
+  margin-top: 0.45vh;
+  margin-left: 0.5vh;
+  transform: rotate(45deg);
+  border-radius: 1px;
+}
+.oxs [data-oxs-kind="weapon"] > .item-slot-wrapper > .item-slot-header-wrapper::before {
+  background: rgb(var(--oxs-weapon-glow));
+  box-shadow: 0 0 6px rgba(var(--oxs-weapon-glow), 0.9);
+}
+.oxs [data-oxs-kind="equipment"] > .item-slot-wrapper > .item-slot-header-wrapper::before {
+  background: rgb(var(--oxs-equip-glow));
+  box-shadow: 0 0 6px rgba(var(--oxs-equip-glow), 0.9);
+}
+/* Defekt schlägt Glow */
+.oxs [data-oxs-kind][data-oxs-dura="broken"] {
+  border-color: rgba(var(--oxs-broken), 0.85) !important;
+}
+
+
+/* ==========================================================================
+   15. INTERAKTION  ·  Hover, Fokus-Abdunklung, Drag & Drop
+   ========================================================================== */
+/* Hover: Slot hebt sich leicht an und bekommt einen Akzent-Rand */
+.oxs .inventory-slot:hover {
+  background-color: var(--oxs-slot-bg-hover);
+  background-position: center 40%;
+  background-size: calc(var(--oxs-icon) * 1.07);
+  border-color: rgba(var(--oxs-accent-2), 0.85) !important;
+  transform: translateY(-0.25vh);
+  --oxs-sh-ring: 0 0 0 1px rgba(var(--oxs-accent-2), 0.35),
+                 0 0.6vh 1.6vh rgba(0, 0, 0, 0.45),
+                 0 0 calc(1.4vh * var(--oxs-glow-strength)) rgba(var(--oxs-accent-2), 0.4);
+  z-index: 3;
+}
+.oxs .inventory-slot:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 0.06s;
+}
+
+/* Fokus: Sobald man über ein Item fährt, werden alle ANDEREN Slots
+   leicht abgedunkelt (ox-skin.js setzt data-oxs-focus am Wrapper).        */
+.oxs.oxs-focus .inventory-wrapper[data-oxs-focus] .inventory-slot:not(:hover) {
+  --oxs-sh-dim: inset 0 0 0 100vh rgba(0, 0, 0, 0.36);
+}
+.oxs.oxs-focus .inventory-wrapper[data-oxs-focus] .inventory-slot:not(:hover) > .item-slot-wrapper {
+  opacity: 0.55;
+}
+/* Beim Ziehen nicht abdunkeln */
+.oxs[data-oxs-dragging] .inventory-wrapper .inventory-slot:not(:hover) {
+  --oxs-sh-dim: 0 0 0 0 transparent;
+}
+.oxs[data-oxs-dragging] .inventory-wrapper .inventory-slot:not(:hover) > .item-slot-wrapper {
+  opacity: 1;
+}
+
+/* Drag-Vorschau (das Icon "am Mauszeiger") */
+.oxs .item-drag-preview {
+  width: calc(var(--oxs-slot) * 0.82);
+  height: calc(var(--oxs-slot) * 0.82);
+  background-size: calc(var(--oxs-icon) * 1.08);
+  filter: drop-shadow(0 1vh 1.2vh rgba(0, 0, 0, 0.6))
+          drop-shadow(0 0 calc(1vh * var(--oxs-glow-strength)) rgba(var(--oxs-accent-2), 0.7));
+  animation: oxs-drag-pop 0.18s var(--oxs-ease) both;
+  z-index: 9999;
+}
+
+/* Während des Ziehens: mögliche Ziele bekommen einen feinen Rand */
+.oxs[data-oxs-dragging] .inventory-slot {
+  border-color: rgba(var(--oxs-accent-2), 0.22);
+}
+/* Slot, über dem gerade ein Item schwebt */
+.oxs .inventory-slot[data-oxs-over] {
+  border: 1px solid rgb(var(--oxs-accent-2)) !important;
+  background-color: var(--oxs-slot-bg-hover);
+  --oxs-sh-ring: 0 0 0 2px rgba(var(--oxs-accent-2), 0.45),
+                 0 0 1.6vh rgba(var(--oxs-accent-2), 0.45);
+  transform: scale(1.04);
+}
+
+
+/* ==========================================================================
+   16. STEUERSPALTE, TOOLTIP, KONTEXTMENÜ, HILFE-DIALOG
+   ========================================================================== */
+.oxs .inventory-control .inventory-control-wrapper {
+  gap: calc(1.1vh * var(--oxs-scale));
+}
+.oxs .inventory-control .inventory-control-input,
+.oxs .inventory-control .inventory-control-button {
+  width: calc(13vh * var(--oxs-scale));
+  box-sizing: border-box;
+  background: var(--oxs-control-bg);
+  border: 1px solid var(--oxs-control-border);
+  border-radius: var(--oxs-radius);
+  color: var(--oxs-text);
+  box-shadow: var(--oxs-slot-shadow);
+  transition: border-color var(--oxs-speed), box-shadow var(--oxs-speed), transform var(--oxs-speed), background var(--oxs-speed);
+}
+.oxs .inventory-control .inventory-control-input {
+  font-size: var(--oxs-fs-lg);
+  font-weight: 700;
+  padding: calc(1.4vh * var(--oxs-scale)) 0.8vh;
+  font-variant-numeric: tabular-nums;
+}
+.oxs .inventory-control .inventory-control-input:focus-within {
+  background: var(--oxs-control-bg);
+  border-color: var(--oxs-control-hover-border);
+  box-shadow: 0 0 0 2px rgba(var(--oxs-accent-2), 0.25), 0 0 calc(1.2vh * var(--oxs-glow-strength)) rgba(var(--oxs-accent-2), 0.4);
+}
+.oxs .inventory-control .inventory-control-button {
+  font-size: var(--oxs-fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: calc(1.1vh * var(--oxs-scale)) 0.8vh;
+  cursor: pointer;
+}
+.oxs .inventory-control .inventory-control-button:hover {
+  background: var(--oxs-control-bg);
+  border-color: var(--oxs-control-hover-border);
+  box-shadow: 0 0 calc(1.2vh * var(--oxs-glow-strength)) rgba(var(--oxs-accent-2), 0.45), var(--oxs-slot-shadow);
+  transform: translateY(-1px);
+}
+.oxs .inventory-control .inventory-control-button:active {
+  transform: translateY(1px) scale(0.98);
+}
+
+/* Tooltip */
+.oxs .tooltip-wrapper {
+  background: var(--oxs-pop-bg);
+  border: var(--oxs-pop-border);
+  border-radius: var(--oxs-radius);
+  box-shadow: var(--oxs-pop-shadow);
+  color: var(--oxs-text);
+  padding: 1vh 1.1vh;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: oxs-fade-in 0.14s ease-out both;
+}
+.oxs .tooltip-wrapper p { font-size: var(--oxs-fs-sm); color: var(--oxs-text-dim); }
+.oxs .tooltip-header-wrapper p {
+  font-size: var(--oxs-fs-md);
+  font-weight: 700;
+  color: var(--oxs-text);
+}
+.oxs .tooltip-wrapper .divider { background: rgba(var(--oxs-accent), 0.25); margin: 0.5vh 0; }
+
+/* Rechtsklick-Menü */
+.oxs .context-menu-list {
+  background: var(--oxs-pop-bg);
+  border: var(--oxs-pop-border);
+  border-radius: var(--oxs-radius);
+  box-shadow: var(--oxs-pop-shadow);
+  color: var(--oxs-text);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: oxs-fade-in 0.12s ease-out both;
+}
+.oxs .context-menu-item {
+  color: var(--oxs-text);
+  border-radius: calc(var(--oxs-radius) * 0.7);
+  font-family: var(--oxs-font);
+  font-size: var(--oxs-fs-sm);
+  font-weight: 600;
+  transition: background var(--oxs-speed), color var(--oxs-speed), padding var(--oxs-speed);
+}
+.oxs .context-menu-item:hover {
+  background: rgba(var(--oxs-accent-2), 0.14);
+  color: rgb(var(--oxs-accent-2));
+  padding-left: 12px;
+}
+
+/* Hilfe-Button (?) & Dialog */
+.oxs .useful-controls-button {
+  background: var(--oxs-control-bg) !important;
+  border: 1px solid var(--oxs-control-border);
+  border-radius: var(--oxs-radius) !important;
+  box-shadow: var(--oxs-slot-shadow);
+}
+.oxs .useful-controls-button:hover {
+  border-color: var(--oxs-control-hover-border);
+  box-shadow: 0 0 calc(1.2vh * var(--oxs-glow-strength)) rgba(var(--oxs-accent-2), 0.45);
+}
+.oxs .useful-controls-dialog {
+  background: var(--oxs-pop-bg);
+  border: var(--oxs-pop-border);
+  border-radius: calc(var(--oxs-radius) * 1.4);
+  box-shadow: var(--oxs-pop-shadow);
+  color: var(--oxs-text);
+}
+.oxs .useful-controls-dialog-title { color: var(--oxs-text); font-weight: 700; }
+.oxs .divider { background-color: rgba(var(--oxs-accent), 0.2); }
+
+
+/* ==========================================================================
+   17. HOTBAR-POPUP (TAB) & ITEM-BENACHRICHTIGUNGEN
+   ========================================================================== */
+.oxs .hotbar-container {
+  gap: calc(0.7vh * var(--oxs-scale));
+  bottom: 2.4vh;
+}
+.oxs .hotbar-item-slot {
+  width: var(--oxs-slot);
+  height: var(--oxs-slot);
+  border-color: rgba(var(--oxs-hotbar), 0.45);
+  --oxs-sh-hot: inset 0 -0.35vh 0 rgba(var(--oxs-hotbar), 0.8),
+                0 0 calc(1.2vh * var(--oxs-glow-strength)) rgba(var(--oxs-hotbar), 0.3);
+}
+
+.oxs .item-notification-container { gap: calc(0.6vh * var(--oxs-scale)); }
+.oxs .item-notification-item-box {
+  width: var(--oxs-slot);
+  height: var(--oxs-slot);
+  background-position: center 55%;
+  animation: oxs-panel-in 0.25s var(--oxs-ease) both;
+}
+.oxs .item-notification-action-box {
+  background: linear-gradient(90deg, rgba(var(--oxs-accent), 0.95), rgba(var(--oxs-accent-2), 0.95));
+  color: #0a0a10;
+  border-radius: calc(var(--oxs-radius) - 1px) calc(var(--oxs-radius) - 1px) 0 0;
+}
+.oxs[data-oxs-theme="minimal"] .item-notification-action-box { background: #f4f4f5; }
+.oxs .item-notification-action-box p {
+  font-size: var(--oxs-fs-xs);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: inherit;
+}
+
+
+/* ==========================================================================
+   18. SCROLLBARS
+   Das Original blendet Scrollbars komplett aus. Hier: schmal & im Theme.
+   ========================================================================== */
+.oxs .inventory-grid-container::-webkit-scrollbar {
+  display: block;
+  width: calc(0.45vh * var(--oxs-scale));
+  min-width: 4px;
+}
+.oxs .inventory-grid-container::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 99px;
+}
+.oxs .inventory-grid-container::-webkit-scrollbar-thumb {
+  background: var(--oxs-scroll-thumb);
+  border-radius: 99px;
+}
+.oxs .inventory-grid-container::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--oxs-accent-2));
+}
+
+
+/* ==========================================================================
+   19. LAYOUT EINSEITIG  ·  Spieler im Fokus
+   [Steuerung kompakt] [SPIELER groß] [Zweitinventar schmal]
+   – Zweitinventar: 3 Spalten, 80 % Größe, leicht transparent
+   – Leerer Boden/Kofferraum schrumpft auf eine Ablage-Reihe
+   ========================================================================== */
+.oxs[data-oxs-layout="single"] .inventory-wrapper {
+  gap: calc(1.6vh * var(--oxs-scale));
+}
+.oxs[data-oxs-layout="single"] .inventory-wrapper > .inventory-grid-wrapper:first-child { order: 2; }
+.oxs[data-oxs-layout="single"] .inventory-control                                      { order: 1; }
+.oxs[data-oxs-layout="single"] .inventory-control ~ .inventory-grid-wrapper            { order: 3; }
+
+/* Steuerspalte schmaler */
+.oxs[data-oxs-layout="single"] .inventory-control .inventory-control-input,
+.oxs[data-oxs-layout="single"] .inventory-control .inventory-control-button {
+  width: calc(11.5vh * var(--oxs-scale));
+  letter-spacing: 0.06em;
+}
+
+/* Zweitinventar als schmale Seitenleiste */
+.oxs[data-oxs-layout="single"] .inventory-control ~ .inventory-grid-wrapper {
+  --oxs-panel-scale: 0.8;
+  --oxs-cols: 3;
+  --oxs-rows: 6;
+  opacity: 0.82;
+  align-self: center;
+}
+.oxs[data-oxs-layout="single"] .inventory-control ~ .inventory-grid-wrapper:hover,
+.oxs[data-oxs-layout="single"][data-oxs-dragging] .inventory-control ~ .inventory-grid-wrapper {
+  opacity: 1;
+}
+/* Leeres Zweitinventar → nur eine Reihe als Ablagezone */
+.oxs[data-oxs-layout="single"] .inventory-control ~ .inventory-grid-wrapper[data-oxs-empty] {
+  --oxs-rows: 1;
+}
+.oxs[data-oxs-layout="single"] .inventory-control ~ .inventory-grid-wrapper[data-oxs-empty] .inventory-grid-container {
+  border-radius: var(--oxs-radius);
+  outline: 1px dashed rgba(var(--oxs-accent-2), 0.3);
+  outline-offset: 0.3vh;
+}
+
+
+/* ==========================================================================
+   20. KOMPAKT- / MINIMALIST-MODUS  (html.oxs-compact)
+   Keine Item-Namen (stehen weiterhin im Tooltip), kleinere Slots,
+   Gewicht & Anzahl bleiben sichtbar.
+   ========================================================================== */
+.oxs.oxs-compact,
+.oxs.oxs-compact .inventory-grid-wrapper {
+  --oxs-mode-scale: 0.86;
+  --oxs-icon-ratio: 0.74;
+  --oxs-gap-base: 0.3vh;
+}
+.oxs.oxs-compact .inventory-slot-label-box {
+  display: none;
+}
+.oxs.oxs-compact .inventory-slot,
+.oxs.oxs-compact .hotbar-item-slot {
+  background-position: center 58%;
+}
+.oxs.oxs-compact .durability-bar {
+  margin: 0 0.4vh 0.4vh;
+}
+.oxs.oxs-compact .inventory-grid-wrapper {
+  padding: calc(0.9vh * var(--oxs-scale));
+}
+/* Abzeichen & "Schnellzugriff" ausblenden – nur Titel + Gewicht */
+.oxs.oxs-compact .inventory-grid-header-wrapper::before {
+  display: none;
+}
+.oxs.oxs-compact .inventory-grid-header-wrapper p {
+  font-size: var(--oxs-fs-md);
+}
+/* Gewicht wird zum Hauptelement im Header */
+.oxs.oxs-compact .inventory-grid-header-wrapper p + p {
+  font-size: var(--oxs-fs-lg);
+  font-weight: 700;
+}
+.oxs.oxs-compact .inventory-control .inventory-control-input,
+.oxs.oxs-compact .inventory-control .inventory-control-button {
+  width: calc(11vh * var(--oxs-scale));
+  letter-spacing: 0.06em;
+  padding-top: calc(0.8vh * var(--oxs-scale));
+  padding-bottom: calc(0.8vh * var(--oxs-scale));
+}
+
+
+/* ==========================================================================
+   21. EINSTELLUNGS-MENÜ  (Zahnrad unten rechts, von ox-skin.js erzeugt)
+   ========================================================================== */
+.oxs-settings {
+  position: fixed;
+  right: 88px;
+  bottom: 25px;
+  z-index: 10000;
+  display: none;
+  color: var(--oxs-text);
+}
+.oxs[data-oxs-open] .oxs-settings { display: block; }
+
+.oxs-settings .oxs-gear {
+  width: 52px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  color: var(--oxs-text);
+  background: var(--oxs-control-bg);
+  border: 1px solid var(--oxs-control-border);
+  border-radius: var(--oxs-radius);
+  box-shadow: var(--oxs-slot-shadow);
+  transition: border-color var(--oxs-speed), box-shadow var(--oxs-speed);
+}
+.oxs-settings .oxs-gear svg { transition: transform 0.4s var(--oxs-ease); }
+.oxs-settings .oxs-gear:hover {
+  border-color: var(--oxs-control-hover-border);
+  box-shadow: 0 0 calc(1.2vh * var(--oxs-glow-strength)) rgba(var(--oxs-accent-2), 0.45);
+}
+.oxs-settings[data-open] .oxs-gear svg { transform: rotate(60deg); }
+.oxs-settings[data-open] .oxs-gear { border-color: var(--oxs-control-hover-border); }
+
+.oxs-settings .oxs-panel {
+  position: absolute;
+  right: 0;
+  bottom: 64px;
+  width: 350px;
+  max-height: calc(100vh - 110px);
+  box-sizing: border-box;
+  padding: 14px;
+  display: none;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--oxs-pop-bg);
+  border: var(--oxs-pop-border);
+  border-radius: calc(var(--oxs-radius) * 1.4);
+  box-shadow: var(--oxs-pop-shadow);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  font-size: 13px;
+}
+.oxs-settings[data-open] .oxs-panel {
+  display: flex;
+  animation: oxs-panel-in 0.2s var(--oxs-ease) both;
+}
+.oxs-settings .oxs-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.oxs-settings .oxs-close {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--oxs-text-dim);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.oxs-settings .oxs-close:hover { background: rgba(255, 255, 255, 0.08); color: var(--oxs-text); }
+
+.oxs-settings .oxs-field { display: flex; flex-direction: column; gap: 6px; }
+.oxs-settings .oxs-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--oxs-text-dim);
+  display: flex;
+  justify-content: space-between;
+}
+.oxs-settings .oxs-scale-out { color: var(--oxs-text); font-variant-numeric: tabular-nums; }
+
+/* Segment-Schalter (Theme / Layout) */
+.oxs-settings .oxs-seg {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: calc(var(--oxs-radius) * 0.9);
+  background: rgba(0, 0, 0, 0.28);
+}
+.oxs-settings .oxs-seg button {
+  flex: 1;
+  padding: 7px 4px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--oxs-radius) * 0.7);
+  background: transparent;
+  color: var(--oxs-text-dim);
+  font-family: var(--oxs-font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--oxs-speed), color var(--oxs-speed), border-color var(--oxs-speed);
+}
+.oxs-settings .oxs-seg button:hover { color: var(--oxs-text); }
+.oxs-settings .oxs-seg button[aria-pressed="true"] {
+  background: rgba(var(--oxs-accent-2), 0.16);
+  border-color: rgba(var(--oxs-accent-2), 0.55);
+  color: var(--oxs-text);
+}
+.oxs-settings button:active { transform: none; }
+
+/* Schieberegler */
+.oxs-settings input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  margin: 6px 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, rgb(var(--oxs-accent)), rgb(var(--oxs-accent-2)));
+  outline: none;
+  cursor: pointer;
+}
+.oxs-settings input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid rgb(var(--oxs-accent-2));
+  box-shadow: 0 0 8px rgba(var(--oxs-accent-2), 0.6);
+}
+
+/* Schalter */
+.oxs-settings .oxs-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+.oxs-settings .oxs-toggle-text { display: flex; flex-direction: column; gap: 1px; }
+.oxs-settings .oxs-toggle-text small { color: var(--oxs-text-dim); font-size: 11px; }
+.oxs-settings .oxs-toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.oxs-settings .oxs-switch {
+  flex: 0 0 auto;
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  transition: background var(--oxs-speed);
+}
+.oxs-settings .oxs-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform var(--oxs-speed) var(--oxs-ease);
+}
+.oxs-settings .oxs-toggle input:checked + .oxs-switch { background: rgb(var(--oxs-accent-2)); }
+.oxs[data-oxs-theme="minimal"] .oxs-settings .oxs-toggle input:checked + .oxs-switch { background: #a1a1aa; }
+.oxs-settings .oxs-toggle input:checked + .oxs-switch::after { transform: translateX(16px); }
+
+.oxs-settings .oxs-reset,
+.oxs-btn {
+  margin-top: 2px;
+  padding: 8px;
+  border: 1px solid var(--oxs-control-border);
+  border-radius: calc(var(--oxs-radius) * 0.8);
+  background: transparent;
+  color: var(--oxs-text-dim);
+  font-family: var(--oxs-font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.oxs-settings .oxs-reset:hover,
+.oxs-btn:hover { color: var(--oxs-text); border-color: var(--oxs-control-hover-border); }
+
+
+
+/* Solange das Menü offen ist, rücken die Inventare nach links,
+   damit man die Änderungen live sieht und nichts verdeckt wird.          */
+.oxs .inventory-wrapper {
+  box-sizing: border-box;
+  transition: padding var(--oxs-speed) var(--oxs-ease);
+}
+.oxs[data-oxs-menu]:not([data-oxs-moving]) .inventory-wrapper {
+  padding-right: 380px;
+}
+
+/* ---- Reiter "Allgemein" / "Farben" -------------------------------------- */
+.oxs-settings .oxs-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: calc(var(--oxs-radius) * 0.9);
+  background: rgba(0, 0, 0, 0.28);
+}
+.oxs-settings .oxs-tabs button {
+  flex: 1;
+  padding: 8px 4px;
+  border: none;
+  border-radius: calc(var(--oxs-radius) * 0.7);
+  background: transparent;
+  color: var(--oxs-text-dim);
+  font-family: var(--oxs-font);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.oxs-settings .oxs-tabs button[aria-selected="true"] {
+  background: rgba(var(--oxs-accent), 0.18);
+  color: var(--oxs-text);
+  box-shadow: inset 0 -2px 0 rgb(var(--oxs-accent));
+}
+
+/* Scrollbereich im Menü (das Original blendet alle Scrollbars aus) */
+.oxs-settings .oxs-panel-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin-right: -8px;
+  padding-right: 8px;
+}
+.oxs-settings .oxs-panel-scroll::-webkit-scrollbar { display: block; width: 5px; }
+.oxs-settings .oxs-panel-scroll::-webkit-scrollbar-thumb { background: var(--oxs-scroll-thumb); border-radius: 99px; }
+.oxs-settings .oxs-tab { display: flex; flex-direction: column; gap: 14px; padding-bottom: 8px; }
+.oxs-settings .oxs-panel-foot { display: flex; flex-direction: column; }
+
+/* ---- Farbschemata ------------------------------------------------------- */
+.oxs-settings .oxs-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.oxs-settings .oxs-preset {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 2px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: calc(var(--oxs-radius) * 0.8);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--oxs-text-dim);
+  font-family: var(--oxs-font);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--oxs-speed), color var(--oxs-speed);
+}
+.oxs-settings .oxs-preset:hover { border-color: rgba(var(--oxs-accent-2), 0.6); color: var(--oxs-text); }
+.oxs-settings .oxs-preset-dots { display: flex; }
+.oxs-settings .oxs-preset-dots i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.5);
+}
+.oxs-settings .oxs-preset-dots i + i { margin-left: -6px; }
+
+/* ---- Farbzeilen --------------------------------------------------------- */
+.oxs-settings .oxs-color-group { gap: 3px; }
+.oxs-settings .oxs-color-row {
+  border-radius: calc(var(--oxs-radius) * 0.8);
+  transition: background var(--oxs-speed);
+}
+.oxs-settings .oxs-color-row[data-open] { background: rgba(0, 0, 0, 0.25); }
+.oxs-settings .oxs-row-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px;
+  border: none;
+  border-radius: calc(var(--oxs-radius) * 0.8);
+  background: transparent;
+  color: var(--oxs-text);
+  font-family: var(--oxs-font);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.oxs-settings .oxs-row-head:hover { background: rgba(255, 255, 255, 0.05); }
+.oxs-settings .oxs-chip {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3);
+}
+.oxs-settings .oxs-row-label { flex: 1; }
+.oxs-settings .oxs-row-reset {
+  visibility: hidden;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--oxs-text-dim);
+  font-size: 15px;
+  cursor: pointer;
+}
+.oxs-settings .oxs-color-row[data-custom] .oxs-row-reset { visibility: visible; }
+.oxs-settings .oxs-row-reset:hover { background: rgba(255, 255, 255, 0.1); color: var(--oxs-text); }
+.oxs-settings .oxs-row-caret { color: var(--oxs-text-dim); font-size: 11px; transition: transform var(--oxs-speed); }
+.oxs-settings .oxs-color-row[data-open] .oxs-row-caret { transform: rotate(180deg); }
+.oxs-settings .oxs-row-body { display: none; }
+.oxs-settings .oxs-color-row[data-open] .oxs-row-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 8px 10px;
+}
+
+/* ---- Farbwähler --------------------------------------------------------- */
+.oxs-settings .oxs-swatches {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 5px;
+}
+.oxs-settings .oxs-swatch {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 5px;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+.oxs-settings .oxs-swatch:hover { transform: scale(1.15); border-color: #fff; }
+.oxs-settings .oxs-cfield {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--oxs-text-dim);
+}
+.oxs-settings input[type="range"].oxs-cslider {
+  height: 10px;
+  margin: 4px 0;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+.oxs-settings input[type="range"].oxs-hue {
+  background: linear-gradient(90deg, #f00, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00);
+}
+.oxs-settings input[type="range"].oxs-alpha {
+  background:
+    linear-gradient(90deg, transparent, var(--oxs-a-color, #fff)),
+    repeating-conic-gradient(#666 0% 25%, #bbb 0% 50%) 0 0 / 10px 10px;
+}
+.oxs-settings .oxs-cslider::-webkit-slider-thumb {
+  border-color: #fff;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+.oxs-settings .oxs-hexrow { display: flex; gap: 8px; align-items: center; }
+.oxs-settings .oxs-preview {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.oxs-settings .oxs-hex {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--oxs-control-border);
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.3);
+  color: var(--oxs-text);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  outline: none;
+  user-select: text;
+}
+.oxs-settings .oxs-hex:focus { border-color: var(--oxs-control-hover-border); }
+
+/* ==========================================================================
+   23. SPIELER-OPTIONEN  (werden über das Menü / ox-skin.js gesetzt)
+   ========================================================================== */
+
+/* ---- Hintergrund-Muster der Inventar-Flächen (data-oxs-pattern) --------- */
+.oxs[data-oxs-pattern="grid"] {
+  --oxs-pattern: linear-gradient(rgba(var(--oxs-accent), 0.07) 1px, transparent 1px) 0 0 / 1.6vh 1.6vh,
+                 linear-gradient(90deg, rgba(var(--oxs-accent), 0.07) 1px, transparent 1px) 0 0 / 1.6vh 1.6vh;
+}
+.oxs[data-oxs-pattern="dots"] {
+  --oxs-pattern: radial-gradient(rgba(var(--oxs-accent-2), 0.16) 1px, transparent 1.6px) 0 0 / 1.2vh 1.2vh;
+}
+.oxs[data-oxs-pattern="lines"] {
+  --oxs-pattern: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 10px);
+}
+.oxs[data-oxs-pattern="scan"] {
+  --oxs-pattern: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
+                 linear-gradient(rgba(var(--oxs-accent), 0.08), transparent 45%);
+}
+.oxs[data-oxs-pattern="carbon"] {
+  --oxs-pattern: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.28) 0 3px, rgba(255, 255, 255, 0.025) 3px 6px),
+                 repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.18) 0 3px, transparent 3px 6px);
+}
+.oxs[data-oxs-pattern="aurora"] {
+  --oxs-pattern: radial-gradient(120% 80% at 0% 0%, rgba(var(--oxs-accent), 0.2), transparent 60%),
+                 radial-gradient(100% 80% at 100% 100%, rgba(var(--oxs-accent-2), 0.16), transparent 60%);
+}
+
+/* ---- Rahmenstärke (data-oxs-border) ------------------------------------ */
+.oxs[data-oxs-border="none"]  { --oxs-bw: 0px; }
+.oxs[data-oxs-border="thick"] { --oxs-bw: 2px; }
+
+/* ---- Fast unsichtbare Slots: Schatten abschalten, sonst wirken sie "dreckig" */
+.oxs.oxs-ghost-slots { --oxs-slot-shadow: 0 0 0 0 transparent; }
+.oxs.oxs-ghost-slots .inventory-slot-label-text,
+.oxs.oxs-ghost-slots .item-slot-info-wrapper p { text-shadow: 0 1px 3px #000, 0 0 2px #000; }
+
+/* ---- Reihenfolge & Seiten tauschen ------------------------------------- */
+.oxs                                       { --oxs-o-player: 1; --oxs-o-control: 2; --oxs-o-secondary: 3; }
+.oxs.oxs-swap                              { --oxs-o-player: 3; --oxs-o-control: 2; --oxs-o-secondary: 1; }
+.oxs[data-oxs-layout="single"]             { --oxs-o-player: 2; --oxs-o-control: 1; --oxs-o-secondary: 3; }
+.oxs.oxs-swap[data-oxs-layout="single"]    { --oxs-o-player: 2; --oxs-o-control: 3; --oxs-o-secondary: 1; }
+.oxs .inventory-wrapper > .inventory-grid-wrapper:first-child,
+.oxs[data-oxs-layout] .inventory-wrapper > .inventory-grid-wrapper:first-child { order: var(--oxs-o-player); }
+.oxs .inventory-control,
+.oxs[data-oxs-layout] .inventory-control                                     { order: var(--oxs-o-control); }
+.oxs .inventory-control ~ .inventory-grid-wrapper,
+.oxs[data-oxs-layout] .inventory-control ~ .inventory-grid-wrapper           { order: var(--oxs-o-secondary); }
+
+/* ---- Freie Verschiebung (Werte in vh, gesetzt im Verschiebe-Modus) ------ */
+.oxs .inventory-wrapper > .inventory-grid-wrapper:first-child {
+  left: var(--oxs-off-player-x, 0);
+  top: var(--oxs-off-player-y, 0);
+}
+.oxs .inventory-control {
+  position: relative;
+  left: var(--oxs-off-control-x, 0);
+  top: var(--oxs-off-control-y, 0);
+}
+.oxs .inventory-control ~ .inventory-grid-wrapper {
+  left: var(--oxs-off-secondary-x, 0);
+  top: var(--oxs-off-secondary-y, 0);
+}
+
+/* ---- Grundposition auf dem Bildschirm (data-oxs-anchor) ----------------- */
+.oxs[data-oxs-anchor] .inventory-wrapper { padding: 4vh 4vh; }
+.oxs[data-oxs-anchor^="t"] .inventory-wrapper { align-items: flex-start; }
+.oxs[data-oxs-anchor^="m"] .inventory-wrapper { align-items: center; }
+.oxs[data-oxs-anchor^="b"] .inventory-wrapper { align-items: flex-end; }
+.oxs[data-oxs-anchor$="l"] .inventory-wrapper { justify-content: flex-start; }
+.oxs[data-oxs-anchor$="c"] .inventory-wrapper { justify-content: center; }
+.oxs[data-oxs-anchor$="r"] .inventory-wrapper { justify-content: flex-end; }
+.oxs[data-oxs-anchor="br"] .inventory-wrapper,
+.oxs[data-oxs-anchor="mr"] .inventory-wrapper,
+.oxs[data-oxs-anchor="tr"] .inventory-wrapper { padding-right: 10vh; } /* Platz für die Buttons unten rechts */
+
+/* ---- Position der Schnellzugriff-Leiste (TAB) --------------------------- */
+.oxs[data-oxs-hotbar="bottom-left"] .hotbar-container  { justify-content: flex-start; padding: 0 3vh; box-sizing: border-box; }
+.oxs[data-oxs-hotbar="bottom-right"] .hotbar-container { justify-content: flex-end; padding: 0 3vh; box-sizing: border-box; }
+.oxs[data-oxs-hotbar="top"] .hotbar-container          { bottom: auto; top: 2.4vh; }
+.oxs[data-oxs-hotbar="left"] .hotbar-container,
+.oxs[data-oxs-hotbar="right"] .hotbar-container {
+  flex-direction: column;
+  width: auto;
+  bottom: auto;
+  top: calc(50vh - (var(--oxs-slot) * 5 + var(--oxs-gap) * 4) / 2);
+}
+.oxs[data-oxs-hotbar="left"] .hotbar-container  { left: 2.4vh; }
+.oxs[data-oxs-hotbar="right"] .hotbar-container { right: 2.4vh; left: auto; }
+
+/* ---- Item-Namen: immer / beim Hovern / aus (data-oxs-labels) ------------ */
+.oxs[data-oxs-labels="hide"] .inventory-slot-label-box { display: none; }
+.oxs[data-oxs-labels="hide"] .inventory-slot,
+.oxs[data-oxs-labels="hide"] .hotbar-item-slot { background-position: center 56%; }
+.oxs[data-oxs-labels="hover"] .inventory-slot .inventory-slot-label-box {
+  opacity: 0;
+  transform: translateY(100%);
+  transition: opacity var(--oxs-speed), transform var(--oxs-speed) var(--oxs-ease);
+}
+.oxs[data-oxs-labels="hover"] .inventory-slot:hover .inventory-slot-label-box {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- Gewicht / Haltbarkeit / Abzeichen ausblenden ----------------------- */
+.oxs.oxs-noweight .item-slot-info-wrapper p:first-child { display: none; }
+.oxs.oxs-nodura .durability-bar { visibility: hidden; }
+.oxs.oxs-nobadge .inventory-grid-header-wrapper::before { display: none; }
+
+/* ---- Animationen: reduziert / aus (data-oxs-motion) --------------------- */
+.oxs[data-oxs-motion="reduced"] *,
+.oxs[data-oxs-motion="reduced"] *::before,
+.oxs[data-oxs-motion="reduced"] *::after {
+  animation-iteration-count: 1 !important;
+}
+.oxs[data-oxs-motion="reduced"] .inventory-slot:hover { transform: none; }
+.oxs[data-oxs-motion="off"] *,
+.oxs[data-oxs-motion="off"] *::before,
+.oxs[data-oxs-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.oxs[data-oxs-motion="off"] .inventory-slot:hover,
+.oxs[data-oxs-motion="off"] .inventory-slot[data-oxs-over] { transform: none; }
+
+
+/* ---- Menü: Abschnittstitel, Knopf-Raster, Positions-Feld ---------------- */
+.oxs-settings .oxs-section {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--oxs-text);
+}
+.oxs-settings .oxs-grid { display: grid; gap: 4px; }
+.oxs-settings .oxs-grid-3 { grid-template-columns: repeat(3, 1fr); }
+.oxs-settings .oxs-grid-4 { grid-template-columns: repeat(4, 1fr); }
+.oxs-settings .oxs-grid-5 { grid-template-columns: repeat(5, 1fr); }
+.oxs-settings .oxs-grid button {
+  min-width: 0;
+  padding: 7px 2px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: calc(var(--oxs-radius) * 0.7);
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--oxs-text-dim);
+  font-family: var(--oxs-font);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color var(--oxs-speed), color var(--oxs-speed), background var(--oxs-speed);
+}
+.oxs-settings .oxs-grid button:hover { color: var(--oxs-text); border-color: rgba(var(--oxs-accent-2), 0.5); }
+.oxs-settings .oxs-grid button[aria-pressed="true"] {
+  background: rgba(var(--oxs-accent-2), 0.16);
+  border-color: rgba(var(--oxs-accent-2), 0.6);
+  color: var(--oxs-text);
+}
+.oxs-settings .oxs-seg button { font-size: 12px; }
+
+.oxs-settings .oxs-pos-row { display: flex; gap: 12px; align-items: center; }
+.oxs-settings .oxs-anchor {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, 28px);
+  grid-template-rows: repeat(3, 22px);
+  gap: 3px;
+  padding: 5px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.oxs-settings .oxs-anchor button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+}
+.oxs-settings .oxs-anchor button i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--oxs-text-dim);
+}
+.oxs-settings .oxs-anchor button:hover { background: rgba(255, 255, 255, 0.1); }
+.oxs-settings .oxs-anchor button[aria-pressed="true"] { background: rgba(var(--oxs-accent-2), 0.25); }
+.oxs-settings .oxs-anchor button[aria-pressed="true"] i {
+  width: 12px;
+  height: 8px;
+  border-radius: 2px;
+  background: rgb(var(--oxs-accent-2));
+}
+.oxs-settings .oxs-pos-actions { flex: 1; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.oxs-settings .oxs-pos-actions small { font-size: 11px; color: var(--oxs-text-dim); line-height: 1.3; }
+.oxs-settings .oxs-text-input { font-family: var(--oxs-font); letter-spacing: 0.06em; }
+
+/* Allgemeine Menü-Buttons */
+.oxs-btn {
+  padding: 8px 10px;
+  border: 1px solid var(--oxs-control-border);
+  border-radius: calc(var(--oxs-radius) * 0.8);
+  background: transparent;
+  color: var(--oxs-text-dim);
+  font-family: var(--oxs-font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.oxs-btn-accent {
+  background: rgba(var(--oxs-accent-2), 0.16);
+  border-color: rgba(var(--oxs-accent-2), 0.6);
+  color: var(--oxs-text);
+}
+.oxs-btn-accent:hover { background: rgba(var(--oxs-accent-2), 0.26); }
+
+/* ---- Verschiebe-Modus --------------------------------------------------- */
+.oxs[data-oxs-moving] .oxs-settings .oxs-panel { display: none; }
+.oxs-move-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9990;
+  pointer-events: none;
+  font-family: var(--oxs-font);
+  color: var(--oxs-text);
+}
+.oxs-move-handle {
+  position: fixed;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  border: 2px dashed rgba(var(--oxs-accent-2), 0.85);
+  border-radius: calc(var(--oxs-radius) * 1.4);
+  background: rgba(var(--oxs-accent-2), 0.08);
+  cursor: move;
+  pointer-events: auto;
+  transition: background 0.15s;
+}
+.oxs-move-handle:hover { background: rgba(var(--oxs-accent-2), 0.16); }
+.oxs-move-handle span {
+  margin-top: -14px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgb(var(--oxs-accent-2));
+  color: #0a0a10;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+.oxs-move-layer[data-dragging] .oxs-move-handle:not(:hover) { opacity: 0.5; }
+.oxs-move-bar {
+  position: fixed;
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 16px;
+  border-radius: 99px;
+  background: var(--oxs-pop-bg);
+  border: var(--oxs-pop-border);
+  box-shadow: var(--oxs-pop-shadow);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: auto;
+}
+.oxs-move-bar .oxs-btn { border-radius: 99px; }
+
+/* ==========================================================================
+   22. ANIMATIONEN
+   ========================================================================== */
+@keyframes oxs-panel-in {
+  from { opacity: 0; transform: translateY(1.2vh) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes oxs-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes oxs-drag-pop {
+  from { opacity: 0.4; background-size: calc(var(--oxs-icon) * 0.8); }
+  to   { opacity: 1;   background-size: calc(var(--oxs-icon) * 1.08); }
+}
+@keyframes oxs-pulse-soft {
+  0%, 100% { opacity: 0.45; }
+  50%      { opacity: 1; }
+}
+@keyframes oxs-pulse-broken {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgba(var(--oxs-broken), 0.9), inset 0 0 0.6vh rgba(var(--oxs-broken), 0.3); }
+  50%      { box-shadow: inset 0 0 0 2px rgba(var(--oxs-broken), 1),   inset 0 0 1.8vh rgba(var(--oxs-broken), 0.55); }
+}
+@keyframes oxs-pulse-bar {
+  0%, 100% { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 0 rgba(var(--oxs-broken), 0); }
+  50%      { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), 0 0 1.2vh rgba(var(--oxs-broken), 0.8); }
+}
+@keyframes oxs-blink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.55; }
+}
+
+/* Spieler mit "Bewegung reduzieren" bekommen keine Dauer-Animationen */
+@media (prefers-reduced-motion: reduce) {
+  .oxs *, .oxs *::before, .oxs *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,254 @@
+/* ==========================================================================
+   OX-WHEEL  ·  Stile für das TAB-Radialmenü (siehe ox-wheel.js)
+   Farben kommen aus dem Skin (--oxs-accent / --oxs-accent-2); die Rückfallwerte
+   entsprechen dem Sunset-Verlauf: #110911 · #300e2d · #731b49 · #d94762 · #f86a66 · #fc9067
+   ========================================================================== */
+.oxw {
+  --w-accent: var(--oxs-accent, 248, 106, 102);
+  --w-accent2: var(--oxs-accent-2, 252, 144, 103);
+  --w-text: var(--oxs-text, #fff3ee);
+  --w-dim: var(--oxs-text-dim, #d9a9b4);
+  --w-size: min(68vh, 68vw);
+  --w-font: var(--oxs-font, "Outfit", "Roboto", "Segoe UI", Arial, sans-serif);
+
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  display: none;
+  pointer-events: none;
+  font-family: var(--w-font);
+  color: var(--w-text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.oxw.is-open {
+  display: block;
+  pointer-events: auto;
+  cursor: default;
+  animation: oxw-fade 0.16s ease-out both;
+}
+
+/* Abdunklung: Mitte klar, Ränder dunkel (wie das RDR2-Rad) */
+.oxw-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(17, 9, 17, 0.25) 0%, rgba(17, 9, 17, 0.62) 55%, rgba(8, 3, 9, 0.9) 100%),
+    linear-gradient(100deg, rgba(48, 14, 45, 0.28), rgba(248, 106, 102, 0.12));
+}
+
+/* ---------------------------- Kategorien oben ---------------------------- */
+.oxw-tabs {
+  position: fixed;
+  top: 3vh;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.9vh;
+  padding: 0.8vh 1.2vh;
+  border-radius: 99px;
+  background: linear-gradient(100deg, rgba(17, 9, 17, 0.88), rgba(48, 14, 45, 0.88) 55%, rgba(115, 27, 73, 0.82));
+  border: 1px solid rgba(var(--w-accent2), 0.22);
+  box-shadow: 0 1vh 3vh rgba(8, 1, 8, 0.55);
+}
+.oxw-key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.6vh;
+  height: 2.6vh;
+  border-radius: 0.6vh;
+  font-size: 1.3vh;
+  font-weight: 700;
+  color: rgba(255, 243, 238, 0.8);
+  border: 1px solid rgba(255, 200, 180, 0.3);
+  background: rgba(0, 0, 0, 0.3);
+}
+.oxw-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.8vh;
+  padding: 0.9vh 1.8vh;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--w-dim);
+  font: 600 1.7vh/1 var(--w-font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.12s, color 0.12s, transform 0.12s;
+}
+.oxw-tab:hover { color: var(--w-text); background: rgba(255, 255, 255, 0.06); }
+.oxw-tab.is-none { opacity: 0.5; }
+.oxw-tab.is-active {
+  color: #1a0914;
+  background: linear-gradient(100deg, rgb(var(--w-accent2)), rgb(var(--w-accent)));
+  box-shadow: 0 0 1.6vh rgba(var(--w-accent), 0.5);
+  opacity: 1;
+}
+.oxw-tab-ic { width: 2vh; height: 2vh; fill: currentColor; }
+.oxw-tab-n {
+  min-width: 2.2vh;
+  padding: 0.25vh 0.6vh;
+  border-radius: 99px;
+  font-size: 1.3vh;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--w-text);
+}
+.oxw-tab.is-active .oxw-tab-n { background: rgba(26, 9, 20, 0.28); color: #1a0914; }
+
+/* -------------------------------- Rad ----------------------------------- */
+.oxw-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--w-size);
+  height: var(--w-size);
+  transform: translate(-50%, -50%);
+}
+.oxw-wheel { position: relative; width: 100%; height: 100%; }
+.oxw.is-open .oxw-wheel { animation: oxw-scale 0.2s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.oxw-svg { width: 100%; height: 100%; overflow: visible; display: block; }
+
+.oxw-ring { fill: none; stroke: rgba(255, 200, 180, 0.1); stroke-width: 2; }
+.oxw-core {
+  fill: rgba(14, 6, 15, 0.82);
+  stroke: rgba(var(--w-accent), 0.4);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 26px rgba(var(--w-accent), 0.28));
+}
+.oxw-stop-a { stop-color: rgb(115, 27, 73); }
+.oxw-stop-b { stop-color: rgb(var(--w-accent)); }
+
+.oxw-seg { cursor: pointer; }
+.oxw-seg.is-empty { cursor: default; }
+.oxw.is-open .oxw-seg { animation: oxw-pop 0.22s both; animation-delay: calc(var(--i) * 16ms); }
+
+.oxw-seg-bg {
+  fill: rgba(16, 7, 17, 0.78);
+  stroke: rgba(255, 190, 170, 0.18);
+  stroke-width: 1.5;
+  transition: fill 0.1s, stroke 0.1s;
+}
+.oxw-seg.is-empty .oxw-seg-bg { fill: rgba(16, 7, 17, 0.28); stroke: rgba(255, 190, 170, 0.07); }
+.oxw-seg.is-equipped .oxw-seg-bg { stroke: rgb(var(--w-accent2)); stroke-width: 3; }
+.oxw-seg.is-hover .oxw-seg-bg {
+  fill: url(#oxw-hot);
+  stroke: rgb(var(--w-accent2));
+  stroke-width: 3;
+  filter: drop-shadow(0 0 24px rgba(var(--w-accent), 0.6));
+}
+
+.oxw-img, .oxw-ph, .oxw-name, .oxw-cnt-bg, .oxw-cnt, .oxw-dur-bg, .oxw-dur {
+  transition: transform 0.12s ease-out;
+  transform-box: fill-box;
+  transform-origin: center;
+  pointer-events: none;
+}
+.oxw-seg.is-hover .oxw-img, .oxw-seg.is-hover .oxw-ph { transform: scale(1.1); }
+.oxw-img { filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.55)); }
+.oxw-ph { display: none; font: 700 90px var(--w-font); fill: rgba(255, 243, 238, 0.35); }
+.oxw-seg.is-broken .oxw-ph { display: block; }
+.oxw-name { font: 600 29px var(--w-font); fill: #fff3ee; letter-spacing: 0.03em; paint-order: stroke; stroke: rgba(8, 1, 8, 0.7); stroke-width: 5px; }
+.oxw-cnt-bg { fill: rgba(8, 1, 8, 0.65); }
+.oxw-cnt { font: 700 26px var(--w-font); fill: #ffd9c7; }
+.oxw-dur-bg { fill: rgba(0, 0, 0, 0.55); }
+.oxw-dur { fill: #55e08a; }
+.oxw-dur.is-mid { fill: #ffc34d; }
+.oxw-dur.is-low { fill: #ff4d5e; }
+.oxw-eq { fill: rgb(var(--w-accent2)); stroke: rgba(8, 1, 8, 0.8); stroke-width: 3; filter: drop-shadow(0 0 8px rgba(var(--w-accent2), 0.9)); pointer-events: none; }
+
+/* ------------------------------- Mitte ----------------------------------- */
+.oxw-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--w-size) * 0.4);
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8vh;
+}
+.oxw-hub-title {
+  font-size: calc(var(--w-size) * 0.043);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: 0 0 2vh rgba(var(--w-accent), 0.55);
+}
+.oxw-hub-meta { font-size: calc(var(--w-size) * 0.022); font-weight: 600; color: rgb(var(--w-accent2)); letter-spacing: 0.05em; }
+.oxw-hub-text {
+  font-size: calc(var(--w-size) * 0.02);
+  color: var(--w-dim);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-width: 92%;
+}
+.oxw-hub-tag {
+  margin-top: 0.4vh;
+  font-size: calc(var(--w-size) * 0.017);
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #1a0914;
+}
+.oxw-hub-tag:not(:empty) {
+  padding: 0.5vh 1.4vh;
+  border-radius: 99px;
+  background: linear-gradient(100deg, rgb(var(--w-accent2)), rgb(var(--w-accent)));
+}
+.oxw-hub-tag.is-eq { background: rgba(255, 243, 238, 0.92); }
+
+/* Seiten-Punkte unter dem Rad */
+.oxw-pager {
+  position: absolute;
+  left: 50%;
+  bottom: -4.2vh;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 1vh;
+}
+.oxw-pager i { width: 1vh; height: 1vh; border-radius: 50%; background: rgba(255, 243, 238, 0.28); }
+.oxw-pager i.is-on { background: rgb(var(--w-accent2)); box-shadow: 0 0 1vh rgba(var(--w-accent2), 0.8); }
+
+/* ------------------------------- Fußzeile -------------------------------- */
+.oxw-foot {
+  position: fixed;
+  left: 50%;
+  bottom: 3vh;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.6vh 3vh;
+  padding: 1.1vh 2.4vh;
+  border-radius: 1.4vh;
+  background: linear-gradient(100deg, rgba(17, 9, 17, 0.9), rgba(48, 14, 45, 0.9) 45%, rgba(115, 27, 73, 0.86));
+  border: 1px solid rgba(var(--w-accent2), 0.2);
+  box-shadow: 0 1vh 3vh rgba(8, 1, 8, 0.55);
+  font-size: 1.55vh;
+  white-space: nowrap;
+}
+.oxw-foot-l { display: flex; gap: 2vh; align-items: center; }
+.oxw-foot-l b { color: rgb(var(--w-accent2)); font-weight: 700; }
+.oxw-bp { color: var(--w-dim); }
+.oxw-bp.is-on { color: var(--w-text); }
+.oxw-foot-c { color: var(--w-dim); text-align: right; }
+.oxw-foot-c.is-holster { color: var(--w-text); }
+.oxw-foot-r { grid-column: 1 / -1; font-size: 1.3vh; color: var(--w-dim); letter-spacing: 0.04em; }
+
+/* ------------------------------ Animationen ------------------------------ */
+@keyframes oxw-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes oxw-scale { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes oxw-pop { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .oxw.is-open, .oxw.is-open .oxw-wheel, .oxw.is-open .oxw-seg { animation: none; }
+}
