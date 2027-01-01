@@ -9,11 +9,14 @@ local function vaultBalance(job)
     return ok and tonumber(balance) or nil
 end
 
-local function society(job)
-    if source == 'ms_frakkonto' then return nil end
+local function sharedAccount(job)
     local account
     TriggerEvent('esx_addonaccount:getSharedAccount', 'society_' .. job, function(found) account = found end)
     return account
+end
+
+local function society(job)
+    return source ~= 'ms_frakkonto' and sharedAccount(job) or nil
 end
 
 -- Kontostand oder nil, wenn der Job keine Kasse hat
@@ -49,3 +52,17 @@ function Treasury.add(job, amount)
     account.addMoney(amount)
     return true
 end
+
+-- Bezahlte Rechnungen bucht das Rechnungsscript auf society_<job>. Fehlt diese Kasse, ist das Geld weg.
+CreateThread(function()
+    Wait(20000)
+    if GetResourceState('esx_addonaccount') ~= 'started' then return end
+    local rows = {}
+    for job in pairs(Config.Jobs) do
+        if not sharedAccount(job) then rows[#rows + 1] = ("('society_%s', '%s', 1)"):format(job, job:upper()) end
+    end
+    if #rows == 0 then return end
+    table.sort(rows)
+    print('[ms_police] Diesen Jobs fehlt die Firmenkasse, bezahlte Rechnungen kommen dort nicht an. Einmal in der Datenbank ausführen und den Server neu starten:')
+    print(('INSERT INTO addon_account (name, label, shared) VALUES %s;'):format(table.concat(rows, ', ')))
+end)

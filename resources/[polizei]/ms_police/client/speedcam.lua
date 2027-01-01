@@ -84,8 +84,17 @@ CreateThread(function()
     end
 end)
 
-RegisterNetEvent('ms_police:speed:flash', function(id, own)
+local photoTaken
+AddEventHandler('ms_cad:speedPhotoTaken', function() photoTaken = true end)
+
+-- photo: ms_cad knipst gerade. Der weiße Blitz kommt erst danach, sonst wäre er auf dem Bild.
+RegisterNetEvent('ms_police:speed:flash', function(id, own, photo)
     local cam = cams[id]
+    if own and photo then
+        photoTaken = false
+        local latest = GetGameTimer() + 700
+        while not photoTaken and GetGameTimer() < latest do Wait(0) end
+    end
     if own then PlaySoundFrontend(-1, 'Camera_Shoot', 'Phone_Soundset_Franklin', true) end
     local till = GetGameTimer() + 200
     while GetGameTimer() < till do

@@ -1,6 +1,6 @@
 -- Blitzer. Der Client meldet, dass er durch die Messstelle fährt, der Server prüft Ort, Fahrer und Tempo und schreibt das Bußgeld.
 local cfg = Config.SpeedCamera
-local cams, nextId = {}, 0   -- [id] = { id, coords, heading, limit, name, owner, expires, hits }, ohne owner = fest
+local cams, nextId = {}, 0   -- [id] = { id, coords, heading, limit, name, job, owner, expires, hits }, ohne owner = fest
 local seen = {}              -- [id:Kennzeichen] = Zeitpunkt der letzten Messung
 
 local function public(cam)
@@ -35,7 +35,7 @@ AddEventHandler('ms_police:setupChanged', function(part)
     end
     for _, fixed in ipairs(cfg.fixed) do
         local c = fixed.coords
-        local cam = add({ coords = vec3(c.x, c.y, c.z), heading = c.w, limit = fixed.limit, name = fixed.name })
+        local cam = add({ coords = vec3(c.x, c.y, c.z), heading = c.w, limit = fixed.limit, name = fixed.name, job = fixed.job or cfg.society })
         TriggerClientEvent('ms_police:speed:add', -1, public(cam))
     end
 end)
@@ -58,6 +58,12 @@ ESX.RegisterUsableItem(cfg.item, function(source)
     TriggerClientEvent('ms_police:speed:deploy', source)
 end)
 
+-- Der Name steht auf der Rechnung, deren Menü HTML ausführen würde
+local function streetName(street)
+    street = type(street) == 'string' and Util.trim((street:gsub('[<>&"]', ''))) or ''
+    return street ~= '' and street:sub(1, 60) or 'Unbekannt'
+end
+
 lib.callback.register('ms_police:speed:place', function(source, limit, street)
     limit = math.tointeger(tonumber(limit))
     if not limit or limit < cfg.minLimit or limit > cfg.maxLimit then return false, 'Dieses Tempo geht nicht.' end
@@ -69,7 +75,7 @@ lib.callback.register('ms_police:speed:place', function(source, limit, street)
     local cam = add({
         coords = coords + vec3(-math.sin(rad), math.cos(rad), 0.0),
         heading = heading, limit = limit,
-        name = type(street) == 'string' and street ~= '' and street:sub(1, 60) or 'Unbekannt',
+        name = streetName(street), job = xPlayer.job.name,
         owner = xPlayer.identifier, expires = os.time() + cfg.lifetime * 60,
     })
     TriggerClientEvent('ms_police:speed:add', -1, public(cam))
@@ -91,7 +97,8 @@ lib.callback.register('ms_police:speed:hits', function(source, id)
     if not cam or not Police.officer(source, cfg.jobs) or not Police.near(source, cam.coords, 4.0) then return nil end
     local lines = { ('%s, erlaubt %d km/h'):format(cam.name, cam.limit) }
     for _, hit in ipairs(cam.hits) do
-        lines[#lines + 1] = ('%s Uhr: %s mit %d km/h, %d $'):format(os.date('%H:%M', hit.time), hit.plate, hit.speed, hit.amount)
+        lines[#lines + 1] = ('%s Uhr: %s mit %d km/h, %d $%s'):format(os.date('%H:%M', hit.time), hit.plate, hit.speed, hit.amount,
+            hit.licence and ', Führerschein eingezogen' or '')
     end
     if #cam.hits == 0 then lines[2] = 'Noch niemand war zu schnell.' end
     return lines
@@ -103,11 +110,31 @@ lib.callback.register('ms_police:speed:list', function()
     return list
 end)
 
+-- Die höchste Zeile, die erreicht ist. cfg.fines ist nach from sortiert (server/setup.lua).
 local function fineFor(over)
+    local found
     for _, step in ipairs(cfg.fines) do
-        if over <= step[1] then return step[2] end
+        if over >= step.from then found = step end
     end
-    return cfg.fines[#cfg.fines][2]
+    return found or { fine = 0 }
+end
+
+-- Löscht die Führerscheine des Fahrers. Gibt zurück, ob er überhaupt einen hatte.
+local function takeLicences(source, identifier)
+    local rows = MySQL.query.await('SELECT `type` FROM `user_licenses` WHERE `owner` = ? AND `type` IN (?)', { identifier, cfg.licences }) or {}
+    if #rows == 0 then return false end
+    for _, row in ipairs(rows) do TriggerEvent('esx_license:removeLicense', source, row.type, function() end) end -- so erfahren es auch andere Scripts
+    MySQL.update.await('DELETE FROM `user_licenses` WHERE `owner` = ? AND `type` IN (?)', { identifier, cfg.licences })
+    return true
+end
+
+-- Das CAD (ms_cad) ist freiwillig. Ohne CAD gibt es nur Rechnung und Hinweise.
+local function cad(name, ...)
+    if GetResourceState('ms_cad') ~= 'started' then return nil end
+    local args = table.pack(...)
+    local ok, result = pcall(function() return exports.ms_cad[name](exports.ms_cad, table.unpack(args, 1, args.n)) end)
+    if ok then return result end
+    print(('[ms_police] ms_cad kennt den Blitzer nicht, ist es die neue Fassung? %s'):format(result))
 end
 
 -- Halter des Fahrzeugs. Fahrzeuge ohne Halter und Firmenwagen gehen auf den Fahrer.
@@ -141,23 +168,35 @@ RegisterNetEvent('ms_police:speed:pass', function(id, speed)
     if seen[key] and now - seen[key] < cfg.cooldown then return end
     seen[key] = now
 
-    local amount = fineFor(over)
-    table.insert(cam.hits, 1, { plate = plate, speed = speed, time = now, amount = amount })
-    cam.hits[21] = nil
+    local photo = cad('TakeSpeedPhoto', source) -- zuerst, solange das Auto noch vor dem Blitzer ist
     for _, player in ipairs(GetPlayers()) do
         player = tonumber(player)
         if GetPlayerRoutingBucket(player) == 0 and Police.near(player, cam.coords, 150.0) then
-            TriggerClientEvent('ms_police:speed:flash', player, cam.id, player == source)
+            TriggerClientEvent('ms_police:speed:flash', player, cam.id, player == source, photo ~= nil)
         end
     end
 
-    local owner = holder(plate, xPlayer.identifier)
-    local label = ('Blitzer %s: %d statt %d km/h, %s'):format(cam.name, speed, cam.limit, plate)
-    local ok, err = pcall(cfg.fine, owner, cam.owner or owner, cfg.society, label, amount)
-    if not ok then return print(('[ms_police] Config.SpeedCamera.fine: %s'):format(err)) end
+    local step, driver, where = fineFor(over), xPlayer.identifier, GetEntityCoords(vehicle)
+    local amount, model = step.fine, GetEntityModel(vehicle)
+    local licence = step.licence and takeLicences(source, driver) or false
+    table.insert(cam.hits, 1, { plate = plate, speed = speed, time = now, amount = amount, licence = licence })
+    cam.hits[21] = nil
 
-    Police.notify(source, 'error', ('%d statt %d km/h.'):format(speed, cam.limit), 'Geblitzt')
-    local target = ESX.GetPlayerFromIdentifier(owner)
+    local owner = holder(plate, driver)
+    local label = ('Blitzer %s: %d statt %d km/h, %s'):format(cam.name, speed, cam.limit, plate)
+    local bill
+    if amount > 0 then
+        local ok, result = pcall(cfg.fine, owner, cam.owner or owner, cam.job, label, amount)
+        if ok then bill = result else amount = 0 print(('[ms_police] Config.SpeedCamera.fine: %s'):format(result)) end
+    end
+    cad('ReportSpeeding', {
+        photo = photo, camera = cam.name, job = cam.job, plate = plate, speed = speed, limit = cam.limit, over = over, model = model,
+        coords = { x = where.x, y = where.y, z = where.z }, holder = owner, driver = driver,
+        amount = amount, bill = tonumber(bill), reason = label, licence = licence, licences = licence and cfg.licences or nil,
+    })
+
+    Police.notify(source, 'error', ('%d statt %d km/h.%s'):format(speed, cam.limit, licence and ' Dein Führerschein ist weg.' or ''), 'Geblitzt')
+    local target = amount > 0 and ESX.GetPlayerFromIdentifier(owner)
     if target then Police.notify(target.source, 'inform', ('%s, %d $ als Rechnung.'):format(label, amount), 'Bußgeld') end
     TriggerEvent('ms_police:speeding', source, plate, speed, cam.limit, amount)
 end)

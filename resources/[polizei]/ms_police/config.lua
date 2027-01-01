@@ -16,7 +16,7 @@ Config.RequireDuty = true
 -- ---------------------------------------------------------------------------
 -- Dienstgaragen
 -- Am einfachsten im Spiel mit /policecreator (nur Admins). Sobald dort etwas gespeichert wurde, gilt der Stand aus der
--- Datenbank statt der Jobs, Garagen, Labore und festen Blitzer in dieser Datei.
+-- Datenbank statt der Jobs, Garagen, Labore, festen Blitzer und Bußgelder in dieser Datei.
 -- Neue Position von Hand: im Spiel hinstellen (oder ins Auto setzen) und /polpos eingeben (nur Admins).
 -- Die fertige vec4 liegt dann in der Zwischenablage.
 -- ---------------------------------------------------------------------------
@@ -477,16 +477,30 @@ Config.SpeedCamera = {
     tolerance = 5,             -- km/h, die abgezogen werden
     cooldown = 45,             -- Sekunden, bis derselbe Blitzer dasselbe Fahrzeug wieder erfasst
     exempt = { 'ambulance' },  -- Beamte im Dienst werden nie geblitzt
-    fines = { { 10, 60 }, { 20, 120 }, { 30, 260 }, { 40, 480 }, { 60, 900 }, { 999, 1800 } }, -- { bis km/h zu schnell, Bußgeld }
-    society = 'police',        -- diese Firmenkasse bekommt das Geld
+
+    -- Ab so vielen km/h zu schnell (Toleranz schon abgezogen) gilt die Zeile. fine = Bußgeld, 0 = nur die Meldung im CAD.
+    -- licence = true: Der Führerschein des Fahrers wird sofort gelöscht. Geht auch ingame: /policecreator -> Bußgelder
+    fines = {
+        { from = 1, fine = 60 },
+        { from = 11, fine = 120 },
+        { from = 21, fine = 260 },
+        { from = 31, fine = 480 },
+        { from = 41, fine = 900 },
+        { from = 61, fine = 1800, licence = true },
+    },
+    licences = { 'drive', 'drive_bike', 'drive_truck', 'drive_bus' }, -- was dabei gelöscht wird. Mit 'dmv' auch die Theorieprüfung
+
+    -- Das Geld geht an die Kasse des Jobs, der den Blitzer aufgestellt hat. Feste Blitzer ohne eigenen Job zahlen hierhin.
+    society = 'police',
 
     -- Feste Blitzer. Euer Tablet hat schon eigene (Config.Traffic), hier keine an denselben Stellen eintragen.
-    -- { name = 'Route 68', coords = vec4(0.0, 0.0, 0.0, 0.0), limit = 100 },   -- Position mit /polpos, w = Messrichtung
+    -- { name = 'Route 68', coords = vec4(0.0, 0.0, 0.0, 0.0), limit = 100, job = 'sahp' },   -- Position mit /polpos, w = Messrichtung
     fixed = {},
 
-    -- Schreibt das Bußgeld als Rechnung (esx_billing). Läuft auf dem Server, owner ist der Halter und kann offline sein.
+    -- Schreibt das Bußgeld als Rechnung (esx_billing, ic3d_billing) und gibt ihre Nummer zurück.
+    -- Läuft auf dem Server, owner ist der Halter und kann offline sein.
     fine = function(owner, sender, society, label, amount)
-        MySQL.insert.await('INSERT INTO `billing` (`identifier`, `sender`, `target_type`, `target`, `label`, `amount`) VALUES (?, ?, ?, ?, ?, ?)',
+        return MySQL.insert.await('INSERT INTO `billing` (`identifier`, `sender`, `target_type`, `target`, `label`, `amount`) VALUES (?, ?, ?, ?, ?, ?)',
             { owner, sender, 'society', 'society_' .. society, label, amount })
     end,
 }

@@ -1,7 +1,7 @@
--- /policecreator: Jobs, Garagen, Labore und feste Blitzer im Spiel einrichten. Nur für Admins, geprüft wird jede Änderung in
+-- /policecreator: Jobs, Garagen, Labore, feste Blitzer und Bußgelder im Spiel einrichten. Nur für Admins, geprüft wird jede Änderung in
 -- server/setup.lua. Jede Änderung gilt sofort für alle.
 local TITLE = 'Police Creator'
-local state            -- Stand vom Server: jobs, garages, labs, cams, esx, stored
+local state            -- Stand vom Server: jobs, garages, labs, cams, fines, esx, stored
 
 local views = {}       -- [Name] = function(arg) gibt Titel, Einträge, Name und Argument der Seite darüber zurück
 local VEHICLE_TYPES = {
@@ -103,6 +103,7 @@ function views.main()
         { title = 'Garagen', description = ('%d Garagen'):format(#state.garages), icon = 'warehouse', arrow = true, onSelect = function() open('garages') end },
         { title = 'Labore', description = ('%d Auswertungsplätze'):format(#state.labs), icon = 'microscope', arrow = true, onSelect = function() open('labs') end },
         { title = 'Feste Blitzer', description = ('%d Blitzer'):format(#state.cams), icon = 'camera', arrow = true, onSelect = function() open('cams') end },
+        { title = 'Bußgelder', description = 'Ab wie viel zu schnell was fällig ist', icon = 'gauge-high', arrow = true, onSelect = function() open('fines') end },
         {
             title = 'Auf config.lua zurücksetzen',
             description = state.stored and 'Verwirft alles, was hier gespeichert wurde' or 'Es gilt gerade die config.lua',
@@ -581,7 +582,7 @@ function views.vehicle(arg)
 end
 
 -- ---------------------------------------------------------------------------
--- Labore und feste Blitzer: beide sind einfache Listen
+-- Labore, feste Blitzer und Bußgelder: einfache Listen. Ohne place hat ein Eintrag keinen Ort.
 -- ---------------------------------------------------------------------------
 local LISTS = {
     labs = {
@@ -598,15 +599,39 @@ local LISTS = {
     cams = {
         title = 'Feste Blitzer', action = 'saveCams', icon = 'camera',
         name = function(cam) return cam.name end,
-        text = function(cam) return ('Erlaubt sind %d km/h'):format(cam.limit) end,
+        text = function(cam) return ('Erlaubt sind %d km/h, das Geld bekommt %s'):format(cam.limit, jobLabel(cam.job or Config.SpeedCamera.society)) end,
         place = function(cam) return place('Blitzer, der Strich zeigt die Messrichtung', 'object', Config.SpeedCamera.model, cam.coords and cam.coords.w, nil, Config.SpeedCamera.turn) end,
         edit = function(cam)
+            local jobs = {}
+            for _, name in ipairs(sorted(state.jobs)) do jobs[#jobs + 1] = { value = name, label = jobLabel(name) } end
             local input = lib.inputDialog('Blitzer', {
                 { type = 'input', label = 'Name', description = 'Steht auf der Rechnung', default = cam.name, required = true, max = 60 },
                 { type = 'number', label = 'Erlaubtes Tempo in km/h', default = cam.limit or Config.SpeedCamera.limit, min = 5, max = 500, required = true },
+                { type = 'select', label = 'Das Geld bekommt', options = jobs, default = cam.job or Config.SpeedCamera.society, required = true },
             })
-            if input then cam.name, cam.limit = input[1], input[2] end
+            if input then cam.name, cam.limit, cam.job = input[1], input[2], input[3] end
             return input ~= nil
+        end,
+    },
+    fines = {
+        title = 'Bußgelder', action = 'saveFines', icon = 'gauge-high',
+        name = function(step) return ('Ab %d km/h zu schnell'):format(step.from) end,
+        text = function(step) return (step.fine > 0 and money(step.fine) or 'Kein Bußgeld') .. (step.licence and ', Führerschein wird gelöscht' or '') end,
+        edit = function(step)
+            local input = lib.inputDialog('Bußgeld', {
+                { type = 'number', label = 'Ab so vielen km/h zu schnell', description = ('%d km/h Toleranz sind schon abgezogen'):format(Config.SpeedCamera.tolerance), default = step.from, min = 1, max = 500, required = true },
+                { type = 'number', label = 'Bußgeld in $', description = '0 = nur die Meldung im CAD', default = step.fine or 0, min = 0, max = 100000000, required = true },
+                { type = 'checkbox', label = 'Führerschein des Fahrers löschen', checked = step.licence == true },
+            })
+            if not input then return false end
+            for _, other in ipairs(state.fines) do
+                if other ~= step and other.from == input[1] then
+                    Police.notify('error', ('Ab %d km/h gibt es schon eine Zeile.'):format(input[1]), TITLE)
+                    return false
+                end
+            end
+            step.from, step.fine, step.licence = input[1], input[2], input[3] == true
+            return true
         end,
     },
 }
@@ -621,8 +646,8 @@ for key, def in pairs(LISTS) do
                 onSelect = function()
                     local new = {}
                     if def.edit(new) then
-                        new.coords = def.place(new)
-                        if new.coords then
+                        if def.place then new.coords = def.place(new) end
+                        if new.coords or not def.place then
                             table.insert(state[key], new)
                             save()
                         end
@@ -643,9 +668,19 @@ for key, def in pairs(LISTS) do
     views[key .. '_entry'] = function(index)
         local entry = state[key][index]
         if not entry then return nil end
-        return def.name(entry, index), {
+        local options = {
             { title = 'Bearbeiten', icon = 'pen', onSelect = function() if def.edit(entry) then save() end open(key) end },
             {
+                title = 'Löschen', icon = 'trash', iconColor = '#e03131',
+                onSelect = function()
+                    table.remove(state[key], index)
+                    save('Gelöscht.')
+                    open(key)
+                end,
+            },
+        }
+        if def.place then
+            table.insert(options, 2, {
                 title = 'Versetzen', icon = 'up-down-left-right',
                 onSelect = function()
                     local at = def.place(entry)
@@ -655,17 +690,10 @@ for key, def in pairs(LISTS) do
                     end
                     open(key)
                 end,
-            },
-            { title = 'Hinteleportieren', icon = 'person-walking-arrow-right', onSelect = function() teleport(entry.coords) end },
-            {
-                title = 'Löschen', icon = 'trash', iconColor = '#e03131',
-                onSelect = function()
-                    table.remove(state[key], index)
-                    save('Gelöscht.')
-                    open(key)
-                end,
-            },
-        }, key
+            })
+            table.insert(options, 3, { title = 'Hinteleportieren', icon = 'person-walking-arrow-right', onSelect = function() teleport(entry.coords) end })
+        end
+        return def.name(entry, index), options, key
     end
 end
 

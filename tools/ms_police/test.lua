@@ -258,10 +258,19 @@ local function sql(q, p)
             if r and id ~= p[2] and r:find(p[1]:gsub('%%', ''), 1, true) then l[#l + 1] = { id = id } end
         end
         return l
+    elseif q:find('`user_licenses`') then
+        local l = {}
+        for i = #(db.licenses or {}), 1, -1 do
+            local row = db.licenses[i]
+            if row.owner == p[1] then
+                for _, t in ipairs(p[2]) do if t == row.type then l[#l + 1] = row; if q:find('^DELETE') then table.remove(db.licenses, i) end break end end
+            end
+        end
+        return l
     elseif q:find('SELECT `type`') then return db.evidence[p[1]]
     elseif q:find('FROM `owned_vehicles`') then return (db.owned or {})[p[1]]
     elseif q:find('FROM `users`') then return p[1]:find('^char') and 1 or nil
-    elseif q:find('INTO `billing`') then db.bills[#db.bills + 1] = p
+    elseif q:find('INTO `billing`') then db.bills[#db.bills + 1] = p return 700 + #db.bills
     elseif q:find('`owned_vehicles`') then db.towed = { q, p[1], p[2] }
     elseif q:find('SET `result`') then db.evidence[p[2]].result = p[1]
     end
@@ -1034,6 +1043,46 @@ check('Messungen am Gerät', #hits == 4 and hits[2]:find('RASER 1 mit 120 km/h',
 crook.vehicle = 0
 check('Zivilist baut nicht ab', call('ms_police:speed:pickup', 2, cam.id) == false)
 check('Beamter baut ab', call('ms_police:speed:pickup', 1, cam.id) == true and cop.inv[32].count == 2 and #call('ms_police:speed:list', 1) == 0)
+
+-- Kasse des Aufstellers, Führerschein weg, Meldung ans CAD
+local cadHits, cadPhotos = {}, 0
+started.ms_cad = true
+exports.ms_cad = { TakeSpeedPhoto = function(_, src) cadPhotos = cadPhotos + 1 return 'foto' .. src end, ReportSpeeding = function(_, hit) cadHits[#cadHits + 1] = hit end }
+cop.x.job.name = 'sahp'
+call('ms_police:speed:place', 1, 80, '<img src=x>Route 68')
+cam = call('ms_police:speed:list', 1)[1]
+crook.vehicle, crook.seat, db.bills, db.owned['RASER 1'] = 94, -1, {}, 'char:cop'
+entities[94].coords = cam.coords + vec3(0.0, 10.0, 0.0)
+db.licenses = { { owner = crook.x.identifier, type = 'drive' }, { owner = crook.x.identifier, type = 'dmv' }, { owner = 'char:cop', type = 'drive' } }
+local removed = {}
+AddEventHandler('esx_license:removeLicense', function(target, kind) removed[#removed + 1] = target .. kind end)
+pass(144)
+check('59 zu viel: Führerschein bleibt', db.bills[1][6] == 900 and #db.licenses == 3 and cadHits[1].licence == false)
+check('Geld geht an den Job des Aufstellers', db.bills[1][4] == 'society_sahp' and cadHits[1].job == 'sahp')
+check('kein HTML im Blitzernamen', db.bills[1][5]:find('Blitzer img src=xRoute 68:', 1, true) == 1)
+pass(146)
+check('61 zu viel: nur der Führerschein des Fahrers ist weg, Theorie bleibt', db.bills[2][6] == 1800 and #db.licenses == 2 and db.licenses[1].type == 'dmv' and db.licenses[2].owner == 'char:cop' and #removed == 1 and removed[1] == '2drive')
+local hit = cadHits[2]
+check('CAD bekommt alles', cadPhotos == 2 and hit.photo == 'foto2' and hit.plate == 'RASER 1' and hit.speed == 146 and hit.limit == 80 and hit.over == 61 and hit.bill == 702 and hit.licence == true
+    and hit.holder == 'char:cop' and hit.driver == crook.x.identifier and hit.coords.y == entities[94].coords.y)
+for i = #sent, 1, -1 do if sent[i].name == 'ms_police:speed:flash' and sent[i].target == 2 then check('Blitz wartet auf das Foto', sent[i].args[2] == true and sent[i].args[3] == true) break end end
+pass(146)
+check('kein Führerschein mehr: wird auch nicht gemeldet', cadHits[3].licence == false and #db.licenses == 2)
+exports.ms_cad = { TakeSpeedPhoto = function() error('No such export') end, ReportSpeeding = function() error('No such export') end }
+print = function() end
+pass(146)
+print = realPrint
+check('altes CAD stört die Rechnung nicht', #db.bills == 4)
+local keepFines = {}
+for i, step in ipairs(SC.fines) do keepFines[i] = step; SC.fines[i] = nil end
+SC.fines[1] = { from = 30, fine = 0 }
+pass(146)
+check('Bußgeld 0: keine Rechnung', #db.bills == 4)
+for i, step in ipairs(keepFines) do SC.fines[i] = step end
+started.ms_cad, exports.ms_cad = nil, nil
+crook.vehicle = 0
+cop.x.job.name = 'police'
+call('ms_police:speed:pickup', 1, cam.id)
 call('ms_police:speed:place', 1, 80, 'Route 68'); run((SC.lifetime + 2) * 60000)
 check('Blitzer läuft ab', #call('ms_police:speed:list', 1) == 0)
 os.time = realTime
@@ -1115,6 +1164,13 @@ check('fester Blitzer steht', #Config.SpeedCamera.fixed == 1 and #fixedCams == 1
 creator(1, 'saveCams', { list = { { name = 'A', coords = vec4(0.0, 0.0, 30.0, 0.0), limit = 100 } } })
 fixedCams = call('ms_police:speed:list', 1)
 check('fester Blitzer geändert, nicht doppelt', #fixedCams == 1 and fixedCams[1].limit == 100)
+creator(1, 'saveCams', { list = { { name = 'A', coords = vec4(0.0, 0.0, 30.0, 0.0), limit = 100, job = 'lssd' } } })
+check('fester Blitzer mit eigener Kasse', Config.SpeedCamera.fixed[1].job == 'lssd')
+local finesTable, oldFines = Config.SpeedCamera.fines, #Config.SpeedCamera.fines
+check('Bußgelder: sortiert und geprüft', creator(1, 'saveFines', { list = { { from = 40, fine = 700, licence = true }, { from = 1, fine = 50 }, { from = 1, fine = 99 }, { from = 'x', fine = 1 }, { from = 5, fine = -1 } } })
+    and finesTable == Config.SpeedCamera.fines and oldFines == 6 and #finesTable == 2 and finesTable[1].fine == 50 and not finesTable[1].licence and finesTable[2].licence)
+creator(1, 'saveFines', { list = { { 10, 60 }, { 20, 120 }, { 999, 1800 } } })
+check('alte Schreibweise der Bußgelder', #finesTable == 3 and finesTable[1].from == 1 and finesTable[2].from == 11 and finesTable[3].from == 21 and finesTable[3].fine == 1800)
 creator(1, 'saveLabs', { list = { { coords = vec3(1.0, 2.0, 3.0) } } })
 check('Labor', #Config.Lab.locations == 1 and Config.Lab.locations[1].radius == 1.2)
 
@@ -1256,13 +1312,21 @@ do
     check('Abbrechen ändert nichts', Config.Garages[1].ped.coords.x == 454.6)
     back(); back()
     click('Feste Blitzer'); keysDown = { 38 }
-    click('Hinzufügen', { 'Highway', 120 })
-    check('Blitzer über das Menü', Config.SpeedCamera.fixed[1].limit == 120 and spawned[#spawned] == 'object')
+    click('Hinzufügen', { 'Highway', 120, 'lssd' })
+    check('Blitzer über das Menü', Config.SpeedCamera.fixed[1].limit == 120 and spawned[#spawned] == 'object' and Config.SpeedCamera.fixed[#Config.SpeedCamera.fixed].job == 'lssd')
+    back(); click('Bußgelder')
+    local steps = #Config.SpeedCamera.fines
+    click('Hinzufügen', { 250, 5000, true })
+    check('Bußgeld über das Menü, ohne Ort', #Config.SpeedCamera.fines == steps + 1 and Config.SpeedCamera.fines[steps + 1].licence and current.title == 'Bußgelder')
+    click('Hinzufügen', { 250, 1, false })
+    check('gleiche Grenze zweimal geht nicht', #Config.SpeedCamera.fines == steps + 1 and notes[#notes]:find('schon eine Zeile', 1, true) ~= nil)
+    click('Ab 250 km/h zu schnell'); click('Löschen')
+    check('Bußgeld gelöscht', #Config.SpeedCamera.fines == steps)
     back(); click('Labore'); keysDown = { 38 }
     click('Hinzufügen', { 1.5 })
     check('Labor sitzt genau im Visier', Config.Lab.locations[3].coords.z == 30.0 and Config.Lab.locations[3].radius == 1.5)
     back(); click('Auf config.lua zurücksetzen')
-    check('alles zurückgesetzt', Config.Garages[1].label == 'Fuhrpark Mission Row' and Config.Jobs.fib == nil and current.options[5].disabled)
+    check('alles zurückgesetzt', Config.Garages[1].label == 'Fuhrpark Mission Row' and Config.Jobs.fib == nil and current.options[6].disabled)
 
     -- Absperrungen platzieren
     lib.points = { new = function(p) p.remove = function() end return p end }

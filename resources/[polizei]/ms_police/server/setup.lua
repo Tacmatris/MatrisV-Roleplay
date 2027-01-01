@@ -1,4 +1,4 @@
--- Jobs, Garagen, Labore und feste Blitzer. Startwerte kommen aus der config.lua. Sobald im /policecreator etwas gespeichert
+-- Jobs, Garagen, Labore, feste Blitzer und Bußgelder. Startwerte kommen aus der config.lua. Sobald im /policecreator etwas gespeichert
 -- wurde, gilt der Stand aus der Datenbank. Alle anderen Dateien lesen weiter Config.*, die Tabellen werden hier nur neu gefüllt.
 local COMMAND = 'policecreator'
 local TYPES = { automobile = true, bike = true, heli = true, boat = true, plane = true, submarine = true, trailer = true }
@@ -99,16 +99,36 @@ end
 local function camOf(value)
     local coords = type(value) == 'table' and point(value.coords, true)
     local limit = coords and int(value.limit, 5, 500)
-    return limit and { name = text(value.name, 60) or 'Blitzer', coords = coords, limit = limit }
+    return limit and { name = text(value.name, 60) or 'Blitzer', coords = coords, limit = limit, job = text(value.job, 50) }
 end
 
--- { jobs, buyers, garages, labs, cams }: check macht aus Rohdaten saubere Daten, where ist die Tabelle in der Config
+-- Nach Überschreitung sortiert, jede Grenze nur einmal
+local function finesOf(values)
+    local out, used, last = {}, {}, 0
+    for _, value in ipairs(type(values) == 'table' and values or {}) do
+        if type(value) == 'table' and #out < 30 then
+            if value[1] then -- so sah die config.lua bis 1.8.2 aus: { bis km/h zu schnell, Bußgeld }
+                value, last = { from = last + 1, fine = value[2] }, tonumber(value[1]) or last
+            end
+            local from, fine = int(value.from, 1, 500), int(value.fine, 0, 100000000)
+            if from and fine and not used[from] then
+                used[from] = true
+                out[#out + 1] = { from = from, fine = fine, licence = value.licence == true }
+            end
+        end
+    end
+    table.sort(out, function(a, b) return a.from < b.from end)
+    return out
+end
+
+-- { jobs, buyers, garages, labs, cams, fines }: check macht aus Rohdaten saubere Daten, where ist die Tabelle in der Config
 local PARTS = {
     jobs = { check = jobMap, where = Config.Jobs },
     buyers = { check = jobMap, where = Config.Fleet.buyers },
     garages = { check = function(v) return list(v, 200, garageOf) end, where = Config.Garages },
     labs = { check = function(v) return list(v, 100, labOf) end, where = Config.Lab.locations },
     cams = { check = function(v) return list(v, 100, camOf) end, where = Config.SpeedCamera.fixed },
+    fines = { check = finesOf, where = Config.SpeedCamera.fines },
 }
 
 -- Vektoren und Tabellen mit Zahlen als Schlüssel übersteht JSON nicht
@@ -173,7 +193,7 @@ local function load()
             if data[name] then fill(name, data[name]) end
         end
         stored = true
-        print(('[ms_police] Jobs, Garagen, Labore und feste Blitzer kommen aus dem /%s, nicht aus der config.lua.'):format(COMMAND))
+        print(('[ms_police] Jobs, Garagen, Labore, feste Blitzer und Bußgelder kommen aus dem /%s, nicht aus der config.lua.'):format(COMMAND))
     end
 end
 
@@ -213,7 +233,7 @@ end)
 
 local function changed(name)
     if name == 'cams' then return TriggerEvent('ms_police:setupChanged', 'cams') end
-    if name == 'buyers' then return end -- prüft nur der Server
+    if name == 'buyers' or name == 'fines' then return end -- prüft nur der Server
     TriggerClientEvent('ms_police:setup', -1, { [name] = PARTS[name].where })
 end
 
@@ -348,6 +368,11 @@ function actions.saveCams(source, data)
     return save(source, 'cams')
 end
 
+function actions.saveFines(source, data)
+    fill('fines', data.list)
+    return save(source, 'fines')
+end
+
 function actions.reset(source)
     for name in pairs(PARTS) do fill(name, defaults[name]) end
     MySQL.update.await('DELETE FROM `ms_police_setup` WHERE `id` = 1')
@@ -378,6 +403,6 @@ lib.callback.register('ms_police:creator', function(source, action, data)
     end
     return ok, message, {
         jobs = Config.Jobs, garages = Config.Garages, labs = Config.Lab.locations, cams = Config.SpeedCamera.fixed,
-        buyers = Config.Fleet.buyers, esx = esxJobs(), stored = stored,
+        fines = Config.SpeedCamera.fines, buyers = Config.Fleet.buyers, esx = esxJobs(), stored = stored,
     }
 end)

@@ -60,7 +60,8 @@ Braucht `es_extended`, `ox_lib`, `ox_target`, `ox_inventory`, `oxmysql` und OneS
    ```
 5. Für die Schlüssel des ganzen Jobs `ms_carkeys` durch die mitgelieferte Version 2.1.0 ersetzen. Mit der alten bekommt nur der Fahrer einen Schlüssel.
    Eigene Änderungen an deren `config.lua` vorher sichern.
-6. Jeder Job, der Fahrzeuge kaufen soll, braucht eine Fraktionskasse, siehe „Fuhrpark“.
+6. Jeder Job braucht eine Firmenkasse `society_<job>`, damit bezahlte Rechnungen ankommen und er Fahrzeuge kaufen kann. Fehlt eine, steht beim Start
+   der fertige SQL-Befehl in der Konsole.
 7. ElectronAC: Oben in die `fxmanifest.lua` dieselben ElectronAC-Zeilen setzen wie in den anderen Scripts auf dem Server.
 8. Server neu starten.
 
@@ -181,8 +182,16 @@ steht es danach auf dem Hof Los Santos. Bei jeder anderen Garage verschwindet es
 ## Blitzer
 
 Er misst Fahrzeuge, die bis 25 m vor ihm vorbeifahren, und verschwindet nach einer Stunde. Das Bußgeld geht als Rechnung (`esx_billing`,
-Tabelle `billing`) an den Halter, bei Fahrzeugen ohne Halter und bei Firmenwagen an den Fahrer. Das Geld bekommt `society_police`. Beamte im Dienst
-und der Rettungsdienst werden nicht geblitzt. Beträge, Toleranz und feste Blitzer stehen in `Config.SpeedCamera`.
+`ic3d_billing`, Tabelle `billing`) an den Halter, bei Fahrzeugen ohne Halter und bei Firmenwagen an den Fahrer. Beamte im Dienst und der
+Rettungsdienst werden nicht geblitzt. Toleranz und feste Blitzer stehen in `Config.SpeedCamera`.
+
+- **Bußgelder:** `/policecreator` → „Bußgelder“ oder `Config.SpeedCamera.fines`. Jede Stufe gilt ab einer Überschreitung (nach Abzug der Toleranz):
+  Betrag und ob der Führerschein weg ist. Ohne Anpassung kostet es ab 61 km/h zu viel 1800 $ und den Führerschein.
+- **Führerschein:** Gelöscht wird der des Fahrers, nicht der des Halters. Welche Klassen, steht in `Config.SpeedCamera.licences`. Danach muss er die
+  Prüfung neu machen.
+- **Kasse:** Das Geld geht an den Job, der den Blitzer aufgestellt hat. Bei festen Blitzern wählt man den Job im `/policecreator`.
+- **CAD:** Läuft `ms_cad` ab 1.1.0, stehen dort unter „Blitzer“ alle Treffer mit Foto, Kennzeichen und Tempo. Die Behörden bekommen die Meldung
+  „Ein Auto fuhr zu schnell [Name des Blitzers]“. Fotos brauchen `screenshot-basic`. Ohne `ms_cad` blitzt ms_police wie bisher.
 
 `matrisv_tablet` hat eigene feste Blitzer. Den mobilen nicht direkt daneben aufstellen, sonst zahlt man zweimal.
 
@@ -223,6 +232,7 @@ AddEventHandler('ms_police:speeding', function(source, plate, speed, limit, amou
 - **Jobs:** vorhandene ESX-Jobs als Polizei eintragen, neue Jobs mit Rängen anlegen, Ränge und Gehälter ändern, Kaufrecht für Dienstfahrzeuge
 - **Garagen:** neue anlegen oder die vorhandenen bearbeiten: NPC, Stellplätze, Einparkpunkte, Zugriff je Job und Rang, Fahrzeuge mit Preis, Kartensymbol
 - **Labore und feste Blitzer**
+- **Bußgelder:** ab welcher Überschreitung was zu zahlen ist und wann der Führerschein weg ist
 
 Beim Platzieren zeigt eine Vorschau, wo etwas landet: `E` setzen, Mausrad oder Pfeiltasten drehen, `G` eigene Position nehmen, Rücktaste fertig.
 Stellplätze und Einparkpunkte setzt man beliebig viele hintereinander.
@@ -230,7 +240,7 @@ Stellplätze und Einparkpunkte setzt man beliebig viele hintereinander.
 Farben, Lackierung und Extras: Fahrzeug so herrichten, wie es sein soll, hineinsetzen und unter „Fahrzeuge“ übernehmen.
 
 Sobald etwas gespeichert ist, gilt der Stand aus der Tabelle `ms_police_setup` (wird automatisch angelegt) statt `Config.Jobs`,
-`Config.Garages`, `Config.Lab.locations` und `Config.SpeedCamera.fixed`. „Auf config.lua zurücksetzen“ kehrt das um.
+`Config.Garages`, `Config.Lab.locations`, `Config.SpeedCamera.fixed` und `Config.SpeedCamera.fines`. „Auf config.lua zurücksetzen“ kehrt das um.
 Alle anderen Einstellungen bleiben in der `config.lua`.
 
 Geänderte Gehälter gelten für Spieler, die gerade online sind, eventuell erst nach dem nächsten Einloggen. Firmenkasse und Bossmenü eines neuen
