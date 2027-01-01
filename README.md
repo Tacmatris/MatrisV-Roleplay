@@ -5,7 +5,7 @@ Webseite mit Gesetzen, Strafenkatalog, Strafrechner und Bürgerservice. Reines H
 ## Anpassen
 
 - `js/einstellungen.js`: Discord-Link, Besetzung, Stand der Gesetze, Repository und Zweig für die Verwaltung
-- `js/gesetze/*.js`: Gesetzestexte und Strafen. Die Schreibweise steht oben in `_parser.js`. Nummerierung, Katalog, Suche und Rechner passen sich selbst an.
+- `js/gesetze/*.js`: Gesetzestexte und Strafen. Die Schreibweise steht oben in `parser.js`. Nummerierung, Katalog, Suche und Rechner passen sich selbst an.
 - `js/inhalte.js`: Rechte, Verfahrensablauf, Glossar
 
 Prozentsätze und Haftobergrenze des Rechners stehen in `js/app.js` (`UM`, `MAX_HE`). Bei Änderungen auch den Text im StGB, Abschnitt Strafzumessung, anpassen.
