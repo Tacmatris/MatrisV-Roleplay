@@ -101,7 +101,7 @@ mark{background:var(--sonne);color:var(--auf-sonne);border-radius:.15rem;padding
 .menue{display:block;background:none;border:1px solid var(--leise);border-radius:.4rem;padding:.4rem .8rem}
 .kopf{flex-wrap:wrap}.kopf nav{display:none;flex-direction:column;width:100%}.kopf nav.offen{display:flex}
 .start,.gesetz,.rechner,.formular{grid-template-columns:minmax(0,1fr);gap:2rem}.inhaltsliste,.akte{position:static;max-height:none}.taten{max-height:22rem}}
-@media(max-width:36rem){.verzeichnis a{grid-template-columns:1fr auto}.verzeichnis span{grid-row:2;grid-column:1/-1}.filter{grid-template-columns:1fr}.ablauf li{grid-template-columns:2.2rem 1fr}.ablauf em{grid-column:2}th,td{padding:.5rem .4rem;font-size:.93rem}}
+@media(max-width:36rem){.verzeichnis a{grid-template-columns:1fr auto}.verzeichnis span{grid-row:2;grid-column:1/-1}.filter{grid-template-columns:1fr}.ablauf li{grid-template-columns:2.2rem 1fr}.ablauf em{grid-column:2}th,td{padding:.5rem .3rem;font-size:.86rem}td:first-child{overflow-wrap:anywhere;hyphens:auto}}
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 @media(min-width:62.01rem){.inhaltsliste summary{display:none}}
 @media print{.kopf,.fuss,.inhaltsliste,.reihe,#meldung{display:none!important}.gesetz{display:block}.para{break-inside:avoid}body{background:#fff;color:#000}}
