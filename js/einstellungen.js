@@ -7,9 +7,10 @@ window.EINSTELLUNGEN = {
   discord: '',            // z. B. 'https://discord.gg/DEINCODE'
   stand: 'Januar 2027',   // Fassung der Gesetze
 
-  // Kanzleien und Anwälte. Beispiel:
-  // { name: 'Vorname Nachname', kanzlei: 'Kanzlei', schwerpunkt: 'Strafrecht', telefon: '555-0100', frei: true },
-  anwaelte: [],
+  // Hier speichert die Verwaltung (#/verwaltung) das Anwaltsregister.
+  // Der Zweig muss derselbe sein, von dem die Seite veröffentlicht wird.
+  repo: 'Tacmatris/MatrisV-Roleplay',
+  zweig: 'main',
 
   // Besetzung des DOJ. Beispiel: { amt: 'Chief Justice', name: 'Vorname Nachname' },
   personal: []

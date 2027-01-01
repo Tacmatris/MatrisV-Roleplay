@@ -29,14 +29,13 @@
   /* ---------- Seiten ---------- */
   const S = {};
   S[''] = () => {
-    main.innerHTML = `<div class="start"><div>${kopfteil('Recht in ' + esc(E.ort) + ', verständlich erklärt', 'Alle Gesetze, Strafen und Anträge von ' + esc(E.server) + ' an einem Ort.')}
+    main.innerHTML = `<div class="start"><div>${kopfteil('Recht in ' + esc(E.ort) + ', verständlich erklärt', 'Alle Gesetze, Strafen und Rechte von ' + esc(E.server) + ' an einem Ort.')}
       <form class="suche" role="search"><input type="search" name="q" aria-label="Gesetze durchsuchen" placeholder="Zum Beispiel: Raub, Durchsuchung, Lizenz"><button class="knopf">Suchen</button></form></div>
       <aside class="hinweis"><h2>Gerade festgenommen?</h2><ol><li>Bleib ruhig und weise dich aus.</li><li>Frag nach dem Vorwurf.</li><li>Sag, dass du einen Anwalt möchtest.</li><li>Zur Sache musst du nichts sagen.</li></ol><a href="#/rechte">Alle Rechte ansehen</a></aside></div>
       <section class="abschnitt"><h2>Gesetze</h2>${verzeichnis()}</section>
       <section class="abschnitt"><h2>Bürgerservice</h2><div class="dienste">
       <div><h3><a href="#/rechner">Strafe berechnen</a></h3><p>Taten auswählen, Summe ablesen, Akte kopieren.</p></div>
-      <div><h3><a href="#/formulare/termin">Termin vereinbaren</a></h3><p>Gespräch mit dem DOJ vorbereiten.</p></div>
-      <div><h3><a href="#/formulare/anzeige">Anzeige erstatten</a></h3><p>Eine Straftat vollständig melden.</p></div>
+      <div><h3><a href="#/rechte">Deine Rechte</a></h3><p>Was bei Kontrolle und Festnahme gilt.</p></div>
       <div><h3><a href="#/anwaelte">Anwalt finden</a></h3><p>Register der zugelassenen Anwälte.</p></div></div></section>
       ${E.personal.length ? `<section class="abschnitt"><h2>Besetzung</h2><div class="dienste">${E.personal.map(x => `<div><h3>${esc(x.name)}</h3><p>${esc(x.amt)}</p></div>`).join('')}</div></section>` : ''}`;
     $('.suche').onsubmit = e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = '#/suche/' + encodeURIComponent(q); };
@@ -96,18 +95,12 @@
     main.innerHTML = kopfteil('Deine Rechte', 'Das gilt bei jeder Kontrolle und jeder Festnahme, egal was dir vorgeworfen wird.') +
       `<ul class="rechte">${I.rechte.map(r => `<li><h3>${r[0]}</h3><p>${r[1]}</p>${link(r[2])}</li>`).join('')}</ul><section class="abschnitt"><h2>So läuft ein Verfahren ab</h2><ol class="ablauf">${I.verfahren.map(v => `<li><div><h3>${v[0]}</h3><p>${v[1]} ${link(v[2])}</p></div><em>${v[3]}</em></li>`).join('')}</ol></section>`;
   };
-  S.formulare = id => {
-    const f = I.formulare.find(x => x.id === id) || I.formulare[0];
-    const d = nurWeb(E.discord);
-    main.innerHTML = kopfteil('Formulare', 'Ausfüllen, kopieren und beim DOJ einreichen. Die Seite speichert und versendet nichts.') +
-      `<div class="formular"><nav aria-label="Formulare">${I.formulare.map(x => `<a href="#/formulare/${x.id}" ${x === f ? 'aria-current="page"' : ''}>${x.name}<small>${x.info}</small></a>`).join('')}</nav><form><h2>${f.name}</h2>${f.felder.map((x, i) => `<label>${x[0]}${x[1] === 'lang' ? `<textarea name="f${i}" rows="4"></textarea>` : x[1] === 'wahl' ? `<select name="f${i}">${x[2].map(o => `<option>${o}</option>`).join('')}</select>` : `<input type="text" name="f${i}">`}</label>`).join('')}<div class="reihe"><button class="knopf">Text kopieren</button>${d ? `<a class="knopf leicht" href="${esc(d)}" target="_blank" rel="noopener">Discord öffnen</a>` : ''}</div></form></div>`;
-    $('.formular form').onsubmit = e => { e.preventDefault(); kopiere('**' + f.name + '**\n\n' + f.felder.map((x, i) => `**${x[0]}:** ${e.target['f' + i].value.trim() || '-'}`).join('\n')); };
-  };
   S.anwaelte = () => {
     main.innerHTML = kopfteil('Anwaltsregister', 'Nur wer hier steht, darf vor Gericht vertreten. Geregelt in ' + link('anwalt.zulassung') + '.') +
-      (E.anwaelte.length ? `<div class="rahmen" style="margin-top:2rem"><table><thead><tr><th>Name</th><th>Kanzlei</th><th>Schwerpunkt</th><th>Telefon</th><th>Neue Mandate</th></tr></thead><tbody>${E.anwaelte.map(a => `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.kanzlei || '-')}</td><td>${esc(a.schwerpunkt || '-')}</td><td>${esc(a.telefon || '-')}</td><td>${a.frei ? 'Ja' : 'Nein'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="warnung" style="margin-top:2rem;max-width:42rem">Zurzeit ist kein Anwalt eingetragen. Wende dich für einen Pflichtverteidiger direkt an das DOJ.</p>') +
-      `<section class="abschnitt"><h2>Anwalt werden</h2><p class="einleitung">Voraussetzung ist eine bestandene Prüfung beim DOJ. <a href="#/formulare/termin">Prüfungstermin anfragen</a></p></section>`;
+      ((window.ANWAELTE || []).length ? `<div class="rahmen" style="margin-top:2rem"><table><thead><tr><th>Name</th><th>Kanzlei</th><th>Schwerpunkt</th><th>Telefon</th><th>Neue Mandate</th></tr></thead><tbody>${(window.ANWAELTE || []).map(a => `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.kanzlei || '-')}</td><td>${esc(a.schwerpunkt || '-')}</td><td>${esc(a.telefon || '-')}</td><td>${a.frei ? 'Ja' : 'Nein'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="warnung" style="margin-top:2rem;max-width:42rem">Zurzeit ist kein Anwalt eingetragen. Wende dich für einen Pflichtverteidiger direkt an das DOJ.</p>') +
+      `<section class="abschnitt"><h2>Anwalt werden</h2><p class="einleitung">Voraussetzung ist eine bestandene Prüfung beim DOJ.</p></section>`;
   };
+  S.verwaltung = () => window.VERWALTUNG(main, { E, esc, kopfteil, melde });
   S.glossar = () => { main.innerHTML = kopfteil('Begriffe erklärt') + `<dl class="glossar">${I.glossar.map(x => `<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('')}</dl>`; };
   S.suche = roh => {
     const q = (roh || '').trim(), w = q.toLowerCase().split(/\s+/).filter(Boolean);
@@ -135,5 +128,8 @@
   if (nurWeb(E.discord)) $('#f-discord').innerHTML = `<a href="${esc(E.discord)}" target="_blank" rel="noopener">Discord</a>`;
   $('.sprung').onclick = e => { e.preventDefault(); main.focus(); };
   $('#menue').onclick = () => { const o = $('#nav').classList.toggle('offen'); $('#menue').setAttribute('aria-expanded', o); };
-  window.addEventListener('hashchange', route); route();
+  window.addEventListener('hashchange', route);
+  // Register immer frisch laden, damit neue Anwälte nicht im Browser-Cache hängen bleiben
+  if (window.ANWAELTE) route();
+  else { const r = document.createElement('script'); r.src = 'js/anwaelte.js?t=' + Date.now(); r.onload = r.onerror = route; document.head.append(r); }
 })();

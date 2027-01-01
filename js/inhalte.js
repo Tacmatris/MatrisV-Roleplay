@@ -17,14 +17,6 @@ window.INHALTE = {
     ['Verhandlung und Urteil', 'Beide Seiten tragen vor, du hast das letzte Wort.', 'stpo.ablauf', 'am Gerichtstermin'],
     ['Berufung', 'Ein anderer Richter prüft das Urteil neu.', 'stpo.rechtsmittel', 'binnen 7 Tagen']
   ],
-  formulare: [
-    { id: 'termin', name: 'Termin vereinbaren', info: 'Gespräch mit Richter, Staatsanwaltschaft oder Verwaltung', felder: [['Name', 'text'], ['Telefon', 'text'], ['Gesprächspartner', 'wahl', ['Richter', 'Staatsanwaltschaft', 'Verwaltung']], ['Wunschtermin', 'text'], ['Anliegen', 'lang']] },
-    { id: 'anzeige', name: 'Anzeige erstatten', info: 'Eine Straftat melden', felder: [['Name', 'text'], ['Telefon', 'text'], ['Tatzeit und Ort', 'text'], ['Beschuldigte Person, falls bekannt', 'text'], ['Was ist passiert?', 'lang'], ['Zeugen und Beweise', 'lang']] },
-    { id: 'klage', name: 'Zivilklage einreichen', info: 'Geld, Herausgabe oder Unterlassung fordern', felder: [['Kläger', 'text'], ['Beklagter', 'text'], ['Forderung', 'text'], ['Begründung', 'lang'], ['Beweise', 'lang']] },
-    { id: 'berufung', name: 'Berufung oder Einspruch', info: 'Gegen ein Urteil oder Bußgeld vorgehen', felder: [['Name', 'text'], ['Aktenzeichen', 'text'], ['Datum der Entscheidung', 'text'], ['Warum ist sie falsch?', 'lang'], ['Neue Beweise', 'lang']] },
-    { id: 'beschwerde', name: 'Beschwerde über Beamte', info: 'Fehlverhalten im Dienst melden', felder: [['Name', 'text'], ['Behörde und Dienstnummer', 'text'], ['Zeit und Ort', 'text'], ['Was ist passiert?', 'lang']] },
-    { id: 'beschluss', name: 'Beschluss beantragen', info: 'Nur für Behörden', felder: [['Antragsteller und Dienstnummer', 'text'], ['Art', 'wahl', ['Durchsuchung', 'Haftbefehl', 'Sicherstellung']], ['Person oder Ort', 'text'], ['Verdacht und Beweise', 'lang'], ['Umfang', 'lang']] }
-  ],
   glossar: [
     ['Anklage', 'Schriftlicher Vorwurf der Staatsanwaltschaft, über den ein Gericht entscheidet.'],
     ['Belehrung', 'Hinweis auf Vorwurf und Rechte vor der ersten Befragung.'],
