@@ -44,6 +44,8 @@ Die Wartezeit wird auf die Haft angerechnet.
 == haftbefehl | Haftbefehl
 Ein Haftbefehl wird von einem Richter erlassen, wenn dringender Tatverdacht und Flucht- oder Verdunkelungsgefahr bestehen.
 Gegen Kaution kann er außer Vollzug gesetzt werden. Bei Mord und Terror ist das ausgeschlossen.
+Wer die Auflagen der Kaution bricht, verliert den hinterlegten Betrag.
+! Verstoß gegen Kautionsauflagen | 10000 | 25
 
 # Verhandlung
 == bescheid | Erledigung ohne Verhandlung
@@ -52,6 +54,8 @@ Der Betroffene kann stattdessen eine Verhandlung verlangen. Darauf ist er hinzuw
 == anklage | Anklage und Ladung
 Die Anklage nennt Tat, Gesetz und Beweismittel. Sie geht mindestens 48 Stunden vor dem Termin an die Verteidigung.
 Wer trotz Ladung unentschuldigt fehlt, kann in Abwesenheit verurteilt werden.
+Auch Zeugen müssen einer Ladung folgen.
+! Nichterscheinen trotz Ladung | 3000 | 0
 == ablauf | Ablauf der Verhandlung
 Die Verhandlung ist öffentlich und folgt dieser Reihenfolge:
 - Aufruf der Sache und Feststellung der Anwesenden
@@ -68,6 +72,8 @@ Bleiben vernünftige Zweifel an der Schuld, ist freizusprechen.
 == ordnung | Ordnung im Saal
 Der Vorsitzende leitet die Sitzung, erteilt das Wort und kann Störer entfernen lassen.
 Waffen sind im Gerichtsgebäude verboten. Ausgenommen sind diensthabende Beamte.
+Ton- und Bildaufnahmen brauchen die Erlaubnis des Vorsitzenden.
+! Unerlaubte Aufnahmen im Gerichtssaal | 1500 | 0
 ! Missachtung des Gerichts | 2500 | 5
 == befangen | Befangenheit
 Wer mit einem Beteiligten eng verbunden ist oder selbst betroffen war, darf in der Sache nicht richten.

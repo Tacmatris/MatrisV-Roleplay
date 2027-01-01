@@ -11,9 +11,12 @@ Hinweise auf Straftaten in der eigenen Behörde dürfen immer an das DOJ gegeben
 ! Verrat von Dienstgeheimnissen | 12000 | 25
 == ausweisen | Erkennbarkeit
 Beamte nennen auf Verlangen Dienstnummer und Behörde. Bei verdeckten Einsätzen wird das nachgeholt.
+! Verweigerung der Dienstnummer | 1000 | 0
 == nebenjob | Nebentätigkeit und Geschenke
 Nebentätigkeiten sind vorher zu genehmigen. Geschenke über 200 $ sind abzulehnen.
 Die Mitgliedschaft in einer kriminellen Vereinigung schließt jede Anstellung aus.
+! Nicht genehmigte Nebentätigkeit | 2500 | 0
+! Annahme unzulässiger Geschenke | 3000 | 0
 
 # Gewalt und Ausrüstung
 == zwang | Anwendung von Zwang
@@ -23,12 +26,18 @@ Zwang ist das letzte Mittel. Er folgt diesen Stufen:
 - Reizstoff oder Taser
 - Schusswaffe
 Eine Stufe darf nur übersprungen werden, wenn sie offensichtlich nicht ausreicht.
+! Unverhältnismäßige Gewalt im Dienst | 12000 | 25 | 0 | Meldung an die Dienstaufsicht
 == schuss | Schusswaffengebrauch
 Auf Menschen darf nur geschossen werden, um eine Gefahr für Leib oder Leben abzuwenden.
 Der Gebrauch wird, wenn möglich, angedroht. Jeder Schuss wird in einem Bericht festgehalten.
+! Schuss ohne Bericht | 3000 | 0
+! Unbegründeter Schusswaffengebrauch im Dienst | 20000 | 45 | 0 | Meldung an die Dienstaufsicht
 == material | Dienstmaterial
 Fahrzeuge, Waffen und Kleidung dienen nur dem Dienst und werden beim Ausscheiden zurückgegeben.
+Der Verlust einer Dienstwaffe ist sofort zu melden.
+! Nicht gemeldeter Verlust einer Dienstwaffe | 5000 | 0
 ! Missbrauch von Dienstmaterial | 5000 | 10
+! Weitergabe von Dienstausrüstung | 15000 | 35
 
 # Aufsicht
 == beschwerde | Dienstaufsichtsbeschwerde
