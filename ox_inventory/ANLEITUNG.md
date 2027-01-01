@@ -1,0 +1,86 @@
+# ox_inventory: Läden, Magazine, Werfen, Geldtaschen
+
+## Einbauen
+
+1. Mach ein Backup von deinem alten `ox_inventory` und der Datenbank.
+2. Kopiere den Ordner über den alten. **`web/images` nicht ersetzen, sondern zusammenführen**: Darin liegen nur die neuen Bilder.
+3. In der `server.cfg` müssen `ox_lib`, `oxmysql`, `es_extended` und `ox_target` vor `ox_inventory` starten.
+4. Starte den Server neu (nicht nur die Resource). Die Tabelle `ox_inventory_shelves` legt das Script selbst an.
+
+Probier es erst auf einem Testserver aus.
+
+## Wo stelle ich was ein?
+
+| Datei | Inhalt |
+| --- | --- |
+| `data/shops_vorlage.lua` | Deine alten Shops mit allen Items, Preisen und Koordinaten. Wird nicht geladen |
+| `data/shops.lua` | Alte Shops einzeln wieder einschalten, z.B. `local aktiv = { 'PoliceArmoury' }` |
+| `data/stores.lua` | Neue Läden: Preise, Regal-Props, Koordinaten, Alarm, Korb, Kartenleser |
+| `data/magazines.lua` | Welches Magazin passt in welche Waffe, Größe, Preis |
+| `data/throwing.lua` | Wurfweiten nach Gewicht, was zerbricht, was zu schwer ist |
+| `data/moneybags.lua` | Beträge, Platz und Props der Geldtaschen |
+| `data/items_extra.lua` | Die neuen Items (Lebensmittel, Haushalt, Taschen) |
+
+## Läden
+
+- Ware im Regal anschauen und **E** drücken. Der Charakter greift zu, das Prop verschwindet aus dem Regal und ist in der Hand.
+- Ohne Korb geht ein Teil, Rubbellose bis 10. Den Korb (20 Teile) gibt es an der Kasse.
+- Einkaufszettel: **Pfeil hoch/runter** wählt aus, **Rücktaste** legt zurück ins Regal.
+- An der Kasse **E**, dann bar oder Karte. Für die Karte braucht man das Item `debitcard`. Die Karte mit der Maus an das Lesegerät halten, bis es piept.
+- Wer mit unbezahlter Ware geht, löst bei `police`, `lssd` und `usms` einen Alarm aus.
+
+Bei Kühlschränken und manchen Regalen steckt die Ware fest im GTA-Modell. Dort wählt man aus einer Liste, und das Regal bleibt optisch voll.
+
+### /ladeneditor (Admin)
+
+Damit stellst du eigene Ware in Regale, setzt Kassen und Körbe, ordnest Props einem Item zu und legst neue Läden an. Nötig für eigene MLOs, in denen das Script keine bekannten Props findet.
+
+## Magazine
+
+- Magazin **oder** Munition benutzen, Anzahl wählen: So viele Schuss hast du danach.
+- **R** nimmt das vollste passende Magazin. Das alte fällt auf den Boden und lässt sich aufheben.
+- Gleich volle Magazine stapeln sich.
+- Waffen, die ein Spieler schon hat, behalten ihre geladene Munition.
+
+**Wichtig:** Im Waffenladen gibt es nur Magazine, die in `data/magazines.lua` einen `price` haben (Pistolen, Schrot). Magazine für Gewehre, Maschinenpistolen usw. musst du selbst ausgeben: über Dealer, Crafting, eine Waffenkammer, `/giveitem`, oder indem du einen `price` einträgst.
+
+Werfer, Muskete, Feuerlöscher und Ähnliches laden weiter ohne Magazin (Liste `direct`).
+
+## Werfen
+
+Rechtsklick auf ein Item, **Werfen**. **Mausrad** = Weite, **Q/E** = Kraft, **Linksklick** wirft, **Rechtsklick** bricht ab.
+
+Volle Wasserflasche bis 100 m, Waffen bis 50 m. Motoren und alles ab 25 kg fallen direkt hin. Glas zersplittert, Geräte gehen kaputt; beides kann man nicht mehr aufheben.
+
+## Geldtaschen
+
+| Item | Bargeld |
+| --- | --- |
+| `moneybag` | 10.000 bis 99.999 $ |
+| `dufflebag_small` | 100.000 bis 999.999 $ |
+| `dufflebag_big` | ab 1.000.000 $ |
+| `cashcase` | bis 999.999 $ |
+
+- Tasche benutzen: Geld einpacken, herausnehmen, öffnen oder auf den Boden legen.
+- Ab dem Mindestbetrag hat man sie sichtbar in der linken Hand.
+- Spieler mit ox_target anschauen, **Geldtasche anbieten**. Der andere hat 10 Sekunden: **Y** nimmt an, **X** lehnt ab. Beim Geldkoffer sieht man dabei den offenen Koffer.
+- Am Boden kann jeder die Tasche durchsuchen. In Duffletaschen passt auch anderes, z.B. Drogen.
+
+## Lage der Props anpassen
+
+Sitzt Korb oder Tasche nicht gut in der Hand, trag in `data/stores.lua` (`basket.grip`) oder `data/moneybags.lua` ein:
+
+```lua
+grip = { pos = vec3(0.3, 0.0, 0.0), rot = vec3(0.0, -90.0, 0.0) }
+```
+
+GTA hat keinen Einkaufskorb und kein Kartenterminal. Das Script nimmt ähnliche Props (Wäschekorb, Tastenfeld). Streamst du eigene, trag sie bei `basket.models` und `terminal` ganz vorn ein.
+
+## Für andere Scripts (Server)
+
+```lua
+-- Diebstahl, z.B. fürs Dispatch
+AddEventHandler('ox_inventory:shopTheft', function(source, data) end)
+-- Bezahlt: data.store, data.total, data.method ('cash' oder 'card')
+AddEventHandler('ox_inventory:storePaid', function(source, data) end)
+```

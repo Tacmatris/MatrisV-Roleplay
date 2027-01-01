@@ -2685,6 +2685,8 @@ local function updateWeapon(source, action, value, slot, specialAmmo)
 				return
 			end
 
+			local previousWeight = weapon.weight
+
 			-- Waffen mit Magazin werden nur ueber modules/magazines geladen
 			if action == 'load' and Magazines.forWeapon(weapon.name) then return end
 
@@ -2736,6 +2738,9 @@ local function updateWeapon(source, action, value, slot, specialAmmo)
             end
 
 			if action ~= 'throw' then
+				-- Verschossene Munition wiegt nichts mehr, das Gesamtgewicht muss mitziehen
+				inventory.weight += (weapon.weight or 0) - (previousWeight or 0)
+
 				inventory:syncSlotsWithPlayer({
 					{ item = weapon }
 				}, inventory.weight)
