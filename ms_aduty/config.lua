@@ -1,6 +1,7 @@
 Config = {}
 
-Config.Command = 'aduty'                 -- Befehl ohne Schrägstrich
+Config.Command = 'aduty'                 -- startet den Admin-Dienst und öffnet das Menü, ohne Schrägstrich
+Config.UnfreezeCommand = 'defreeze'      -- /defreeze [ID] lässt einen eingefrorenen Spieler wieder frei
 Config.ServerName = 'MatrisV Roleplay'   -- Name im Menükopf
 
 -- Wer das Menü öffnen darf und welche Discord-IDs die gesperrten Outfits bekommen: server/config.lua
@@ -116,10 +117,13 @@ Config.Paints = {
 -- label  = Name im Menü
 -- model  = Spawnname
 -- type   = 'automobile' (Standard, auch Quads), 'bike', 'heli', 'plane' oder 'boat'. Muss zum Modell passen.
+-- pursuit = true: damit kann man Spieler per Sirene anhalten. Das Fahrzeug braucht dafür selbst Blaulicht.
 -- paint  = Nummer der Lackierung, die zuerst angezeigt wird (Standard 1)
 -- paints = eigene Liste nur für dieses Fahrzeug, gleicher Aufbau wie Config.Paints. Zum Beispiel für Folierungen:
 --          paints = { { label = 'Admin-Folierung', primary = 111, secondary = 111, livery = 1 } }
 Config.Vehicles = {
+    { label = 'Homeland Security Limousine', model = 'fbi', pursuit = true, paint = 2 },
+    { label = 'Homeland Security SUV', model = 'fbi2', pursuit = true, paint = 2 },
     { label = 'Admin-Limousine',  model = 'jugular' },
     { label = 'Admin-SUV',        model = 'toros' },
     { label = 'Admin-Geländewagen', model = 'dubsta3', paint = 3 },
@@ -147,18 +151,46 @@ Config.OnVehicleSpawned = function(vehicle, plate)
 end
 
 -- ---------------------------------------------------------------------------
+-- Anhalten per Sirene
+-- ---------------------------------------------------------------------------
+-- Fährt ein Admin im Dienst mit Sirene in einem Fahrzeug mit pursuit = true hinter einem Spieler, bekommt der
+-- Fahrer die Nachricht und den Timer. Wer bis zum Ende nicht anhält, wird stillgelegt.
+Config.Pursuit = {
+    seconds = 10,       -- Zeit zum Anhalten
+    range = 40.0,       -- so weit darf der Admin höchstens dahinter sein, in Metern
+    behind = 1.5,       -- so viele Sekunden muss der Admin dahinter fahren, damit es im Gegenverkehr nicht auslöst
+    minSpeed = 10,      -- stehende und langsamere Spieler bekommen keine Nachricht, in km/h
+    cooldown = 5,       -- nach dem Anhalten so viele Sekunden Pause, bevor derselbe Spieler wieder dran ist
+}
+
+-- ---------------------------------------------------------------------------
 -- Texte
 -- ---------------------------------------------------------------------------
 Config.Texts = {
     title = 'Admin-Dienst',
 
-    -- Die zwei Kacheln
+    duty_start = 'Admin-Dienst gestartet. Du bist unverwundbar.',
+    duty_end = 'Admin-Dienst beendet',
+    duty_end_button = 'Dienst beenden',
+    duty_end_desc = 'Eigene Kleidung zurück, Adminfahrzeug weg, alle Adminrechte aus.',
+    duty_end_moving = 'Erst landen und anhalten, dann den Dienst beenden',
+    duty_first = 'Starte zuerst den Admin-Dienst mit /%s',
+    duty_blocked = 'Das geht nicht, solange dich ein Admin anhält',
+
+    -- Die Kacheln
     vehicles = 'Adminfahrzeuge',
     vehicles_info = '%s Fahrzeuge',
     vehicles_desc = 'Voll getunt und direkt in der gewählten Lackierung.',
     outfits = 'Outfits',
     outfits_info = '%s Outfits',
     outfits_desc = 'Admin-Outfit anziehen oder zurück zur eigenen Kleidung.',
+
+    blips = 'Blips',
+    blips_desc = 'Zeigt alle Spieler auf der Karte.',
+    names = 'Names',
+    names_desc = 'Zeigt Name und ID über Spielern in deiner Nähe.',
+    on = 'An',
+    off = 'Aus',
 
     vehicle_desc = 'Links und rechts wählt die Lackierung, Enter holt das Fahrzeug.',
     vehicle_remove = 'Fahrzeug entfernen',
@@ -178,6 +210,29 @@ Config.Texts = {
 
     copied = 'Kleidung kopiert. Füge sie in der config.lua beim Outfit ein.',
     copy_wrong_ped = 'Das geht nur mit einer normalen männlichen oder weiblichen Figur',
+
+    -- Nachricht beim Spieler. %s = Sekunden aus Config.Pursuit.seconds
+    stop_sender = 'Homeland Security',
+    stop_message = 'Ein Admin ist hinter dir. Fahr rechts ran, du hast %s Sekunden, ansonsten wirst du stillgelegt.',
+    stop_timer = 'Fahr rechts ran',
+    stop_done = 'Bleib stehen und warte auf den Admin',
+    stop_cancelled = 'Du kannst weiterfahren',
+
+    -- Nachrichten beim Admin. %s = Name und ID des Spielers
+    admin_stop = '%s hat %s Sekunden zum Anhalten',
+    admin_stopped = '%s hat angehalten',
+    admin_frozen = '%s ist eingefroren. Freilassen: /%s %s',
+    admin_unfrozen = '%s ist wieder frei',
+    admin_left = '%s hat den Server verlassen, während er eingefroren war',
+
+    freeze = 'Freeze',
+    unfreeze = 'Unfreeze',
+    frozen = 'Ein Admin hat dich stillgelegt',
+    unfrozen = 'Du bist wieder frei',
+    freeze_far = 'Du bist zu weit weg',
+    freeze_admin = 'Admins im Dienst kannst du nicht einfrieren',
+    unfreeze_usage = 'So geht es: /%s [ID]',
+    unfreeze_none = 'Dieser Spieler ist nicht eingefroren',
 
     no_permission = 'Das ist nur für Admins',
     dead = 'Das geht nicht, solange du bewusstlos bist',

@@ -1,16 +1,8 @@
-local ESX = exports['es_extended']:getSharedObject()
+local T = Config.Texts
 
-local vehicles = {} -- [src] = Adminfahrzeug
-local busy = {}     -- [src] = true, solange ein Fahrzeug erstellt wird
-
-local function notify(src, text)
-    TriggerClientEvent('esx:showNotification', src, text)
-end
-
-local function isAdmin(src)
-    local xPlayer = ESX.GetPlayerFromId(src)
-    return xPlayer ~= nil and ServerConfig.Groups[xPlayer.getGroup()] == true
-end
+local vehicles = {}     -- [src] = Adminfahrzeug
+local busy = {}         -- [src] = true, solange ein Fahrzeug erstellt wird
+local blipViewers = {}  -- [src] = true, wenn der Admin die Blips an hat
 
 local function hasDiscordAccess(src)
     local id = GetPlayerIdentifierByType(src, 'discord')
@@ -26,17 +18,25 @@ local function removeVehicle(src)
     vehicles[src] = nil
 end
 
--- Jeder Client kann jedes Event mit beliebigen Werten auslösen, deshalb wird hier alles noch einmal geprüft
-local function allowed(src, event)
-    if isAdmin(src) then return true end
-    print(('[ms_aduty] Abgelehnt: %s (ID %s) hat "%s" ohne Berechtigung ausgelöst'):format(GetPlayerName(src) or '?', src, event))
-    return false
+local function isDead(src)
+    return GetEntityHealth(GetPlayerPed(src)) <= 0 or Player(src).state.isDead == true
 end
 
 RegisterCommand(Config.Command, function(src, args)
     if src == 0 then return print('[ms_aduty] Der Befehl geht nur im Spiel') end
-    if not isAdmin(src) then return notify(src, Config.Texts.no_permission) end
-    if args[1] == 'kopieren' then return TriggerClientEvent('ms_aduty:copy', src) end
+    if not Duty.IsAdmin(src) then return Notify(src, T.no_permission) end
+
+    if args[1] == 'kopieren' then
+        if not Duty.Has(src) then return Notify(src, T.duty_first:format(Config.Command)) end
+        return TriggerClientEvent('ms_aduty:copy', src)
+    end
+
+    if not Duty.Has(src) then
+        -- Sonst käme ein Admin außerhalb vom Dienst mit /aduty aus der Kontrolle heraus
+        if Freeze.Has(src) or Pursuit.Has(src) then return Notify(src, T.duty_blocked) end
+        if isDead(src) then return Notify(src, T.dead) end
+        Duty.Start(src)
+    end
 
     local access, unlocked = hasDiscordAccess(src), {}
     for i, outfit in ipairs(Config.Outfits) do
@@ -47,7 +47,7 @@ end, false)
 
 RegisterNetEvent('ms_aduty:outfit', function(index)
     local src = source
-    if not allowed(src, 'outfit') then return end
+    if not Duty.Allowed(src, 'outfit') then return end
 
     local outfit = Config.Outfits[index]
     if not outfit or outfit.restricted and not hasDiscordAccess(src) then return end
@@ -56,7 +56,7 @@ end)
 
 RegisterNetEvent('ms_aduty:vehicle', function(index)
     local src = source
-    if busy[src] or not allowed(src, 'vehicle') then return end
+    if busy[src] or not Duty.Allowed(src, 'vehicle') then return end
 
     local entry = Config.Vehicles[index]
     local ped = GetPlayerPed(src)
@@ -64,7 +64,7 @@ RegisterNetEvent('ms_aduty:vehicle', function(index)
 
     -- Aus dem alten Adminfahrzeug heraus darf direkt gewechselt werden
     local current = GetVehiclePedIsIn(ped, false)
-    if current ~= 0 and current ~= vehicles[src] then return notify(src, Config.Texts.vehicle_leave) end
+    if current ~= 0 and current ~= vehicles[src] then return Notify(src, T.vehicle_leave) end
 
     busy[src] = true
     local coords = GetEntityCoords(ped)
@@ -79,9 +79,9 @@ RegisterNetEvent('ms_aduty:vehicle', function(index)
     end
     busy[src] = nil
 
-    if not exists(vehicle) then return notify(src, Config.Texts.vehicle_failed) end
-    -- Spieler hat den Server verlassen, während das Fahrzeug entstand
-    if not GetPlayerName(src) then return DeleteEntity(vehicle) end
+    if not exists(vehicle) then return Notify(src, T.vehicle_failed) end
+    -- Dienst beendet oder Server verlassen, während das Fahrzeug entstand
+    if not Duty.Has(src) then return DeleteEntity(vehicle) end
 
     vehicles[src] = vehicle
     local plate = (Config.Plate .. src):sub(1, 8)
@@ -97,9 +97,33 @@ RegisterNetEvent('ms_aduty:removeVehicle', function()
     removeVehicle(source)
 end)
 
-AddEventHandler('playerDropped', function()
-    removeVehicle(source)
-    busy[source] = nil
+RegisterNetEvent('ms_aduty:blips', function(state)
+    local src = source
+    if Duty.Allowed(src, 'blips') then blipViewers[src] = state == true or nil end
+end)
+
+-- Ein Client kennt nur Spieler in seiner Nähe, deshalb kommen die Positionen für die Blips vom Server
+CreateThread(function()
+    while true do
+        Wait(1000)
+        if next(blipViewers) then
+            local list = {}
+            for _, id in ipairs(GetPlayers()) do
+                local ped = GetPlayerPed(id)
+                if ped and ped ~= 0 then
+                    local coords = GetEntityCoords(ped)
+                    list[#list + 1] = { tonumber(id), GetPlayerName(id) or '?', coords.x, coords.y, coords.z }
+                end
+            end
+            for src in pairs(blipViewers) do TriggerClientEvent('ms_aduty:positions', src, list) end
+        end
+    end
+end)
+
+Duty.OnEnd(function(src)
+    blipViewers[src] = nil
+    busy[src] = nil
+    removeVehicle(src)
 end)
 
 AddEventHandler('onResourceStop', function(name)

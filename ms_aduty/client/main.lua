@@ -1,5 +1,3 @@
-ESX = exports['es_extended']:getSharedObject()
-
 local T = Config.Texts
 
 local unlocked = {}        -- vom Server: unlocked[Nummer] = Outfit ist frei
@@ -41,6 +39,11 @@ end
 
 local function buildMenu()
     local worn = Outfits.Worn()
+
+    local function toggle(id, state, title, desc)
+        return { icon = id, id = id, title = title, desc = desc, on = state, info = state and T.on or T.off }
+    end
+
     return {
         server = Config.ServerName,
         title = T.title,
@@ -53,7 +56,10 @@ local function buildMenu()
                 icon = 'outfit', title = T.outfits, desc = T.outfits_desc,
                 info = worn and Config.Outfits[worn].label or T.outfits_info:format(#Config.Outfits), rows = buildOutfits(worn),
             },
+            toggle('blips', Blips.on, T.blips, T.blips_desc),
+            toggle('names', Names.on, T.names, T.names_desc),
         },
+        footer = { id = 'endDuty', label = T.duty_end_button, desc = T.duty_end_desc },
     }
 end
 
@@ -74,6 +80,15 @@ local actions = {
         if unlocked[index] then TriggerServerEvent('ms_aduty:outfit', index) end
     end,
     ownClothes = Outfits.Restore,
+    blips = function()
+        Blips.Set(not Blips.on)
+        TriggerServerEvent('ms_aduty:blips', Blips.on)
+    end,
+    names = function() Names.Set(not Names.on) end,
+    endDuty = function()
+        if not Duty.CanStop() then return ESX.ShowNotification(T.duty_end_moving) end
+        TriggerServerEvent('ms_aduty:endDuty')
+    end,
 }
 
 RegisterNetEvent('ms_aduty:open', function(outfits, vehicle)
@@ -119,10 +134,11 @@ RegisterNetEvent('esx:playerLoaded', Outfits.Forget)
 RegisterNetEvent('esx:onPlayerLogout', function()
     UI.Close()
     Outfits.Forget()
+    if Duty.active then TriggerServerEvent('ms_aduty:endDuty') end
 end)
 
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
     UI.Close()
-    Outfits.Restore()
+    Duty.Stop()
 end)

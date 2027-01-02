@@ -1,5 +1,7 @@
 -- Verbindung zwischen Lua und der Oberfläche in html/
 
+ESX = exports['es_extended']:getSharedObject()
+
 UI = { isOpen = false }
 
 local handler
