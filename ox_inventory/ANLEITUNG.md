@@ -66,9 +66,28 @@ Die Waffen und die Taschenlampe liegen in der Vitrine. Mit ox_target „ansehen�
 
 Bezahlt wird an der Kasse. Liegen die Waffen nicht richtig, nimm `/ladeneditor`, „Waffenvitrine einrichten“: auf die Vitrine schauen, Mausrad dreht, Pfeil hoch/runter ändert die Höhe, links/rechts den Abstand, E speichert. Pro Waffenladen gibt es einen Platz.
 
+### /shopscreator (Admin)
+
+Hier legst du Läden an und bearbeitest sie, auch die aus `data/stores.lua`.
+
+1. Stell dich dorthin, wo die Kasse sein soll, und wähle „Neuer Laden“.
+2. Name, Art und Größe eingeben. „Eigener Laden“ verkauft nur, was du einträgst. Die anderen Arten bringen ihr fertiges Sortiment mit. Wer mit unbezahlter Ware weiter weg geht als die Größe, löst den Alarm aus.
+3. Lizenz für den ganzen Laden auswählen oder „Keine Lizenz nötig“.
+4. Ware hinzufügen: Preis, Lizenz, Stück pro Kauf und Abteilung. Jedes Regal im Laden zeigt eine Abteilung, der Rest liegt an der Kasse.
+
+**Lizenzen:** Zur Auswahl steht alles aus der ESX-Tabelle `licenses`. Mit „Neue Lizenz anlegen“ trägst du dort eine weitere ein. Geprüft wird auf dem Server, sobald jemand die Ware nimmt (Tabelle `user_licenses`). Vergeben wird eine Lizenz wie der Waffenschein über `esx_license`:
+
+```lua
+TriggerEvent('esx_license:addLicense', source, 'jagdschein')
+```
+
+**Preis oder Lizenz von vorhandener Ware ändern:** dieselbe Ware im Laden noch einmal hinzufügen. Das gilt nur in diesem Laden. Beispiel: Pistole im Waffenladen ohne Waffenschein.
+
+Läden aus `data/stores.lua` lassen sich nicht löschen, aber mit „Änderungen zurücksetzen“ auf die Datei zurückstellen. Die Rechte kommen wie bei `/ladeneditor` aus `data/creator.lua`.
+
 ### /ladeneditor (Admin)
 
-Damit stellst du eigene Ware in Regale, setzt Kassen und Körbe, ordnest Props einem Item zu, richtest Waffenvitrinen und Kühlschrank-Fächer ein und legst neue Läden an. Nötig für eigene MLOs, in denen das Script keine bekannten Props findet.
+Damit stellst du eigene Ware in Regale, setzt Kassen und Körbe, ordnest Props einem Item zu, und richtest Waffenvitrinen und Kühlschrank-Fächer ein. Nötig für eigene MLOs, in denen das Script keine bekannten Props findet.
 
 ## Magazine
 

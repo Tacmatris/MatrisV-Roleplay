@@ -66,6 +66,13 @@ return {
 		gap = 0.06,
 		-- Laengere Waffen passen nicht hinein, die gibt es nur in der 3D-Ansicht
 		maxLength = 0.6,
+		-- hoechstens so viele Waffen liegen darin, den Rest gibt es in der 3D-Ansicht
+		maxItems = 10,
+	},
+
+	-- Namen fuer Lizenzen. Alle anderen zeigt das Script so, wie sie in der Tabelle "licenses" heissen.
+	licenses = {
+		weapon = 'Waffenschein',
 	},
 
 	-- Genommene Ware steht nach so vielen Minuten wieder im Regal
@@ -327,13 +334,17 @@ return {
 			sortiment = { 'backwaren', 'fruehstueck', 'konserven', 'fertig', 'snacks', 'suesses', 'kochen', 'kuehltheke', 'drogerie', 'obst', 'exotisch', 'gemuese', 'kuechenobst' },
 			blip = { id = 59, colour = 69, scale = 0.7 },
 		},
+		-- Nur das, was du mit /shopscreator (oder unten mit goods) eintraegst
+		eigen = { label = 'Eigener Laden', counter = {}, fallback = {}, only = true, blip = { id = 52, colour = 69, scale = 0.6 } },
 		obst = { label = 'Obststand', counter = { 'obst', 'exotisch', 'gemuese', 'kuechenobst', 'hofladen' }, fallback = {}, blip = { id = 478, colour = 69, scale = 0.4 } },
 		waffen = { label = 'Ammunation', counter = { 'waffen', 'zubehoer', 'munition', 'magazine' }, fallback = {}, blip = { id = 110, colour = 69, scale = 0.8 } },
 	},
 
 	-- ------------------------------------------------------------------------
 	--  Laeden. coords = Kasse (Ersatz, falls dort kein Kassen-Prop steht), radius = Groesse des Ladens in Metern.
-	--  Weitere Laeden gehen auch im Spiel mit /ladeneditor.
+	--  Weitere Laeden gehen auch im Spiel mit /shopscreator. Was du dort aenderst, gilt vor dem, was hier steht.
+	--  Moeglich sind auch: label = 'Name', license = 'weapon' (ganzer Laden nur mit Lizenz), blip = false,
+	--  goods = { { item = 'phone', price = 500 }, { item = 'WEAPON_KNIFE', price = 80, license = 'weapon', group = 'Messer' } }
 	-- ------------------------------------------------------------------------
 	stores = {
 		{ id = 'strawberry', type = 'markt', coords = vec3(25.7470, -1345.5969, 29.4970), radius = 18.0 },

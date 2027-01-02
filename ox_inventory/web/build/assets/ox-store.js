@@ -121,7 +121,7 @@
 
     var notes = [];
     if (data.ammo) notes.push('Munition: ' + data.ammo);
-    if (data.license) notes.push('Waffenschein nötig');
+    if (data.license) notes.push(data.license + ' nötig');
     if (data.light === 'on') notes.push('mit Taschenlampe');
 
     $('.oxs-weapon b').textContent = data.label;

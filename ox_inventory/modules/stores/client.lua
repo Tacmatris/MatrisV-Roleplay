@@ -57,10 +57,11 @@ local function notify(kind, text)
 end
 
 ---@param name string
+---@param store table?
 ---@return string
-local function labelOf(name)
+local function labelOf(name, store)
 	local item = Items[name]
-	local product = Stores.product(name)
+	local product = Stores.product(name, store or current)
 	local label = item and item.label or name
 
 	return product and product.pack > 1 and ('%s (%d Stück)'):format(label, product.pack) or label
@@ -90,18 +91,19 @@ local function sendCart()
 	end
 
 	local items = {}
+	local store = stores[cart.store]
 
 	selected = math.max(1, math.min(selected, #cart.items))
 
 	for i = 1, #cart.items do
 		local entry = cart.items[i]
 
-		items[i] = { label = labelOf(entry.name), count = entry.count, price = Stores.product(entry.name)?.price or 0, image = imageOf(entry.name) }
+		items[i] = { label = labelOf(entry.name, store), count = entry.count, price = Stores.product(entry.name, store)?.price or 0, image = imageOf(entry.name) }
 	end
 
 	SendNUIMessage({
 		action = 'oxsCart',
-		data = { items = items, selected = selected - 1, basket = cart.basket, count = Stores.carried(cart), limit = Stores.limit(cart), total = Stores.total(cart) },
+		data = { items = items, selected = selected - 1, basket = cart.basket, count = Stores.carried(cart), limit = Stores.limit(cart), total = Stores.total(cart, store) },
 	})
 end
 
@@ -411,6 +413,8 @@ local function showcaseSpot(store)
 		end
 	end
 
+	-- Nur ein richtiger Waffenladen hat von sich aus eine Vitrine
+	if store.type ~= 'waffen' then return end
 	if not store.showcase and #(GetEntityCoords(cache.ped) - store.coords) < 12.0 then store.showcase = Showcase.find(store) end
 
 	return store.showcase
@@ -450,6 +454,8 @@ end
 local function collect(store)
 	local found, hasGoods, hasRegister = {}, false, false
 	local own, mixed = {}, {}
+	local lists = Stores.listsOf(store)
+	local only = cfg.types[store.type].only
 
 	for _, entry in pairs(entries) do
 		local data = entry.data
@@ -496,6 +502,17 @@ local function collect(store)
 			local item = assigned[model] or propItems[model]
 			local list = shelfLists[model]
 			local rack = racks[model]
+
+			if only then
+				-- Eigener Laden: Was nicht eingetragen ist, gibt es nicht. Die Regale zeigen dafuer die eigenen Abteilungen.
+				if item and not Stores.sells(store, item) then item = nil end
+
+				if rack and not lists[rack.list] then
+					rack, list = nil, 'sortiment'
+				elseif list and not lists[list] then
+					list = 'sortiment'
+				end
+			end
 
 			if (item or list or rack or registers[model] or basketStands[model]) and not IsEntityAttached(entity) then
 				local position = GetEntityCoords(entity)
@@ -545,12 +562,11 @@ local function collect(store)
 					elseif list then
 						local spot = { entity = entity, kind = 'shelf', list = list, coords = centre, radius = radius }
 
-						hasGoods = true
-						found[#found + 1] = spot
-
 						if list == 'sortiment' then
-							spot.list = nil
 							mixed[#mixed + 1] = spot
+						else
+							hasGoods = true
+							found[#found + 1] = spot
 						end
 					elseif registers[model] then
 						hasRegister = true
@@ -573,10 +589,19 @@ local function collect(store)
 		return a.coords.z < b.coords.z
 	end)
 
-	for i = 1, #mixed do mixed[i].list = assortment[(i - 1) % math.max(1, #assortment) + 1] or 'snacks' end
+	store.shown = {}
+
+	for i = 1, #assortment > 0 and #mixed or 0 do
+		local key = assortment[(i - 1) % #assortment + 1]
+
+		hasGoods = true
+		store.shown[key] = true
+		mixed[i].list = key
+		found[#found + 1] = mixed[i]
+	end
 
 	-- Im Ladeneditor zeigt die Vitrine gerade eine Vorschau
-	if store.type == 'waffen' and not editing then
+	if not editing and Stores.sellsWeapons(store) then
 		local spot = showcaseSpot(store)
 
 		if spot then
@@ -807,7 +832,7 @@ end
 ---@param key string Liste aus data/stores.lua
 ---@param coords vector3
 local function openList(key, coords)
-	local list = cfg.lists[key]
+	local list = Stores.list(current, key)
 
 	if not list then return end
 
@@ -816,12 +841,13 @@ local function openList(key, coords)
 
 	for i = 1, #list.items do
 		local name = list.items[i]
-		local product = Stores.product(name)
+		local product = Stores.product(name, current)
 
 		if product and Items[name] then
+			local license = product.license or current and current.license
 			options[#options + 1] = {
 				title = labelOf(name),
-				description = money(product.price),
+				description = license and ('%s, %s nötig'):format(money(product.price), Stores.licenseLabel(license)) or money(product.price),
 				icon = imageOf(name),
 				onSelect = function()
 					take({ kind = 'list', item = name }, coords)
@@ -844,7 +870,7 @@ local function openCatalog(keys, coords)
 	local options = {}
 
 	for i = 1, #keys do
-		local list = cfg.lists[keys[i]]
+		local list = Stores.list(current, keys[i])
 
 		if list and list.items[1] then
 			options[#options + 1] = { title = list.label, icon = imageOf(list.items[1]), arrow = true, onSelect = function() openList(keys[i], coords) end }
@@ -956,7 +982,7 @@ local function registerOptions(spot)
 	local count = cart and Stores.count(cart) or 0
 
 	if count > 0 then
-		local total = money(Stores.total(cart))
+		local total = money(Stores.total(cart, current))
 
 		options[1] = option(('Bar bezahlen (%s)'):format(total), 'money-bill-wave', function() pay(spot, 'cash') end)
 		options[2] = option(('Mit Karte bezahlen (%s)'):format(total), 'credit-card', function() pay(spot, 'card') end)
@@ -974,21 +1000,37 @@ local function registerOptions(spot)
 
 			if key == cfg.showcase.list then
 				options[#options + 1] = option('Waffen ansehen', 'gun', function() inspect(spot.coords) end)
-			elseif cfg.lists[key] then
-				options[#options + 1] = option(cfg.lists[key].label, 'store', function() openList(key, spot.coords) end)
+			elseif Stores.list(current, key) then
+				options[#options + 1] = option(Stores.list(current, key).label, 'store', function() openList(key, spot.coords) end)
 			end
 		end
 	end
 
 	addLists(kind.counter)
 
+	if Stores.sellsWeapons(current) and not lib.table.contains(kind.counter, cfg.showcase.list) then addLists({ cfg.showcase.list }) end
+
+	local keys = {}
+
 	-- Kein einziges Produkt im Laden gefunden (fremdes MLO): dann gibt es alles an der Kasse
 	if not current.hasGoods then
-		local keys = table.clone(kind.fallback)
-
+		for _, key in ipairs(kind.fallback) do keys[#keys + 1] = key end
 		for _, key in ipairs(Stores.assortment(current)) do keys[#keys + 1] = key end
+	else
+		-- Was ein Admin fuer diesen Laden ausgesucht hat, muss es auch geben, wenn die Regale nicht reichen
+		for _, key in ipairs(current.ownLists or {}) do
+			if not current.shown?[key] then keys[#keys + 1] = key end
+		end
 
-		if #keys > 0 then options[#options + 1] = option('Sortiment ansehen', 'store', function() openCatalog(keys, spot.coords) end) end
+		for _, key in ipairs(current.sortiment or {}) do
+			if not current.shown?[key] then keys[#keys + 1] = key end
+		end
+	end
+
+	if #keys == 1 then
+		addLists(keys)
+	elseif #keys > 1 then
+		options[#options + 1] = option('Sortiment ansehen', 'store', function() openCatalog(keys, spot.coords) end)
 	end
 
 	return options
@@ -1000,7 +1042,7 @@ end
 local function optionsFor(spot)
 	if spot.kind == 'display' then
 		local weapon = Stores.isWeapon(spot.item)
-		local price = money(Stores.product(spot.item)?.price or 0)
+		local price = money(Stores.product(spot.item, current)?.price or 0)
 
 		return {
 			option(weapon and ('%s ansehen (%s)'):format(labelOf(spot.item), price) or 'An einer Waffe ansehen', 'eye', function()
@@ -1009,7 +1051,7 @@ local function optionsFor(spot)
 			option(('%s nehmen (%s)'):format(labelOf(spot.item), price), 'hand', function() take({ kind = 'display', item = spot.item }, spot.coords) end),
 		}
 	elseif spot.item then
-		local label = ('%s nehmen (%s)'):format(labelOf(spot.item), money(Stores.product(spot.item)?.price or 0))
+		local label = ('%s nehmen (%s)'):format(labelOf(spot.item), money(Stores.product(spot.item, current)?.price or 0))
 
 		return {
 			option(label, 'hand', function()
@@ -1022,7 +1064,7 @@ local function optionsFor(spot)
 		}
 	elseif spot.kind == 'shelf' then
 		return {
-			option(('%s: Ware aussuchen'):format(cfg.lists[spot.list].label), 'hand', function()
+			option(('%s: Ware aussuchen'):format(Stores.list(current, spot.list).label), 'hand', function()
 				openList(spot.list, focus and focus.spot == spot and focus.point or spot.coords)
 			end),
 		}
@@ -1047,7 +1089,7 @@ function setFocus(spot, point)
 	focus = spot and { spot = spot, point = point } or nil
 
 	local key = spot and ('%s|%s|%s|%s|%s|%s|%s'):format(spot.kind, spot.entity or '', spot.id or '', spot.item or '', cart and cart.basket and 1 or 0,
-		cart and Stores.total(cart) or 0, cart and Stores.count(cart) or 0) or nil
+		cart and Stores.total(cart, current) or 0, cart and Stores.count(cart) or 0) or nil
 
 	if key == zoneKey then return end
 
@@ -1086,6 +1128,8 @@ local function leave()
 	setFocus()
 	outline()
 
+	Showcase.use()
+
 	for id in pairs(placed) do removePlaced(id) end
 	for entity in pairs(rows) do removeRow(entity) end
 	Showcase.clear()
@@ -1098,6 +1142,7 @@ local function enter(store)
 	if current then leave() end
 
 	current = store
+	Showcase.use(store)
 
 	CreateThread(function()
 		while current == store do
@@ -1138,7 +1183,9 @@ local function createBlips()
 	table.wipe(blips)
 
 	for id, store in pairs(stores) do
-		local blip = cfg.types[store.type].blip
+		local blip = store.blip
+
+		if blip == nil then blip = cfg.types[store.type].blip end
 
 		if blip then
 			local handle = AddBlipForCoord(store.coords.x, store.coords.y, store.coords.z)
@@ -1181,6 +1228,7 @@ local function load(data)
 	end
 
 	Racks.configure(rackSettings)
+	Stores.licenses = data.licenses or {}
 
 	taken = data.taken or {}
 	createBlips()
@@ -1275,10 +1323,11 @@ RegisterNetEvent('ox_inventory:theftAlert', function(data)
 	SetTimeout(cfg.theft.blipSeconds * 1000, function() RemoveBlip(blip) end)
 end)
 
-RegisterNetEvent('ox_inventory:storeEditor', function()
+---@param creator boolean? /shopscreator statt /ladeneditor
+RegisterNetEvent('ox_inventory:storeEditor', function(creator)
 	if source == '' or editing then return end
 
-	local Editor = require 'modules.stores.editor'
+	local Editor = require(creator and 'modules.stores.creator' or 'modules.stores.editor')
 
 	Editor.open({
 		stores = stores,

@@ -29,16 +29,42 @@ end)
 ---@type table<string, number>
 Stores.customPrices = {}
 
----@param name string?
----@return { price: number, license?: string, metadata?: table, pack: number }?
-function Stores.product(name)
-	local entry = name and (cfg.products[name] or Stores.customPrices[name])
+---@type table<string, string>
+Stores.licenses = {}
 
-	if not entry then return end
+---@param license string
+---@return string
+function Stores.licenseLabel(license)
+	return Stores.licenses[license] or cfg.licenses[license] or license
+end
+
+---@param name string?
+---@param store table? In diesem Laden koennen Preis und Lizenz anders sein (/shopscreator)
+---@return { price: number, license?: string, metadata?: table, pack: number }?
+function Stores.product(name, store)
+	if not name then return end
+
+	local entry = cfg.products[name] or Stores.customPrices[name]
+	local own = store and store.own and store.own[name]
+
+	if not entry and not own then return end
 
 	local product = type(entry) == 'table' and entry or { price = entry }
+	local pack = cfg.packs[name] or 1
 
-	return { price = product.price, license = product.license, metadata = product.metadata, pack = cfg.packs[name] or 1 }
+	if not own then return { price = product.price, license = product.license, metadata = product.metadata, pack = pack } end
+
+	local license = own.license
+
+	-- false = hier ausdruecklich ohne Lizenz
+	if license == nil then license = product.license end
+
+	return {
+		price = own.price,
+		license = license or nil,
+		metadata = product.metadata or Stores.isWeapon(name) and { registered = true } or nil,
+		pack = own.pack or pack,
+	}
 end
 
 -- ---------------------------------------------------------------------------
@@ -63,8 +89,17 @@ end
 ---@param store { id: string, type: string, sortiment?: string[] }
 ---@return string[] keys Listen aus data/stores.lua
 function Stores.assortment(store)
-	if store.sortiment then return store.sortiment end
+	local keys = table.clone(store.ownLists or {})
 
+	for _, key in ipairs(store.sortiment or Stores.drawn(store)) do keys[#keys + 1] = key end
+
+	return keys
+end
+
+---Die Auswahl, die ein Laden ohne eigene Vorgabe bekommt.
+---@param store table
+---@return string[]
+function Stores.drawn(store)
 	local kind = cfg.types[store.type]
 	local pool = table.clone(kind.sortiment or {})
 	local next = sequence(store.id)
@@ -94,6 +129,9 @@ function Stores.listsOf(store)
 	for _, key in ipairs(kind.fallback) do lists[key] = true end
 	for _, key in ipairs(Stores.assortment(store)) do lists[key] = true end
 
+	-- Eigener Laden: Es gibt nur, was eingetragen ist
+	if kind.only then return lists end
+
 	for _, key in pairs(cfg.shelves) do
 		-- Im Waffenladen gibt es nur Waffen, woanders keine Munition
 		if key ~= 'sortiment' and (key == 'munition') == (store.type == 'waffen') then lists[key] = true end
@@ -104,6 +142,105 @@ function Stores.listsOf(store)
 	end
 
 	return lists
+end
+
+---Liste aus data/stores.lua oder eigene Abteilung des Ladens.
+---@param store table?
+---@param key string
+---@return { label: string, items: string[] }?
+function Stores.list(store, key)
+	return store and store.lists and store.lists[key] or cfg.lists[key]
+end
+
+---@param store table?
+---@param key string
+---@param name any
+---@return boolean
+function Stores.inList(store, key, name)
+	local list = Stores.list(store, key)
+
+	for i = 1, #(list and list.items or {}) do
+		if list.items[i] == name then return true end
+	end
+
+	return false
+end
+
+---Steht dieses Item in einer Liste, die es in diesem Laden gibt?
+---@param store table
+---@param name string
+---@return boolean
+function Stores.sells(store, name)
+	for key in pairs(Stores.listsOf(store)) do
+		if Stores.inList(store, key, name) then return true end
+	end
+
+	return false
+end
+
+---Gibt es hier Waffen zum Ansehen?
+---@param store table
+---@return boolean
+function Stores.sellsWeapons(store)
+	if store.type == 'waffen' or Stores.listsOf(store)[cfg.showcase.list] then return true end
+
+	for name in pairs(store.own or {}) do
+		if Stores.isWeapon(name) then return true end
+	end
+
+	return false
+end
+
+---Macht aus der eigenen Ware eines Ladens (goods) Preise und Abteilungen.
+---@param store table
+---@return table store
+function Stores.prepare(store)
+	store.own, store.lists, store.ownLists = nil, nil, nil
+
+	if not store.goods or #store.goods == 0 then return store end
+
+	local kind = cfg.types[store.type]
+	local sold = {}
+
+	local function mark(key)
+		for _, name in ipairs(cfg.lists[key] and cfg.lists[key].items or {}) do sold[name] = true end
+	end
+
+	for _, key in ipairs(kind.counter) do mark(key) end
+	for _, key in ipairs(Stores.assortment(store)) do mark(key) end
+
+	if not kind.only and store.type ~= 'waffen' then
+		for _, rack in pairs(cfg.racks) do mark(rack.list) end
+	end
+
+	local own, lists, order, keyOf = {}, {}, {}, {}
+
+	for i = 1, #store.goods do
+		local entry = store.goods[i]
+
+		own[entry.item] = { price = entry.price, license = entry.license, pack = entry.pack }
+
+		-- Gibt es die Ware hier sowieso, aendert der Eintrag nur Preis und Lizenz
+		if entry.group or not sold[entry.item] then
+			local label = entry.group or 'Sortiment'
+			local key = keyOf[label]
+
+			if not key then
+				key = ('own%d'):format(#order + 1)
+				keyOf[label] = key
+				order[#order + 1] = key
+				lists[key] = { label = label, items = {} }
+			end
+
+			local items = lists[key].items
+
+			items[#items + 1] = entry.item
+		end
+	end
+
+	store.own, store.lists, store.ownLists = own, lists, order
+
+	return store
 end
 
 ---@param name string
@@ -143,12 +280,13 @@ function Stores.count(cart)
 end
 
 ---@param cart table
+---@param store table? Laden, in dem der Korb gefuellt wurde
 ---@return number
-function Stores.total(cart)
+function Stores.total(cart, store)
 	local total = 0
 
 	for i = 1, #cart.items do
-		local product = Stores.product(cart.items[i].name)
+		local product = Stores.product(cart.items[i].name, store)
 
 		total += (product and product.price or 0) * cart.items[i].count
 	end

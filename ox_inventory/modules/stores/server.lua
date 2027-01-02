@@ -11,6 +11,7 @@ local DropRules = require 'modules.drops.shared'
 local cfg = Stores.cfg
 local TABLE = 'ox_inventory_shelves'
 local COMMAND = 'ladeneditor'
+local CREATOR = 'shopscreator'
 
 ---@type table<string, table> alle Laeden (Datei und Editor)
 local stores = {}
@@ -37,19 +38,68 @@ local function rebuild()
 	for i = 1, #cfg.stores do
 		local store = cfg.stores[i]
 
-		stores[store.id] = { id = store.id, type = store.type, label = store.label, coords = store.coords, radius = store.radius, sortiment = store.sortiment }
+		stores[store.id] = {
+			id = store.id, type = store.type, label = store.label, coords = store.coords, radius = store.radius, sortiment = store.sortiment,
+			license = store.license, blip = store.blip, goods = store.goods, file = true,
+		}
 	end
 
 	for id, entry in pairs(entries) do
 		local data = entry.data
 
 		if entry.kind == 'store' then
-			local storeId = ('db%d'):format(id)
+			-- base = ein Laden aus data/stores.lua, der im Spiel geaendert wurde
+			local storeId = data.base or ('db%d'):format(id)
 
-			stores[storeId] = { id = storeId, type = data.type, label = data.label, coords = vec3(data.x, data.y, data.z), radius = data.radius, entry = id }
+			if cfg.types[data.type] and (not data.base or stores[data.base]) then
+				stores[storeId] = {
+					id = storeId, type = data.type, label = data.label, coords = vec3(data.x, data.y, data.z), radius = data.radius, sortiment = data.sortiment,
+					license = data.license, blip = data.blip, goods = data.goods, file = data.base ~= nil, entry = id,
+				}
+			end
 		elseif data.price and data.item then
 			Stores.customPrices[data.item] = data.price
 		end
+	end
+
+	for _, store in pairs(stores) do Stores.prepare(store) end
+end
+
+---@type table<string, string> Lizenz -> Name
+local licenses = {}
+
+local function loadLicenses()
+	table.wipe(licenses)
+
+	if shared.framework == 'esx' then
+		local ok, rows = pcall(MySQL.query.await, 'SELECT `type`, `label` FROM `licenses`')
+
+		for _, row in ipairs(ok and rows or {}) do licenses[row.type] = row.label or row.type end
+	end
+
+	for name, label in pairs(cfg.licenses) do licenses[name] = label end
+end
+
+---Welche Lizenz fehlt dem Spieler fuer diese Ware?
+---@param inventory OxInventory
+---@param store table
+---@param names (string | false | nil)[]
+---@return string? label
+local function missingLicense(inventory, store, names)
+	if not server.hasLicense then return end
+
+	local needed = {}
+
+	if store.license then needed[store.license] = true end
+
+	for _, name in pairs(names) do
+		local license = name and Stores.product(name, store)?.license
+
+		if license then needed[license] = true end
+	end
+
+	for license in pairs(needed) do
+		if not server.hasLicense(inventory, license) then return licenses[license] or license end
 	end
 end
 
@@ -183,30 +233,6 @@ local function itemOfModel(model)
 	end
 end
 
----@param key string
----@param name any
----@return boolean
-local function inList(key, name)
-	local list = cfg.lists[key]
-
-	for i = 1, #(list and list.items or {}) do
-		if list.items[i] == name then return true end
-	end
-
-	return false
-end
-
----Steht dieses Item in einer Liste, die es in diesem Laden gibt?
----@param store table
----@param name string
-local function isListed(store, name)
-	for key in pairs(Stores.listsOf(store)) do
-		if inList(key, name) then return true end
-	end
-
-	return false
-end
-
 ---@param model number
 ---@return table? rack
 local function rackOfModel(model)
@@ -250,12 +276,15 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 
 		if rack then
 			-- Welches Getraenk in welchem Fach steht, rechnet der Client aus. Hier zaehlt, dass es in den Kuehlschrank gehoert.
-			if store.type == 'waffen' or data.index == nil or data.bulk or not inList(rack.list, data.item) then return false end
+			if store.type == 'waffen' or data.index == nil or data.bulk or not Stores.inList(nil, rack.list, data.item) then return false end
 
 			name = data.item
 		else
 			name = itemOfModel(model)
 		end
+
+		-- Im eigenen Laden gibt es nur, was eingetragen ist
+		if cfg.types[store.type].only and (not name or not Stores.sells(store, name)) then return false end
 
 		-- Aus einem ganzen Staender oder Regal genommen: Der bleibt stehen, es fehlt also nichts
 		if data.bulk ~= true then
@@ -278,10 +307,10 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 		name = entry.data.item
 		key = ('placed:%d'):format(entry.id)
 		record = { store = storeId, id = entry.id, coords = coords }
-	elseif (data.kind == 'list' or data.kind == 'display') and type(data.item) == 'string' and isListed(store, data.item) then
+	elseif (data.kind == 'list' or data.kind == 'display') and type(data.item) == 'string' and Stores.sells(store, data.item) then
 		name = data.item
 
-		if data.kind == 'display' and store.type == 'waffen' then
+		if data.kind == 'display' and Stores.sellsWeapons(store) then
 			key = ('display:%s:%s'):format(storeId, name)
 
 			-- Liegt das Ausstellungsstueck gerade nicht da, kommt die Waffe aus dem Lager
@@ -289,7 +318,7 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 		end
 	end
 
-	local product = Stores.product(name)
+	local product = Stores.product(name, store)
 	local item = name and Items(name)
 
 	if not product or not item then return false, 'Das gibt es hier nicht zu kaufen.' end
@@ -299,11 +328,11 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 
 	if not allowed then return false, message end
 
-	local light = data.light == true and Stores.isWeapon(name) and Items(cfg.showcase.light) and Stores.product(cfg.showcase.light) and cfg.showcase.light or nil
+	local light = data.light == true and Stores.isWeapon(name) and Items(cfg.showcase.light) and Stores.product(cfg.showcase.light, store)
+		and Stores.sells(store, cfg.showcase.light) and cfg.showcase.light or nil
+	local missing = missingLicense(inventory, store, { name, light })
 
-	if product.license and server.hasLicense and not server.hasLicense(inventory, product.license) then
-		return false, locale('item_unlicensed')
-	end
+	if missing then return false, ('Dafür brauchst du: %s.'):format(missing) end
 
 	-- Waehrend der Datenbankabfrage kann sich etwas geaendert haben
 	if carts[source] and carts[source] ~= cart or key and taken[key] or not Stores.canTake(cart, name) then return false end
@@ -397,6 +426,7 @@ end)
 ---@param cart table
 ---@return boolean, string?
 local function fits(inventory, cart)
+	local store = stores[cart.store]
 	local weight, needed, free = 0, 0, 0
 
 	for slot = 1, inventory.slots do
@@ -405,7 +435,7 @@ local function fits(inventory, cart)
 
 	for i = 1, #cart.items do
 		local entry = cart.items[i]
-		local item, product = Items(entry.name), Stores.product(entry.name)
+		local item, product = Items(entry.name), Stores.product(entry.name, store)
 		local count = entry.count * product.pack
 
 		weight += item.weight * count
@@ -439,12 +469,13 @@ end
 ---@param inventory OxInventory
 ---@param cart table
 local function handOver(source, inventory, cart)
+	local store = stores[cart.store]
 	local mounts = table.clone(cart.mounts or {})
 	local mounted = #mounts
 
 	for i = 1, #cart.items do
 		local entry = cart.items[i]
-		local item, product = Items(entry.name), Stores.product(entry.name)
+		local item, product = Items(entry.name), Stores.product(entry.name, store) or { pack = 1 }
 		local left = entry.count * product.pack
 
 		-- Diese Taschenlampen stecken schon an den Waffen
@@ -482,7 +513,7 @@ local function checkout(source, storeId)
 
 	if not ok then return nil, nil, nil, message end
 
-	return cart, inventory, Stores.total(cart)
+	return cart, inventory, Stores.total(cart, store)
 end
 
 ---Vor dem Bezahlen: Betrag, und ob es ueberhaupt geht.
@@ -569,7 +600,7 @@ end)
 ---@param cart table
 ---@param store table
 local function theft(source, cart, store)
-	local count, value = Stores.count(cart), Stores.total(cart)
+	local count, value = Stores.count(cart), Stores.total(cart, store)
 
 	dropCart(source, false)
 
@@ -665,7 +696,7 @@ local function snapshot()
 	-- Als Liste, denn Luecken in den Nummern ueberleben den Weg zum Client nicht sicher
 	for _, entry in pairs(entries) do list[#list + 1] = entry end
 
-	return { stores = stores, entries = list, taken = taken, prices = Stores.customPrices }
+	return { stores = stores, entries = list, taken = taken, prices = Stores.customPrices, licenses = licenses }
 end
 
 lib.callback.register('ox_inventory:storeData', function()
@@ -674,13 +705,24 @@ end)
 
 local function sync()
 	rebuild()
+
+	-- Wird etwas aus dem Sortiment genommen, das gerade jemand in der Hand hat, kommt der Einkauf zurueck ins Regal
+	for source, cart in pairs(table.clone(carts)) do
+		for i = 1, cart.busy and 0 or #cart.items do
+			if stores[cart.store] and not Stores.product(cart.items[i].name, stores[cart.store]) then
+				dropCart(source, true)
+				break
+			end
+		end
+	end
+
 	TriggerClientEvent('ox_inventory:storeData', -1, snapshot())
 end
 
 ---@param source number
 ---@return boolean
 local function isAdmin(source)
-	return IsPlayerAceAllowed(source, ('command.%s'):format(COMMAND))
+	return IsPlayerAceAllowed(source, ('command.%s'):format(COMMAND)) or IsPlayerAceAllowed(source, ('command.%s'):format(CREATOR))
 end
 
 ---@param value any
@@ -695,27 +737,113 @@ local function number(value, min, max)
 	return value + 0.0
 end
 
+---@param value any
+---@param length number
+---@return string?
+local function text(value, length)
+	if type(value) ~= 'string' then return end
+
+	value = value:gsub('%c', ' '):gsub('^%s+', ''):gsub('%s+$', '')
+
+	-- Nicht mitten in einem Umlaut abschneiden
+	if #value > length then value = value:sub(1, (utf8.offset(value, 0, length + 1) or length + 1) - 1) end
+
+	return value ~= '' and value or nil
+end
+
+---@param value any
+---@return boolean valid keine Angabe ist auch in Ordnung
+local function isLicense(value)
+	return value == nil or value == false or type(value) == 'string' and #value > 0 and #value <= 60 and not value:find('%c')
+end
+
+---@param input table
+---@return table? data, string? error
+local function validateStore(input)
+	local coords = DropRules.vector(input)
+
+	if not coords then return nil, 'Die Position ist ungültig.' end
+
+	local data = {
+		x = coords.x, y = coords.y, z = coords.z,
+		type = cfg.types[input.type] and input.type,
+		radius = number(input.radius, 3, 100),
+		label = text(input.label, 60),
+		license = input.license or nil,
+	}
+
+	-- Lieber ablehnen, als die Ware aus Versehen ohne Lizenz zu verkaufen
+	if not isLicense(input.license) then return nil, 'Die Lizenz ist ungültig.' end
+
+	if not data.type or not data.radius then return nil, 'Art oder Größe fehlt.' end
+
+	if input.blip == false then
+		data.blip = false
+	elseif type(input.blip) == 'table' then
+		local id, colour, scale = number(input.blip.id, 0, 2000), number(input.blip.colour, 0, 255), number(input.blip.scale, 0.1, 3)
+
+		if not id or not colour or not scale then return nil, 'Das Kartensymbol ist ungültig.' end
+
+		data.blip = { id = math.floor(id), colour = math.floor(colour), scale = scale }
+	end
+
+	if type(input.sortiment) == 'table' then
+		data.sortiment = {}
+
+		for _, key in ipairs(input.sortiment) do
+			if cfg.lists[key] and not lib.table.contains(data.sortiment, key) then data.sortiment[#data.sortiment + 1] = key end
+		end
+
+		-- Nichts ausgewaehlt heisst: Das Script waehlt selbst
+		if #data.sortiment == 0 then data.sortiment = nil end
+	end
+
+	if type(input.goods) == 'table' then
+		local seen = {}
+
+		data.goods = {}
+
+		for _, entry in ipairs(input.goods) do
+			local item = type(entry) == 'table' and type(entry.item) == 'string' and Items(entry.item)
+			local price = item and number(entry.price, 0, 10000000)
+
+			if item and not price then return nil, ('Der Preis für %s fehlt.'):format(item.label) end
+			if item and not isLicense(entry.license) then return nil, ('Die Lizenz für %s ist ungültig.'):format(item.label) end
+
+			-- Items, die es nicht mehr gibt, fallen einfach weg
+			if item and not seen[item.name] then
+				if #data.goods >= 200 then return nil, 'Mehr als 200 Waren gehen nicht.' end
+
+				local pack = number(entry.pack, 1, 1000)
+
+				seen[item.name] = true
+				data.goods[#data.goods + 1] = {
+					item = item.name,
+					price = math.floor(price),
+					pack = pack and math.floor(pack) or nil,
+					-- Ohne Angabe gilt, was in data/stores.lua steht
+					license = entry.license,
+					group = text(entry.group, 30),
+				}
+			end
+		end
+	end
+
+	return data
+end
+
 ---@param kind string
 ---@param input table
 ---@return table? data, string? error
 local function validate(kind, input)
+	if kind == 'store' then return validateStore(input) end
+
 	local needsCoords = kind ~= 'assign' and kind ~= 'rack'
 	local coords = needsCoords and DropRules.vector(input)
 
 	if needsCoords and not coords then return nil, 'Die Position ist ungültig.' end
 
 	local data = coords and { x = coords.x, y = coords.y, z = coords.z, h = number(input.h, -360, 360) or 0.0 } or {}
-
-	if kind == 'store' then
-		data.type = cfg.types[input.type] and input.type
-		data.radius = number(input.radius, 3, 100)
-		data.label = type(input.label) == 'string' and input.label:gsub('%c', ' '):sub(1, 60) or nil
-
-		if data.label == '' then data.label = nil end
-		if not data.type or not data.radius then return nil, 'Typ oder Größe fehlt.' end
-
-		return data
-	end
 
 	if kind == 'showcase' then
 		data.gap = number(input.gap, 0, 1) or cfg.showcase.gap
@@ -798,6 +926,77 @@ lib.callback.register('ox_inventory:storeEdit', function(source, kind, input)
 	return true
 end)
 
+---Laden anlegen oder aendern (/shopscreator). Ohne storeId entsteht ein neuer.
+---@param source number
+---@param storeId string?
+---@param input table
+lib.callback.register('ox_inventory:shopSave', function(source, storeId, input)
+	if not isAdmin(source) then return false, 'Keine Berechtigung.' end
+	if type(input) ~= 'table' then return false, 'Ungültige Daten.' end
+
+	local store = storeId and stores[storeId]
+
+	if storeId and not store then return false, 'Diesen Laden gibt es nicht mehr.' end
+
+	local data, err = validateStore(input)
+
+	if not data then return false, err end
+
+	local id = store and store.entry
+
+	if store and store.file then data.base = store.id end
+
+	if id then
+		MySQL.update.await(('UPDATE `%s` SET `data` = ? WHERE `id` = ?'):format(TABLE), { json.encode(data), id })
+
+		if not entries[id] then return false, 'Diesen Laden gibt es nicht mehr.' end
+	else
+		id = MySQL.insert.await(('INSERT INTO `%s` (`kind`, `data`) VALUES (?, ?)'):format(TABLE), { 'store', json.encode(data) })
+
+		if not id then return false, 'Die Datenbank hat den Laden nicht gespeichert.' end
+	end
+
+	entries[id] = { id = id, kind = 'store', data = data }
+	sync()
+
+	return true, stores[data.base or ('db%d'):format(id)]
+end)
+
+---@param source number
+---@return table<string, string>? licenses, boolean? canCreate
+lib.callback.register('ox_inventory:shopLicenses', function(source)
+	if not isAdmin(source) then return end
+
+	loadLicenses()
+
+	return licenses, shared.framework == 'esx'
+end)
+
+---Neue Lizenz in die ESX-Tabelle "licenses" eintragen.
+---@param source number
+---@param label string
+---@return string? license, string? message
+lib.callback.register('ox_inventory:shopLicenseAdd', function(source, label)
+	label = text(label, 60)
+
+	if not isAdmin(source) or shared.framework ~= 'esx' or not label then return end
+
+	local name = label
+
+	for from, to in pairs({ ['ä'] = 'ae', ['ö'] = 'oe', ['ü'] = 'ue', ['Ä'] = 'ae', ['Ö'] = 'oe', ['Ü'] = 'ue', ['ß'] = 'ss' }) do name = name:gsub(from, to) end
+
+	name = name:lower():gsub('[^%w]+', '_'):gsub('^_+', ''):gsub('_+$', ''):sub(1, 40)
+
+	if name == '' then return nil, 'Der Name braucht Buchstaben.' end
+
+	if not licenses[name] then
+		MySQL.insert.await('INSERT IGNORE INTO `licenses` (`type`, `label`) VALUES (?, ?)', { name, label })
+		licenses[name] = label
+	end
+
+	return name
+end)
+
 lib.callback.register('ox_inventory:storeDelete', function(source, id)
 	if not isAdmin(source) or not entries[id] then return false end
 
@@ -810,17 +1009,16 @@ lib.callback.register('ox_inventory:storeDelete', function(source, id)
 	return true
 end)
 
-lib.addCommand(COMMAND, {
-	help = 'Läden einrichten: Ware, Kassen, Körbe (Admin)',
-	restricted = (function()
-		local groups = {}
+local groups = {}
 
-		for i, group in ipairs(lib.load('data.creator').groups) do groups[i] = ('group.%s'):format(group) end
+for i, group in ipairs(lib.load('data.creator').groups) do groups[i] = ('group.%s'):format(group) end
 
-		return groups
-	end)(),
-}, function(source)
+lib.addCommand(COMMAND, { help = 'Läden einrichten: Ware, Kassen, Körbe (Admin)', restricted = groups }, function(source)
 	if source > 0 then TriggerClientEvent('ox_inventory:storeEditor', source) end
+end)
+
+lib.addCommand(CREATOR, { help = 'Shops erstellen und bearbeiten: Ware, Preise, Lizenzen (Admin)', restricted = groups }, function(source)
+	if source > 0 then TriggerClientEvent('ox_inventory:storeEditor', source, true) end
 end)
 
 rebuild()
@@ -839,5 +1037,6 @@ MySQL.ready(function()
 		if KINDS[row.kind] and data then entries[row.id] = { id = row.id, kind = row.kind, data = data } end
 	end
 
+	loadLicenses()
 	sync()
 end)

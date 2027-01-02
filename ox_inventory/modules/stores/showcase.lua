@@ -29,13 +29,32 @@ local arranged
 -- ---------------------------------------------------------------------------
 -- Waffen und Zubehoer als Prop
 -- ---------------------------------------------------------------------------
+---@type table? Der Laden, in dem der Spieler steht
+local store
+
+---@param current table?
+function Showcase.use(current)
+	store = current
+end
+
+---@param name string
+local function isSold(name)
+	return Items[name] ~= nil and Stores.product(name, store) ~= nil and (not store or Stores.sells(store, name))
+end
+
 ---@return string[] weapons
 function Showcase.weapons()
-	local list = {}
+	local list, seen = {}, {}
 
-	for _, name in ipairs(Stores.cfg.lists[cfg.list].items) do
-		if Stores.isWeapon(name) and Items[name] and Stores.product(name) then list[#list + 1] = name end
+	local function add(name)
+		if seen[name] or not Stores.isWeapon(name) or not isSold(name) then return end
+
+		seen[name] = true
+		list[#list + 1] = name
 	end
+
+	for _, name in ipairs(Stores.cfg.lists[cfg.list].items) do add(name) end
+	for _, entry in ipairs(store and store.goods or {}) do add(entry.item) end
 
 	return list
 end
@@ -44,7 +63,7 @@ end
 ---@param weapon string
 ---@return number? component
 function Showcase.lightFor(weapon)
-	local components = Stores.product(cfg.light) and Items[cfg.light]?.client?.component
+	local components = isSold(cfg.light) and Items[cfg.light]?.client?.component
 
 	if not components then return end
 
@@ -217,7 +236,9 @@ function Showcase.sync(spot, isGone, isActive)
 	local names = Showcase.weapons()
 	local changed = false
 
-	if Items[cfg.light] and Stores.product(cfg.light) then names[#names + 1] = cfg.light end
+	for i = #names, cfg.maxItems + 1, -1 do names[i] = nil end
+
+	if isSold(cfg.light) then names[#names + 1] = cfg.light end
 
 	for _, name in ipairs(names) do
 		local piece = pieces[name]
@@ -264,8 +285,9 @@ end
 ---@param light boolean
 ---@param fits boolean
 local function show(name, light, fits)
-	local item, product = Items[name], Stores.product(name)
-	local lamp = Stores.product(cfg.light)
+	local item, product = Items[name], Stores.product(name, store)
+	local lamp = Stores.product(cfg.light, store)
+	local license = product.license or store and store.license
 
 	SendNUIMessage({
 		action = 'oxsWeapon',
@@ -275,7 +297,7 @@ local function show(name, light, fits)
 			ammo = item.ammoname and Items[item.ammoname]?.label or nil,
 			light = fits and (light and 'on' or 'off') or 'none',
 			lightPrice = lamp?.price or 0,
-			license = product.license ~= nil,
+			license = license and Stores.licenseLabel(license) or nil,
 		},
 	})
 end

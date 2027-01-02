@@ -17,6 +17,8 @@ local cfg = Stores.cfg
 
 ---@type { stores: table, entries: table, setEditing: fun(state: boolean), cameraRay: fun(): vector3, vector3; labelOf: fun(name: string): string }
 local context
+---@type fun()? dahin geht es nach dem Setzen zurueck
+local back
 
 local function notify(kind, text)
 	lib.notify({ id = 'store_editor', type = kind, description = text })
@@ -46,10 +48,9 @@ local function save(kind, data)
 	return success
 end
 
----Item auswaehlen, mit Suche. Ohne Preis in data/stores.lua wird er abgefragt.
----@param title string
----@return string? item, number? price
-local function pickItem(title)
+---Alle Items zum Auswaehlen, die mit Preis zuerst.
+---@return { value: string, label: string }[]
+function Editor.itemOptions()
 	local options = {}
 
 	for name, item in pairs(Items) do
@@ -66,8 +67,15 @@ local function pickItem(title)
 		return a.label < b.label
 	end)
 
+	return options
+end
+
+---Item auswaehlen, mit Suche. Ohne Preis in data/stores.lua wird er abgefragt.
+---@param title string
+---@return string? item, number? price
+local function pickItem(title)
 	local input = lib.inputDialog(title, {
-		{ type = 'select', label = 'Item', options = options, searchable = true, required = true },
+		{ type = 'select', label = 'Item', options = Editor.itemOptions(), searchable = true, required = true },
 	})
 
 	if not input then return end
@@ -286,28 +294,6 @@ local function adjustRack()
 	Editor.show()
 end
 
-local function newStore()
-	local types = {}
-
-	for key, entry in pairs(cfg.types) do types[#types + 1] = { value = key, label = entry.label } end
-
-	table.sort(types, function(a, b) return a.label < b.label end)
-
-	local input = lib.inputDialog('Neuer Laden (Mitte = deine Position)', {
-		{ type = 'input', label = 'Name', max = 60 },
-		{ type = 'select', label = 'Art', options = types, required = true },
-		{ type = 'slider', label = 'Größe in Metern', min = 5, max = 80, default = 18, required = true },
-	})
-
-	if input then
-		local coords = GetEntityCoords(cache.ped)
-
-		save('store', { x = coords.x, y = coords.y, z = coords.z, label = input[1], type = input[2], radius = input[3] })
-	end
-
-	Editor.show()
-end
-
 local function listEntries()
 	local names = { product = 'Ware', register = 'Kasse', basket = 'Korbständer', store = 'Laden', assign = 'Prop-Zuordnung', showcase = 'Waffenvitrine', rack = 'Kühlschrank-Fächer' }
 	local coords = GetEntityCoords(cache.ped)
@@ -344,6 +330,14 @@ local function listEntries()
 end
 
 function Editor.show()
+	if back then
+		local action = back
+
+		back = nil
+
+		return action()
+	end
+
 	lib.registerContext({
 		id = 'ox_inventory_store_editor',
 		title = 'Ladeneditor',
@@ -354,7 +348,7 @@ function Editor.show()
 			{ title = 'Korbständer setzen', icon = 'basket-shopping', onSelect = function() placePoint('basket', 'Dahin schauen, wo man den Korb bekommt') end },
 			{ title = 'Waffenvitrine einrichten', icon = 'gun', description = 'Wo liegen die Waffen? Pro Waffenladen ein Platz.', onSelect = placeShowcase },
 			{ title = 'Fächer einstellen', icon = 'snowflake', description = 'Ware im Kühlschrank schwebt oder steht falsch? Gilt für alle gleichen Kühlschränke.', onSelect = adjustRack },
-			{ title = 'Neuer Laden', icon = 'store', onSelect = newStore },
+			{ title = 'Läden erstellen und bearbeiten', icon = 'store', description = 'Ware, Preise und Lizenzen, auch mit /shopscreator', onSelect = function() require('modules.stores.creator').open(context) end },
 			{ title = 'Angelegtes löschen', icon = 'trash', onSelect = listEntries },
 		},
 	})
@@ -364,8 +358,26 @@ end
 
 ---@param data table
 function Editor.open(data)
-	context = data
+	context, back = data, nil
 	Editor.show()
+end
+
+---Ein einzelnes Werkzeug aus /shopscreator heraus benutzen.
+---@param data table
+---@param tool 'register' | 'basket' | 'product' | 'showcase'
+---@param onDone fun()
+function Editor.use(data, tool, onDone)
+	context, back = data, onDone
+
+	if tool == 'product' then
+		placeProduct()
+	elseif tool == 'showcase' then
+		placeShowcase()
+	elseif tool == 'basket' then
+		placePoint('basket', 'Dahin schauen, wo man den Korb bekommt')
+	else
+		placePoint('register', 'Auf die Kasse schauen')
+	end
 end
 
 return Editor
