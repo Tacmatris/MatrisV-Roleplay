@@ -1019,7 +1019,7 @@ local function validate(kind, input)
 
 	-- Nicht das uebliche Prop dieser Ware, sondern ein selbst gewaehltes
 	if kind == 'product' then
-		data.rx, data.ry = number(input.rx, -360, 360), number(input.ry, -360, 360)
+		data.rx, data.ry, data.rz = number(input.rx, -360, 360), number(input.ry, -360, 360), number(input.rz, -360, 360)
 
 		if input.model ~= nil then
 			data.model, data.name = propModel(input.model), propName(input.name)

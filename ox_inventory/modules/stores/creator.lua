@@ -170,19 +170,17 @@ local function showGoods(store)
 			icon = 'plus',
 			description = 'Auch um Preis oder Lizenz von Ware zu ändern, die es hier schon gibt',
 			onSelect = function()
-				local input = lib.inputDialog('Ware hinzufügen', {
-					{ type = 'select', label = 'Item', options = require('modules.stores.editor').itemOptions(), searchable = true, required = true },
-				})
+				local name = require('modules.stores.search').item('Ware hinzufügen')
 
-				if not input then return showGoods(store) end
+				if not name then return showGoods(store) end
 
 				local index
 
 				for i, entry in ipairs(store.goods or {}) do
-					if entry.item == input[1] then index = i end
+					if entry.item == name then index = i end
 				end
 
-				showGoods(editGood(store, index, input[1]))
+				showGoods(editGood(store, index, name))
 			end,
 		},
 	}

@@ -121,16 +121,18 @@ Damit stellst du eigene Ware in Regale, setzt Kassen und Körbe, ordnest Props e
 | --- | --- |
 | E | anfassen, danach mit E wieder ablegen |
 | Q / R | beim Anfassen: vorheriges / nächstes Prop |
-| H | beim Anfassen: Prop aus der Liste wählen oder Model-Namen eingeben |
+| H | beim Anfassen: nach Namen suchen, zum Beispiel „Cola“ oder „Regal“. Ein Model-Name geht auch |
 | Entf | entfernen |
 | G | beim Anschauen: nur ein Teil oder das ganze Regal. Beim Anfassen: aufrecht oder liegend |
 | Rücktaste | abbrechen, fertig |
 
-Drehen und schieben geht wie bei den Waffen.
+Drehen und schieben geht wie bei den Waffen. Das Prop steht danach genau so, wie du es gedreht hast.
+
+**Suche:** Ein Teil des Namens reicht, Groß- und Kleinschreibung und Umlaute sind egal. Die Treffer haben Bilder, Ware mit Preis steht oben. Nimmst du bei Ware mit H eine andere Ware, wird sie auch als diese verkauft. „Nur das Aussehen“ ändert nur das Prop. Eigene Suchwörter trägst du in `data/stores.lua` bei `searchWords` ein.
 
 - Ein getauschtes Regal verkauft weiter, eine getauschte Kasse bleibt Kasse, getauschte Ware bleibt dieselbe Ware.
 - „Neues Prop hinstellen“: bekannte Regale, Kühlschränke und Kassen funktionieren sofort, alles andere ist Deko.
-- „Ware ins Regal stellen“: Auch hier wählst du mit Q, R und H ein anderes Prop.
+- „Ware ins Regal stellen“: Ware nach Namen suchen, anklicken, hinstellen. Auch hier wählst du mit Q, R und H ein anderes Prop.
 - „Entfernte Props zurückholen“ stellt Props aus der Map wieder hin, einzeln oder alle. Selbst hingestellte Props sind nach dem Entfernen gelöscht.
 - Eigene Props für die Auswahl trägst du in `data/shopprops.lua` ein.
 - Was fest zur Map gehört (Wände, manche eingebauten Regale), kann das Script nicht ändern. Der Editor sagt das beim Anschauen.

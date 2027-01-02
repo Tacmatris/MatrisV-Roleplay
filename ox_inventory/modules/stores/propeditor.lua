@@ -8,6 +8,7 @@ local Drops = require 'modules.drops.client'
 local DropRules = require 'modules.drops.shared'
 local Items = require 'modules.items.client'
 local Utils = require 'modules.utils.client'
+local Search = require 'modules.stores.search'
 
 local cfg = Stores.cfg
 
@@ -28,19 +29,37 @@ local cfg = Stores.cfg
 ---@field radius number
 
 ---@type { label: string, goods?: boolean, props: string[] }[]
-local groups = lib.load('data.shopprops')
-
----@type table<number, string> Model -> Name
+local groups = {}
+---@type table<number, string> Model -> Model-Name
 local names = {}
+---@type table<number, string> Model -> Name zum Lesen und Suchen
+local titles = {}
 
-for _, group in ipairs(groups) do
-	for _, name in ipairs(group.props) do names[DropRules.hash(name)] = name end
+for i, group in ipairs(lib.load('data.shopprops')) do
+	groups[i] = { label = group.label, goods = group.goods, props = {} }
+
+	for _, entry in ipairs(group.props) do
+		local name = type(entry) == 'table' and entry[1] or entry
+		local model = DropRules.hash(name)
+
+		groups[i].props[#groups[i].props + 1] = name
+		names[model] = name
+		titles[model] = type(entry) == 'table' and entry[2] or nil
+	end
+end
+
+for name, item in pairs(cfg.props) do
+	local model = DropRules.hash(name)
+
+	names[model] = name
+
+	if not titles[model] and Items[item] then titles[model] = ('%s im Regal'):format(Items[item].label) end
 end
 
 ---@param model number
 ---@return string
 local function nameOf(model)
-	return names[model] or ('Model %d'):format(model)
+	return titles[model] or names[model] or ('Model %d'):format(model)
 end
 
 ---@param list number[]
@@ -93,65 +112,92 @@ local function choicesFor(model, item)
 	return list
 end
 
----@type { value: string, label: string }[]?
-local options
-
----Alle Props zum Suchen, dazu ein Feld fuer eigene Model-Namen.
----@return number? model
-local function pick()
-	if not options then
-		options = {}
-
-		local used = {}
-
-		for _, group in ipairs(groups) do
-			for _, name in ipairs(group.props) do
-				if not used[name] and IsModelInCdimage(DropRules.hash(name)) then
-					used[name] = true
-					options[#options + 1] = { value = name, label = ('%s: %s'):format(group.label, name) }
-				end
-			end
-		end
-
-		local goods = {}
-
-		for name, item in pairs(Items) do
-			if type(item) == 'table' and item.label then
-				for _, prop in ipairs(DropRules.candidates(name) or {}) do
-					if type(prop) == 'string' and not used[prop] and IsModelInCdimage(DropRules.hash(prop)) then
-						used[prop] = true
-						goods[#goods + 1] = { value = prop, label = ('%s: %s'):format(item.label, prop) }
-					end
-				end
-			end
-		end
-
-		table.sort(goods, function(a, b) return a.label < b.label end)
-
-		for i = 1, #goods do options[#options + 1] = goods[i] end
-	end
-
-	local input = lib.inputDialog('Prop auswählen', {
-		{ type = 'select', label = 'Aus der Liste', options = options, searchable = true, clearable = true },
-		{ type = 'input', label = 'Oder Model-Name', description = 'Auch von Props, die du selbst streamst' },
-	})
-
-	if not input then return end
-
-	local name = input[2] and input[2]:gsub('%s', '') or ''
-
-	if name == '' then name = input[1] end
-	if not name or name == '' then return end
-
-	name = name:lower()
-
+---Model-Name direkt eingetippt, auch von Props, die man selbst streamt.
+---@param query string
+---@return table?
+local function byModel(query)
+	local name = query:gsub('%s', ''):lower()
 	local model = DropRules.hash(name)
 
-	if not IsModelInCdimage(model) then return 0 end
+	if not name:match('^[%w_%-%.]+$') or Items[name] or not IsModelInCdimage(model) then return end
 
 	names[model] = name
 
-	return model
+	return { model = model }
+end
+
+---Props nach Namen suchen.
+---@param goods boolean? auch Ware: Dann wird aus dem Teil genau diese Ware
+---@return table? choice geaenderte Felder fuer Editor.movePiece
+local function pick(goods)
+	local entries, used = {}, {}
+
+	if goods then
+		entries = Search.items(function(name) return { item = name } end)
+
+		for i = #entries, 1, -1 do
+			local entry = entries[i]
+			local model = Drops.getModel(entry.value.item)
+
+			if model then
+				entry.value.model = DropRules.hash(model)
+				entry.description = ('Ware, %s'):format(entry.description)
+			else
+				table.remove(entries, i)
+			end
+		end
+	end
+
+	for _, group in ipairs(groups) do
+		for _, name in ipairs(group.props) do
+			local model = DropRules.hash(name)
+
+			if not used[model] and IsModelInCdimage(model) then
+				local entry = Search.entry(nameOf(model), { model = model }, ('%s %s'):format(group.label, name))
+
+				used[model] = true
+				entry.description = goods and ('Nur das Aussehen, %s'):format(group.label) or group.label
+				entry.icon = goods and 'eye' or 'cube'
+				entry.first = not goods
+				entries[#entries + 1] = entry
+			end
+		end
+	end
+
+	-- Die Props aller Items stehen unter dem Namen des Items
+	for name, item in pairs(Items) do
+		if type(item) == 'table' and item.label then
+			for _, prop in ipairs(DropRules.candidates(name) or {}) do
+				local model = DropRules.hash(prop)
+
+				if type(prop) == 'string' and IsModelInCdimage(model) and not used[name .. prop] then
+					local entry = Search.entry(item.label, { model = model }, ('%s %s'):format(Search.wordsFor(name), prop))
+
+					used[name .. prop] = true
+					names[model] = prop
+					entry.description = goods and ('Nur das Aussehen: %s'):format(prop) or prop
+					entry.icon = Search.imageOf(name)
+					entries[#entries + 1] = entry
+				end
+			end
+		end
+	end
+
+	local picked = Search.pick(goods and 'Ware oder Prop suchen' or 'Prop suchen', entries, {
+		label = 'Name oder Model-Name', placeholder = goods and 'z.B. Cola' or 'z.B. Kühlschrank', direct = byModel,
+	})
+
+	if not picked or not picked.item then return picked end
+
+	local ok, price = require('modules.stores.editor').askPrice(picked.item)
+
+	if not ok then return end
+
+	return { model = picked.model, item = picked.item, price = price, label = Items[picked.item].label, models = choicesFor(picked.model, picked.item) }
+end
+
+local function pickGoods()
+	return pick(true)
 end
 
 ---@param context table
@@ -189,11 +235,13 @@ function PropEditor.place(context, item, price)
 
 		model = Drops.getModel(item) or models[1]
 	else
-		model = pick()
+		model = pick()?.model
+
+		if not model then return Editor.show() end
 	end
 
-	if not model or model == 0 then
-		if model == 0 then Editor.notify('error', 'Dieses Prop gibt es nicht.') end
+	if not model then
+		Editor.notify('error', 'Zu dieser Ware gibt es kein Prop.')
 
 		return Editor.show()
 	end
@@ -203,11 +251,14 @@ function PropEditor.place(context, item, price)
 
 		while true do
 			local result, entity = Editor.movePiece(nil, nil, {
-				label = item and context.labelOf(item) or 'Neues Prop', model = model, models = choicesFor(model, item), rotation = rotation, pick = pick, nameOf = nameOf,
+				label = item and context.labelOf(item) or 'Neues Prop', model = model, models = choicesFor(model, item), rotation = rotation, nameOf = nameOf,
+				item = item, price = price, pick = item and pickGoods or pick,
 			})
 
 			if type(result) == 'table' then
 				local data = position(result)
+
+				if item then item, price = result.item, result.price end
 
 				data.item, data.price = item, price
 				Editor.save(item and 'product' or 'prop', data)
@@ -254,7 +305,7 @@ local function replace(target, result)
 
 	-- Ein einzelnes Teil bleibt dieselbe Ware, auch mit einem anderen Prop
 	if target.product or target.item and not target.bulk then
-		data.item = target.item
+		data.item, data.price = result.item or target.item, result.price
 
 		return require('modules.stores.editor').save('product', data)
 	end
@@ -325,7 +376,7 @@ function PropEditor.edit(context)
 				local label = target.item and not target.parts and context.labelOf(target.item) or target.role == 'register' and 'Kasse' or target.parts and 'Ganzes Regal' or 'Prop'
 
 				text = ('%s  \n%s  \n[E] Tauschen oder verschieben  \n[Entf] Entfernen%s  \n[Rücktaste] Fertig'):format(
-					label, target.name or nameOf(target.model), looked.whole and (whole and '  \n[G] Nur ein Teil davon' or '  \n[G] Ganzes Regal auswählen') or '')
+					label, titles[target.index and DropRules.hash(GetEntityModel(target.entity)) or target.model] or target.name or nameOf(target.model), looked.whole and (whole and '  \n[G] Nur ein Teil davon' or '  \n[G] Ganzes Regal auswählen') or '')
 			else
 				text = (fixed and 'Das ist fest in der Map  \nund lässt sich nicht ändern.' or 'Ein Prop anschauen') .. '  \n[Rücktaste] Fertig'
 			end
@@ -340,6 +391,8 @@ function PropEditor.edit(context)
 				local model = DropRules.hash(GetEntityModel(entity))
 				local low, high = GetModelDimensions(model)
 				local centre = (low + high) / 2
+				-- Nur einzelne Ware wird zu anderer Ware, ein ganzes Regal behaelt seine Aufgabe
+				local isGood = target.product or target.item ~= nil and not target.bulk
 				local from = { coords = GetOffsetFromEntityInWorldCoords(entity, centre.x, centre.y, centre.z), rotation = GetEntityRotation(entity, 2) }
 
 				if target.name and target.name ~= '' then names[model] = target.name end
@@ -348,7 +401,8 @@ function PropEditor.edit(context)
 				context.showTarget(target, false)
 
 				local ok, result, ghost = pcall(Editor.movePiece, nil, from, {
-					label = target.item and context.labelOf(target.item) or 'Prop', model = model, pick = pick, nameOf = nameOf, canRemove = true,
+					label = target.item and context.labelOf(target.item) or 'Prop', model = model, nameOf = nameOf, canRemove = true,
+					item = isGood and target.item or nil, pick = isGood and pickGoods or pick,
 					models = choicesFor(model, not target.bulk and target.item or nil),
 				})
 				local done = false

@@ -14,6 +14,7 @@ local Showcase = require 'modules.stores.showcase'
 local DropRules = require 'modules.drops.shared'
 local Geometry = require 'modules.stores.geometry'
 local PropEditor = require 'modules.stores.propeditor'
+local Search = require 'modules.stores.search'
 
 local cfg = Stores.cfg
 
@@ -50,47 +51,32 @@ local function save(kind, data)
 	return success
 end
 
----Alle Items zum Auswaehlen, die mit Preis zuerst.
----@return { value: string, label: string }[]
-function Editor.itemOptions()
-	local options = {}
+---Ohne Preis in data/stores.lua wird er abgefragt.
+---@param name string
+---@return boolean ok, number? price
+function Editor.askPrice(name)
+	if Stores.product(name) then return true end
 
-	for name, item in pairs(Items) do
-		if type(item) == 'table' and item.label then
-			local product = Stores.product(name)
-
-			options[#options + 1] = { value = name, label = product and ('%s (%d $)'):format(item.label, product.price) or ('%s [%s]'):format(item.label, name), known = product ~= nil }
-		end
-	end
-
-	table.sort(options, function(a, b)
-		if a.known ~= b.known then return a.known end
-
-		return a.label < b.label
-	end)
-
-	return options
-end
-
----Item auswaehlen, mit Suche. Ohne Preis in data/stores.lua wird er abgefragt.
----@param title string
----@return string? item, number? price
-local function pickItem(title)
-	local input = lib.inputDialog(title, {
-		{ type = 'select', label = 'Item', options = Editor.itemOptions(), searchable = true, required = true },
-	})
-
-	if not input then return end
-
-	local name = input[1]
-
-	if Stores.product(name) then return name end
-
-	local price = lib.inputDialog(('Preis für %s'):format(Items[name].label), {
+	local input = lib.inputDialog(('Preis für %s'):format(Items[name].label), {
 		{ type = 'number', label = 'Preis in $', min = 0, default = 5, required = true },
 	})
 
-	if price then return name, tonumber(price[1]) end
+	if not input then return false end
+
+	return true, tonumber(input[1])
+end
+
+---Item nach Namen suchen und auswaehlen.
+---@param title string
+---@return string? item, number? price
+local function pickItem(title)
+	local name = Search.item(title)
+
+	if not name then return end
+
+	local ok, price = Editor.askPrice(name)
+
+	if ok then return name, price end
 end
 
 ---Prop an die Stelle setzen, auf die man schaut.
@@ -249,14 +235,16 @@ end
 ---@field models number[] zum Blaettern mit Q und R
 ---@field rotation? vector3 so zuerst hinhalten
 ---@field canRemove? boolean
----@field pick fun(): number? Liste zum Auswaehlen
+---@field item? string
+---@field price? number
+---@field pick fun(): table? Suche nach Namen: geaenderte Felder dieser Auswahl
 ---@field nameOf fun(model: number): string
 
 ---Haengt eine Waffe oder ein Prop an den Blick und laesst sie frei drehen, kippen und verschieben.
 ---@param item string?
 ---@param from { coords: vector3, rotation: vector3 }? so liegt sie gerade
 ---@param choice PropChoice? ein Prop statt einer Waffe, mit Auswahl
----@return { coords: vector3, rotation: vector3, origin: vector3, model: number } | 'remove' | nil result nil = abgebrochen
+---@return { coords: vector3, rotation: vector3, origin: vector3, model: number, item?: string, price?: number } | 'remove' | nil result nil = abgebrochen
 ---@return number? entity
 local function movePiece(item, from, choice)
 	local start = from and from.coords or GetEntityCoords(cache.ped)
@@ -276,6 +264,8 @@ local function movePiece(item, from, choice)
 	local offset = vec3(0.0, 0.0, 0.0)
 	local pose, surface = 1, nil
 	local result
+	-- Sobald jemand selbst dreht, bleibt es genau so, egal welche Flaeche man danach anschaut
+	local turned = basis ~= nil
 	local model = choice and DropRules.hash(choice.model)
 	local text
 
@@ -311,7 +301,7 @@ local function movePiece(item, from, choice)
 			if choice.models[i] == model then number = i end
 		end
 
-		hint(('%s  \n%s%s  \n[E] Ablegen  \n[Q] [R] Anderes Prop  \n[H] Aus Liste wählen  \n[F] Am Blick / festhalten  \n[Mausrad] Drehen  \n[Shift + Mausrad] Kippen  \n[Strg + Mausrad] Rollen  \n[Pfeile] Schieben  \n[Bild ↑ ↓] Höhe  \n[Alt] Feiner  \n[G] Aufrecht oder liegend%s  \n[Rücktaste] %s'):format(
+		hint(('%s  \n%s%s  \n[E] Ablegen  \n[Q] [R] Anderes Prop  \n[H] Nach Namen suchen  \n[F] Am Blick / festhalten  \n[Mausrad] Drehen  \n[Shift + Mausrad] Kippen  \n[Strg + Mausrad] Rollen  \n[Pfeile] Schieben  \n[Bild ↑ ↓] Höhe  \n[Alt] Feiner  \n[G] Aufrecht oder liegend%s  \n[Rücktaste] %s'):format(
 			choice.label, choice.nameOf(model), number and (' (%d von %d)'):format(number, #choice.models) or '', choice.canRemove and '  \n[Entf] Entfernen' or '', choice.canRemove and 'Abbrechen' or 'Fertig'))
 	end
 
@@ -350,7 +340,13 @@ local function movePiece(item, from, choice)
 			elseif IsDisabledControlJustPressed(0, 74) then
 				local picked = choice.pick()
 
-				if picked and not swap(picked) then notify('error', 'Dieses Prop lässt sich nicht laden.') end
+				if picked then
+					if swap(picked.model) then
+						for key, value in pairs(picked) do choice[key] = value end
+					else
+						notify('error', 'Dieses Prop lässt sich nicht laden.')
+					end
+				end
 
 				describe()
 			end
@@ -379,8 +375,8 @@ local function movePiece(item, from, choice)
 
 		if IsDisabledControlJustPressed(0, 47) then
 			pose = pose % 3 + 1
-			basis = nil
-		elseif follow and surface ~= nil and surface ~= wall then
+			basis, turned = nil, true
+		elseif not turned and follow and surface ~= nil and surface ~= wall then
 			-- Von der Theke an die Wand oder zurueck: wieder passend zur Flaeche
 			basis = nil
 		end
@@ -410,7 +406,7 @@ local function movePiece(item, from, choice)
 
 			if IsDisabledControlPressed(0, 21) then axis = right elseif IsDisabledControlPressed(0, 36) then axis = forward end
 
-			basis = Geometry.spin(basis, axis, step * (fine and 1.0 or 7.5))
+			basis, turned = Geometry.spin(basis, axis, step * (fine and 1.0 or 7.5)), true
 		end
 
 		local speed = GetFrameTime() * (fine and 0.02 or 0.15)
@@ -435,7 +431,7 @@ local function movePiece(item, from, choice)
 		Geometry.place(entity, point, rotation)
 
 		if IsDisabledControlJustPressed(0, 38) then
-			result = { coords = point, rotation = rotation, origin = GetEntityCoords(entity), model = model }
+			result = { coords = point, rotation = rotation, origin = GetEntityCoords(entity), model = model, item = choice?.item, price = choice?.price }
 			break
 		elseif IsDisabledControlJustPressed(0, 178) and (not choice or choice.canRemove) then
 			result = 'remove'
