@@ -1,6 +1,7 @@
 # ms_itemprops
 
-1157 eigene Props (`ms_prop_<itemname>`), aus den Item-Bildern von ox_inventory gebaut.
+1308 eigene Props (`ms_prop_<itemname>`), aus den Item-Bildern von ox_inventory gebaut.
+Davon gehören 151 zum Drogenpaket (`ms_prop_dr_*`, Ordner `stream/drogen`, Datei `ms_drogen.ytyp`).
 
 ## Einbau
 
@@ -21,9 +22,10 @@
 
 - Gibt es den Gegenstand in GTA, steht in der `itemprops.lua` das GTA-Prop vorn und das eigene Modell dahinter.
   Gefällt dir bei einem Item das eigene besser, stell es dort an die erste Stelle.
+- Beim Drogenpaket steht immer das eigene Modell vorn.
 - Hinter jedem eigenen Modell steht ein GTA-Prop als Ersatz.
   Startet die Resource nicht, liegt eben der Ersatz auf dem Boden.
-- Alle 1157 Modelle sind realistisch neu gebaut, auch die Ersatzmodelle, die erst hinter einem GTA- oder BzZz-Prop stehen.
+- Alle 1308 Modelle sind realistisch neu gebaut, auch die Ersatzmodelle, die erst hinter einem GTA- oder BzZz-Prop stehen.
 - Die Modelle haben keine Kollision. Fallen, Abprallen, Rollen und Rutschen rechnet `modules/dropphysics` selbst.
 - Wie sich ein Item verhaelt: Klasse in `data/itemphysics.lua`, Werte der Klassen in `data/drops.lua` unter `physics`.
 - Im Fahrzeug fliegt das Item aus der Hand, die am eigenen Fenster draussen ist (links sitzen = links, rechts sitzen = rechts).

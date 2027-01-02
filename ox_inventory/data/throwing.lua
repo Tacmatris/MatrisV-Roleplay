@@ -49,6 +49,23 @@ return {
 		forensics_kit = 8, fire_accelerant = 12, crutch = 10,
 
 		simcard = 15,
+
+		-- Drogenpaket (loses Pulver, Pillen und Kleinkram fliegt nicht weit)
+		dr_baggy = 5,
+		dr_coke_fish = 6, dr_coke_colombia = 6, dr_coke_pink = 6, dr_fent_ghost = 6, dr_fent_moon = 6,
+		dr_fent_viper = 6, dr_heroin_brown = 6, dr_heroin_white = 6, dr_ket_special = 6, dr_ket_purple = 6,
+		dr_ket_arctic = 6, dr_speed_white = 6, dr_speed_yellow = 6, dr_speed_pink = 6,
+		dr_filter = 12, dr_soil = 12, dr_substrate = 12, dr_mdma = 12, dr_weed_seed_kush = 12,
+		dr_weed_seed_haze = 12, dr_weed_seed_lemon = 12, dr_meth_blue = 12, dr_meth_white = 12, dr_meth_red = 12,
+		dr_coke_paste_fish = 12, dr_coke_paste_colombia = 12, dr_coke_paste_pink = 12,
+		dr_pot = 15, dr_meth_raw_blue = 15, dr_meth_raw_white = 15, dr_meth_raw_red = 15, dr_crack_white = 15,
+		dr_crack_yellow = 15, dr_crack_pink = 15, dr_fent_pill_ghost = 15, dr_fent_pill_moon = 15, dr_fent_pill_viper = 15,
+		dr_xtc_heart = 15, dr_xtc_skull = 15, dr_xtc_diamond = 15,
+		dr_gloves = 20, dr_heroin_tar = 20,
+		dr_solvent = 25, dr_foil = 25, dr_opium = 25,
+		dr_hash_afghan = 30, dr_hash_maroc = 30, dr_hash_gold = 30,
+		dr_gas = 40, dr_bakepowder = 40,
+		dr_coke_brick_fish = 50, dr_coke_brick_colombia = 50, dr_coke_brick_pink = 50,
 	},
 
 	-- Leichte Sachen bremst die Luft: range = hoechstens so weit, drag = Luftwiderstand im Flug
