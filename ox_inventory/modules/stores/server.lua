@@ -21,7 +21,8 @@ local entries = {}
 ---@type table<string, { store: string, model: number, coords: vector3, expires?: number }> Genommene Props
 local taken = {}
 
----@type table<number, { store: string, basket: boolean, items: table[], busy?: boolean, outside?: number }>
+---mounts = Waffen, an denen die Taschenlampe schon dran ist
+---@type table<number, { store: string, basket: boolean, items: table[], mounts?: string[], busy?: boolean, outside?: number }>
 local carts = {}
 
 local MAX_TAKEN = 4000
@@ -36,7 +37,7 @@ local function rebuild()
 	for i = 1, #cfg.stores do
 		local store = cfg.stores[i]
 
-		stores[store.id] = { id = store.id, type = store.type, label = store.label, coords = store.coords, radius = store.radius }
+		stores[store.id] = { id = store.id, type = store.type, label = store.label, coords = store.coords, radius = store.radius, sortiment = store.sortiment }
 	end
 
 	for id, entry in pairs(entries) do
@@ -110,7 +111,8 @@ local function sold(cart)
 
 	for i = 1, #cart.items do
 		for _, key in ipairs(cart.items[i].keys) do
-			if key and taken[key] then taken[key].expires = expires end
+			-- In die Waffenvitrine legt der Verkaeufer gleich wieder etwas hinein
+			if key and taken[key] then taken[key].expires = taken[key].display and os.time() + 20 or expires end
 		end
 	end
 end
@@ -181,28 +183,55 @@ local function itemOfModel(model)
 	end
 end
 
+---@param key string
+---@param name any
+---@return boolean
+local function inList(key, name)
+	local list = cfg.lists[key]
+
+	for i = 1, #(list and list.items or {}) do
+		if list.items[i] == name then return true end
+	end
+
+	return false
+end
+
 ---Steht dieses Item in einer Liste, die es in diesem Laden gibt?
 ---@param store table
 ---@param name string
 local function isListed(store, name)
-	local function has(list)
-		for i = 1, #(list and list.items or {}) do
-			if list.items[i] == name then return true end
-		end
+	for key in pairs(Stores.listsOf(store)) do
+		if inList(key, name) then return true end
 	end
 
-	local kind = cfg.types[store.type]
+	return false
+end
 
-	for _, key in ipairs(kind.counter) do if has(cfg.lists[key]) then return true end end
-	for _, key in ipairs(kind.fallback) do if has(cfg.lists[key]) then return true end end
-	for _, key in pairs(cfg.shelves) do if has(cfg.lists[key]) then return store.type ~= 'waffen' or key == 'munition' end end
+---@param model number
+---@return table? rack
+local function rackOfModel(model)
+	for name, rack in pairs(cfg.racks) do
+		if DropRules.hash(name) == model then return rack end
+	end
+end
+
+---@param list string[]
+---@param name string
+---@return boolean removed
+local function removeFirst(list, name)
+	for i = 1, #list do
+		if list[i] == name then
+			table.remove(list, i)
+			return true
+		end
+	end
 
 	return false
 end
 
 ---@param source number
 ---@param storeId string
----@param data { kind: 'prop' | 'placed' | 'list', item?: string, model?: number, coords?: vector3, index?: number, bulk?: boolean, id?: number }
+---@param data { kind: 'prop' | 'placed' | 'list' | 'display', light?: boolean, item?: string, model?: number, coords?: vector3, index?: number, bulk?: boolean, id?: number }
 lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 	local cart, store, inventory = cartFor(source, storeId)
 
@@ -217,13 +246,22 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 
 		local model = DropRules.hash(data.model)
 
-		name = itemOfModel(model)
+		local rack = rackOfModel(model)
+
+		if rack then
+			-- Welches Getraenk in welchem Fach steht, rechnet der Client aus. Hier zaehlt, dass es in den Kuehlschrank gehoert.
+			if store.type == 'waffen' or data.index == nil or data.bulk or not inList(rack.list, data.item) then return false end
+
+			name = data.item
+		else
+			name = itemOfModel(model)
+		end
 
 		-- Aus einem ganzen Staender oder Regal genommen: Der bleibt stehen, es fehlt also nichts
 		if data.bulk ~= true then
 			local index = data.index
 
-			if index ~= nil and (math.type(index) ~= 'integer' or index < 1 or index > cfg.goods.maxPerRow) then return false end
+			if index ~= nil and (math.type(index) ~= 'integer' or index < 1 or index > (rack and cfg.rack.maxItems or cfg.goods.maxPerRow)) then return false end
 
 			key = ('%s:%s:%.1f:%.1f:%.1f:%d'):format(storeId, model, coords.x, coords.y, coords.z, index or 0)
 			record = { store = storeId, model = model, coords = coords, index = index }
@@ -240,8 +278,15 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 		name = entry.data.item
 		key = ('placed:%d'):format(entry.id)
 		record = { store = storeId, id = entry.id, coords = coords }
-	elseif data.kind == 'list' and type(data.item) == 'string' and isListed(store, data.item) then
+	elseif (data.kind == 'list' or data.kind == 'display') and type(data.item) == 'string' and isListed(store, data.item) then
 		name = data.item
+
+		if data.kind == 'display' and store.type == 'waffen' then
+			key = ('display:%s:%s'):format(storeId, name)
+
+			-- Liegt das Ausstellungsstueck gerade nicht da, kommt die Waffe aus dem Lager
+			if taken[key] then key = nil else record = { store = storeId, item = name, display = true } end
+		end
 	end
 
 	local product = Stores.product(name)
@@ -253,6 +298,8 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 	local allowed, message = Stores.canTake(cart, name)
 
 	if not allowed then return false, message end
+
+	local light = data.light == true and Stores.isWeapon(name) and Items(cfg.showcase.light) and Stores.product(cfg.showcase.light) and cfg.showcase.light or nil
 
 	if product.license and server.hasLicense and not server.hasLicense(inventory, product.license) then
 		return false, locale('item_unlicensed')
@@ -273,6 +320,13 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 	end
 
 	Stores.add(cart, name, key)
+
+	if light then
+		Stores.add(cart, light)
+		cart.mounts = cart.mounts or {}
+		cart.mounts[#cart.mounts + 1] = name
+	end
+
 	carts[source] = cart
 	syncCart(source)
 
@@ -290,6 +344,21 @@ lib.callback.register('ox_inventory:storeReturn', function(source, name)
 
 	if not removed then return false end
 	if key then restore(key) end
+
+	if cart.mounts then
+		if name == cfg.showcase.light then
+			local left = 0
+
+			for i = 1, #cart.items do
+				if cart.items[i].name == name then left = cart.items[i].count end
+			end
+
+			while #cart.mounts > left do table.remove(cart.mounts) end
+		elseif removeFirst(cart.mounts, name) then
+			-- Die Taschenlampe war an dieser Waffe, sie geht mit zurueck
+			Stores.remove(cart, cfg.showcase.light)
+		end
+	end
 	if #cart.items == 0 and not cart.basket then carts[source] = nil end
 
 	syncCart(source)
@@ -370,14 +439,26 @@ end
 ---@param inventory OxInventory
 ---@param cart table
 local function handOver(source, inventory, cart)
+	local mounts = table.clone(cart.mounts or {})
+	local mounted = #mounts
+
 	for i = 1, #cart.items do
 		local entry = cart.items[i]
 		local item, product = Items(entry.name), Stores.product(entry.name)
 		local left = entry.count * product.pack
+
+		-- Diese Taschenlampen stecken schon an den Waffen
+		if entry.name == cfg.showcase.light then left -= mounted end
+
 		local size = item.stack and left or 1
 
 		while left > 0 do
 			local metadata = product.metadata and table.clone(product.metadata) or nil
+
+			if removeFirst(mounts, entry.name) then
+				metadata = metadata or {}
+				metadata.components = { cfg.showcase.light }
+			end
 
 			if not Inventory.AddItem(inventory, entry.name, size, metadata) then
 				-- Passt doch nicht mehr hinein: Es faellt vor die Fuesse, weg ist es nicht
@@ -575,7 +656,7 @@ end)
 -- ---------------------------------------------------------------------------
 -- Ladeneditor
 -- ---------------------------------------------------------------------------
-local KINDS = { product = true, register = true, basket = true, store = true, assign = true }
+local KINDS = { product = true, register = true, basket = true, store = true, assign = true, showcase = true, rack = true }
 
 ---@return table
 local function snapshot()
@@ -618,9 +699,10 @@ end
 ---@param input table
 ---@return table? data, string? error
 local function validate(kind, input)
-	local coords = kind ~= 'assign' and DropRules.vector(input)
+	local needsCoords = kind ~= 'assign' and kind ~= 'rack'
+	local coords = needsCoords and DropRules.vector(input)
 
-	if kind ~= 'assign' and not coords then return nil, 'Die Position ist ungültig.' end
+	if needsCoords and not coords then return nil, 'Die Position ist ungültig.' end
 
 	local data = coords and { x = coords.x, y = coords.y, z = coords.z, h = number(input.h, -360, 360) or 0.0 } or {}
 
@@ -631,6 +713,32 @@ local function validate(kind, input)
 
 		if data.label == '' then data.label = nil end
 		if not data.type or not data.radius then return nil, 'Typ oder Größe fehlt.' end
+
+		return data
+	end
+
+	if kind == 'showcase' then
+		data.gap = number(input.gap, 0, 1) or cfg.showcase.gap
+
+		return data
+	end
+
+	if kind == 'rack' then
+		local model = type(input.model) == 'number' and DropRules.hash(input.model)
+
+		if not model or not rackOfModel(model) then return nil, 'Das ist kein Kühlschrank aus data/stores.lua (racks).' end
+
+		data.model = model
+		data.levels = number(input.levels, 1, 10)
+		data.bottom = number(input.bottom, 0, 3)
+		data.step = number(input.step, 0.05, 2)
+		data.front = number(input.front, 0, 1)
+		data.side = number(input.side, 0, 1)
+		data.flip = input.flip == true
+
+		if not data.levels or not data.bottom or not data.step or not data.front or not data.side then return nil, 'Die Werte sind ungültig.' end
+
+		data.levels = math.floor(data.levels)
 
 		return data
 	end
@@ -669,8 +777,23 @@ lib.callback.register('ox_inventory:storeEdit', function(source, kind, input)
 
 	if not id then return false, 'Die Datenbank hat den Eintrag nicht gespeichert.' end
 
+	-- Pro Laden eine Vitrine, pro Kuehlschrank-Model eine Einstellung: Die neue ersetzt die alte
+	local replaced = {}
+
+	for oldId, entry in pairs(entries) do
+		local old = entry.data
+
+		if entry.kind == kind and (kind == 'rack' and old.model == data.model or kind == 'showcase' and #(vec3(old.x, old.y, old.z) - vec3(data.x, data.y, data.z)) < 25.0) then
+			replaced[#replaced + 1] = oldId
+		end
+	end
+
+	for i = 1, #replaced do entries[replaced[i]] = nil end
+
 	entries[id] = { id = id, kind = kind, data = data }
 	sync()
+
+	for i = 1, #replaced do MySQL.update.await(('DELETE FROM `%s` WHERE `id` = ?'):format(TABLE), { replaced[i] }) end
 
 	return true
 end)

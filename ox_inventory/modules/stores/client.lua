@@ -6,6 +6,8 @@ local Drops = require 'modules.drops.client'
 local DropRules = require 'modules.drops.shared'
 local Utils = require 'modules.utils.client'
 local Items = require 'modules.items.client'
+local Racks = require 'modules.stores.racks'
+local Showcase = require 'modules.stores.showcase'
 
 local cfg = Stores.cfg
 
@@ -34,10 +36,17 @@ local placed = {}
 ---@type table<number, boolean> Props, die gerade unsichtbar sind, weil sie jemand genommen hat
 local hidden = {}
 
+---@type table<number, RackPlace[]> gefuellter Kuehlschrank -> was wo steht
+local rackPlaces = {}
+
 local propItems, shelfLists, registers, basketStands = {}, {}, {}, {}
 
 for model, item in pairs(cfg.props) do propItems[DropRules.hash(model)] = item end
 for model, list in pairs(cfg.shelves) do shelfLists[DropRules.hash(model)] = list end
+
+local racks = {}
+
+for model, rack in pairs(cfg.racks) do racks[DropRules.hash(model)] = rack end
 for i = 1, #cfg.registers do registers[DropRules.hash(cfg.registers[i])] = true end
 for i = 1, #cfg.basketStands do basketStands[DropRules.hash(cfg.basketStands[i])] = true end
 
@@ -92,7 +101,7 @@ local function sendCart()
 
 	SendNUIMessage({
 		action = 'oxsCart',
-		data = { items = items, selected = selected - 1, basket = cart.basket, count = Stores.count(cart), limit = Stores.limit(cart), total = Stores.total(cart) },
+		data = { items = items, selected = selected - 1, basket = cart.basket, count = Stores.carried(cart), limit = Stores.limit(cart), total = Stores.total(cart) },
 	})
 end
 
@@ -260,6 +269,7 @@ local function removeRow(entity)
 	if not row then return end
 
 	rows[entity] = nil
+	rackPlaces[entity] = nil
 	setHidden(entity, false)
 
 	for _, prop in pairs(row) do
@@ -324,6 +334,88 @@ local function buildRow(entity, model, position, layout)
 	return row
 end
 
+---Stellt Ware in die Faecher eines Kuehlschranks. Der Kuehlschrank selbst bleibt, wie er ist.
+---@param entity number
+---@param model number
+---@param position vector3
+---@return table<number, number>? props Platz -> Prop
+local function buildRack(entity, model, position)
+	local places = rackPlaces[entity]
+
+	if not places then
+		places = Racks.places(entity, model, racks[model])
+
+		if not places or not places[1] then return end
+
+		local used = 0
+
+		for _, other in pairs(rows) do
+			for _ in pairs(other) do used += 1 end
+		end
+
+		if used + #places > cfg.goods.maxProps or not current or not DoesEntityExist(entity) then return end
+
+		rackPlaces[entity] = places
+		rows[entity] = {}
+	end
+
+	local row = rows[entity]
+	local heading = GetEntityHeading(entity)
+
+	for index = 1, #places do
+		local prop = row[index]
+		local exists = prop and DoesEntityExist(prop)
+
+		if isTaken(model, position, index) then
+			if exists then Utils.DeleteEntity(prop) end
+
+			row[index] = nil
+		elseif not exists then
+			local place = places[index]
+
+			row[index] = nil
+
+			if HasModelLoaded(place.model) or pcall(lib.requestModel, place.model, 3000) then
+				-- Waehrend des Ladens hat der Spieler den Laden verlassen
+				if rows[entity] ~= row or not DoesEntityExist(entity) then return end
+
+				local coords = GetOffsetFromEntityInWorldCoords(entity, place.offset.x, place.offset.y, place.offset.z)
+
+				prop = CreateObjectNoOffset(place.model, coords.x, coords.y, coords.z, false, true, false)
+
+				if prop and prop ~= 0 then
+					row[index] = prop
+					SetEntityAsMissionEntity(prop, true, true)
+					SetEntityHeading(prop, heading + place.yaw)
+					SetEntityCollision(prop, false, false)
+					FreezeEntityPosition(prop, true)
+				end
+			end
+		end
+	end
+
+	for index = 1, #places do SetModelAsNoLongerNeeded(places[index].model) end
+
+	return row
+end
+
+---Platz der Waffenvitrine: vom Admin gesetzt, sonst sucht das Script den Tresen.
+---@param store table
+---@return ShowcaseSpot?
+local function showcaseSpot(store)
+	for _, entry in pairs(entries) do
+		local data = entry.data
+
+		if entry.kind == 'showcase' and #(vec3(data.x, data.y, data.z) - store.coords) <= store.radius + 3.0 then
+			return { coords = vec3(data.x, data.y, data.z), heading = data.h, gap = data.gap }
+		end
+	end
+
+	if not store.showcase and #(GetEntityCoords(cache.ped) - store.coords) < 12.0 then store.showcase = Showcase.find(store) end
+
+	return store.showcase
+end
+
 ---@param entry table
 local function spawnPlaced(entry)
 	local model = Drops.getModel(entry.data.item)
@@ -357,7 +449,7 @@ end
 ---@param store table
 local function collect(store)
 	local found, hasGoods, hasRegister = {}, false, false
-	local own = {}
+	local own, mixed = {}, {}
 
 	for _, entry in pairs(entries) do
 		local data = entry.data
@@ -399,12 +491,13 @@ local function collect(store)
 
 	for _, entity in ipairs(GetGamePool('CObject')) do
 		-- Was Scripts hinstellen (z.B. weggeworfene Items), ist keine Ware
-		if not own[entity] and DoesEntityExist(entity) and not IsEntityAMissionEntity(entity) then
+		if not own[entity] and DoesEntityExist(entity) and (not IsEntityAMissionEntity(entity) or racks[DropRules.hash(GetEntityModel(entity))]) then
 			local model = DropRules.hash(GetEntityModel(entity))
 			local item = assigned[model] or propItems[model]
 			local list = shelfLists[model]
+			local rack = racks[model]
 
-			if (item or list or registers[model] or basketStands[model]) and not IsEntityAttached(entity) then
+			if (item or list or rack or registers[model] or basketStands[model]) and not IsEntityAttached(entity) then
 				local position = GetEntityCoords(entity)
 
 				if #(position - store.coords) <= store.radius then
@@ -431,15 +524,69 @@ local function collect(store)
 						else
 							found[#found + 1] = { entity = entity, kind = 'bulk', item = item, model = model, coords = centre, origin = position, radius = radius }
 						end
-					elseif list then
+					elseif rack then
+						local row = buildRack(entity, model, position)
+
 						hasGoods = true
-						found[#found + 1] = { entity = entity, kind = 'shelf', list = list, coords = centre, radius = radius }
+
+						if row then
+							local places = rackPlaces[entity] or {}
+
+							for index, prop in pairs(row) do
+								if places[index] then
+									local middle, size = boundsOf(prop)
+
+									found[#found + 1] = { entity = prop, kind = 'prop', item = places[index].item, model = model, coords = middle, origin = position, index = index, radius = size }
+								end
+							end
+						else
+							found[#found + 1] = { entity = entity, kind = 'shelf', list = rack.list, coords = centre, radius = radius }
+						end
+					elseif list then
+						local spot = { entity = entity, kind = 'shelf', list = list, coords = centre, radius = radius }
+
+						hasGoods = true
+						found[#found + 1] = spot
+
+						if list == 'sortiment' then
+							spot.list = nil
+							mixed[#mixed + 1] = spot
+						end
 					elseif registers[model] then
 						hasRegister = true
 						found[#found + 1] = { entity = entity, kind = 'register', coords = centre, radius = radius }
 					else
 						found[#found + 1] = { entity = entity, kind = 'basket', coords = centre, radius = radius }
 					end
+				end
+			end
+		end
+	end
+
+	-- Jedes Regal bekommt ein anderes Sortiment. Nach der Position sortiert sieht das jeder Spieler gleich.
+	local assortment = Stores.assortment(store)
+
+	table.sort(mixed, function(a, b)
+		if math.abs(a.coords.x - b.coords.x) > 0.05 then return a.coords.x < b.coords.x end
+		if math.abs(a.coords.y - b.coords.y) > 0.05 then return a.coords.y < b.coords.y end
+
+		return a.coords.z < b.coords.z
+	end)
+
+	for i = 1, #mixed do mixed[i].list = assortment[(i - 1) % math.max(1, #assortment) + 1] or 'snacks' end
+
+	-- Im Ladeneditor zeigt die Vitrine gerade eine Vorschau
+	if store.type == 'waffen' and not editing then
+		local spot = showcaseSpot(store)
+
+		if spot then
+			local pieces = Showcase.sync(spot, function(name) return taken[('display:%s:%s'):format(store.id, name)] ~= nil end, function() return current == store and not editing end)
+
+			for name, piece in pairs(pieces) do
+				if not taken[('display:%s:%s'):format(store.id, name)] then
+					local centre, radius = boundsOf(piece.entity)
+
+					found[#found + 1] = { entity = piece.entity, kind = 'display', item = name, coords = centre, radius = radius }
 				end
 			end
 		end
@@ -530,7 +677,7 @@ local function lookAt()
 
 	for i = 1, #spots do
 		local spot = spots[i]
-		local goods = spot.kind == 'prop' or spot.kind == 'placed'
+		local goods = spot.kind == 'prop' or spot.kind == 'placed' or spot.kind == 'display'
 		local score, point
 
 		if (spot.kind == 'bulk' or spot.kind == 'shelf') and spot.entity then
@@ -560,6 +707,10 @@ local function lookAt()
 
 	return best, bestPoint
 end
+
+---Wird weiter unten festgelegt
+---@type fun(spot?: table, point?: vector3)
+local setFocus
 
 local outlined
 
@@ -686,6 +837,47 @@ local function openList(key, coords)
 	lib.showContext(id)
 end
 
+---Mehrere Listen auf einmal: erst die Abteilung, dann die Ware.
+---@param keys string[]
+---@param coords vector3
+local function openCatalog(keys, coords)
+	local options = {}
+
+	for i = 1, #keys do
+		local list = cfg.lists[keys[i]]
+
+		if list and list.items[1] then
+			options[#options + 1] = { title = list.label, icon = imageOf(list.items[1]), arrow = true, onSelect = function() openList(keys[i], coords) end }
+		end
+	end
+
+	lib.registerContext({ id = 'ox_inventory_store_catalog', title = 'Sortiment', options = options })
+	lib.showContext('ox_inventory_store_catalog')
+end
+
+---Waffe in 3D ansehen und drehen, danach vielleicht nehmen.
+---@param coords vector3
+---@param weapon string?
+---@param light boolean?
+local function inspect(coords, weapon, light)
+	if busy or not current then return end
+
+	busy = true
+	setFocus()
+
+	local ok, name, withLight = pcall(Showcase.view, coords, weapon, light)
+
+	if not ok then
+		warn(('Waffenansicht: %s'):format(name))
+		SendNUIMessage({ action = 'oxsWeapon' })
+		RenderScriptCams(false, false, 0, true, true)
+	end
+
+	busy = false
+
+	if ok and name then take({ kind = 'display', item = name, light = withLight or nil }, coords) end
+end
+
 -- ---------------------------------------------------------------------------
 -- Kasse
 -- ---------------------------------------------------------------------------
@@ -780,7 +972,9 @@ local function registerOptions(spot)
 		for i = 1, #keys do
 			local key = keys[i]
 
-			if cfg.lists[key] then
+			if key == cfg.showcase.list then
+				options[#options + 1] = option('Waffen ansehen', 'gun', function() inspect(spot.coords) end)
+			elseif cfg.lists[key] then
 				options[#options + 1] = option(cfg.lists[key].label, 'store', function() openList(key, spot.coords) end)
 			end
 		end
@@ -789,7 +983,13 @@ local function registerOptions(spot)
 	addLists(kind.counter)
 
 	-- Kein einziges Produkt im Laden gefunden (fremdes MLO): dann gibt es alles an der Kasse
-	if not current.hasGoods then addLists(kind.fallback) end
+	if not current.hasGoods then
+		local keys = table.clone(kind.fallback)
+
+		for _, key in ipairs(Stores.assortment(current)) do keys[#keys + 1] = key end
+
+		if #keys > 0 then options[#options + 1] = option('Sortiment ansehen', 'store', function() openCatalog(keys, spot.coords) end) end
+	end
 
 	return options
 end
@@ -798,7 +998,17 @@ end
 ---@param spot table
 ---@return table[]
 local function optionsFor(spot)
-	if spot.item then
+	if spot.kind == 'display' then
+		local weapon = Stores.isWeapon(spot.item)
+		local price = money(Stores.product(spot.item)?.price or 0)
+
+		return {
+			option(weapon and ('%s ansehen (%s)'):format(labelOf(spot.item), price) or 'An einer Waffe ansehen', 'eye', function()
+				inspect(spot.coords, weapon and spot.item or nil, not weapon)
+			end),
+			option(('%s nehmen (%s)'):format(labelOf(spot.item), price), 'hand', function() take({ kind = 'display', item = spot.item }, spot.coords) end),
+		}
+	elseif spot.item then
 		local label = ('%s nehmen (%s)'):format(labelOf(spot.item), money(Stores.product(spot.item)?.price or 0))
 
 		return {
@@ -833,7 +1043,7 @@ local zone, zoneKey
 ---So funktioniert es auch bei Props ohne Kollision, und es steht immer nur ein Produkt zur Wahl.
 ---@param spot table?
 ---@param point vector3?
-local function setFocus(spot, point)
+function setFocus(spot, point)
 	focus = spot and { spot = spot, point = point } or nil
 
 	local key = spot and ('%s|%s|%s|%s|%s|%s|%s'):format(spot.kind, spot.entity or '', spot.id or '', spot.item or '', cart and cart.basket and 1 or 0,
@@ -849,7 +1059,7 @@ local function setFocus(spot, point)
 	end
 
 	-- Ganze Regale bekommen keinen Rahmen, nur das Produkt, das man auch bekommt
-	outline(spot and (spot.kind == 'prop' or spot.kind == 'placed') and spot.entity or nil)
+	outline(spot and (spot.kind == 'prop' or spot.kind == 'placed' or spot.kind == 'display') and spot.entity or nil)
 
 	local options = spot and optionsFor(spot)
 
@@ -878,6 +1088,7 @@ local function leave()
 
 	for id in pairs(placed) do removePlaced(id) end
 	for entity in pairs(rows) do removeRow(entity) end
+	Showcase.clear()
 	for entity in pairs(hidden) do setHidden(entity, false) end
 end
 
@@ -957,6 +1168,8 @@ local function load(data)
 	table.wipe(assigned)
 	table.wipe(Stores.customPrices)
 
+	local rackSettings = {}
+
 	for id, store in pairs(data.stores) do stores[id] = store end
 	for name, price in pairs(data.prices or {}) do Stores.customPrices[name] = price end
 
@@ -964,7 +1177,10 @@ local function load(data)
 		entries[entry.id] = entry
 
 		if entry.kind == 'assign' then assigned[DropRules.hash(entry.data.model)] = entry.data.item end
+		if entry.kind == 'rack' then rackSettings[DropRules.hash(entry.data.model)] = entry.data end
 	end
+
+	Racks.configure(rackSettings)
 
 	taken = data.taken or {}
 	createBlips()

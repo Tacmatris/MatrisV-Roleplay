@@ -67,6 +67,24 @@ return {
 	eier_pack = essen('Eier (Packung)', 600, 120000, { 'v_ret_247_eggs', 'v_res_tt_cbbox' }, 'food', { description = 'Vorsicht, zerbrechlich.' }),
 	obstmix = essen('Obstmix', 300, 130000, { 'v_ret_247_fruit', 'prop_fruit_basket' }, 'fruit', { thirst = 60000 }),
 	gummibaerchen = essen('Gummibärchen', 200, 60000, { 'ng_proc_food_chips01b', 'v_ret_ml_sweet1' }, 'bag'),
+
+	-- Obst aus den Laeden. Die 2 am Ende haelt es von apple, banana, lime usw. getrennt, die andere Scripts benutzen.
+	apple2 = essen('Frischer Apfel', 180, 90000, { 'sf_prop_sf_apple_01a', 'ng_proc_food_aple1a' }, 'fruit', { thirst = 20000 }),
+	banana2 = essen('Frische Banane', 150, 100000, { 'bzzz_drink_juice_fruit_banana', 'ng_proc_food_nana1a' }, 'fruit', { thirst = 5000 }),
+	orange2 = essen('Frische Orange', 180, 80000, { 'bzzz_fruits_mandarin_a', 'ng_proc_food_ornge1a' }, 'fruit', { thirst = 40000 }),
+	pineapple2 = essen('Frische Ananas', 900, 160000, 'prop_pineapple', 'fruit', { thirst = 90000 }),
+	peach2 = essen('Frischer Pfirsich', 150, 80000, { 'bzzz_drink_juice_fruit_peach', 'ng_proc_food_aple1a' }, 'fruit', { thirst = 30000 }),
+	avocado2 = essen('Frische Avocado', 200, 120000, { 'bzzz_fruits_avocado_b', 'ng_proc_food_ornge1a' }, 'fruit'),
+	melon2 = essen('Frische Melone', 2000, 150000, { 'ms_prop_melone', 'prop_veg_crop_03_pump' }, 'fruit', { thirst = 150000 }),
+	mango2 = essen('Frische Mango', 300, 110000, { 'bzzz_fruits_mango_a', 'ng_proc_food_ornge1a' }, 'fruit', { thirst = 40000 }),
+	cherry2 = essen('Frische Kirschen', 150, 60000, { 'bzzz_drink_juice_fruit_cherry', 'ng_proc_food_aple1a' }, 'fruit', { thirst = 20000 }),
+	strawberry2 = essen('Frische Erdbeeren', 200, 70000, { 'bzzz_drink_juice_fruit_strawberry', 'ng_proc_food_aple1a' }, 'fruit', { thirst = 30000 }),
+	lime2 = essen('Frische Limette', 70, 20000, { 'ms_prop_lime', 'ng_proc_food_ornge1a' }, 'fruit', { thirst = 30000 }),
+	lemon2 = essen('Frische Zitrone', 100, 20000, 'ng_proc_food_ornge1a', 'fruit', { thirst = 40000 }),
+	pear2 = essen('Frische Birne', 180, 90000, 'ng_proc_food_aple1a', 'fruit', { thirst = 25000 }),
+	grape2 = essen('Frische Weintrauben', 250, 90000, 'ng_proc_food_aple1a', 'fruit', { thirst = 40000 }),
+	kiwi2 = essen('Frische Kiwi', 80, 50000, 'ng_proc_food_ornge1a', 'fruit', { thirst = 20000 }),
+
 	ego_riegel = essen('EgoChaser Riegel', 50, 70000, 'prop_choc_ego', 'small', { prop = snack('prop_choc_ego') }),
 	meteorite_riegel = essen('Meteorite Riegel', 50, 70000, 'prop_choc_meto', 'small', { prop = snack('prop_choc_meto') }),
 	kaugummi = essen('Kaugummi', 15, 5000, 'prop_candy_pqs', 'small'),
@@ -80,6 +98,7 @@ return {
 	-- ------------------------------------------------------------------
 	mineralwasser = trinken('Mineralwasser 0,5 l', 530, 330000, { 'prop_ld_flow_bottle', 'prop_water_bottle' }, 'plastic', { prop = flasche('prop_ld_flow_bottle') }),
 	limo_flasche = trinken('Zitronenlimo', 530, 240000, { 'prop_ld_flow_bottle', 'v_ret_247_popbot4' }, 'plastic', { prop = flasche('prop_ld_flow_bottle') }),
+	spryte = trinken('Spryte', 350, 210000, 'ng_proc_sodacan_01b', 'can', { prop = { model = joaat('ng_proc_sodacan_01b'), pos = vec3(0.005, -0.001, 0.08), rot = vec3(0.0, 0.0, 160.0) } }),
 	apfelsaft = trinken('Apfelsaft', 1050, 280000, { 'prop_cs_milk_01', 'v_res_tt_milk' }, 'box', { prop = 'milk' }),
 	kakao = trinken('Kakao', 520, 220000, { 'prop_cs_milk_01', 'v_res_tt_milk' }, 'box', { prop = 'milk' }),
 	am_beer = trinken('A.M. Beer', 650, 120000, 'prop_beer_am', 'glass', { prop = 'beer' }),

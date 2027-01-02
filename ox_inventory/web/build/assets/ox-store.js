@@ -1,5 +1,5 @@
 /* ==========================================================================
-   OX-STORE  ·  Einkaufszettel, Kartenleser, Angebot, Zielen
+   OX-STORE  ·  Einkaufszettel, Kartenleser, Waffenansicht, Angebot, Zielen
    Bekommt alles per SendNUIMessage, sendet selbst nichts zurueck.
    Toene werden hier erzeugt, es sind keine Sounddateien noetig.
    ========================================================================== */
@@ -22,6 +22,7 @@
       '<div class="oxs-offer-keys"><span><kbd class="oxs-key">Y</kbd>Annehmen</span><span><kbd class="oxs-key">X</kbd>Ablehnen</span></div>' +
       '<div class="oxs-offer-time"><i></i></div>' +
     '</section>' +
+    '<section class="oxs-weapon" hidden><b></b><strong></strong><p></p><div class="oxs-weapon-keys"></div></section>' +
     '<section class="oxs-aim" hidden><div class="oxs-bar"><i></i></div><div class="oxs-bar"><i></i></div></section>';
 
   function $(selector) { return root.querySelector(selector); }
@@ -108,6 +109,40 @@
     bars[1].style.width = (data.hardness * 100) + '%';
   }
 
+  var LIGHT = {
+    on: 'Taschenlampe abbauen',
+    off: 'Taschenlampe anbauen'
+  };
+
+  function weapon(data) {
+    $('.oxs-weapon').hidden = !data;
+    root.classList.toggle('is-viewing', !!data);
+    if (!data) return;
+
+    var notes = [];
+    if (data.ammo) notes.push('Munition: ' + data.ammo);
+    if (data.license) notes.push('Waffenschein nötig');
+    if (data.light === 'on') notes.push('mit Taschenlampe');
+
+    $('.oxs-weapon b').textContent = data.label;
+    $('.oxs-weapon strong').textContent = money(data.price);
+    $('.oxs-weapon p').textContent = notes.join('  ·  ');
+
+    var keys = [['← →', 'Waffe wechseln'], ['Maus', 'Drehen'], ['E', 'Nehmen'], ['Rücktaste', 'Zurück']];
+    if (LIGHT[data.light]) keys.splice(2, 0, ['F', LIGHT[data.light] + (data.light === 'off' ? ' (+' + money(data.lightPrice) + ')' : '')]);
+
+    var box = $('.oxs-weapon-keys');
+    box.textContent = '';
+    keys.forEach(function (entry) {
+      var item = document.createElement('span');
+      var key = document.createElement('kbd');
+      key.className = 'oxs-key';
+      key.textContent = entry[0];
+      item.append(key, entry[1]);
+      box.appendChild(item);
+    });
+  }
+
   // ------------------------------------------------------------------- Toene
   var audio;
 
@@ -185,6 +220,7 @@
       case 'oxsCart': return cart(message.data);
       case 'oxsTerminal': return terminal(message.data);
       case 'oxsOffer': return offer(message.data);
+      case 'oxsWeapon': return weapon(message.data);
       case 'oxsAim': return aim(message.data);
       case 'oxsSound': return sound(message.name, message.volume);
     }

@@ -9,6 +9,9 @@ local Drops = require 'modules.drops.client'
 local Carry = require 'modules.carry.client'
 local Utils = require 'modules.utils.client'
 local Items = require 'modules.items.client'
+local Racks = require 'modules.stores.racks'
+local Showcase = require 'modules.stores.showcase'
+local DropRules = require 'modules.drops.shared'
 
 local cfg = Stores.cfg
 
@@ -189,6 +192,100 @@ local function placePoint(kind, text)
 	end)
 end
 
+---Die Waffen liegen dort, wo man hinschaut. Hoehe und Abstand lassen sich verschieben.
+local function placeShowcase()
+	local turn, height, gap = 0.0, -cfg.showcase.below, cfg.showcase.gap
+	local saved = false
+
+	Showcase.clear()
+	context.setEditing(true)
+	lib.showTextUI('Auf die Mitte der Vitrine schauen  \n[E] Speichern, [Mausrad] Drehen, [↑ ↓] Höhe, [← →] Abstand, [Rücktaste] Abbrechen', { position = 'bottom-center' })
+
+	while true do
+		Wait(0)
+
+		for _, control in ipairs({ 14, 15, 24, 27, 38, 172, 173, 174, 175, 177, 200 }) do DisableControlAction(0, control, true) end
+
+		if IsDisabledControlJustPressed(0, 15) then turn += 5.0 elseif IsDisabledControlJustPressed(0, 14) then turn -= 5.0 end
+		if IsDisabledControlJustPressed(0, 172) then height += 0.01 elseif IsDisabledControlJustPressed(0, 173) then height -= 0.01 end
+		if IsDisabledControlJustPressed(0, 175) then gap = math.min(0.5, gap + 0.01) elseif IsDisabledControlJustPressed(0, 174) then gap = math.max(0.0, gap - 0.01) end
+
+		local _, coords = aim(6.0)
+		-- In 15-Grad-Schritten, sonst liegt die Reihe nie gerade
+		local heading = (math.floor(GetGameplayCamRot(2).z / 15.0 + 0.5) * 15.0 + turn) % 360
+		local spot = { coords = coords + vec3(0.0, 0.0, height), heading = heading, gap = gap }
+
+		Showcase.sync(spot, function() return false end, function() return true end)
+
+		if IsDisabledControlJustPressed(0, 38) then
+			saved = save('showcase', { x = spot.coords.x, y = spot.coords.y, z = spot.coords.z, h = heading, gap = gap })
+
+			if saved then break end
+		elseif IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then
+			break
+		end
+	end
+
+	lib.hideTextUI()
+	Showcase.clear()
+	context.setEditing(false)
+	Editor.show()
+end
+
+---Hoehe und Anzahl der Faecher fuer das Kuehlschrank-Model einstellen, vor dem man steht.
+local function adjustRack()
+	local models = {}
+	local coords = GetEntityCoords(cache.ped)
+	local nearest, nearestDistance, nearestModel
+
+	for name in pairs(cfg.racks) do models[DropRules.hash(name)] = name end
+
+	for _, entity in ipairs(GetGamePool('CObject')) do
+		local model = DropRules.hash(GetEntityModel(entity))
+		local distance = models[model] and #(GetEntityCoords(entity) - coords)
+
+		if distance and distance < 5.0 and (not nearestDistance or distance < nearestDistance) then nearest, nearestDistance, nearestModel = entity, distance, model end
+	end
+
+	local values = nearest and Racks.measure(nearest, nearestModel)
+
+	if not values then
+		notify('error', 'Stell dich direkt vor den Kühlschrank.')
+		return Editor.show()
+	end
+
+	local heights = values.heights
+	local step = #heights > 1 and (heights[#heights] - heights[1]) / (#heights - 1) or 0.3
+	local function cm(value) return math.floor(value * 1000 + 0.5) / 10 end
+
+	local input = lib.inputDialog(('Fächer: %s'):format(models[nearestModel]), {
+		{ type = 'number', label = 'Anzahl Fächer', default = #heights, min = 1, max = 10, required = true },
+		{ type = 'number', label = 'Unterstes Fach über dem Boden (cm)', default = cm(heights[1]), min = 0, max = 300, precision = 1, step = 0.5, required = true },
+		{ type = 'number', label = 'Abstand von Fach zu Fach (cm)', default = cm(step), min = 5, max = 200, precision = 1, step = 0.5, required = true },
+		{ type = 'number', label = 'Abstand von vorn (cm)', default = cm(values.front), min = 0, max = 100, precision = 1, step = 0.5, required = true },
+		{ type = 'number', label = 'Rand links und rechts (cm)', default = cm(values.side), min = 0, max = 100, precision = 1, step = 0.5, required = true },
+		{ type = 'checkbox', label = 'Ware steht auf der falschen Seite: umdrehen' },
+	})
+
+	if input then
+		local flip = values.flip == true
+
+		if input[6] then flip = not flip end
+
+		save('rack', {
+			model = nearestModel,
+			levels = input[1],
+			bottom = input[2] / 100,
+			step = input[3] / 100,
+			front = input[4] / 100,
+			side = input[5] / 100,
+			flip = flip,
+		})
+	end
+
+	Editor.show()
+end
+
 local function newStore()
 	local types = {}
 
@@ -212,7 +309,7 @@ local function newStore()
 end
 
 local function listEntries()
-	local names = { product = 'Ware', register = 'Kasse', basket = 'Korbständer', store = 'Laden', assign = 'Prop-Zuordnung' }
+	local names = { product = 'Ware', register = 'Kasse', basket = 'Korbständer', store = 'Laden', assign = 'Prop-Zuordnung', showcase = 'Waffenvitrine', rack = 'Kühlschrank-Fächer' }
 	local coords = GetEntityCoords(cache.ped)
 	local options = {}
 
@@ -255,6 +352,8 @@ function Editor.show()
 			{ title = 'Vorhandenes Prop als Ware', icon = 'hand-pointer', description = 'Alle gleichen Props in allen Läden werden zu dieser Ware.', onSelect = assignProp },
 			{ title = 'Kasse setzen', icon = 'cash-register', onSelect = function() placePoint('register', 'Auf die Kasse schauen') end },
 			{ title = 'Korbständer setzen', icon = 'basket-shopping', onSelect = function() placePoint('basket', 'Dahin schauen, wo man den Korb bekommt') end },
+			{ title = 'Waffenvitrine einrichten', icon = 'gun', description = 'Wo liegen die Waffen? Pro Waffenladen ein Platz.', onSelect = placeShowcase },
+			{ title = 'Fächer einstellen', icon = 'snowflake', description = 'Ware im Kühlschrank schwebt oder steht falsch? Gilt für alle gleichen Kühlschränke.', onSelect = adjustRack },
 			{ title = 'Neuer Laden', icon = 'store', onSelect = newStore },
 			{ title = 'Angelegtes löschen', icon = 'trash', onSelect = listEntries },
 		},

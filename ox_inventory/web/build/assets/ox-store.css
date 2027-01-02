@@ -100,6 +100,7 @@
 
 /* Das offene Inventar liegt an derselben Stelle */
 .oxs-store.is-inventory .oxs-cart,
+.oxs-store.is-viewing .oxs-cart,
 .oxs-store.is-aiming .oxs-cart { display: none; }
 
 /* ------------------------------ Kartenleser ------------------------------ */
@@ -122,6 +123,23 @@
 .oxs-terminal.is-paid p { color: #86efac; }
 .oxs-terminal.is-denied { border-color: #f87171; }
 .oxs-terminal.is-denied p { color: #fca5a5; }
+
+/* ------------------------------ Waffenansicht ------------------------------
+   Nur Schrift unten in der Mitte, die Waffe soll frei zu sehen sein */
+.oxs-weapon {
+  position: absolute;
+  left: 50%;
+  bottom: 6vh;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.6);
+}
+.oxs-weapon b { font-size: 2.1em; font-weight: 600; }
+.oxs-weapon strong { margin-left: 1.4vh; font-size: 1.6em; font-weight: 600; color: rgb(var(--s-accent2)); font-variant-numeric: tabular-nums; }
+.oxs-weapon p { margin: 0.3vh 0 1.4vh; min-height: 1.3em; }
+.oxs-weapon-keys { display: flex; justify-content: center; gap: 2.2vh; }
+.oxs-weapon-keys span { display: inline-flex; align-items: center; gap: 0.7vh; }
 
 /* -------------------------------- Angebot -------------------------------- */
 .oxs-offer {

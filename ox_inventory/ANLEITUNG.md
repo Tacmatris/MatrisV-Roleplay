@@ -35,9 +35,40 @@ Viele Regal-Props in GTA sind eine ganze Reihe aus einem Stück. So geht das Scr
 - **Reihe gleicher Produkte:** wird durch einzelne Props ersetzt, es fehlt nur das genommene Teil. Sieht das in einem Laden nicht gut aus, stell `splitRows = false`.
 - **Alles Größere** (Regal, Ständer, Kühlschrank): bleibt immer stehen. Das Produkt kommt trotzdem in die Hand. Bei gemischten Regalen wählt man aus einer Liste.
 
+### Kühlschrank mit Getränken
+
+In den Fächern von `v_ret_ml_fridge` stehen echte Flaschen und Dosen, jede lässt sich einzeln nehmen. Was drinsteht, legt die Liste `getraenke` in `data/stores.lua` fest. Weitere Models trägst du unter `racks` ein.
+
+Die Höhe der Fächer sucht das Script selbst. Schwebt etwas oder steht es zu tief, stell dich davor und nimm `/ladeneditor`, „Fächer einstellen“. Das gilt dann für alle gleichen Kühlschränke.
+
+### Jeder Laden hat andere Ware
+
+Jedes Regal bekommt eine eigene Abteilung (Backwaren, Konserven, Obst ...), und jeder Laden hat eine andere Auswahl davon. Die Auswahl bleibt nach einem Neustart gleich. In `data/stores.lua`:
+
+- `lists`: die Abteilungen und ihre Items
+- `types.markt.sortiment`: aus diesen Abteilungen wird gewählt, `different` sagt, wie viele ein Laden bekommt
+- Festlegen kannst du es pro Laden mit `sortiment = { 'obst', 'snacks' }` beim jeweiligen Laden.
+
+Das Obst aus dem Laden heißt `apple2`, `banana2`, `orange2` und so weiter und steht in `data/items_extra.lua`.
+
+### Waffenladen: Vitrine und 3D-Ansicht
+
+Die Waffen und die Taschenlampe liegen in der Vitrine. Mit ox_target „ansehen“ öffnet die 3D-Ansicht:
+
+| Taste | Wirkung |
+| --- | --- |
+| Maus | Waffe drehen |
+| Mausrad | näher und weiter weg |
+| Pfeil links/rechts | andere Waffe |
+| F | Taschenlampe an- und abbauen (nur wenn sie an die Waffe passt) |
+| E | Waffe nehmen, mit Taschenlampe, wenn sie dran ist |
+| Rücktaste | zurück |
+
+Bezahlt wird an der Kasse. Liegen die Waffen nicht richtig, nimm `/ladeneditor`, „Waffenvitrine einrichten“: auf die Vitrine schauen, Mausrad dreht, Pfeil hoch/runter ändert die Höhe, links/rechts den Abstand, E speichert. Pro Waffenladen gibt es einen Platz.
+
 ### /ladeneditor (Admin)
 
-Damit stellst du eigene Ware in Regale, setzt Kassen und Körbe, ordnest Props einem Item zu und legst neue Läden an. Nötig für eigene MLOs, in denen das Script keine bekannten Props findet.
+Damit stellst du eigene Ware in Regale, setzt Kassen und Körbe, ordnest Props einem Item zu, richtest Waffenvitrinen und Kühlschrank-Fächer ein und legst neue Läden an. Nötig für eigene MLOs, in denen das Script keine bekannten Props findet.
 
 ## Magazine
 

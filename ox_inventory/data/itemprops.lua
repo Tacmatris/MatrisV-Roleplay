@@ -1830,7 +1830,7 @@ return {
     -- Waffen-Aufsaetze
     -- ----------------------------------------------------------------------
     at_barrel = 'w_at_ar_barrel_1',                                         -- Heavy Barrel
-    at_flashlight = 'w_at_ar_flsh',                                         -- Tactical Flashlight
+    at_flashlight = { 'w_at_pi_flsh', 'w_at_ar_flsh' },                     -- Tactical Flashlight
     at_grip = 'w_at_ar_afgrip',                                             -- Grip
     at_clip_drum_rifle = 'w_ar_carbinerifle_boxmag',                        -- Rifle Drum
     at_clip_drum_shotgun = 'w_sb_compactsmg_boxmag',                        -- Shotgun Drum

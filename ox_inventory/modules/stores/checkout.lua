@@ -6,6 +6,7 @@ local Checkout = {}
 local cfg = require 'modules.stores.shared'.cfg
 local Carry = require 'modules.carry.client'
 local Utils = require 'modules.utils.client'
+local Geometry = require 'modules.stores.geometry'
 
 local function notify(kind, text)
 	lib.notify({ id = 'store', type = kind, description = text })
@@ -58,53 +59,6 @@ local function terminalModel()
 
 		if IsModelInCdimage(hash) and IsModelValid(hash) then return hash, entry end
 	end
-end
-
----Setzt ein Prop mit seiner Mitte an einen Punkt.
----@param entity number
----@param point vector3
----@param rotation vector3
-local function place(entity, point, rotation)
-	local min, max = GetModelDimensions(GetEntityModel(entity))
-	local centre = (min + max) / 2
-
-	SetEntityRotation(entity, rotation.x, rotation.y, rotation.z, 2, false)
-	SetEntityCoordsNoOffset(entity, point.x, point.y, point.z, false, false, false)
-
-	local offset = GetOffsetFromEntityInWorldCoords(entity, centre.x, centre.y, centre.z) - point
-
-	SetEntityCoordsNoOffset(entity, point.x - offset.x, point.y - offset.y, point.z - offset.z, false, false, false)
-end
-
----Stellt ein Prop mit seinem tiefsten Punkt auf eine Hoehe.
----@param entity number
----@param height number
-local function rest(entity, height)
-	local min, max = GetModelDimensions(GetEntityModel(entity))
-	local lowest
-
-	for i = 0, 7 do
-		local corner = GetOffsetFromEntityInWorldCoords(entity, i & 1 == 0 and min.x or max.x, i & 2 == 0 and min.y or max.y, i & 4 == 0 and min.z or max.z)
-
-		if not lowest or corner.z < lowest then lowest = corner.z end
-	end
-
-	local coords = GetEntityCoords(entity)
-
-	SetEntityCoordsNoOffset(entity, coords.x, coords.y, coords.z + height - lowest, false, false, false)
-end
-
----Hoehe der Theke an dieser Stelle.
----@param point vector3
----@param above number
----@param below number
----@param ignore number?
----@return number?
-local function surfaceAt(point, above, below, ignore)
-	local handle = StartExpensiveSynchronousShapeTestLosProbe(point.x, point.y, point.z + above, point.x, point.y, point.z - below, 1 | 16, ignore or cache.ped, 4)
-	local _, hit, coords = GetShapeTestResult(handle)
-
-	if hit and hit ~= 0 and type(coords) == 'vector3' then return coords.z end
 end
 
 ---Kleinkram, der auf der Theke schon im Weg steht (Schokolade, Spendendose, Zeitungen).
@@ -180,7 +134,7 @@ local function findSpot(data, direction, right, width, card)
 		local score = option.cost
 
 		for _, corner in ipairs({ vec2(0.0, 0.0), vec2(-need, -need), vec2(need, -need), vec2(-need, need), vec2(need, need) }) do
-			local height = surfaceAt(point + right * corner.x + direction * corner.y, above, below, till)
+			local height = Geometry.surfaceAt(point + right * corner.x + direction * corner.y, above, below, till)
 
 			if height then
 				lowest, highest = math.min(lowest or height, height), math.max(highest or height, height)
@@ -260,8 +214,8 @@ function Checkout.card(data)
 	local base, side = findSpot(data, direction, right, size, cardHalf)
 
 	-- Das Lesegeraet liegt auf der Theke, das obere Ende ist angehoben: So schaut es den Spieler an.
-	place(reader, base, vec3(entry.lies and lean or lean - 90.0, 0.0, yaw + (entry.turn or 0.0)))
-	rest(reader, base.z + 0.002)
+	Geometry.place(reader, base, vec3(entry.lies and lean or lean - 90.0, 0.0, yaw + (entry.turn or 0.0)))
+	Geometry.rest(reader, base.z + 0.002)
 	FreezeEntityPosition(reader, true)
 	FreezeEntityPosition(card, true)
 
@@ -328,7 +282,7 @@ function Checkout.card(data)
 		local spot = face + right * x + direction * y
 
 		-- Die bedruckte Seite zeigt nach oben, die Schrift zum Spieler
-		place(card, vec3(spot.x, spot.y, low + (high - low) * part + hover), vec3(90.0 - lean * part, 0.0, yaw + 180.0))
+		Geometry.place(card, vec3(spot.x, spot.y, low + (high - low) * part + hover), vec3(90.0 - lean * part, 0.0, yaw + 180.0))
 
 		if close then
 			held += GetFrameTime()

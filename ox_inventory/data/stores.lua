@@ -7,6 +7,8 @@
 --    3. Regale und Kuehlschraenke, bei denen die Ware fest im Modell steckt (Liste "shelves"):
 --       Dort sucht man sich das Produkt aus einer Liste aus, das Prop kommt in die Hand.
 --       GTA kann aus so einem Modell nichts einzeln entfernen, das Regal bleibt also voll.
+--    4. Leere Kuehlschraenke (Liste "racks"): Das Script stellt echte Ware in die Faecher, jedes Teil laesst sich einzeln nehmen.
+--    5. Waffenvitrine: siehe "showcase"
 -- ============================================================================
 return {
 	-- Hoechstens so viele Teile
@@ -37,7 +39,33 @@ return {
 		splitRows = true,
 		maxPerRow = 40,
 		-- hoechstens so viele Einzelprops in einem Laden
-		maxProps = 350,
+		maxProps = 500,
+	},
+
+	-- Kuehlschraenke und Regale mit leeren Faechern: Das Script stellt die Ware aus der Liste hinein.
+	-- Die Hoehe der Faecher sucht es selbst. Passt sie nicht, stell sie im Spiel ein: /ladeneditor, "Faecher einstellen".
+	racks = {
+		v_ret_ml_fridge = { list = 'getraenke' },
+	},
+
+	rack = {
+		-- So viele Teile stehen hintereinander
+		depth = 2,
+		-- hoechstens so viele Teile in einem Kuehlschrank
+		maxItems = 120,
+	},
+
+	-- Waffenvitrine im Waffenladen: Die Waffen liegen darin, man kann sie ansehen und in 3D drehen.
+	-- Den Platz sucht das Script selbst (Tresen vor der Kasse). Passt er nicht: /ladeneditor, "Waffenvitrine einrichten".
+	showcase = {
+		list = 'waffen',
+		-- liegt zusaetzlich in der Vitrine und laesst sich an passende Waffen bauen
+		light = 'at_flashlight',
+		-- So tief unter der Glasplatte liegen die Waffen, und so viel Platz ist dazwischen (Meter)
+		below = 0.13,
+		gap = 0.06,
+		-- Laengere Waffen passen nicht hinein, die gibt es nur in der 3D-Ansicht
+		maxLength = 0.6,
 	},
 
 	-- Genommene Ware steht nach so vielen Minuten wieder im Regal
@@ -98,9 +126,13 @@ return {
 		apple = 2, banana = 4, erdbeere = 1, zwiebel = 2, potato = 4, ei = 3, hefe = 2, traubensaft = 6,
 		apfel = 2, ananas = 3, pfirsich = 3, avocado = 3, banane = 2, melone = 3, mango = 3, kirschen = 2, lime = 1,
 
+		-- Obst aus dem Laden
+		apple2 = 2, banana2 = 2, orange2 = 2, pineapple2 = 4, peach2 = 2, avocado2 = 3, melon2 = 5, mango2 = 3,
+		cherry2 = 3, strawberry2 = 3, lime2 = 1, lemon2 = 1, pear2 = 2, grape2 = 3, kiwi2 = 1,
+
 		-- Trinken
 		water = 1, mineralwasser = 1, cola = 2, drpepper = 2, xrade1 = 2, xrade2 = 2, xrade3 = 2, reddoge = 2, milk = 2, icetea = 3,
-		limo_flasche = 2, orangotang = 2, ejunk = 3, apfelsaft = 3, kakao = 2, protein_shake = 5, coffee_cup = 1,
+		limo_flasche = 2, spryte = 2, orangotang = 2, ejunk = 3, apfelsaft = 3, kakao = 2, protein_shake = 5, coffee_cup = 1,
 
 		-- Alkohol
 		beer = 2, am_beer = 3, jakeys_beer = 3, logger_beer = 3, pisswasser = 2, pride_beer = 3, patriot_beer = 3, dusche_beer = 3, blarny_beer = 3, radler = 2,
@@ -116,6 +148,7 @@ return {
 
 		-- Waffenladen (Magazine kommen automatisch aus data/magazines.lua dazu)
 		['ammo-9'] = 5, ['ammo-45'] = 5, ['ammo-38'] = 5, ['ammo-44'] = 6, ['ammo-50'] = 8, ['ammo-shotgun'] = 6, ['ammo-flare'] = 5, ['ammo-firework'] = 5,
+		at_flashlight = 200,
 		WEAPON_FIREWORK = { price = 9000, license = 'weapon', metadata = { registered = true } },
 		WEAPON_PISTOL = { price = 4500, license = 'weapon', metadata = { registered = true } },
 		WEAPON_SNSPISTOL = { price = 1200, license = 'weapon', metadata = { registered = true } },
@@ -215,43 +248,87 @@ return {
 	--  Regale, bei denen die Ware fest im Modell steckt -> Liste (siehe "lists")
 	-- ------------------------------------------------------------------------
 	shelves = {
-		v_ret_ml_fridge = 'getraenke',
-		v_ret_ml_fridge02 = 'getraenke',
-		v_ret_ml_fridge02_dr = 'getraenke',
-		v_ret_247shelves01 = 'regal',
-		v_ret_247shelves02 = 'regal',
-		v_ret_247shelves03 = 'regal',
-		v_ret_247shelves04 = 'regal',
-		v_ret_247shelves05 = 'regal',
-		v_ret_ml_liqshelfa = 'alkohol',
-		v_ret_ml_liqshelfb = 'alkohol',
-		v_ret_ml_liqshelfc = 'alkohol',
-		v_ret_ml_liqshelfd = 'alkohol',
-		v_ret_ml_liqshelfe = 'alkohol',
+		v_ret_ml_fridge02 = 'limonaden',
+		v_ret_ml_fridge02_dr = 'limonaden',
+		-- 'sortiment' = Jedes dieser Regale verkauft etwas anderes, und jeder Laden hat eine eigene Auswahl (siehe "types")
+		v_ret_247shelves01 = 'sortiment',
+		v_ret_247shelves02 = 'sortiment',
+		v_ret_247shelves03 = 'sortiment',
+		v_ret_247shelves04 = 'sortiment',
+		v_ret_247shelves05 = 'sortiment',
+		v_ret_ml_liqshelfa = 'whisky',
+		v_ret_ml_liqshelfb = 'klare',
+		v_ret_ml_liqshelfc = 'wein',
+		v_ret_ml_liqshelfd = 'bier',
+		v_ret_ml_liqshelfe = 'bier2',
 		v_ret_gc_ammostack = 'munition',
+		prop_fruit_stand_01 = 'obst',
+		prop_fruit_stand_02 = 'exotisch',
+		prop_fruit_stand_03 = 'gemuese',
+		prop_fruitstand_01 = 'obst',
+		prop_fruitstand_b = 'exotisch',
 	},
 
 	lists = {
-		getraenke = { label = 'Kühlschrank', items = { 'water', 'mineralwasser', 'cola', 'drpepper', 'reddoge', 'xrade1', 'xrade2', 'xrade3', 'limo_flasche', 'orangotang', 'ejunk', 'icetea', 'apfelsaft', 'milk', 'kakao', 'beer', 'pisswasser', 'am_beer' } },
-		regal = { label = 'Regal', items = { 'toastbrot', 'bread', 'sandwich', 'cornflakes', 'instantnudeln', 'tomatensuppe', 'gemuesesuppe', 'tomatendose', 'maisdose', 'thunfischdose', 'dosenravioli', 'eier_pack', 'obstmix', 'weizenmehl', 'ketchup', 'senf', 'chips', 'kekse', 'erdnuesse', 'gummibaerchen', 'chocolate', 'ego_riegel', 'meteorite_riegel', 'ps_qs', 'muesliriegel', 'waschmittel', 'shampoo', 'deo', 'pflaster', 'mundspuelung' } },
-		alkohol = { label = 'Spirituosen', items = { 'whisky', 'vodka', 'tequila', 'wine_chardonnay', 'wine_merlot', 'beer', 'am_beer', 'jakeys_beer', 'logger_beer', 'pisswasser', 'pride_beer', 'patriot_beer', 'dusche_beer', 'blarny_beer' } },
-		theke = { label = 'Theke', items = { 'scratchcard', 'cigarette_redwood_pack', 'cigarette_debonair_pack', 'cigar_estancia_pack', 'vape_1_blue', 'vape_2_blue', 'vape_2_yellow', 'lighter', 'kaugummi', 'moneybag', 'dufflebag_small', 'dufflebag_big', 'cashcase' } },
-		supermarkt = { label = 'Regal', items = { 'toastbrot', 'fladenbrot', 'bread', 'sandwich', 'chips', 'chocolate', 'cornflakes', 'instantnudeln', 'tomatensuppe', 'maisdose', 'thunfischdose', 'dosenravioli', 'reis', 'weizenmehl', 'gurken', 'salatherz', 'zwiebel', 'raps', 'vanille', 'ketchup', 'senf', 'ham', 'salami', 'wurst', 'packaged_beef', 'packaged_chicken', 'apfel', 'ananas', 'pfirsich', 'avocado', 'banane', 'melone', 'mango', 'kirschen', 'erdbeere', 'lime', 'protein_shake', 'waschmittel', 'shampoo', 'deo' } },
-		obst = { label = 'Obst & Gemüse', items = { 'apple', 'banana', 'erdbeere', 'traubensaft', 'hefe', 'gurken', 'zwiebel', 'ei', 'raps', 'reis', 'potato', 'vanille' } },
+		-- Kuehlschraenke
+		getraenke = { label = 'Getränke', items = { 'water', 'cola', 'drpepper', 'xrade1', 'xrade2', 'xrade3', 'milk', 'spryte', 'reddoge' } },
+		limonaden = { label = 'Limo & Saft', items = { 'mineralwasser', 'limo_flasche', 'orangotang', 'ejunk', 'icetea', 'apfelsaft', 'traubensaft', 'kakao', 'protein_shake' } },
+
+		-- Sortimente fuer die Regale. Jedes Item steht nur in einem davon.
+		backwaren = { label = 'Brot & Gebäck', items = { 'toastbrot', 'bread', 'fladenbrot', 'donut', 'sandwich' } },
+		fruehstueck = { label = 'Frühstück', items = { 'cornflakes', 'muesliriegel', 'eier_pack', 'obstmix', 'coffee_cup' } },
+		konserven = { label = 'Konserven', items = { 'tomatensuppe', 'gemuesesuppe', 'tomatendose', 'maisdose', 'thunfischdose' } },
+		fertig = { label = 'Schnelle Küche', items = { 'instantnudeln', 'dosenravioli', 'reis' } },
+		snacks = { label = 'Knabberzeug', items = { 'chips', 'erdnuesse', 'kekse' } },
+		suesses = { label = 'Süßigkeiten', items = { 'gummibaerchen', 'chocolate', 'ego_riegel', 'meteorite_riegel', 'ps_qs', 'kaugummi' } },
+		kochen = { label = 'Kochen & Backen', items = { 'weizenmehl', 'hefe', 'vanille', 'raps', 'ketchup', 'senf', 'gurken' } },
+		kuehltheke = { label = 'Wurst & Fleisch', items = { 'ham', 'salami', 'wurst', 'packaged_beef', 'packaged_chicken' } },
+		drogerie = { label = 'Drogerie', items = { 'shampoo', 'deo', 'pflaster', 'mundspuelung', 'waschmittel' } },
+		obst = { label = 'Obst', items = { 'apple2', 'banana2', 'orange2', 'pear2', 'peach2', 'cherry2', 'strawberry2', 'grape2' } },
+		exotisch = { label = 'Exotische Früchte', items = { 'pineapple2', 'mango2', 'avocado2', 'melon2', 'kiwi2', 'lemon2', 'lime2' } },
+		gemuese = { label = 'Gemüse', items = { 'zwiebel', 'potato', 'salatherz', 'ei' } },
+		kuechenobst = { label = 'Obst lose', items = { 'apple', 'banana', 'erdbeere', 'apfel', 'ananas', 'pfirsich', 'avocado', 'banane', 'melone', 'mango', 'kirschen', 'lime' } },
+
+		hofladen = { label = 'Hofladen', items = { 'traubensaft', 'hefe', 'gurken', 'raps', 'reis', 'vanille' } },
+
+		-- Alkohol
+		whisky = { label = 'Whisky', items = { 'whisky' } },
+		klare = { label = 'Wodka & Tequila', items = { 'vodka', 'tequila' } },
+		wein = { label = 'Wein', items = { 'wine_chardonnay', 'wine_merlot' } },
+		bier = { label = 'Bier', items = { 'beer', 'radler', 'am_beer', 'pisswasser', 'logger_beer' } },
+		bier2 = { label = 'Bierspezialitäten', items = { 'jakeys_beer', 'pride_beer', 'patriot_beer', 'dusche_beer', 'blarny_beer' } },
+
+		theke = { label = 'Theke', items = { 'scratchcard', 'cigarette_redwood_pack', 'cigarette_debonair_pack', 'cigar_estancia_pack', 'vape_1_blue', 'vape_2_blue', 'vape_2_yellow', 'lighter', 'moneybag', 'dufflebag_small', 'dufflebag_big', 'cashcase' } },
+
 		munition = { label = 'Munition', items = { 'ammo-9', 'ammo-45', 'ammo-38', 'ammo-44', 'ammo-50', 'ammo-shotgun', 'ammo-flare', 'ammo-firework' } },
-		waffen = { label = 'Waffenvitrine', items = { 'WEAPON_PISTOL', 'WEAPON_SNSPISTOL', 'WEAPON_COMBATPISTOL', 'WEAPON_FLAREGUN', 'WEAPON_FIREWORK' } },
+		waffen = { label = 'Waffen', items = { 'WEAPON_PISTOL', 'WEAPON_COMBATPISTOL', 'WEAPON_SNSPISTOL', 'WEAPON_FLAREGUN', 'WEAPON_FIREWORK' } },
+		zubehoer = { label = 'Zubehör', items = { 'at_flashlight' } },
 	},
 
 	-- ------------------------------------------------------------------------
 	--  Ladentypen: counter = was es an der Kasse auf Nachfrage gibt,
 	--  fallback = Listen an der Kasse, falls in dem Laden gar keine Ware gefunden wird (fremdes MLO)
+	--  sortiment = Auswahl fuer die Regale. Jeder Laden fuehrt davon "different" Stueck, welche, haengt vom Laden ab.
+	--  Willst du es fuer einen Laden selbst bestimmen, schreib unten beim Laden zum Beispiel: sortiment = { 'obst', 'snacks' }
 	-- ------------------------------------------------------------------------
 	types = {
-		markt = { label = 'Supermarkt', counter = { 'theke' }, fallback = { 'getraenke', 'regal' }, blip = { id = 59, colour = 69, scale = 0.6 } },
-		liquor = { label = "Liquor Store", counter = { 'theke' }, fallback = { 'getraenke', 'alkohol', 'regal' }, blip = { id = 59, colour = 69, scale = 0.6 } },
-		walmart = { label = 'Walmart', counter = { 'theke' }, fallback = { 'supermarkt', 'getraenke', 'alkohol' }, blip = { id = 59, colour = 69, scale = 0.7 } },
-		obst = { label = 'Obststand', counter = {}, fallback = { 'obst' }, blip = { id = 478, colour = 69, scale = 0.4 } },
-		waffen = { label = 'Ammunation', counter = { 'waffen', 'munition', 'magazine' }, fallback = {}, blip = { id = 110, colour = 69, scale = 0.8 } },
+		markt = {
+			label = 'Supermarkt', counter = { 'theke' }, fallback = { 'getraenke', 'limonaden' }, different = 7,
+			sortiment = { 'backwaren', 'fruehstueck', 'konserven', 'fertig', 'snacks', 'suesses', 'kochen', 'kuehltheke', 'drogerie', 'obst', 'exotisch', 'gemuese' },
+			blip = { id = 59, colour = 69, scale = 0.6 },
+		},
+		liquor = {
+			label = "Liquor Store", counter = { 'theke' }, fallback = { 'getraenke', 'limonaden', 'whisky', 'klare', 'wein', 'bier', 'bier2' }, different = 3,
+			sortiment = { 'snacks', 'suesses', 'fertig', 'backwaren', 'drogerie', 'obst' },
+			blip = { id = 59, colour = 69, scale = 0.6 },
+		},
+		walmart = {
+			label = 'Walmart', counter = { 'theke' }, fallback = { 'getraenke', 'limonaden', 'whisky', 'klare', 'wein', 'bier', 'bier2' }, different = 99,
+			sortiment = { 'backwaren', 'fruehstueck', 'konserven', 'fertig', 'snacks', 'suesses', 'kochen', 'kuehltheke', 'drogerie', 'obst', 'exotisch', 'gemuese', 'kuechenobst' },
+			blip = { id = 59, colour = 69, scale = 0.7 },
+		},
+		obst = { label = 'Obststand', counter = { 'obst', 'exotisch', 'gemuese', 'kuechenobst', 'hofladen' }, fallback = {}, blip = { id = 478, colour = 69, scale = 0.4 } },
+		waffen = { label = 'Ammunation', counter = { 'waffen', 'zubehoer', 'munition', 'magazine' }, fallback = {}, blip = { id = 110, colour = 69, scale = 0.8 } },
 	},
 
 	-- ------------------------------------------------------------------------
