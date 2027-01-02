@@ -178,19 +178,27 @@ Abilities.telekinesis = {
     press = function()
         if Core.gripping then return end
         local cfg = Config.Telekinesis
-        local _, _, _, entity = Util.Aim(cfg.Range)
+        local hit, point, _, entity = Util.Aim(cfg.Range)
+        if not entity and hit and cfg.Props then entity = Props.Near(point) end
         local isPed = entity and IsEntityAPed(entity)
+        local isProp = entity and Props.CanGrab(entity)
 
-        if not entity or not (isPed or IsEntityAVehicle(entity)) or (isPed and IsPedAPlayer(entity)) then
-            lib.notify({ title = 'Telekinese', description = 'Kein Fahrzeug oder NPC im Visier.', type = 'error' })
+        if not entity or not (isPed or isProp or IsEntityAVehicle(entity)) or (isPed and IsPedAPlayer(entity)) then
+            lib.notify({ title = 'Telekinese', description = 'Kein Fahrzeug, NPC oder bewegliches Prop im Visier.', type = 'error' })
             return
         end
 
         Core.gripping, Core.gripEntity = true, entity
         Abilities.telekinesis.held = true
         CreateThread(function()
-            if not NetworkGetEntityIsNetworked(entity) or takeControl(entity, 1000) then
+            if isProp then
+                entity = Props.Take(entity) -- Map-Props werden durch ein synchronisiertes Ebenbild ersetzt
+                Core.gripEntity = entity
+            end
+            if entity and (not NetworkGetEntityIsNetworked(entity) or takeControl(entity, 1000)) then
+                if isProp then Props.Wake(entity) end
                 local distance = cfg.HoldDistance
+                local startPos, startTime, fixed = GetEntityCoords(entity), GetGameTimer(), false
                 local nextTick, drop, lastControl = 0, false, GetGameTimer()
                 Core.gripDistance = function(delta)
                     distance = math.max(cfg.MinDistance, math.min(cfg.MaxDistance, distance + delta))
@@ -223,6 +231,13 @@ Abilities.telekinesis = {
                     local head = GetEntityCoords(cache.ped) + vector3(0.0, 0.0, 0.6)
                     local goal = head + Util.CamDir() * distance + vector3(0.0, 0.0, cfg.HoldHeight)
                     local pos = GetEntityCoords(entity)
+                    if isProp and startTime and now - startTime > 700 then
+                        startTime = nil
+                        if #(pos - startPos) < 0.2 and #(goal - pos) > 1.0 then
+                            fixed, drop = true, true -- hat keine Physik, GTA kann es nicht bewegen
+                            break
+                        end
+                    end
                     local pull = (goal - pos) * cfg.Pull
                     if #pull > cfg.MaxPullSpeed then pull = Util.Normalize(pull) * cfg.MaxPullSpeed end
                     SetEntityVelocity(entity, pull.x, pull.y, pull.z + 9.81 * GetFrameTime())
@@ -246,8 +261,13 @@ Abilities.telekinesis = {
                     else
                         throwTarget(entity, isPed)
                     end
+                    if isProp then Props.Release(entity, fixed) end
+                end
+                if fixed then
+                    lib.notify({ title = 'Telekinese', description = 'Dieses Prop ist fest verbaut.', type = 'error' })
                 end
             else
+                if entity and isProp then Props.Release(entity) end
                 lib.notify({ title = 'Telekinese', description = 'Das Ziel lässt sich nicht greifen.', type = 'error' })
             end
 

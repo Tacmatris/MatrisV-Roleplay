@@ -46,6 +46,7 @@ Jeder kann die Tasten unter Einstellungen > Tastenbelegung > FiveM umlegen. Krä
 | `server.lua` | Berechtigung, Prüfung aller Events, Verteilung im Umkreis, Freeze- und EMP-Dauer |
 | `client/main.lua` | Menü, Hotbar, Anzeige, Eigenschutz |
 | `client/combat.lua`, `movement.lua`, `defense.lua` | die Kräfte nach Kategorie |
+| `client/props.lua` | Props für die Telekinese, synchronisiert |
 | `client/impact.lua` | Knockback, Schaden, Einfrieren |
 | `client/fx.lua` | alle sichtbaren Effekte und ihre Synchronisation |
 | `html/` | erzeugt die Sounds, ohne Audiodateien |
@@ -54,4 +55,5 @@ Jeder kann die Tasten unter Einstellungen > Tastenbelegung > FiveM umlegen. Krä
 
 - **Anticheat:** Explosionen, Unverwundbarkeit und hohes Tempo sehen für ein Anticheat wie Cheats aus. Die eigene ID dort ausnehmen.
 - **Spieler in der Telekinese:** Andere Spieler lassen sich nicht greifen, GTA gibt die Kontrolle über fremde Spielfiguren nicht ab.
+- **Props in der Telekinese:** 120 Sekunden nach dem Loslassen stehen sie wieder am alten Platz (`PropLifetime`). Fest verbaute, sehr große und von anderen Scripts festgesetzte Props lassen sich nicht greifen. `sv_entityLockdown` darf nicht auf `strict` oder `relaxed` stehen, sonst löscht der Server die bewegten Props.
 - **Sieht eine Animation oder ein Partikel unpassend aus:** in `config.lua` unter `Anim` oder `Config.Fx` austauschen, dann `ensure matris_powers`.

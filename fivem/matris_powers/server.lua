@@ -197,6 +197,130 @@ local function SetStatus(entity, netId, kind, duration)
 end
 
 -- ---------------------------------------------------------------------
+--  Bewegte Props (Telekinese)
+--  Der Server merkt sich jedes Ebenbild, blendet das Original bei allen aus
+--  und räumt auf, auch wenn der Anwender den Server verlässt.
+-- ---------------------------------------------------------------------
+
+local props = {}      -- [Netz-ID] = { owner, entity, model, pos, held, expires }
+local propThread = false
+
+local function PublishProps()
+    local list = {}
+    for netId, prop in pairs(props) do
+        if prop.entity then list[tostring(netId)] = { model = prop.model, pos = prop.pos } end
+    end
+    GlobalState:set('matris_powers_props', list, true)
+end
+
+-- Gehört das Entity hinter der Netz-ID noch zu unserem Eintrag?
+local function PropExists(netId, prop)
+    return prop.entity and DoesEntityExist(prop.entity)
+        and NetworkGetNetworkIdFromEntity(prop.entity) == netId
+        and GetEntityModel(prop.entity) == prop.model
+end
+
+local function RemoveProp(netId)
+    local prop = props[netId]
+    if not prop then return end
+    props[netId] = nil
+    if PropExists(netId, prop) then DeleteEntity(prop.entity) end
+    if prop.entity then PublishProps() end
+end
+
+local function LetGoProp(prop)
+    prop.held = false
+    prop.expires = GetGameTimer() + Config.Telekinesis.PropLifetime * 1000
+end
+
+-- Kraft ausgeschaltet oder Spieler weg: alles Gehaltene gilt als losgelassen
+local function LetGoAllProps(src)
+    for _, prop in pairs(props) do
+        if prop.owner == src and prop.held then LetGoProp(prop) end
+    end
+end
+
+local function StartPropThread()
+    if propThread then return end
+    propThread = true
+    CreateThread(function()
+        while next(props) do
+            Wait(1000)
+            local now, gone = GetGameTimer(), {}
+            for netId, prop in pairs(props) do
+                if prop.entity and (not PropExists(netId, prop) or (not prop.held and now >= prop.expires)) then
+                    gone[#gone + 1] = netId
+                end
+            end
+            for _, netId in ipairs(gone) do RemoveProp(netId) end
+        end
+        propThread = false
+    end)
+end
+
+local function MakeRoomForProp()
+    local count, oldest = 0, nil
+    for netId, prop in pairs(props) do
+        count = count + 1
+        if not prop.held and (not oldest or prop.expires < props[oldest].expires) then oldest = netId end
+    end
+    if count < Config.Telekinesis.MaxProps then return true end
+    if not oldest then return false end
+    RemoveProp(oldest)
+    return true
+end
+
+local function CreateProp(src, netId, pos)
+    if props[netId] or not MakeRoomForProp() then return end
+    local prop = { owner = src, pos = pos, held = true, expires = 0 }
+    props[netId] = prop
+
+    -- Das Event ist oft schneller als das neue Entity
+    local entity
+    local finish = GetGameTimer() + 3000
+    while GetGameTimer() < finish do
+        local found = NetworkGetEntityFromNetworkId(netId)
+        if found and found ~= 0 and DoesEntityExist(found) then
+            entity = found
+            break
+        end
+        Wait(50)
+    end
+    if props[netId] ~= prop then return end
+
+    -- Nur ein echtes, eben vom Anwender erzeugtes Objekt in seiner Nähe annehmen
+    local origin = CasterCoords(src)
+    if not entity or not origin or GetEntityType(entity) ~= 3 or NetworkGetEntityOwner(entity) ~= src
+        or #(pos - origin) > Config.Security.MaxTargetDistance then
+        props[netId] = nil
+        return
+    end
+    prop.entity, prop.model = entity, GetEntityModel(entity)
+    PublishProps()
+    StartPropThread()
+end
+
+local PROP_ACTIONS = { create = true, hold = true, release = true, cancel = true }
+
+OnSecure('prop', function(action, netId, pos)
+    if not PROP_ACTIONS[action] or math.type(netId) ~= 'integer' or netId <= 0 then return false end
+    if action == 'create' and not IsVec(pos) then return false end
+    return 'telekinesis'
+end, function(src, action, netId, pos)
+    if action == 'create' then
+        CreateProp(src, netId, pos)
+        return
+    end
+    local prop = props[netId]
+    if not prop then return end -- kein Ebenbild von uns: fremde Props nie löschen
+    if action == 'hold' then
+        prop.owner, prop.held = src, true
+    elseif prop.owner == src then
+        if action == 'cancel' then RemoveProp(netId) else LetGoProp(prop) end
+    end
+end)
+
+-- ---------------------------------------------------------------------
 --  Kräfte ein- und ausschalten
 -- ---------------------------------------------------------------------
 
@@ -223,11 +347,13 @@ OnSecure('toggle', nil, function(src, powerId, state)
     if type(powerId) ~= 'string' or not powerById[powerId] then return end
     active[src] = active[src] or {}
     active[src][powerId] = state == true or nil
+    if powerId == 'telekinesis' and state ~= true then LetGoAllProps(src) end
     PushState(src)
 end)
 
 OnSecure('disableAll', nil, function(src)
     active[src] = {}
+    LetGoAllProps(src)
     PushState(src)
 end)
 
@@ -343,6 +469,7 @@ end)
 AddEventHandler('playerDropped', function()
     local src = source
     local hadPowers = active[src] ~= nil
+    LetGoAllProps(src)
     active[src], buckets[src], lastWarn[src], lastEmp[src] = nil, nil, nil, nil
     if hadPowers then PublishLoops() end
 end)
@@ -354,7 +481,12 @@ AddEventHandler('onResourceStop', function(resource)
             FreezeEntityPosition(status.entity, false)
         end
     end
+    for netId, prop in pairs(props) do
+        if PropExists(netId, prop) then DeleteEntity(prop.entity) end
+    end
     GlobalState:set('matris_powers_loops', {}, true)
+    GlobalState:set('matris_powers_props', {}, true)
 end)
 
 GlobalState:set('matris_powers_loops', {}, true)
+GlobalState:set('matris_powers_props', {}, true)

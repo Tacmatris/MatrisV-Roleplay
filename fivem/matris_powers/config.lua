@@ -75,7 +75,7 @@ Config.Categories = {
 Config.Powers = {
     { id = 'laser',      category = 'combat', slot = true, label = 'Laser-Augen',   icon = 'eye',            desc = 'Taste halten: Hitzeblick auf das Fadenkreuz' },
     { id = 'fireball',   category = 'combat', slot = true, label = 'Feuerball',     icon = 'fire',           desc = 'Feuerball in Blickrichtung werfen' },
-    { id = 'telekinesis',category = 'combat', slot = true, label = 'Telekinese',    icon = 'hand',           desc = 'Halten: greifen. Loslassen oder Linksklick: schleudern' },
+    { id = 'telekinesis',category = 'combat', slot = true, label = 'Telekinese',    icon = 'hand',           desc = 'Halten: Fahrzeug, NPC oder Prop greifen. Loslassen oder Linksklick: schleudern' },
     { id = 'lightning',  category = 'combat', slot = true, label = 'Blitzschlag',   icon = 'cloud-bolt',     desc = 'Blitz vom Himmel auf das Fadenkreuz' },
     { id = 'freeze',     category = 'combat', slot = true, label = 'Eis-Atem',      icon = 'snowflake',      desc = 'Taste halten: friert alles im Strahl ein' },
     { id = 'slam',       category = 'combat', slot = true, label = 'Boden-Riss',    icon = 'house-crack',    desc = 'Druckwelle am Boden nach vorne, auch aus dem Sprung' },
@@ -173,6 +173,15 @@ Config.Telekinesis = {
     ThrowForce = 75.0,
     ThrowUp = 4.0,
     Color = { 150, 90, 255 },
+
+    Props = true,              -- auch Gegenstände greifen (Mülltonnen, Kegel, Bänke ...)
+    MaxPropSize = 8.0,         -- längste Seite in Metern, größere Props bleiben stehen
+    PropLifetime = 120,        -- Sekunden nach dem Loslassen, dann steht das Prop wieder am alten Platz
+    MaxProps = 25,             -- so viele bewegte Props gleichzeitig, das älteste verschwindet zuerst
+    PropBlacklist = {          -- diese Modelle nie greifen
+        'prop_atm_01', 'prop_atm_02', 'prop_atm_03', 'prop_fleeca_atm',
+    },
+
     Anim = { dict = 'guard_reactions', name = '1hand_aiming_cycle', flag = 49, duration = -1 },
 }
 

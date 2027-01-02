@@ -5,7 +5,7 @@ lua54 'yes'
 name 'matris_powers'
 author 'MatrisV Roleplay'
 description 'Superhelden-System: Kampf, Bewegung, Verteidigung (Standalone, ox_lib)'
-version '1.0.0'
+version '1.1.0'
 
 -- OneSync ist Pflicht: Der Server prüft Positionen und leitet Effekte an den
 -- jeweiligen Besitzer (Network Owner) eines Fahrzeugs oder NPCs weiter.
@@ -25,6 +25,7 @@ client_scripts {
     'client/utils.lua',     -- Raycast, Animationen, Kamera, Sound
     'client/impact.lua',    -- Knockback, Schaden, Einfrieren, EMP
     'client/fx.lua',        -- alle sichtbaren Effekte, lokal und synchronisiert
+    'client/props.lua',     -- Props für die Telekinese
     'client/combat.lua',    -- A) Kampf & Angriff
     'client/movement.lua',  -- B) Bewegung & Geschwindigkeit
     'client/defense.lua',   -- C) Verteidigung & Spezial
