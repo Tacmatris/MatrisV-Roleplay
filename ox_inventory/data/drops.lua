@@ -7,7 +7,7 @@ return {
 	despawnMinutes = 60,
 
 	-- Entfernung in Metern, ab der die Props sichtbar werden
-	renderDistance = 70.0,
+	renderDistance = 120.0,
 
 	-- Entfernung, aus der man ein Item mit ox_target aufheben kann
 	pickupDistance = 2.2,
