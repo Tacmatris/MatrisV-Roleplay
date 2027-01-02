@@ -18,13 +18,19 @@ local entries = {}
 ---@type table<string, table> genommene Ware
 local taken = {}
 
+local Carry = require 'modules.carry.client'
+
 ---@type table? Laden, in dem der Spieler gerade ist
 local current
 ---@type { store: string, basket: boolean, items: { name: string, count: number }[] }?
 local cart
 local selected = 1
 local busy = false
+---true = der Ladeneditor ist offen, 'weapons' = jemand verschiebt gerade Waffen
+---@type boolean | 'weapons'
 local editing = false
+---@type string? diese Waffe haengt gerade am Blick des Admins
+local movingPiece
 
 ---@type { entity?: number, kind: string, item?: string, list?: string, coords: vector3, model?: number, origin?: vector3, index?: number, id?: number, radius: number }[]
 local spots = {}
@@ -82,6 +88,32 @@ local function money(price)
 	return ('%s $'):format(math.groupdigits(price))
 end
 
+---@param height number Hoehe der Ware ueber den Fuessen
+---@param coords vector3? genau dorthin
+local function grabAnim(height, coords)
+	local ped = cache.ped
+
+	if cart?.basket then
+		-- Rechts haengt der Korb: Mit der freien linken Hand greifen. Eine Animation wuerde das Korb-Emote beenden.
+		CreateThread(function()
+			local stop = GetGameTimer() + 850
+
+			while GetGameTimer() < stop do
+				local target = coords or GetOffsetFromEntityInWorldCoords(ped, -0.2, 0.55, height - 1.0)
+
+				SetIkTarget(ped, 3, 0, 0, target.x, target.y, target.z, 0, 250, 250)
+				Wait(0)
+			end
+		end)
+
+		return
+	end
+
+	local clip = height > 1.35 and 'shoplift_high' or height > 0.75 and 'shoplift_mid' or 'shoplift_low'
+
+	Utils.PlayAnim(0, 'anim@am_hold_up@male', clip, 4.0, 4.0, 1200, 48, 0.0, false, false, false)
+end
+
 -- ---------------------------------------------------------------------------
 -- Einkaufszettel
 -- ---------------------------------------------------------------------------
@@ -103,7 +135,7 @@ local function sendCart()
 
 	SendNUIMessage({
 		action = 'oxsCart',
-		data = { items = items, selected = selected - 1, basket = cart.basket, count = Stores.carried(cart), limit = Stores.limit(cart), total = Stores.total(cart, store) },
+		data = { items = items, selected = selected - 1, basket = cart.basket, count = Stores.carried(cart), limit = Stores.limit(cart, nil, store), total = Stores.total(cart, store) },
 	})
 end
 
@@ -130,7 +162,7 @@ lib.addKeybind({
 		local entry = cart.items[selected]
 
 		if entry then
-			Utils.PlayAnim(0, 'anim@am_hold_up@male', 'shoplift_mid', 4.0, 4.0, 900, 48, 0.0, false, false, false)
+			grabAnim(0.9)
 			lib.callback.await('ox_inventory:storeReturn', false, entry.name)
 		end
 
@@ -420,6 +452,19 @@ local function showcaseSpot(store)
 	return store.showcase
 end
 
+---Einzeln platzierte und ausgeblendete Waffen dieses Ladens.
+---@param store table
+---@return table<number, table>
+local function weaponEntries(store)
+	local list = {}
+
+	for id, entry in pairs(entries) do
+		if entry.kind == 'weapon' and entry.data.store == store.id then list[id] = entry end
+	end
+
+	return list
+end
+
 ---@param entry table
 local function spawnPlaced(entry)
 	local model = Drops.getModel(entry.data.item)
@@ -456,6 +501,7 @@ local function collect(store)
 	local own, mixed = {}, {}
 	local lists = Stores.listsOf(store)
 	local only = cfg.types[store.type].only
+	local hasBasket = Stores.hasBasket(store)
 
 	for _, entry in pairs(entries) do
 		local data = entry.data
@@ -480,7 +526,7 @@ local function collect(store)
 					found[#found + 1] = { entity = entity, kind = 'placed', id = entry.id, item = data.item, coords = centre, radius = radius }
 				end
 			end
-		elseif (entry.kind == 'register' or entry.kind == 'basket') and #(vec3(data.x, data.y, data.z) - store.coords) <= store.radius + 3.0 then
+		elseif (entry.kind == 'register' or entry.kind == 'basket' and hasBasket) and #(vec3(data.x, data.y, data.z) - store.coords) <= store.radius + 3.0 then
 			if entry.kind == 'register' then hasRegister = true end
 
 			found[#found + 1] = { kind = entry.kind, coords = vec3(data.x, data.y, data.z), radius = 0.45, id = entry.id }
@@ -514,7 +560,7 @@ local function collect(store)
 				end
 			end
 
-			if (item or list or rack or registers[model] or basketStands[model]) and not IsEntityAttached(entity) then
+			if (item or list or rack or registers[model] or basketStands[model] and hasBasket) and not IsEntityAttached(entity) then
 				local position = GetEntityCoords(entity)
 
 				if #(position - store.coords) <= store.radius then
@@ -601,18 +647,16 @@ local function collect(store)
 	end
 
 	-- Im Ladeneditor zeigt die Vitrine gerade eine Vorschau
-	if not editing and Stores.sellsWeapons(store) then
-		local spot = showcaseSpot(store)
+	if editing ~= true and Stores.sellsWeapons(store) then
+		local pieces = Showcase.sync(showcaseSpot(store), weaponEntries(store), function(key)
+			return key == movingPiece or taken[('display:%s:%s'):format(store.id, key)] ~= nil
+		end, function() return current == store and editing ~= true end)
 
-		if spot then
-			local pieces = Showcase.sync(spot, function(name) return taken[('display:%s:%s'):format(store.id, name)] ~= nil end, function() return current == store and not editing end)
+		for key, piece in pairs(pieces) do
+			if not taken[('display:%s:%s'):format(store.id, key)] then
+				local centre, radius = boundsOf(piece.entity)
 
-			for name, piece in pairs(pieces) do
-				if not taken[('display:%s:%s'):format(store.id, name)] then
-					local centre, radius = boundsOf(piece.entity)
-
-					found[#found + 1] = { entity = piece.entity, kind = 'display', item = name, coords = centre, radius = radius }
-				end
+				found[#found + 1] = { entity = piece.entity, kind = 'display', item = piece.item, id = piece.id, coords = centre, radius = radius }
 			end
 		end
 	end
@@ -714,7 +758,7 @@ local function lookAt()
 				-- Einzelne Ware geht vor Reihen, Reihen gehen vor dem Regal dahinter
 				if #(ped - point) <= cfg.reach then score = (spot.kind == 'bulk' and 1.0 or 2.0) + along * 0.01 end
 			end
-		elseif #(ped - spot.coords) <= cfg.reach + (goods and 0.0 or spot.radius * 0.6) then
+		elseif #(ped - spot.coords) <= (spot.kind == 'display' and cfg.showcase.reach or cfg.reach) + (goods and 0.0 or spot.radius * 0.6) then
 			local offset = spot.coords - position
 			local along = offset.x * direction.x + offset.y * direction.y + offset.z * direction.z
 
@@ -757,13 +801,6 @@ end
 -- ---------------------------------------------------------------------------
 -- Nehmen
 -- ---------------------------------------------------------------------------
----@param height number Hoehe der Ware ueber den Fuessen
-local function grabAnim(height)
-	local clip = height > 1.35 and 'shoplift_high' or height > 0.75 and 'shoplift_mid' or 'shoplift_low'
-
-	Utils.PlayAnim(0, 'anim@am_hold_up@male', clip, 4.0, 4.0, 1200, 48, 0.0, false, false, false)
-end
-
 ---Das Produkt loest sich vom Regal und wandert in die Hand.
 ---@param item string
 ---@param from vector3
@@ -790,7 +827,9 @@ local function pullOut(item, from)
 
 		if part >= 1 then break end
 
-		local hand = GetPedBoneCoords(cache.ped, 57005, 0.1, 0.02, 0.0)
+		local basketEntity = cart?.basket and Carry.basket()
+		-- Mit Korb geht es gleich hinein
+		local hand = basketEntity and GetOffsetFromEntityInWorldCoords(basketEntity, 0.0, 0.0, 0.2) or GetPedBoneCoords(cache.ped, 57005, 0.1, 0.02, 0.0)
 		local coords = from + (hand - from) * (part * part * (3 - 2 * part))
 
 		SetEntityCoordsNoOffset(entity, coords.x, coords.y, coords.z, false, false, false)
@@ -805,14 +844,14 @@ end
 local function take(data, coords)
 	if busy or not current then return end
 
-	local allowed, message = Stores.canTake(cart or { basket = false, items = {} }, data.item)
+	local allowed, message = Stores.canTake(cart or { basket = false, items = {} }, data.item, current)
 
 	if not allowed then return notify('error', message) end
 
 	busy = true
 
 	TaskTurnPedToFaceCoord(cache.ped, coords.x, coords.y, coords.z, 400)
-	grabAnim(coords.z - (GetEntityCoords(cache.ped).z - 1.0))
+	grabAnim(coords.z - (GetEntityCoords(cache.ped).z - 1.0), coords)
 	Wait(450)
 
 	local success, err = lib.callback.await('ox_inventory:storeTake', false, current?.id, data)
@@ -885,7 +924,8 @@ end
 ---@param coords vector3
 ---@param weapon string?
 ---@param light boolean?
-local function inspect(coords, weapon, light)
+---@param id number? einzeln platzierte Waffe
+local function inspect(coords, weapon, light, id)
 	if busy or not current then return end
 
 	busy = true
@@ -901,7 +941,7 @@ local function inspect(coords, weapon, light)
 
 	busy = false
 
-	if ok and name then take({ kind = 'display', item = name, light = withLight or nil }, coords) end
+	if ok and name then take({ kind = 'display', item = name, light = withLight or nil, id = name == weapon and id or nil }, coords) end
 end
 
 -- ---------------------------------------------------------------------------
@@ -924,6 +964,10 @@ local function pay(spot, method)
 		return
 	end
 
+	local hasBasket = cart?.basket
+
+	if hasBasket then TriggerServerEvent('ox_inventory:storeBasketDown', true) end
+
 	local ok, err = pcall(function()
 		local Checkout = require 'modules.stores.checkout'
 
@@ -936,6 +980,7 @@ local function pay(spot, method)
 		})
 	end)
 
+	if hasBasket then TriggerServerEvent('ox_inventory:storeBasketDown', false) end
 	if not ok then warn(('Bezahlen fehlgeschlagen: %s'):format(err)) end
 
 	busy = false
@@ -988,9 +1033,9 @@ local function registerOptions(spot)
 		options[2] = option(('Mit Karte bezahlen (%s)'):format(total), 'credit-card', function() pay(spot, 'card') end)
 	end
 
-	if not cart?.basket then
+	if not cart?.basket and Stores.hasBasket(current) then
 		options[#options + 1] = option('Einkaufskorb nehmen', 'basket-shopping', function() basket(true) end)
-	elseif count == 0 then
+	elseif cart?.basket and count == 0 then
 		options[#options + 1] = option('Einkaufskorb zurückgeben', 'basket-shopping', function() basket(false) end)
 	end
 
@@ -1046,9 +1091,9 @@ local function optionsFor(spot)
 
 		return {
 			option(weapon and ('%s ansehen (%s)'):format(labelOf(spot.item), price) or 'An einer Waffe ansehen', 'eye', function()
-				inspect(spot.coords, weapon and spot.item or nil, not weapon)
+				inspect(spot.coords, weapon and spot.item or nil, not weapon, spot.id)
 			end),
-			option(('%s nehmen (%s)'):format(labelOf(spot.item), price), 'hand', function() take({ kind = 'display', item = spot.item }, spot.coords) end),
+			option(('%s nehmen (%s)'):format(labelOf(spot.item), price), 'hand', function() take({ kind = 'display', item = spot.item, id = spot.id }, spot.coords) end),
 		}
 	elseif spot.item then
 		local label = ('%s nehmen (%s)'):format(labelOf(spot.item), money(Stores.product(spot.item, current)?.price or 0))
@@ -1240,6 +1285,18 @@ RegisterNetEvent('ox_inventory:storeData', function(data)
 	if source ~= '' then load(data) end
 end)
 
+---Eine Waffe wurde platziert, verschoben oder weggenommen.
+---@param removed number[]
+---@param entry table?
+RegisterNetEvent('ox_inventory:storeWeapons', function(removed, entry)
+	if source == '' then return end
+
+	for i = 1, #removed do entries[removed[i]] = nil end
+
+	if entry then entries[entry.id] = entry end
+	if current then CreateThread(scan) end
+end)
+
 RegisterNetEvent('ox_inventory:storeProp', function(key, record)
 	if source == '' then return end
 
@@ -1332,7 +1389,18 @@ RegisterNetEvent('ox_inventory:storeEditor', function(creator)
 	Editor.open({
 		stores = stores,
 		entries = entries,
-		setEditing = function(state) editing = state end,
+		setEditing = function(state)
+			editing = state
+
+			if state then setFocus() end
+		end,
+		setMoving = function(key)
+			movingPiece = key
+			scan()
+		end,
+		getStore = function() return current end,
+		weaponEntries = weaponEntries,
+		hitBox = hitBox,
 		cameraRay = cameraRay,
 		labelOf = labelOf,
 	})

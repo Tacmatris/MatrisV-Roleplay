@@ -40,7 +40,7 @@ local function rebuild()
 
 		stores[store.id] = {
 			id = store.id, type = store.type, label = store.label, coords = store.coords, radius = store.radius, sortiment = store.sortiment,
-			license = store.license, blip = store.blip, goods = store.goods, file = true,
+			license = store.license, blip = store.blip, goods = store.goods, basket = store.basket, file = true,
 		}
 	end
 
@@ -54,7 +54,7 @@ local function rebuild()
 			if cfg.types[data.type] and (not data.base or stores[data.base]) then
 				stores[storeId] = {
 					id = storeId, type = data.type, label = data.label, coords = vec3(data.x, data.y, data.z), radius = data.radius, sortiment = data.sortiment,
-					license = data.license, blip = data.blip, goods = data.goods, file = data.base ~= nil, entry = id,
+					license = data.license, blip = data.blip, goods = data.goods, basket = data.basket, file = data.base ~= nil, entry = id,
 				}
 			end
 		elseif data.price and data.item then
@@ -124,6 +124,7 @@ local function syncCart(source)
 	if not cart then
 		Carry.set(source, 'basket', nil)
 		Carry.set(source, 'goods', nil)
+		Carry.set(source, 'down', nil)
 
 		return TriggerClientEvent('ox_inventory:storeCart', source)
 	end
@@ -140,6 +141,7 @@ local function syncCart(source)
 
 	Carry.set(source, 'basket', cart.basket or nil)
 	Carry.set(source, 'goods', goods[1] and goods or nil)
+	Carry.set(source, 'down', cart.basket and cart.down or nil)
 	TriggerClientEvent('ox_inventory:storeCart', source, { store = cart.store, basket = cart.basket, items = list })
 end
 
@@ -313,6 +315,15 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 		if data.kind == 'display' and Stores.sellsWeapons(store) then
 			key = ('display:%s:%s'):format(storeId, name)
 
+			-- Diese Waffe hat ein Admin einzeln hingestellt
+			if data.id ~= nil then
+				local entry = entries[data.id]
+
+				if entry?.kind ~= 'weapon' or entry.data.store ~= storeId or entry.data.item ~= name or entry.data.hidden then return false end
+
+				key = ('%s:%d'):format(key, entry.id)
+			end
+
 			-- Liegt das Ausstellungsstueck gerade nicht da, kommt die Waffe aus dem Lager
 			if taken[key] then key = nil else record = { store = storeId, item = name, display = true } end
 		end
@@ -324,7 +335,7 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 	if not product or not item then return false, 'Das gibt es hier nicht zu kaufen.' end
 	if key and taken[key] then return false, 'Das hat gerade jemand genommen.' end
 
-	local allowed, message = Stores.canTake(cart, name)
+	local allowed, message = Stores.canTake(cart, name, store)
 
 	if not allowed then return false, message end
 
@@ -335,7 +346,7 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 	if missing then return false, ('Dafür brauchst du: %s.'):format(missing) end
 
 	-- Waehrend der Datenbankabfrage kann sich etwas geaendert haben
-	if carts[source] and carts[source] ~= cart or key and taken[key] or not Stores.canTake(cart, name) then return false end
+	if carts[source] and carts[source] ~= cart or key and taken[key] or not Stores.canTake(cart, name, store) then return false end
 
 	if key then
 		local count = 0
@@ -397,11 +408,12 @@ end)
 
 ---Korb holen oder abgeben.
 lib.callback.register('ox_inventory:storeBasket', function(source, storeId, take)
-	local cart = cartFor(source, storeId)
+	local cart, store = cartFor(source, storeId)
 
-	if not cart then return false end
+	if not cart or not store then return false end
 
 	if take then
+		if not Stores.hasBasket(store) then return false, 'Hier gibt es keine Körbe.' end
 		if cart.basket then return false end
 
 		cart.basket = true
@@ -520,6 +532,18 @@ end
 ---@param source number
 ---@param storeId string
 ---@param method 'cash' | 'card'
+---Zum Bezahlen steht der Korb neben dem Spieler auf dem Boden, so sind beide Haende frei.
+---@param down boolean
+RegisterNetEvent('ox_inventory:storeBasketDown', function(down)
+	local source = source
+	local cart = carts[source]
+
+	if not cart or not cart.basket then return end
+
+	cart.down = down == true or nil
+	Carry.set(source, 'down', cart.down)
+end)
+
 lib.callback.register('ox_inventory:storeCheckout', function(source, storeId, method)
 	local cart, inventory, total, message = checkout(source, storeId)
 
@@ -687,7 +711,7 @@ end)
 -- ---------------------------------------------------------------------------
 -- Ladeneditor
 -- ---------------------------------------------------------------------------
-local KINDS = { product = true, register = true, basket = true, store = true, assign = true, showcase = true, rack = true }
+local KINDS = { product = true, register = true, basket = true, store = true, assign = true, showcase = true, rack = true, weapon = true }
 
 ---@return table
 local function snapshot()
@@ -770,7 +794,10 @@ local function validateStore(input)
 		radius = number(input.radius, 3, 100),
 		label = text(input.label, 60),
 		license = input.license or nil,
+		basket = type(input.basket) == 'boolean' and input.basket or nil,
 	}
+
+	if input.basket == false then data.basket = false end
 
 	-- Lieber ablehnen, als die Ware aus Versehen ohne Lizenz zu verkaufen
 	if not isLicense(input.license) then return nil, 'Die Lizenz ist ungültig.' end
@@ -838,6 +865,31 @@ end
 local function validate(kind, input)
 	if kind == 'store' then return validateStore(input) end
 
+	if kind == 'weapon' then
+		local store = type(input.store) == 'string' and stores[input.store]
+		local item = type(input.item) == 'string' and Items(input.item)
+
+		if not store or not item or not (Stores.isWeapon(item.name) or item.name == cfg.showcase.light) then return nil, 'Ungültige Daten.' end
+		if not Stores.sells(store, item.name) then return nil, ('%s gibt es in diesem Laden nicht zu kaufen.'):format(item.label) end
+		if input.hidden == true then return { store = store.id, item = item.name, hidden = true } end
+
+		local coords = DropRules.vector(input)
+		local rx, ry, rz = number(input.rx, -360, 360), number(input.ry, -360, 360), number(input.rz, -360, 360)
+
+		if not coords or not rx or not ry or not rz then return nil, 'Die Position ist ungültig.' end
+		if #(coords - store.coords) > store.radius + 3.0 then return nil, 'Das ist zu weit vom Laden weg.' end
+
+		local count = 0
+
+		for _, entry in pairs(entries) do
+			if entry.kind == 'weapon' and entry.data.store == store.id then count += 1 end
+		end
+
+		if count >= 100 then return nil, 'Mehr als 100 Waffen gehen in einem Laden nicht.' end
+
+		return { store = store.id, item = item.name, x = coords.x, y = coords.y, z = coords.z, rx = rx, ry = ry, rz = rz }
+	end
+
 	local needsCoords = kind ~= 'assign' and kind ~= 'rack'
 	local coords = needsCoords and DropRules.vector(input)
 
@@ -893,6 +945,19 @@ local function validate(kind, input)
 	return data
 end
 
+---Nur die geaenderten Waffen verschicken, der Rest des Ladens bleibt bei allen stehen.
+---@param removed number[]
+---@param entry table?
+local function syncWeapons(removed, entry)
+	for i = 1, #removed do
+		for key, record in pairs(taken) do
+			if record.display and key:match(':(%d+)$') == tostring(removed[i]) then taken[key] = nil end
+		end
+	end
+
+	TriggerClientEvent('ox_inventory:storeWeapons', -1, removed, entry)
+end
+
 lib.callback.register('ox_inventory:storeEdit', function(source, kind, input)
 	if not isAdmin(source) then return false, 'Keine Berechtigung.' end
 	if not KINDS[kind] or type(input) ~= 'table' then return false, 'Ungültige Daten.' end
@@ -911,7 +976,10 @@ lib.callback.register('ox_inventory:storeEdit', function(source, kind, input)
 	for oldId, entry in pairs(entries) do
 		local old = entry.data
 
-		if entry.kind == kind and (kind == 'rack' and old.model == data.model or kind == 'showcase' and #(vec3(old.x, old.y, old.z) - vec3(data.x, data.y, data.z)) < 25.0) then
+		-- Eine Waffe wird verschoben, ausgeblendet oder nach dem Ausblenden wieder hingestellt
+		local weapon = kind == 'weapon' and old.store == data.store and (oldId == input.id or old.item == data.item and (data.hidden or old.hidden))
+
+		if entry.kind == kind and (weapon or kind == 'rack' and old.model == data.model or kind == 'showcase' and #(vec3(old.x, old.y, old.z) - vec3(data.x, data.y, data.z)) < 25.0) then
 			replaced[#replaced + 1] = oldId
 		end
 	end
@@ -919,7 +987,8 @@ lib.callback.register('ox_inventory:storeEdit', function(source, kind, input)
 	for i = 1, #replaced do entries[replaced[i]] = nil end
 
 	entries[id] = { id = id, kind = kind, data = data }
-	sync()
+
+	if kind == 'weapon' then syncWeapons(replaced, entries[id]) else sync() end
 
 	for i = 1, #replaced do MySQL.update.await(('DELETE FROM `%s` WHERE `id` = ?'):format(TABLE), { replaced[i] }) end
 
@@ -1000,9 +1069,26 @@ end)
 lib.callback.register('ox_inventory:storeDelete', function(source, id)
 	if not isAdmin(source) or not entries[id] then return false end
 
-	MySQL.update.await(('DELETE FROM `%s` WHERE `id` = ?'):format(TABLE), { id })
+	local entry = entries[id]
 
 	entries[id] = nil
+	MySQL.update.await(('DELETE FROM `%s` WHERE `id` = ?'):format(TABLE), { id })
+
+	if entry.kind == 'weapon' then
+		syncWeapons({ id })
+		return true
+	end
+
+	-- Mit dem Laden verschwinden auch die Waffen, die dort stehen
+	if entry.kind == 'store' and not entry.data.base then
+		for weaponId, weapon in pairs(entries) do
+			if weapon.kind == 'weapon' and weapon.data.store == ('db%d'):format(id) then
+				entries[weaponId] = nil
+				MySQL.update(('DELETE FROM `%s` WHERE `id` = ?'):format(TABLE), { weaponId })
+			end
+		end
+	end
+
 	taken[('placed:%d'):format(id)] = nil
 	sync()
 

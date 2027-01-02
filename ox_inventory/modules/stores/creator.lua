@@ -36,7 +36,7 @@ end
 ---@return table? store
 local function save(store, changes)
 	local data = {
-		label = store.label, type = store.type, radius = store.radius, license = store.license, blip = store.blip, sortiment = store.sortiment, goods = store.goods,
+		label = store.label, type = store.type, radius = store.radius, license = store.license, blip = store.blip, sortiment = store.sortiment, goods = store.goods, basket = store.basket,
 		x = store.coords.x, y = store.coords.y, z = store.coords.z,
 	}
 
@@ -237,11 +237,17 @@ local function askBasics(title, store)
 		{ type = 'input', label = 'Name', default = store and store.label or nil, max = 60, required = store == nil },
 		{ type = 'select', label = 'Art', options = typeOptions(), default = store and store.type or 'eigen', required = true, clearable = false },
 		{ type = 'slider', label = 'Größe in Metern', min = 3, max = 100, default = store and math.floor(store.radius) or 15, required = true },
+		store and { type = 'checkbox', label = 'Einkaufskorb an der Kasse', checked = Stores.hasBasket(store) } or nil,
 	})
 
 	if not input then return end
 
-	return { label = input[1] ~= '' and input[1] or NONE, type = input[2], radius = input[3] }
+	local basket = NONE
+
+	-- Nur merken, was vom Ueblichen dieser Ladenart abweicht
+	if store and input[2] == store.type and input[4] ~= (cfg.types[input[2]].basket ~= false) then basket = input[4] == true end
+
+	return { label = input[1] ~= '' and input[1] or NONE, type = input[2], radius = input[3], basket = basket }
 end
 
 local function create()
@@ -257,7 +263,7 @@ local function create()
 
 	if license == nil then return Creator.show() end
 
-	local store = save({ coords = GetEntityCoords(cache.ped) }, { label = input.label, type = input.type, radius = input.radius, license = license or nil })
+	local store = save({ coords = GetEntityCoords(cache.ped) }, { label = input.label, type = input.type, radius = input.radius, basket = input.basket, license = license or nil })
 
 	if not store then return Creator.show() end
 
@@ -340,12 +346,21 @@ local function remove(store)
 end
 
 ---@param store table
+---@return boolean
+local function isHere(store)
+	local current = context.getStore()
+
+	if current and current.id == store.id and distanceTo(store) <= store.radius then return true end
+
+	notify('error', 'Geh dafür erst in den Laden.')
+
+	return false
+end
+
+---@param store table
 ---@param tool string
 local function place(store, tool)
-	if distanceTo(store) > store.radius then
-		notify('error', 'Geh dafür erst in den Laden.')
-		return manage(store)
-	end
+	if not isHere(store) then return manage(store) end
 
 	require('modules.stores.editor').use(context, tool, function() manage(context.stores[store.id] or store) end)
 end
@@ -373,7 +388,15 @@ function register(store)
 	}
 
 	if Stores.sellsWeapons(store) then
-		options[#options + 1] = { title = 'Waffenvitrine einrichten', icon = 'gun', onSelect = function() place(store, 'showcase') end }
+		options[#options + 1] = {
+			title = 'Waffen einzeln platzieren', icon = 'gun', description = 'Jede Waffe dahin, wo du willst', arrow = true,
+			onSelect = function()
+				if not isHere(store) then return manage(store) end
+
+				Creator.weapons(context, store, function() manage(context.stores[store.id] or store) end)
+			end,
+		}
+		options[#options + 1] = { title = 'Waffenvitrine einrichten', icon = 'table-cells', description = 'Alle übrigen Waffen in einer Reihe', onSelect = function() place(store, 'showcase') end }
 	end
 
 	options[#options + 1] = {
@@ -403,6 +426,80 @@ end
 function manage(store)
 	register(store)
 	lib.showContext('ox_inventory_shop')
+end
+
+---Alle Waffen eines Ladens: wo stehen sie, hinstellen, wegnehmen.
+---@param data table
+---@param store table der Spieler steht darin
+---@param onBack fun()
+function Creator.weapons(data, store, onBack)
+	context = data
+
+	local Editor = require 'modules.stores.editor'
+	local Showcase = require 'modules.stores.showcase'
+	local options = {
+		{
+			title = 'Anschauen und verschieben', icon = 'hand', description = 'Waffe im Laden anschauen, mit E anfassen und woanders ablegen',
+			onSelect = function() Editor.use(context, 'weapons', function() Creator.weapons(context, store, onBack) end) end,
+		},
+	}
+
+	local function again() Creator.weapons(context, store, onBack) end
+
+	for _, name in ipairs(Showcase.names()) do
+		local own, hidden = {}, nil
+
+		for _, entry in pairs(context.weaponEntries(store)) do
+			if entry.data.item == name then
+				if entry.data.hidden then hidden = entry else own[#own + 1] = entry end
+			end
+		end
+
+		options[#options + 1] = {
+			title = Items[name].label,
+			icon = hidden and 'eye-slash' or 'gun',
+			description = hidden and 'Nicht ausgestellt' or #own > 0 and ('%d mal platziert'):format(#own) or Showcase.pieces()[name] and 'Liegt automatisch in der Vitrine' or 'Noch nicht ausgestellt',
+			arrow = true,
+			onSelect = function()
+				local actions = {
+					{ title = #own > 0 and 'Noch eine hinstellen' or 'Hinstellen', icon = 'plus', onSelect = function() Editor.use(context, 'weapon', again, name) end },
+				}
+
+				if not hidden then
+					actions[#actions + 1] = {
+						title = 'Nicht ausstellen', icon = 'eye-slash', description = 'Kaufen kann man sie weiter an der Kasse.',
+						onSelect = function()
+							local success, message = lib.callback.await('ox_inventory:storeEdit', false, 'weapon', { store = store.id, item = name, hidden = true })
+
+							notify(success and 'success' or 'error', success and 'Gespeichert.' or message or 'Das hat nicht geklappt.')
+							again()
+						end,
+					}
+				end
+
+				if hidden or #own > 0 then
+					actions[#actions + 1] = {
+						title = 'Automatisch in die Vitrine', icon = 'rotate-left',
+						onSelect = function()
+							if hidden then lib.callback.await('ox_inventory:storeDelete', false, hidden.id) end
+
+							for i = 1, #own do lib.callback.await('ox_inventory:storeDelete', false, own[i].id) end
+
+							again()
+						end,
+					}
+				end
+
+				lib.registerContext({ id = 'ox_inventory_shop_weapon', title = Items[name].label, menu = 'ox_inventory_shop_weapons', options = actions })
+				lib.showContext('ox_inventory_shop_weapon')
+			end,
+		}
+	end
+
+	options[#options + 1] = { title = 'Zurück', icon = 'arrow-left', onSelect = onBack }
+
+	lib.registerContext({ id = 'ox_inventory_shop_weapons', title = 'Waffen platzieren', options = options })
+	lib.showContext('ox_inventory_shop_weapons')
 end
 
 function Creator.register()

@@ -6,6 +6,8 @@ local Carry = {}
 
 local Drops = require 'modules.drops.client'
 local DropRules = require 'modules.drops.shared'
+local Packing = require 'modules.carry.packing'
+local Geometry = require 'modules.stores.geometry'
 
 local stores = lib.load('data.stores')
 local bags = lib.load('data.moneybags').bags
@@ -13,9 +15,19 @@ local bags = lib.load('data.moneybags').bags
 local LEFT_HAND, RIGHT_HAND = 18905, 57005
 local GRIP_RIGHT = 28422
 
-local BASKET_ANIM = { dict = 'move_weapon@jerrycan@generic', clip = 'idle' }
+local DEFAULT_ANIM = { dict = 'move_weapon@jerrycan@generic', clip = 'idle' }
 
----@type table<number, { signature: string, entities: number[] }> Server-ID -> Props
+---@type table<number, { model: string, grip?: table, anim?: table, space?: BasketSpace }>
+local baskets = {}
+
+for _, entry in ipairs(stores.basket.models) do
+	if type(entry) == 'string' then entry = { model = entry } end
+
+	baskets[DropRules.hash(entry.model)] = entry
+end
+
+---emote = Korb aus dem Emote-Script, unsere Ware liegt darin
+---@type table<number, { signature: string, entities: number[], basket?: number, emote?: number, since?: number }> Server-ID -> Props
 local shown = {}
 
 ---@param models (string | number)[]
@@ -74,40 +86,90 @@ local function hang(entity, ped, bone, grip)
 	attach(entity, ped, index, offset, vec3(0.0, -90.0, yaw), 1)
 end
 
----Legt die Ware sichtbar in den Korb.
+---Innenraum des Korbs. Ist er nicht nachgemessen, bleibt reichlich Abstand zum Rand.
+---@param model number
+---@return BasketSpace space, vector3 origin Mitte des Bodens
+local function spaceOf(model)
+	local min, max = GetModelDimensions(model)
+	local space = baskets[model]?.space
+
+	if space then return space, vec3(0.0, 0.0, 0.0) end
+
+	local size = max - min
+
+	return {
+		floor = size.z * 0.06, rim = size.z * 0.8, top = size.z * 1.15,
+		lower = { size.x * 0.34, size.y * 0.34 }, upper = { size.x * 0.4, size.y * 0.4 },
+	}, vec3((min.x + max.x) / 2, (min.y + max.y) / 2, min.z)
+end
+
+---Legt die Ware sichtbar in den Korb, jedes Teil mit seinen echten Massen.
 ---@param basket number
 ---@param goods string[]
 ---@param entities number[]
-local function fillBasket(basket, goods, entities)
-	local min, max = GetModelDimensions(GetEntityModel(basket))
-	local size = max - min
-	local coords = GetEntityCoords(basket)
-	local columns, rows = 3, 2
-	local count = math.min(#goods, stores.basket.visible)
+---@param isCurrent fun(): boolean
+local function fillBasket(basket, goods, entities, isCurrent)
+	local space, origin = spaceOf(DropRules.hash(GetEntityModel(basket)))
+	local models, sizes, centres = {}, {}, {}
 
-	for i = 1, count do
-		local model = Drops.getModel(goods[i])
-		local entity = model and create(model, coords)
+	for i = 1, #goods do
+		local model = #models < stores.basket.visible and Drops.getModel(goods[i])
 
-		if entity then
+		-- Die Groesse kennt das Spiel erst sicher, wenn das Model geladen ist
+		if model and pcall(lib.requestModel, model, 3000) then
 			local low, high = GetModelDimensions(model)
-			local centre, half = (low + high) / 2, (high - low) / 2
-			local cell = i - 1
-			local column, row, layer = cell % columns, math.floor(cell / columns) % rows, math.floor(cell / (columns * rows))
-			local x = min.x + size.x * (0.24 + 0.26 * column)
-			local y = min.y + size.y * (0.32 + 0.36 * row)
-			local z = min.z + 0.02 + layer * size.z * 0.35
-			-- Hohe Sachen schauen oben heraus, sehr grosse werden hingelegt
-			local flat = half.z * 2 > size.z * 1.8
+			local index = #models + 1
 
-			if flat then
-				attach(entity, basket, 0, vec3(x - centre.x, y + centre.z, z + half.y - centre.y), vec3(90.0, 0.0, 0.0), 2)
-			else
-				attach(entity, basket, 0, vec3(x - centre.x, y - centre.y, z + half.z - centre.z), vec3(0.0, 0.0, 0.0), 2)
-			end
-
-			entities[#entities + 1] = entity
+			models[index], centres[index] = model, (low + high) / 2
+			sizes[index] = { x = high.x - low.x, y = high.y - low.y, z = high.z - low.z }
 		end
+	end
+
+	local places = Packing.pack(space, sizes, function() Wait(0) end)
+
+	for i = 1, #models do
+		local place = places[i]
+
+		if place and isCurrent() and DoesEntityExist(basket) then
+			local entity = create(models[i], GetEntityCoords(basket))
+
+			if entity then
+				local rotation = vec3(place.rot[1], place.rot[2], place.rot[3])
+
+				entities[#entities + 1] = entity
+
+				if DoesEntityExist(basket) then
+					attach(entity, basket, 0, origin + vec3(place.x, place.y, place.z) - Geometry.rotate(centres[i], rotation), rotation, 2)
+				end
+			end
+		end
+
+		SetModelAsNoLongerNeeded(models[i])
+	end
+end
+
+---Stellt den Korb links neben die Fuesse.
+---@param basket number
+---@param ped number
+local function standDown(basket, ped)
+	local spot = GetOffsetFromEntityInWorldCoords(ped, -0.48, 0.1, 0.0)
+	local found, ground = GetGroundZFor_3dCoord(spot.x, spot.y, spot.z, false)
+	local min = GetModelDimensions(GetEntityModel(basket))
+
+	if not found or spot.z - ground > 1.6 then ground = spot.z - 0.98 end
+
+	SetEntityCoordsNoOffset(basket, spot.x, spot.y, ground - min.z, false, false, false)
+	SetEntityRotation(basket, 0.0, 0.0, GetEntityHeading(ped) + 90.0, 2, false)
+	FreezeEntityPosition(basket, true)
+end
+
+---Hat das Emote-Script diesem Spieler einen Korb in die Hand gegeben?
+---@param ped number
+---@param own number? unser eigener Korb
+---@return number? entity
+local function emoteBasket(ped, own)
+	for _, entity in ipairs(GetGamePool('CObject')) do
+		if entity ~= own and baskets[DropRules.hash(GetEntityModel(entity))] and IsEntityAttachedToEntity(entity, ped) then return entity end
 	end
 end
 
@@ -133,43 +195,106 @@ end
 
 ---@param state table?
 ---@param ped number
-local function signatureOf(state, ped)
+---@param emote number?
+local function signatureOf(state, ped, emote)
 	if not state or IsPedInAnyVehicle(ped, true) then return '' end
 
-	return ('%s|%s|%s|%s|%s'):format(ped, state.basket and 1 or 0, state.goods and table.concat(state.goods, ',') or '', state.bag or '', state.open and 1 or 0)
+	return ('%s|%s|%s|%s|%s|%s|%s'):format(ped, state.basket and 1 or 0, state.down and 1 or 0, state.goods and table.concat(state.goods, ',') or '', state.bag or '', state.open and 1 or 0, emote or '')
 end
+
+---@type table<string, boolean>
+local known = {}
+---@type number?
+local knownAt
+
+---Der erste eingetragene Befehl, den es auf diesem Server gibt.
+---@param list string[]
+---@return string?
+local function firstCommand(list)
+	local now = GetGameTimer()
+
+	if not knownAt or now - knownAt > 15000 then
+		knownAt = now
+		table.wipe(known)
+
+		for _, command in ipairs(GetRegisteredCommands()) do known[command.name:lower()] = true end
+	end
+
+	for _, command in ipairs(list or {}) do
+		if known[command:match('^%S+'):lower()] then return command end
+	end
+end
+
+---@type { command?: string, startedAt?: number, failed: number, worked?: boolean }
+local emote = { failed = 0 }
 
 ---@param serverId number
 ---@param ped number
 ---@param state table?
 local function update(serverId, ped, state)
-	local signature = signatureOf(state, ped)
 	local entry = shown[serverId]
+	local held
+
+	if state?.basket and not state.down then
+		held = entry?.emote
+
+		if not held or not DoesEntityExist(held) or not IsEntityAttachedToEntity(held, ped) then held = emoteBasket(ped, entry and entry.basket) end
+	end
+
+	local signature = signatureOf(state, ped, held)
 
 	if entry and entry.signature == signature then
-		if #entry.entities == 0 or DoesEntityExist(entry.entities[1]) then return end
+		if entry.emote or #entry.entities == 0 or DoesEntityExist(entry.entities[1]) then return end
 	elseif not entry and signature == '' then
 		return
 	end
 
+	-- Das Emote braucht einen Moment, bis sein Korb da ist. So lange nicht schon einen eigenen zeigen.
+	if state?.basket and not state.down and not held and signature ~= '' and emote.failed < 2 and not entry?.basket and not entry?.emote and firstCommand(stores.basket.commands) then
+		if not entry or not entry.since then
+			clear(entry and entry.entities or {})
+			shown[serverId] = { signature = 'wait', entities = {}, since = GetGameTimer() }
+			return
+		elseif GetGameTimer() - entry.since < 1500 then
+			return
+		end
+	end
+
 	local old = entry?.entities or {}
 
-	entry = { signature = signature, entities = {} }
+	entry = { signature = signature, entities = {}, emote = held }
 	shown[serverId] = entry
 
 	if signature ~= '' then
 		local coords = GetEntityCoords(ped)
 		local entities = entry.entities
+		local function isCurrent() return shown[serverId] == entry end
 
 		if state.basket then
-			local model = firstModel(stores.basket.models)
-			local basket = model and create(model, coords)
+			local basket = held
 
-			if basket then
-				entities[1] = basket
-				hang(basket, ped, RIGHT_HAND, stores.basket.grip)
-				fillBasket(basket, state.goods or {}, entities)
+			if not basket then
+				local models = {}
+
+				for i, option in ipairs(stores.basket.models) do models[i] = type(option) == 'string' and option or option.model end
+
+				local model = firstModel(models)
+
+				basket = model and create(model, coords)
+
+				if basket then
+					entities[1] = basket
+					entry.basket = basket
+
+					if state.down then
+						standDown(basket, ped)
+					else
+						hang(basket, ped, RIGHT_HAND, baskets[model].grip)
+					end
+				end
 			end
+
+			if basket then fillBasket(basket, state.goods or {}, entities, isCurrent) end
 		elseif state.goods and state.goods[1] then
 			local model = Drops.getModel(state.goods[1])
 			local entity = model and create(model, coords)
@@ -199,6 +324,90 @@ local function update(serverId, ped, state)
 	if shown[serverId] ~= entry then clear(entry.entities) end
 end
 
+---Korb, den der eigene Spieler gerade traegt.
+---@return number?
+function Carry.basket()
+	local entry = shown[cache.serverId]
+	local entity = entry and (entry.emote or entry.basket)
+
+	return entity and DoesEntityExist(entity) and entity or nil
+end
+
+---Armhaltung zum Korb: dieselbe wie im Emote, damit sich beide nicht stoeren.
+---@return { dict: string, clip: string }
+local function basketAnim()
+	local entity = Carry.basket()
+
+	return entity and baskets[DropRules.hash(GetEntityModel(entity))]?.anim or DEFAULT_ANIM
+end
+
+---Startet und beendet den Befehl fuer den Korb (data/stores.lua, basket.commands).
+---@param wanted boolean
+local function runEmote(wanted)
+	local entry = shown[cache.serverId]
+	local held = entry?.emote and DoesEntityExist(entry.emote)
+
+	if not wanted then
+		if emote.command then
+			-- Nur beenden, wenn der Korb noch in der Hand ist. Ein anderes Emote bleibt an.
+			local basket = emoteBasket(cache.ped)
+			local stop = basket and firstCommand(stores.basket.stopCommands)
+
+			if stop then ExecuteCommand(stop) end
+		end
+
+		emote.command, emote.startedAt = nil, nil
+		return
+	end
+
+	if held then
+		emote.worked, emote.failed = true, 0
+		return
+	end
+
+	local now = GetGameTimer()
+
+	if emote.startedAt then
+		if now - emote.startedAt < 2500 then return end
+
+		-- Kein Korb gekommen: nicht endlos weiter probieren, das Script zeigt dann seinen eigenen
+		if not emote.worked then emote.failed += 1 end
+	end
+
+	-- Ein anderes Emote oder eine andere Animation hat Vorrang
+	local own = Carry.posing and IsEntityPlayingAnim(cache.ped, Carry.posing.dict, Carry.posing.clip, 3)
+
+	if emote.failed >= 2 or emote.command and not own and GetScriptTaskStatus(cache.ped, 0x87B9A382) ~= 7 then return end
+	if IsPedRagdoll(cache.ped) or LocalPlayer.state.invBusy then return end
+
+	local command = firstCommand(stores.basket.commands)
+
+	if not command then return end
+
+	emote.command, emote.startedAt, emote.worked = command, now, false
+	ExecuteCommand(command)
+end
+
+-- Beendet jemand das Emote, darf die Ware nicht in der Luft stehen bleiben
+CreateThread(function()
+	while true do
+		local waiting = 250
+
+		for _, entry in pairs(shown) do
+			if entry.emote then
+				waiting = 0
+
+				if not DoesEntityExist(entry.emote) then
+					clear(entry.entities)
+					entry.entities, entry.emote, entry.signature = {}, nil, 'lost'
+				end
+			end
+		end
+
+		Wait(waiting)
+	end
+end)
+
 CreateThread(function()
 	while true do
 		Wait(250)
@@ -221,19 +430,25 @@ CreateThread(function()
 
 		-- Arm beim Korbtragen. Jedes andere Emote hat Vorrang, danach geht es von selbst weiter.
 		local state = LocalPlayer.state.oxCarry
-		local playing = IsEntityPlayingAnim(cache.ped, BASKET_ANIM.dict, BASKET_ANIM.clip, 3)
+		local carrying = state?.basket and not state.down and not cache.vehicle or false
 
-		if state?.basket and not cache.vehicle then
-			if not playing and GetScriptTaskStatus(cache.ped, 0x87B9A382) == 7 and not IsPedRagdoll(cache.ped) then
-				lib.requestAnimDict(BASKET_ANIM.dict)
-				TaskPlayAnim(cache.ped, BASKET_ANIM.dict, BASKET_ANIM.clip, 4.0, 4.0, -1, 49, 0.0, false, false, false)
+		runEmote(carrying)
+
+		if carrying and not shown[cache.serverId]?.emote and Carry.basket() then
+			local anim = basketAnim()
+
+			if not IsEntityPlayingAnim(cache.ped, anim.dict, anim.clip, 3) and GetScriptTaskStatus(cache.ped, 0x87B9A382) == 7 and not IsPedRagdoll(cache.ped) then
+				lib.requestAnimDict(anim.dict)
+				TaskPlayAnim(cache.ped, anim.dict, anim.clip, 4.0, 4.0, -1, 49, 0.0, false, false, false)
 			end
 
-			Carry.posing = true
-		elseif Carry.posing then
+			Carry.posing = anim
+		elseif Carry.posing and not carrying then
+			local anim = Carry.posing
+
 			Carry.posing = nil
 
-			if playing then StopAnimTask(cache.ped, BASKET_ANIM.dict, BASKET_ANIM.clip, 4.0) end
+			if IsEntityPlayingAnim(cache.ped, anim.dict, anim.clip, 3) then StopAnimTask(cache.ped, anim.dict, anim.clip, 4.0) end
 		end
 	end
 end)

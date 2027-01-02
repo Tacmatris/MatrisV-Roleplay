@@ -20,6 +20,7 @@ local cfg = Stores.cfg.showcase
 ---@class ShowcasePiece
 ---@field entity number
 ---@field item string
+---@field id? number einzeln platziert (Nummer des Eintrags)
 
 ---@type table<string, ShowcasePiece>
 local pieces = {}
@@ -191,11 +192,9 @@ end
 ---@param spot ShowcaseSpot
 local function arrange(spot)
 	local forward, right = Geometry.axes(spot.heading)
-	local order = Showcase.weapons()
+	local order = Showcase.names()
 	local rows, row = {}, nil
 	local width = spot.width or 1.8
-
-	order[#order + 1] = cfg.light
 
 	for _, name in ipairs(order) do
 		local piece = pieces[name]
@@ -227,24 +226,81 @@ local function arrange(spot)
 	end
 end
 
----Bringt die Vitrine auf den aktuellen Stand.
----@param spot ShowcaseSpot
----@param isGone fun(name: string): boolean hat das gerade jemand in der Hand?
----@param isActive fun(): boolean
----@return table<string, ShowcasePiece>
-function Showcase.sync(spot, isGone, isActive)
-	local names = Showcase.weapons()
-	local changed = false
+---@param name string
+---@return boolean
+function Showcase.isSold(name)
+	return isSold(name)
+end
 
-	for i = #names, cfg.maxItems + 1, -1 do names[i] = nil end
+---Alles, was man in diesem Laden ausstellen kann: Waffen und die Taschenlampe.
+---@return string[]
+function Showcase.names()
+	local names = Showcase.weapons()
 
 	if isSold(cfg.light) then names[#names + 1] = cfg.light end
 
-	for _, name in ipairs(names) do
-		local piece = pieces[name]
+	return names
+end
 
-		if not piece or not DoesEntityExist(piece.entity) then
-			local entity = createPiece(name, spot.coords)
+---@return table<string, ShowcasePiece>
+function Showcase.pieces()
+	return pieces
+end
+
+---@type table<string, boolean> zu lang fuer die Vitrine
+local tooLong = {}
+
+---Bringt die ausgestellten Waffen auf den aktuellen Stand.
+---@param spot ShowcaseSpot? Vitrine fuer alles, was niemand selbst platziert hat
+---@param placed table<number, table> Eintraege "weapon" dieses Ladens: einzeln platziert oder ausgeblendet
+---@param isGone fun(key: string): boolean hat das gerade jemand in der Hand?
+---@param isActive fun(): boolean
+---@return table<string, ShowcasePiece>
+function Showcase.sync(spot, placed, isGone, isActive)
+	local wanted, order, own = {}, {}, {}
+
+	for id, entry in pairs(placed) do
+		local data = entry.data
+
+		own[data.item] = true
+
+		if not data.hidden and isSold(data.item) then
+			local key = ('%s:%d'):format(data.item, id)
+
+			order[#order + 1] = key
+			wanted[key] = { item = data.item, id = id, data = data }
+		end
+	end
+
+	if spot then
+		local count = 0
+
+		for _, name in ipairs(Showcase.names()) do
+			if not own[name] and not tooLong[name] and (count < cfg.maxItems or name == cfg.light) then
+				count += 1
+				order[#order + 1] = name
+				wanted[name] = { item = name }
+			end
+		end
+	end
+
+	local changed = false
+
+	for key, piece in pairs(pieces) do
+		if not wanted[key] or not DoesEntityExist(piece.entity) then
+			pieces[key] = nil
+			changed = changed or not piece.id
+
+			if DoesEntityExist(piece.entity) then Utils.DeleteEntity(piece.entity) end
+		end
+	end
+
+	for _, key in ipairs(order) do
+		local want = wanted[key]
+		local data = want.data
+
+		if not pieces[key] then
+			local entity = createPiece(want.item, data and vec3(data.x, data.y, data.z) or spot.coords)
 
 			-- Waehrend des Ladens hat der Spieler den Laden verlassen
 			if not isActive() then
@@ -256,24 +312,30 @@ function Showcase.sync(spot, isGone, isActive)
 			if entity then
 				local min, max = GetModelDimensions(GetEntityModel(entity))
 
-				if max.x - min.x > cfg.maxLength then
+				if data then
+					Geometry.place(entity, vec3(data.x, data.y, data.z), vec3(data.rx, data.ry, data.rz))
+					pieces[key] = { entity = entity, item = want.item, id = want.id }
+				elseif max.x - min.x > cfg.maxLength then
+					tooLong[want.item] = true
 					Utils.DeleteEntity(entity)
 				else
-					pieces[name] = { entity = entity, item = name }
+					pieces[key] = { entity = entity, item = want.item }
 					changed = true
 				end
 			end
 		end
 	end
 
-	local key = ('%.3f|%.3f|%.3f|%.1f|%.3f'):format(spot.coords.x, spot.coords.y, spot.coords.z, spot.heading, spot.gap)
+	if spot then
+		local key = ('%.3f|%.3f|%.3f|%.1f|%.3f'):format(spot.coords.x, spot.coords.y, spot.coords.z, spot.heading, spot.gap)
 
-	if changed or key ~= arranged then
-		arranged = key
-		arrange(spot)
+		if changed or key ~= arranged then
+			arranged = key
+			arrange(spot)
+		end
 	end
 
-	for name, piece in pairs(pieces) do SetEntityVisible(piece.entity, not isGone(name), false) end
+	for key, piece in pairs(pieces) do SetEntityVisible(piece.entity, not isGone(key), false) end
 
 	return pieces
 end
@@ -445,5 +507,7 @@ function Showcase.view(coords, start, light)
 
 	if result then return result, light and Showcase.lightFor(result) ~= nil end
 end
+
+Showcase.create = createPiece
 
 return Showcase

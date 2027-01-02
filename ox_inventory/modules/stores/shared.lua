@@ -294,12 +294,23 @@ function Stores.total(cart, store)
 	return total
 end
 
+---Gibt es in diesem Laden einen Einkaufskorb?
+---@param store table
+---@return boolean
+function Stores.hasBasket(store)
+	if store.basket ~= nil then return store.basket end
+
+	return cfg.types[store.type].basket ~= false
+end
+
 ---So viele Teile passen gerade in die Hand oder in den Korb.
 ---@param cart table
 ---@param name string? was man nehmen moechte
+---@param store table?
 ---@return number
-function Stores.limit(cart, name)
+function Stores.limit(cart, name, store)
 	if cart.basket then return cfg.maxBasket end
+	if store and not Stores.hasBasket(store) then return cfg.handsWithoutBasket end
 
 	local first = cart.items[1]
 
@@ -313,11 +324,14 @@ end
 
 ---@param cart table
 ---@param name string
+---@param store table?
 ---@return boolean allowed, string? message
-function Stores.canTake(cart, name)
-	if Stores.carried(cart, name) <= Stores.limit(cart, name) then return true end
+function Stores.canTake(cart, name, store)
+	if Stores.carried(cart, name) <= Stores.limit(cart, name, store) then return true end
 
 	if cart.basket then return false, ('Der Korb ist voll (%d Teile).'):format(cfg.maxBasket) end
+
+	if store and not Stores.hasBasket(store) then return false, ('Mehr als %d Teile gehen hier nicht auf einmal. Bezahl erst.'):format(cfg.handsWithoutBasket) end
 
 	return false, 'Du hast die Hand voll. Hol dir einen Einkaufskorb an der Kasse.'
 end

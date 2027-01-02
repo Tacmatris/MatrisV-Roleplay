@@ -20,13 +20,35 @@ return {
 		scratchcard = 10,
 	},
 
-	-- Korb in der Hand. Das erste Model, das der Client kennt. Hast du ein eigenes Einkaufskorb-Prop, stell es nach vorn.
+	-- In Laeden ohne Korb (Waffenladen) darf man so viele Teile auf einmal zur Kasse tragen
+	handsWithoutBasket = 6,
+
+	-- Einkaufskorb
 	basket = {
-		models = { 'v_res_tt_basket', 'prop_washing_basket_01', 'v_res_fa_basket' },
-		-- feste Lage in der Hand, leer = wird aus der Groesse berechnet: grip = { pos = vec3(0.3, 0.0, 0.0), rot = vec3(0.0, -90.0, 0.0) }
-		grip = nil,
-		-- so viele Produkte sieht man hoechstens im Korb liegen
-		visible = 12,
+		-- Wer einen Korb nimmt, benutzt automatisch diesen Befehl: der erste, den es auf dem Server gibt.
+		-- 'e basket' ist das Korb-Emote aus rpemotes-reborn. commands = {} schaltet das aus.
+		commands = { 'basket', 'e basket' },
+		-- Und das beendet es, wenn der Korb wieder weg ist
+		stopCommands = { 'emotecancel', 'e c' },
+
+		-- Ohne Emote haelt das Script den Korb selbst. Genommen wird das erste Model, das der Client kennt.
+		-- grip = Lage an der rechten Hand, anim = Armhaltung, space = Innenraum in Metern (nachgemessen am Model):
+		--   floor/rim = Boden und Rand, top = so hoch darf Ware reichen, lower/upper = halbe Breite und Tiefe am Boden und am Rand,
+		--   handle = Henkel (ab dieser Hoehe, halbe Breite, freier Platz bis zur Mitte)
+		-- Fehlt space, rechnet das Script vorsichtig mit der Groesse des Models.
+		models = {
+			{
+				model = 'bzzz_prop_shop_basket_a',
+				grip = { pos = vec3(0.34, -0.25, -0.24), rot = vec3(-146.0, 115.0, 19.0) },
+				anim = { dict = 'missfbi4prepp1', clip = 'idle' },
+				space = { floor = 0.010, rim = 0.226, top = 0.395, lower = { 0.177, 0.124 }, upper = { 0.218, 0.158 }, handle = { 0.30, 0.028, 0.137 } },
+			},
+			{ model = 'v_res_tt_basket' },
+			{ model = 'prop_washing_basket_01' },
+			{ model = 'v_res_fa_basket' },
+		},
+		-- so viele Produkte sieht man hoechstens im Korb liegen. Was nicht hineinpasst, steht nur auf dem Zettel.
+		visible = 20,
 	},
 
 	-- Viele Regal-Props sind in GTA eine ganze Reihe aus einem Stueck
@@ -68,6 +90,8 @@ return {
 		maxLength = 0.6,
 		-- hoechstens so viele Waffen liegen darin, den Rest gibt es in der 3D-Ansicht
 		maxItems = 10,
+		-- So weit weg darf eine ausgestellte Waffe sein (Meter), zum Beispiel an der Wand hinter der Theke
+		reach = 4.0,
 	},
 
 	-- Namen fuer Lizenzen. Alle anderen zeigt das Script so, wie sie in der Tabelle "licenses" heissen.
@@ -315,6 +339,7 @@ return {
 	-- ------------------------------------------------------------------------
 	--  Ladentypen: counter = was es an der Kasse auf Nachfrage gibt,
 	--  fallback = Listen an der Kasse, falls in dem Laden gar keine Ware gefunden wird (fremdes MLO)
+	--  basket = false: In diesen Laeden gibt es keinen Einkaufskorb
 	--  sortiment = Auswahl fuer die Regale. Jeder Laden fuehrt davon "different" Stueck, welche, haengt vom Laden ab.
 	--  Willst du es fuer einen Laden selbst bestimmen, schreib unten beim Laden zum Beispiel: sortiment = { 'obst', 'snacks' }
 	-- ------------------------------------------------------------------------
@@ -337,7 +362,7 @@ return {
 		-- Nur das, was du mit /shopscreator (oder unten mit goods) eintraegst
 		eigen = { label = 'Eigener Laden', counter = {}, fallback = {}, only = true, blip = { id = 52, colour = 69, scale = 0.6 } },
 		obst = { label = 'Obststand', counter = { 'obst', 'exotisch', 'gemuese', 'kuechenobst', 'hofladen' }, fallback = {}, blip = { id = 478, colour = 69, scale = 0.4 } },
-		waffen = { label = 'Ammunation', counter = { 'waffen', 'zubehoer', 'munition', 'magazine' }, fallback = {}, blip = { id = 110, colour = 69, scale = 0.8 } },
+		waffen = { label = 'Ammunation', basket = false, counter = { 'waffen', 'zubehoer', 'munition', 'magazine' }, fallback = {}, blip = { id = 110, colour = 69, scale = 0.8 } },
 	},
 
 	-- ------------------------------------------------------------------------

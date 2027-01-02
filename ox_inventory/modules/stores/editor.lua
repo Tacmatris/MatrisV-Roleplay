@@ -12,6 +12,7 @@ local Items = require 'modules.items.client'
 local Racks = require 'modules.stores.racks'
 local Showcase = require 'modules.stores.showcase'
 local DropRules = require 'modules.drops.shared'
+local Geometry = require 'modules.stores.geometry'
 
 local cfg = Stores.cfg
 
@@ -26,16 +27,16 @@ end
 
 ---@param distance number
 ---@param ignore number?
----@return boolean hit, vector3 coords, number entity
+---@return boolean hit, vector3 coords, number entity, vector3 normal
 local function aim(distance, ignore)
 	local from, direction = context.cameraRay()
 	local to = from + direction * distance
 	local handle = StartExpensiveSynchronousShapeTestLosProbe(from.x, from.y, from.z, to.x, to.y, to.z, 1 | 16, ignore or cache.ped, 4)
-	local _, hit, coords, _, entity = GetShapeTestResult(handle)
+	local _, hit, coords, normal, entity = GetShapeTestResult(handle)
 
 	hit = hit == true or hit == 1
 
-	return hit, hit and coords or to, entity
+	return hit, hit and coords or to, entity, normal
 end
 
 ---@param kind string
@@ -223,7 +224,9 @@ local function placeShowcase()
 		local heading = (math.floor(GetGameplayCamRot(2).z / 15.0 + 0.5) * 15.0 + turn) % 360
 		local spot = { coords = coords + vec3(0.0, 0.0, height), heading = heading, gap = gap }
 
-		Showcase.sync(spot, function() return false end, function() return true end)
+		local store = context.getStore()
+
+		Showcase.sync(spot, store and context.weaponEntries(store) or {}, function() return false end, function() return true end)
 
 		if IsDisabledControlJustPressed(0, 38) then
 			saved = save('showcase', { x = spot.coords.x, y = spot.coords.y, z = spot.coords.z, h = heading, gap = gap })
@@ -238,6 +241,272 @@ local function placeShowcase()
 	Showcase.clear()
 	context.setEditing(false)
 	Editor.show()
+end
+
+-- ---------------------------------------------------------------------------
+-- Waffen einzeln platzieren
+-- ---------------------------------------------------------------------------
+local BLOCKED = { 10, 11, 14, 15, 16, 17, 19, 21, 23, 24, 25, 27, 36, 37, 38, 47, 99, 140, 141, 142, 172, 173, 174, 175, 177, 178, 200, 257, 261, 262, 263 }
+
+---@param text string
+local function hint(text)
+	lib.showTextUI(text, { position = 'left-center' })
+end
+
+---Haengt eine Waffe an den Blick und laesst sie frei drehen, kippen und verschieben.
+---@param item string
+---@param from { coords: vector3, rotation: vector3 }? so liegt sie gerade
+---@return { coords: vector3, rotation: vector3 } | 'remove' | nil result nil = abgebrochen
+local function movePiece(item, from)
+	local entity = Showcase.create(item, from and from.coords or GetEntityCoords(cache.ped))
+
+	if not entity then
+		notify('error', 'Das Modell lässt sich nicht laden.')
+		return
+	end
+
+	local min, max = GetModelDimensions(GetEntityModel(entity))
+	local half = (max - min) / 2
+	-- Wer eine liegende Waffe anfasst, will meistens nur ein Stueck schieben
+	local follow = from == nil
+	local anchor = from and from.coords or GetEntityCoords(cache.ped)
+	local basis = from and Geometry.basis(from.rotation)
+	local offset = vec3(0.0, 0.0, 0.0)
+	local pose, surface = 1, nil
+	local result
+	local text = ('%s  \n[E] Ablegen  \n[F] Am Blick / festhalten  \n[Mausrad] Drehen  \n[Shift + Mausrad] Kippen  \n[Strg + Mausrad] Rollen  \n[Pfeile] Schieben  \n[Bild ↑ ↓] Höhe  \n[Alt] Feiner  \n[G] Liegend, stehend, hochkant  \n[Entf] Wegnehmen  \n[Rücktaste] Abbrechen'):format(context.labelOf(item))
+
+	hint(text)
+
+	while true do
+		Wait(0)
+
+		for i = 1, #BLOCKED do DisableControlAction(0, BLOCKED[i], true) end
+
+		local view = GetGameplayCamRot(2).z
+		local forward, right = Geometry.axes(view)
+		local fine = IsDisabledControlPressed(0, 19)
+		local hit, coords, _, normal = false, nil, nil, nil
+
+		if IsDisabledControlJustPressed(0, 23) then
+			follow = not follow
+
+			-- Beim Festhalten bleibt sie genau da, wo sie gerade ist
+			if not follow then
+				local low, high = GetModelDimensions(GetEntityModel(entity))
+				local centre = (low + high) / 2
+
+				anchor, offset = GetOffsetFromEntityInWorldCoords(entity, centre.x, centre.y, centre.z), vec3(0.0, 0.0, 0.0)
+			else
+				offset = vec3(0.0, 0.0, 0.0)
+			end
+		end
+
+		if follow then
+			hit, coords, _, normal = aim(8.0, entity)
+			normal = hit and normal or vec3(0.0, 0.0, 1.0)
+		end
+
+		local wall = normal and math.abs(normal.z) < 0.5
+
+		if IsDisabledControlJustPressed(0, 47) then
+			pose = pose % 3 + 1
+			basis = nil
+		elseif follow and surface ~= nil and surface ~= wall then
+			-- Von der Theke an die Wand oder zurueck: wieder passend zur Flaeche
+			basis = nil
+		end
+
+		if normal then surface = wall end
+
+		if not basis then
+			-- An der Wand flach davor, sonst mit dem Lauf nach rechts
+			local heading = wall and Geometry.headingOf(-normal) or view
+			local flat = not surface
+
+			if pose == 3 then
+				basis = Geometry.basis(vec3(0.0, -90.0, heading))
+			elseif pose == 1 and flat then
+				basis = Geometry.basis(vec3(-90.0, 0.0, heading))
+			else
+				basis = Geometry.basis(vec3(0.0, 0.0, heading))
+			end
+		end
+
+		local step = IsDisabledControlJustPressed(0, 15) and 1 or IsDisabledControlJustPressed(0, 14) and -1 or 0
+
+		if step ~= 0 then
+			local axis = vec3(0.0, 0.0, 1.0)
+
+			if IsDisabledControlPressed(0, 21) then axis = right elseif IsDisabledControlPressed(0, 36) then axis = forward end
+
+			basis = Geometry.spin(basis, axis, step * (fine and 1.0 or 7.5))
+		end
+
+		local speed = GetFrameTime() * (fine and 0.02 or 0.15)
+
+		if IsDisabledControlPressed(0, 172) then offset += forward * speed elseif IsDisabledControlPressed(0, 173) then offset -= forward * speed end
+		if IsDisabledControlPressed(0, 175) then offset += right * speed elseif IsDisabledControlPressed(0, 174) then offset -= right * speed end
+		if IsDisabledControlPressed(0, 10) then offset += vec3(0.0, 0.0, speed) elseif IsDisabledControlPressed(0, 11) then offset -= vec3(0.0, 0.0, speed) end
+
+		if follow then
+			-- So weit von der Flaeche weg, dass nichts darin steckt
+			local depth = 0.002
+
+			for i, size in ipairs({ half.x, half.y, half.z }) do
+				depth += size * math.abs(basis[i].x * normal.x + basis[i].y * normal.y + basis[i].z * normal.z)
+			end
+
+			anchor = hit and coords + normal * depth or coords
+		end
+
+		local point, rotation = anchor + offset, Geometry.euler(basis)
+
+		Geometry.place(entity, point, rotation)
+
+		if IsDisabledControlJustPressed(0, 38) then
+			result = { coords = point, rotation = rotation }
+			break
+		elseif IsDisabledControlJustPressed(0, 178) then
+			result = 'remove'
+			break
+		elseif IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then
+			break
+		end
+	end
+
+	lib.hideTextUI()
+
+	return result, entity
+end
+
+---@param store table
+---@param item string
+---@param id number? vorhandener Eintrag
+---@param result table | string | nil
+---@return boolean success
+local function savePiece(store, item, id, result)
+	if result == 'remove' then
+		if id then
+			local success = lib.callback.await('ox_inventory:storeDelete', false, id)
+			local left = false
+
+			for _, entry in pairs(context.weaponEntries(store)) do
+				if entry.id ~= id and entry.data.item == item then left = true end
+			end
+
+			-- Sonst legt das Script sie gleich wieder in die Vitrine
+			return left and success or save('weapon', { store = store.id, item = item, hidden = true })
+		end
+
+		return save('weapon', { store = store.id, item = item, hidden = true })
+	end
+
+	if type(result) ~= 'table' then return false end
+
+	local point, rotation = result.coords, result.rotation
+
+	return save('weapon', { store = store.id, item = item, id = id, x = point.x, y = point.y, z = point.z, rx = rotation.x, ry = rotation.y, rz = rotation.z })
+end
+
+---@param store table
+---@param action fun()
+local function withWeapons(store, action)
+	context.setEditing('weapons')
+
+	local ok, err = pcall(action)
+
+	context.setEditing(false)
+	context.setMoving()
+	lib.hideTextUI()
+
+	if not ok then warn(('Waffen platzieren: %s'):format(err)) end
+
+	Editor.show()
+end
+
+---Eine bestimmte Waffe neu hinstellen.
+---@param store table
+---@param item string
+local function addWeapon(store, item)
+	withWeapons(store, function()
+		local result, entity = movePiece(item)
+
+		if result ~= 'remove' then savePiece(store, item, nil, result) end
+		if entity then Utils.DeleteEntity(entity) end
+	end)
+end
+
+---Ausgestellte Waffen anschauen, anfassen und woanders ablegen, so lange man will.
+---@param store table
+local function moveWeapons(store)
+	withWeapons(store, function()
+		local outlined, shownHint
+
+		local function outline(entity)
+			if outlined == entity then return end
+			if outlined and DoesEntityExist(outlined) then SetEntityDrawOutline(outlined, false) end
+
+			outlined = entity
+
+			if entity then
+				SetEntityDrawOutlineColor(255, 150, 60, 255)
+				SetEntityDrawOutlineShader(1)
+				SetEntityDrawOutline(entity, true)
+			end
+		end
+
+		while true do
+			Wait(0)
+
+			for _, control in ipairs({ 24, 25, 38, 140, 141, 142, 177, 178, 200, 257 }) do DisableControlAction(0, control, true) end
+
+			local position, direction = context.cameraRay()
+			local key, piece, nearest
+
+			for name, entry in pairs(Showcase.pieces()) do
+				if DoesEntityExist(entry.entity) then
+					local along = context.hitBox(entry.entity, position, direction)
+
+					if along and (not nearest or along < nearest) then key, piece, nearest = name, entry, along end
+				end
+			end
+
+			outline(piece and piece.entity)
+
+			local text = piece and ('%s  \n[E] Anfassen  \n[Entf] Wegnehmen  \n[Rücktaste] Fertig'):format(context.labelOf(piece.item)) or 'Eine Waffe anschauen  \n[Rücktaste] Fertig'
+
+			if text ~= shownHint then
+				shownHint = text
+				hint(text)
+			end
+
+			if piece and IsDisabledControlJustPressed(0, 38) then
+				local item, id = piece.item, piece.id
+				local low, high = GetModelDimensions(GetEntityModel(piece.entity))
+				local centre = (low + high) / 2
+				local from = { coords = GetOffsetFromEntityInWorldCoords(piece.entity, centre.x, centre.y, centre.z), rotation = GetEntityRotation(piece.entity, 2) }
+
+				outline()
+				context.setMoving(key)
+
+				local result, entity = movePiece(item, from)
+
+				shownHint = nil
+				savePiece(store, item, id, result)
+				context.setMoving()
+
+				if entity then Utils.DeleteEntity(entity) end
+			elseif piece and IsDisabledControlJustPressed(0, 178) then
+				outline()
+				savePiece(store, piece.item, piece.id, 'remove')
+			elseif IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then
+				break
+			end
+		end
+
+		outline()
+	end)
 end
 
 ---Hoehe und Anzahl der Faecher fuer das Kuehlschrank-Model einstellen, vor dem man steht.
@@ -295,7 +564,7 @@ local function adjustRack()
 end
 
 local function listEntries()
-	local names = { product = 'Ware', register = 'Kasse', basket = 'Korbständer', store = 'Laden', assign = 'Prop-Zuordnung', showcase = 'Waffenvitrine', rack = 'Kühlschrank-Fächer' }
+	local names = { product = 'Ware', register = 'Kasse', basket = 'Korbständer', store = 'Laden', assign = 'Prop-Zuordnung', showcase = 'Waffenvitrine', rack = 'Kühlschrank-Fächer', weapon = 'Waffe' }
 	local coords = GetEntityCoords(cache.ped)
 	local options = {}
 
@@ -303,7 +572,7 @@ local function listEntries()
 		local data = entry.data
 		local distance = data.x and #(coords - vec3(data.x, data.y, data.z))
 
-		if not distance or distance < 60.0 then
+		if not data.hidden and (not distance or distance < 60.0) then
 			options[#options + 1] = {
 				title = ('%s: %s'):format(names[entry.kind], data.item and context.labelOf(data.item) or data.label or ('Nr. %d'):format(id)),
 				description = distance and ('%.1f m entfernt. Anklicken zum Löschen.'):format(distance) or 'Anklicken zum Löschen.',
@@ -346,6 +615,19 @@ function Editor.show()
 			{ title = 'Vorhandenes Prop als Ware', icon = 'hand-pointer', description = 'Alle gleichen Props in allen Läden werden zu dieser Ware.', onSelect = assignProp },
 			{ title = 'Kasse setzen', icon = 'cash-register', onSelect = function() placePoint('register', 'Auf die Kasse schauen') end },
 			{ title = 'Korbständer setzen', icon = 'basket-shopping', onSelect = function() placePoint('basket', 'Dahin schauen, wo man den Korb bekommt') end },
+			{
+				title = 'Waffen einzeln platzieren', icon = 'gun', description = 'Im Waffenladen: jede Waffe hinlegen, wo und wie du willst.',
+				onSelect = function()
+					local store = context.getStore()
+
+					if not store or not Stores.sellsWeapons(store) then
+						notify('error', 'Geh dafür in einen Laden, der Waffen verkauft.')
+						return Editor.show()
+					end
+
+					require('modules.stores.creator').weapons(context, store, Editor.show)
+				end,
+			},
 			{ title = 'Waffenvitrine einrichten', icon = 'gun', description = 'Wo liegen die Waffen? Pro Waffenladen ein Platz.', onSelect = placeShowcase },
 			{ title = 'Fächer einstellen', icon = 'snowflake', description = 'Ware im Kühlschrank schwebt oder steht falsch? Gilt für alle gleichen Kühlschränke.', onSelect = adjustRack },
 			{ title = 'Läden erstellen und bearbeiten', icon = 'store', description = 'Ware, Preise und Lizenzen, auch mit /shopscreator', onSelect = function() require('modules.stores.creator').open(context) end },
@@ -364,13 +646,18 @@ end
 
 ---Ein einzelnes Werkzeug aus /shopscreator heraus benutzen.
 ---@param data table
----@param tool 'register' | 'basket' | 'product' | 'showcase'
+---@param tool 'register' | 'basket' | 'product' | 'showcase' | 'weapon' | 'weapons'
 ---@param onDone fun()
-function Editor.use(data, tool, onDone)
+---@param item string? bei 'weapon'
+function Editor.use(data, tool, onDone, item)
 	context, back = data, onDone
 
 	if tool == 'product' then
 		placeProduct()
+	elseif tool == 'weapon' then
+		addWeapon(data.getStore(), item)
+	elseif tool == 'weapons' then
+		moveWeapons(data.getStore())
 	elseif tool == 'showcase' then
 		placeShowcase()
 	elseif tool == 'basket' then

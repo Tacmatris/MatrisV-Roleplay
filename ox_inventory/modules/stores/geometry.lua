@@ -94,4 +94,59 @@ function Geometry.turntable(view, yaw, tilt)
 	return vec3(math.deg(pitch), math.deg(roll), view + math.deg(turn))
 end
 
+---Dreht einen Punkt wie SetEntityRotation mit Reihenfolge 2.
+---@param point vector3
+---@param rotation vector3
+---@return vector3
+function Geometry.rotate(point, rotation)
+	local sx, cx = math.sin(math.rad(rotation.x)), math.cos(math.rad(rotation.x))
+	local sy, cy = math.sin(math.rad(rotation.y)), math.cos(math.rad(rotation.y))
+	local sz, cz = math.sin(math.rad(rotation.z)), math.cos(math.rad(rotation.z))
+	local x, y, z = point.x * cy + point.z * sy, point.y, -point.x * sy + point.z * cy
+
+	y, z = y * cx - z * sx, y * sx + z * cx
+
+	return vec3(x * cz - y * sz, x * sz + y * cz, z)
+end
+
+---Die drei Achsen eines gedrehten Props. Damit laesst es sich frei in jede Richtung weiterdrehen.
+---@param rotation vector3
+---@return vector3[] basis
+function Geometry.basis(rotation)
+	return { Geometry.rotate(vec3(1.0, 0.0, 0.0), rotation), Geometry.rotate(vec3(0.0, 1.0, 0.0), rotation), Geometry.rotate(vec3(0.0, 0.0, 1.0), rotation) }
+end
+
+---@param basis vector3[]
+---@param axis vector3 Laenge 1
+---@param angle number Grad
+---@return vector3[] basis
+function Geometry.spin(basis, axis, angle)
+	local sin, cos = math.sin(math.rad(angle)), math.cos(math.rad(angle))
+	local turned = {}
+
+	for i = 1, 3 do
+		local v = basis[i]
+		local along = axis.x * v.x + axis.y * v.y + axis.z * v.z
+		local cross = vec3(axis.y * v.z - axis.z * v.y, axis.z * v.x - axis.x * v.z, axis.x * v.y - axis.y * v.x)
+		local turn = v * cos + cross * sin + axis * (along * (1 - cos))
+
+		-- Sonst waechst oder schrumpft die Achse nach vielen kleinen Drehungen
+		turned[i] = turn / #turn
+	end
+
+	return turned
+end
+
+---@param basis vector3[]
+---@return vector3 rotation fuer SetEntityRotation mit Reihenfolge 2
+function Geometry.euler(basis)
+	local x, y, z = basis[1], basis[2], basis[3]
+	local pitch = math.deg(math.asin(math.max(-1.0, math.min(1.0, y.z))))
+
+	-- Zeigt die Y-Achse genau nach oben oder unten, sind Rollen und Drehen dasselbe
+	if math.abs(y.z) > 0.99999 then return vec3(pitch, 0.0, math.deg(math.atan(x.y, x.x))) end
+
+	return vec3(pitch, math.deg(math.atan(-x.z, z.z)), math.deg(math.atan(-y.x, y.y)))
+end
+
 return Geometry

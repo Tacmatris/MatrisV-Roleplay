@@ -25,6 +25,8 @@ Probier es erst auf einem Testserver aus.
 
 - **ox_target** öffnen (Standard: ALT), ein Produkt anschauen und „nehmen“ anklicken. Der Charakter holt genau dieses Teil vom Regal.
 - Ohne Korb geht ein Teil, Rubbellose bis 10. Den Korb (20 Teile) gibt es an der Kasse.
+- Wer einen Korb nimmt, benutzt automatisch das Emote `basket` (`/e basket` aus rpemotes-reborn). Die Ware liegt sichtbar in diesem Korb. Was nicht hineinpasst, steht nur auf dem Einkaufszettel. Zum Bezahlen steht der Korb auf dem Boden.
+- In Waffenläden gibt es keinen Korb. Dort gehen bis zu 6 Teile auf einmal (`handsWithoutBasket`).
 - Einkaufszettel: **Pfeil hoch/runter** wählt aus, **Rücktaste** legt zurück ins Regal.
 - Kasse mit ox_target anschauen, dann bar oder Karte. Für die Karte braucht man das Item `debitcard`. Die Karte mit der Maus an das Lesegerät halten, bis es piept.
 - Wer mit unbezahlter Ware geht, löst bei `police`, `lssd` und `usms` einen Alarm aus.
@@ -65,6 +67,29 @@ Die Waffen und die Taschenlampe liegen in der Vitrine. Mit ox_target „ansehen�
 | Rücktaste | zurück |
 
 Bezahlt wird an der Kasse. Liegen die Waffen nicht richtig, nimm `/ladeneditor`, „Waffenvitrine einrichten“: auf die Vitrine schauen, Mausrad dreht, Pfeil hoch/runter ändert die Höhe, links/rechts den Abstand, E speichert. Pro Waffenladen gibt es einen Platz.
+
+### Waffen einzeln platzieren (Admin)
+
+Im Waffenladen `/shopscreator` öffnen, den Laden wählen, dann „Waffen einzeln platzieren“ (auch in `/ladeneditor`):
+
+- **Anschauen und verschieben:** Waffe anschauen, **E** nimmt sie auf, **E** legt sie ab. Danach geht es gleich mit der nächsten weiter.
+- **Waffe aus der Liste, „Hinstellen“:** auf Theke, Wand oder Regal zielen und ablegen. Auch lange Waffen, auch mehrmals dieselbe.
+
+| Taste | Wirkung |
+| --- | --- |
+| F | Waffe folgt dem Blick oder bleibt stehen |
+| Mausrad | drehen |
+| Shift + Mausrad | kippen |
+| Strg + Mausrad | rollen |
+| Pfeile | schieben |
+| Bild hoch/runter | höher, tiefer |
+| Alt dazu halten | alles feiner |
+| G | liegend, stehend, hochkant |
+| E | ablegen |
+| Entf | nicht mehr ausstellen |
+| Rücktaste | abbrechen, alles bleibt wie vorher |
+
+Nur diese eine Waffe ändert sich. Alle, die du nicht anfasst, bleiben automatisch in der Vitrine. „Automatisch in die Vitrine“ macht es rückgängig.
 
 ### /shopscreator (Admin)
 
@@ -122,13 +147,15 @@ Volle Wasserflasche bis 100 m, Waffen bis 50 m. Motoren und alles ab 25 kg falle
 
 ## Lage der Props anpassen
 
-Sitzt Korb oder Tasche nicht gut in der Hand, trag in `data/stores.lua` (`basket.grip`) oder `data/moneybags.lua` ein:
+Sitzt Korb oder Tasche nicht gut in der Hand, trag in `data/stores.lua` (`grip` beim Korb-Model) oder `data/moneybags.lua` ein:
 
 ```lua
 grip = { pos = vec3(0.3, 0.0, 0.0), rot = vec3(0.0, -90.0, 0.0) }
 ```
 
-GTA hat keinen Einkaufskorb und kein Kartenterminal. Das Script nimmt ähnliche Props (Wäschekorb, Tastenfeld). Streamst du eigene, trag sie bei `basket.models` und `terminal` ganz vorn ein. Liegt ein eigenes Kartenterminal verkehrt herum auf der Theke, dreh es mit `turn` (Grad). `terminalLean` bestimmt, wie stark das Gerät zum Spieler geneigt ist.
+**Einkaufskorb:** Das Script nimmt `bzzz_prop_shop_basket_a`, den Korb aus dem Emote. Den streamt rpemotes-reborn, er liegt nicht in diesem Script. Fehlt er, kommt ein Ersatz aus GTA. Heißt dein Befehl anders, ändere `basket.commands` in `data/stores.lua`. Für einen anderen Korb trag dort bei `models` seine Innenmaße (`space`) ein, sonst schätzt das Script sie vorsichtig.
+
+**Kartenterminal:** GTA hat keins, das Script nimmt ein Tastenfeld. Streamst du ein eigenes, trag es bei `terminal` ganz vorn ein. Liegt ein eigenes Kartenterminal verkehrt herum auf der Theke, dreh es mit `turn` (Grad). `terminalLean` bestimmt, wie stark das Gerät zum Spieler geneigt ist.
 
 ## Für andere Scripts (Server)
 

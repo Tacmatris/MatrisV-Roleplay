@@ -8,7 +8,7 @@ local Carry = {}
 local states = {}
 
 ---@param source number
----@param key 'basket' | 'goods' | 'bag' | 'open'
+---@param key 'basket' | 'goods' | 'down' | 'bag' | 'open'
 ---@param value any nil = leer
 function Carry.set(source, key, value)
 	local state = states[source] or {}

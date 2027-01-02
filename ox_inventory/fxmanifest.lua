@@ -47,6 +47,7 @@ files {
     'modules/**/shared.lua',
     'modules/**/client.lua',
     'modules/bridge/**/client.lua',
+    'modules/carry/packing.lua',
     'modules/stores/checkout.lua',
     'modules/stores/editor.lua',
     'modules/stores/creator.lua',
