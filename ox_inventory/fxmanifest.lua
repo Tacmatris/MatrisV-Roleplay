@@ -51,6 +51,7 @@ files {
     'modules/stores/checkout.lua',
     'modules/stores/editor.lua',
     'modules/stores/creator.lua',
+    'modules/stores/propeditor.lua',
     'modules/stores/geometry.lua',
     'modules/stores/racks.lua',
     'modules/stores/showcase.lua',

@@ -283,6 +283,9 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 			name = data.item
 		else
 			name = itemOfModel(model)
+
+			-- Ein Admin hat den Staender gegen ein anderes Prop getauscht
+			if not name and data.bulk and entries[data.id]?.kind == 'prop' and entries[data.id].data.model == model then name = entries[data.id].data.item end
 		end
 
 		-- Im eigenen Laden gibt es nur, was eingetragen ist
@@ -711,7 +714,13 @@ end)
 -- ---------------------------------------------------------------------------
 -- Ladeneditor
 -- ---------------------------------------------------------------------------
-local KINDS = { product = true, register = true, basket = true, store = true, assign = true, showcase = true, rack = true, weapon = true }
+local KINDS = { product = true, register = true, basket = true, store = true, assign = true, showcase = true, rack = true, weapon = true, prop = true, hide = true }
+
+---Diese Eintraege aendern nur einzelne Props: Der Rest des Ladens bleibt bei allen Spielern stehen.
+local SINGLE = { product = true, register = true, basket = true, showcase = true, weapon = true, prop = true, hide = true }
+
+-- Mehr Props aendert niemand von Hand
+local MAX_PROPS = 3000
 
 ---@return table
 local function snapshot()
@@ -727,9 +736,7 @@ lib.callback.register('ox_inventory:storeData', function()
 	return snapshot()
 end)
 
-local function sync()
-	rebuild()
-
+local function checkCarts()
 	-- Wird etwas aus dem Sortiment genommen, das gerade jemand in der Hand hat, kommt der Einkauf zurueck ins Regal
 	for source, cart in pairs(table.clone(carts)) do
 		for i = 1, cart.busy and 0 or #cart.items do
@@ -739,7 +746,11 @@ local function sync()
 			end
 		end
 	end
+end
 
+local function sync()
+	rebuild()
+	checkCarts()
 	TriggerClientEvent('ox_inventory:storeData', -1, snapshot())
 end
 
@@ -862,6 +873,32 @@ end
 ---@param kind string
 ---@param input table
 ---@return table? data, string? error
+---@param model any
+---@return number?
+local function propModel(model)
+	if math.type(model) ~= 'integer' then return end
+
+	model = DropRules.hash(model)
+
+	return model ~= 0 and model or nil
+end
+
+---@param name any
+---@return string?
+local function propName(name)
+	return type(name) == 'string' and #name <= 64 and name:match('^[%w_%-%.]+$') or nil
+end
+
+---@param coords vector3
+---@return boolean
+local function insideAny(coords)
+	for _, store in pairs(stores) do
+		if #(coords - store.coords) <= store.radius + 3.0 then return true end
+	end
+
+	return false
+end
+
 local function validate(kind, input)
 	if kind == 'store' then return validateStore(input) end
 
@@ -888,6 +925,50 @@ local function validate(kind, input)
 		if count >= 100 then return nil, 'Mehr als 100 Waffen gehen in einem Laden nicht.' end
 
 		return { store = store.id, item = item.name, x = coords.x, y = coords.y, z = coords.z, rx = rx, ry = ry, rz = rz }
+	end
+
+	if kind == 'prop' or kind == 'hide' then
+		local model = propModel(input.model)
+		local coords = DropRules.vector(input)
+
+		if not model then return nil, 'Das Prop ist ungültig.' end
+		if not coords or not insideAny(coords) then return nil, 'Das ist zu weit vom Laden weg.' end
+
+		local data = { model = model, name = propName(input.name), x = coords.x, y = coords.y, z = coords.z }
+
+		if kind == 'hide' then
+			-- Ein einzelnes Teil aus einer Warenreihe oder einem Kuehlschrank
+			if input.index ~= nil then
+				if math.type(input.index) ~= 'integer' or input.index < 1 or input.index > math.max(cfg.rack.maxItems, cfg.goods.maxPerRow) then return nil, 'Ungültige Daten.' end
+
+				data.index = input.index
+			end
+
+			return data
+		end
+
+		data.rx, data.ry, data.rz = number(input.rx, -360, 360), number(input.ry, -360, 360), number(input.rz, -360, 360)
+
+		if not data.rx or not data.ry or not data.rz then return nil, 'Die Position ist ungültig.' end
+
+		-- Steht es fuer eine Kasse, einen Korbstaender oder ein Regal, bleibt es das auch mit einem anderen Prop
+		if input.role ~= nil then
+			local role = input.role
+
+			if type(role) ~= 'string' or role ~= 'register' and role ~= 'basket' and role ~= 'sortiment' and not cfg.lists[role] then return nil, 'Ungültige Daten.' end
+
+			data.role = role
+		end
+
+		if input.item ~= nil then
+			local item = type(input.item) == 'string' and Items(input.item)
+
+			if not item or not Stores.product(item.name) then return nil, 'Dieses Item gibt es hier nicht zu kaufen.' end
+
+			data.item = item.name
+		end
+
+		return data
 	end
 
 	local needsCoords = kind ~= 'assign' and kind ~= 'rack'
@@ -936,6 +1017,17 @@ local function validate(kind, input)
 		end
 	end
 
+	-- Nicht das uebliche Prop dieser Ware, sondern ein selbst gewaehltes
+	if kind == 'product' then
+		data.rx, data.ry = number(input.rx, -360, 360), number(input.ry, -360, 360)
+
+		if input.model ~= nil then
+			data.model, data.name = propModel(input.model), propName(input.name)
+
+			if not data.model then return nil, 'Das Prop ist ungültig.' end
+		end
+	end
+
 	if kind == 'assign' then
 		if type(input.model) ~= 'number' then return nil, 'Das Prop ist ungültig.' end
 
@@ -945,17 +1037,26 @@ local function validate(kind, input)
 	return data
 end
 
----Nur die geaenderten Waffen verschicken, der Rest des Ladens bleibt bei allen stehen.
+---Nur die geaenderten Props verschicken, der Rest des Ladens bleibt bei allen stehen.
 ---@param removed number[]
----@param entry table?
-local function syncWeapons(removed, entry)
+---@param added table[]
+local function syncSingle(removed, added)
 	for i = 1, #removed do
 		for key, record in pairs(taken) do
 			if record.display and key:match(':(%d+)$') == tostring(removed[i]) then taken[key] = nil end
 		end
+
+		taken[('placed:%d'):format(removed[i])] = nil
 	end
 
-	TriggerClientEvent('ox_inventory:storeWeapons', -1, removed, entry)
+	table.wipe(Stores.customPrices)
+
+	for _, entry in pairs(entries) do
+		if entry.kind ~= 'store' and entry.data.price and entry.data.item then Stores.customPrices[entry.data.item] = entry.data.price end
+	end
+
+	checkCarts()
+	TriggerClientEvent('ox_inventory:storeEntries', -1, removed, added, Stores.customPrices)
 end
 
 lib.callback.register('ox_inventory:storeEdit', function(source, kind, input)
@@ -965,6 +1066,38 @@ lib.callback.register('ox_inventory:storeEdit', function(source, kind, input)
 	local data, err = validate(kind, input)
 
 	if not data then return false, err end
+
+	-- Ein Prop aus der Map wird ersetzt: Das alte verschwindet im selben Schritt
+	local hide
+	local placeable = kind == 'product' or kind == 'prop'
+
+	if placeable and input.hide ~= nil then
+		hide, err = nil, 'Ungültige Daten.'
+
+		if type(input.hide) == 'table' then hide, err = validate('hide', input.hide) end
+		if not hide then return false, err end
+	end
+
+	if placeable or kind == 'hide' then
+		local count = 0
+
+		for _, entry in pairs(entries) do
+			local old = entry.data
+
+			if entry.kind == 'product' or entry.kind == 'prop' or entry.kind == 'hide' then count += 1 end
+
+			-- Schon entfernt, zum Beispiel von einem zweiten Admin
+			local gone = kind == 'hide' and data or hide
+
+			if gone and entry.kind == 'hide' and old.model == gone.model and old.index == gone.index and #(vec3(old.x, old.y, old.z) - vec3(gone.x, gone.y, gone.z)) < 0.05 then
+				if kind == 'hide' then return true end
+
+				hide = nil
+			end
+		end
+
+		if count >= MAX_PROPS then return false, ('Mehr als %d geänderte Props gehen nicht.'):format(MAX_PROPS) end
+	end
 
 	local id = MySQL.insert.await(('INSERT INTO `%s` (`kind`, `data`) VALUES (?, ?)'):format(TABLE), { kind, json.encode(data) })
 
@@ -979,7 +1112,10 @@ lib.callback.register('ox_inventory:storeEdit', function(source, kind, input)
 		-- Eine Waffe wird verschoben, ausgeblendet oder nach dem Ausblenden wieder hingestellt
 		local weapon = kind == 'weapon' and old.store == data.store and (oldId == input.id or old.item == data.item and (data.hidden or old.hidden))
 
-		if entry.kind == kind and (weapon or kind == 'rack' and old.model == data.model or kind == 'showcase' and #(vec3(old.x, old.y, old.z) - vec3(data.x, data.y, data.z)) < 25.0) then
+		-- Ein hingestelltes Prop wird verschoben oder ausgetauscht
+		local moved = placeable and oldId == input.id and (entry.kind == 'product' or entry.kind == 'prop')
+
+		if moved or entry.kind == kind and (weapon or kind == 'rack' and old.model == data.model or kind == 'showcase' and #(vec3(old.x, old.y, old.z) - vec3(data.x, data.y, data.z)) < 25.0) then
 			replaced[#replaced + 1] = oldId
 		end
 	end
@@ -988,7 +1124,18 @@ lib.callback.register('ox_inventory:storeEdit', function(source, kind, input)
 
 	entries[id] = { id = id, kind = kind, data = data }
 
-	if kind == 'weapon' then syncWeapons(replaced, entries[id]) else sync() end
+	local added = { entries[id] }
+
+	if hide then
+		local hideId = MySQL.insert.await(('INSERT INTO `%s` (`kind`, `data`) VALUES (?, ?)'):format(TABLE), { 'hide', json.encode(hide) })
+
+		if hideId then
+			entries[hideId] = { id = hideId, kind = 'hide', data = hide }
+			added[2] = entries[hideId]
+		end
+	end
+
+	if SINGLE[kind] then syncSingle(replaced, added) else sync() end
 
 	for i = 1, #replaced do MySQL.update.await(('DELETE FROM `%s` WHERE `id` = ?'):format(TABLE), { replaced[i] }) end
 
@@ -1074,8 +1221,8 @@ lib.callback.register('ox_inventory:storeDelete', function(source, id)
 	entries[id] = nil
 	MySQL.update.await(('DELETE FROM `%s` WHERE `id` = ?'):format(TABLE), { id })
 
-	if entry.kind == 'weapon' then
-		syncWeapons({ id })
+	if SINGLE[entry.kind] then
+		syncSingle({ id }, {})
 		return true
 	end
 
@@ -1089,7 +1236,6 @@ lib.callback.register('ox_inventory:storeDelete', function(source, id)
 		end
 	end
 
-	taken[('placed:%d'):format(id)] = nil
 	sync()
 
 	return true

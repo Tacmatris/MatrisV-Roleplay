@@ -13,6 +13,7 @@ local Racks = require 'modules.stores.racks'
 local Showcase = require 'modules.stores.showcase'
 local DropRules = require 'modules.drops.shared'
 local Geometry = require 'modules.stores.geometry'
+local PropEditor = require 'modules.stores.propeditor'
 
 local cfg = Stores.cfg
 
@@ -153,18 +154,7 @@ local function placeProduct()
 
 	if not name then return Editor.show() end
 
-	local model = Drops.getModel(name)
-
-	if not model then
-		notify('error', 'Dieses Item hat kein Prop (data/itemprops.lua).')
-		return Editor.show()
-	end
-
-	placement(model, ('%s  \n[E] Hinstellen, Mausrad: drehen, [Rücktaste] Fertig'):format(context.labelOf(name)), function(coords, heading)
-		save('product', { x = coords.x, y = coords.y, z = coords.z, h = heading, item = name, price = price })
-
-		return true
-	end)
+	PropEditor.place(context, name, price)
 end
 
 ---Ein Prop aus der Map anschauen und sagen, welches Item es ist.
@@ -246,19 +236,31 @@ end
 -- ---------------------------------------------------------------------------
 -- Waffen einzeln platzieren
 -- ---------------------------------------------------------------------------
-local BLOCKED = { 10, 11, 14, 15, 16, 17, 19, 21, 23, 24, 25, 27, 36, 37, 38, 47, 99, 140, 141, 142, 172, 173, 174, 175, 177, 178, 200, 257, 261, 262, 263 }
+local BLOCKED = { 10, 11, 14, 15, 16, 17, 19, 21, 23, 24, 25, 27, 36, 37, 38, 44, 45, 47, 74, 80, 99, 140, 141, 142, 172, 173, 174, 175, 177, 178, 200, 257, 261, 262, 263 }
 
 ---@param text string
 local function hint(text)
 	lib.showTextUI(text, { position = 'left-center' })
 end
 
----Haengt eine Waffe an den Blick und laesst sie frei drehen, kippen und verschieben.
----@param item string
+---@class PropChoice
+---@field label string
+---@field model number
+---@field models number[] zum Blaettern mit Q und R
+---@field rotation? vector3 so zuerst hinhalten
+---@field canRemove? boolean
+---@field pick fun(): number? Liste zum Auswaehlen
+---@field nameOf fun(model: number): string
+
+---Haengt eine Waffe oder ein Prop an den Blick und laesst sie frei drehen, kippen und verschieben.
+---@param item string?
 ---@param from { coords: vector3, rotation: vector3 }? so liegt sie gerade
----@return { coords: vector3, rotation: vector3 } | 'remove' | nil result nil = abgebrochen
-local function movePiece(item, from)
-	local entity = Showcase.create(item, from and from.coords or GetEntityCoords(cache.ped))
+---@param choice PropChoice? ein Prop statt einer Waffe, mit Auswahl
+---@return { coords: vector3, rotation: vector3, origin: vector3, model: number } | 'remove' | nil result nil = abgebrochen
+---@return number? entity
+local function movePiece(item, from, choice)
+	local start = from and from.coords or GetEntityCoords(cache.ped)
+	local entity = choice and Carry.create(choice.model, start) or not choice and Showcase.create(item, start)
 
 	if not entity then
 		notify('error', 'Das Modell lässt sich nicht laden.')
@@ -270,13 +272,52 @@ local function movePiece(item, from)
 	-- Wer eine liegende Waffe anfasst, will meistens nur ein Stueck schieben
 	local follow = from == nil
 	local anchor = from and from.coords or GetEntityCoords(cache.ped)
-	local basis = from and Geometry.basis(from.rotation)
+	local basis = from and Geometry.basis(from.rotation) or choice?.rotation and Geometry.basis(choice.rotation) or nil
 	local offset = vec3(0.0, 0.0, 0.0)
 	local pose, surface = 1, nil
 	local result
-	local text = ('%s  \n[E] Ablegen  \n[F] Am Blick / festhalten  \n[Mausrad] Drehen  \n[Shift + Mausrad] Kippen  \n[Strg + Mausrad] Rollen  \n[Pfeile] Schieben  \n[Bild ↑ ↓] Höhe  \n[Alt] Feiner  \n[G] Liegend, stehend, hochkant  \n[Entf] Wegnehmen  \n[Rücktaste] Abbrechen'):format(context.labelOf(item))
+	local model = choice and DropRules.hash(choice.model)
+	local text
 
-	hint(text)
+	---@param next number?
+	---@return boolean
+	local function swap(next)
+		local other = next and IsModelInCdimage(next) and Carry.create(next, start)
+
+		if not other then return false end
+
+		local low, high = GetModelDimensions(next)
+		local size = (high - low) / 2
+
+		-- Groesser oder kleiner: Die Unterkante bleibt, wo sie ist
+		if basis then
+			local grow = 0.0
+
+			for i, axis in ipairs({ 'x', 'y', 'z' }) do grow += (size[axis] - half[axis]) * math.abs(basis[i].z) end
+
+			anchor += vec3(0.0, 0.0, grow)
+		end
+
+		Utils.DeleteEntity(entity)
+		entity, half, model = other, size, DropRules.hash(next)
+
+		return true
+	end
+
+	local function describe()
+		local number
+
+		for i = 1, #choice.models do
+			if choice.models[i] == model then number = i end
+		end
+
+		hint(('%s  \n%s%s  \n[E] Ablegen  \n[Q] [R] Anderes Prop  \n[H] Aus Liste wählen  \n[F] Am Blick / festhalten  \n[Mausrad] Drehen  \n[Shift + Mausrad] Kippen  \n[Strg + Mausrad] Rollen  \n[Pfeile] Schieben  \n[Bild ↑ ↓] Höhe  \n[Alt] Feiner  \n[G] Aufrecht oder liegend%s  \n[Rücktaste] %s'):format(
+			choice.label, choice.nameOf(model), number and (' (%d von %d)'):format(number, #choice.models) or '', choice.canRemove and '  \n[Entf] Entfernen' or '', choice.canRemove and 'Abbrechen' or 'Fertig'))
+	end
+
+	text = choice and '' or ('%s  \n[E] Ablegen  \n[F] Am Blick / festhalten  \n[Mausrad] Drehen  \n[Shift + Mausrad] Kippen  \n[Strg + Mausrad] Rollen  \n[Pfeile] Schieben  \n[Bild ↑ ↓] Höhe  \n[Alt] Feiner  \n[G] Liegend, stehend, hochkant  \n[Entf] Wegnehmen  \n[Rücktaste] Abbrechen'):format(context.labelOf(item))
+
+	if choice then describe() else hint(text) end
 
 	while true do
 		Wait(0)
@@ -287,6 +328,33 @@ local function movePiece(item, from)
 		local forward, right = Geometry.axes(view)
 		local fine = IsDisabledControlPressed(0, 19)
 		local hit, coords, _, normal = false, nil, nil, nil
+
+		if choice then
+			local way = IsDisabledControlJustPressed(0, 45) and 1 or IsDisabledControlJustPressed(0, 44) and -1 or 0
+
+			if way ~= 0 and #choice.models > 0 then
+				local index = way > 0 and 0 or 1
+
+				for i = 1, #choice.models do
+					if choice.models[i] == model then index = i end
+				end
+
+				-- Was sich nicht laden laesst, wird uebersprungen
+				for _ = 1, #choice.models do
+					index = (index - 1 + way) % #choice.models + 1
+
+					if choice.models[index] ~= model and swap(choice.models[index]) then break end
+				end
+
+				describe()
+			elseif IsDisabledControlJustPressed(0, 74) then
+				local picked = choice.pick()
+
+				if picked and not swap(picked) then notify('error', 'Dieses Prop lässt sich nicht laden.') end
+
+				describe()
+			end
+		end
 
 		if IsDisabledControlJustPressed(0, 23) then
 			follow = not follow
@@ -326,6 +394,8 @@ local function movePiece(item, from)
 
 			if pose == 3 then
 				basis = Geometry.basis(vec3(0.0, -90.0, heading))
+			elseif choice then
+				basis = Geometry.basis(vec3(pose == 2 and -90.0 or 0.0, 0.0, heading))
 			elseif pose == 1 and flat then
 				basis = Geometry.basis(vec3(-90.0, 0.0, heading))
 			else
@@ -365,9 +435,9 @@ local function movePiece(item, from)
 		Geometry.place(entity, point, rotation)
 
 		if IsDisabledControlJustPressed(0, 38) then
-			result = { coords = point, rotation = rotation }
+			result = { coords = point, rotation = rotation, origin = GetEntityCoords(entity), model = model }
 			break
-		elseif IsDisabledControlJustPressed(0, 178) then
+		elseif IsDisabledControlJustPressed(0, 178) and (not choice or choice.canRemove) then
 			result = 'remove'
 			break
 		elseif IsDisabledControlJustPressed(0, 177) or IsDisabledControlJustPressed(0, 200) then
@@ -412,7 +482,14 @@ end
 ---@param store table
 ---@param action fun()
 local function withWeapons(store, action)
-	context.setEditing('weapons')
+	Editor.run('weapons', action)
+end
+
+---Die Ware im Laden bleibt dabei sichtbar.
+---@param mode 'weapons' | 'props'
+---@param action fun()
+function Editor.run(mode, action)
+	context.setEditing(mode)
 
 	local ok, err = pcall(action)
 
@@ -420,7 +497,7 @@ local function withWeapons(store, action)
 	context.setMoving()
 	lib.hideTextUI()
 
-	if not ok then warn(('Waffen platzieren: %s'):format(err)) end
+	if not ok then warn(('Ladeneditor: %s'):format(err)) end
 
 	Editor.show()
 end
@@ -437,24 +514,36 @@ local function addWeapon(store, item)
 	end)
 end
 
+---@return fun(entity: number?, more: number[]?) outline
+function Editor.outliner()
+	local current, outlined = nil, {}
+
+	return function(entity, more)
+		if current == entity then return end
+
+		for i = 1, #outlined do
+			if DoesEntityExist(outlined[i]) then SetEntityDrawOutline(outlined[i], false) end
+		end
+
+		current, outlined = entity, {}
+
+		if not entity then return end
+
+		SetEntityDrawOutlineColor(255, 150, 60, 255)
+		SetEntityDrawOutlineShader(1)
+
+		outlined[1] = entity
+
+		for i = 1, more and #more or 0 do outlined[#outlined + 1] = more[i] end
+		for i = 1, #outlined do SetEntityDrawOutline(outlined[i], true) end
+	end
+end
+
 ---Ausgestellte Waffen anschauen, anfassen und woanders ablegen, so lange man will.
 ---@param store table
 local function moveWeapons(store)
 	withWeapons(store, function()
-		local outlined, shownHint
-
-		local function outline(entity)
-			if outlined == entity then return end
-			if outlined and DoesEntityExist(outlined) then SetEntityDrawOutline(outlined, false) end
-
-			outlined = entity
-
-			if entity then
-				SetEntityDrawOutlineColor(255, 150, 60, 255)
-				SetEntityDrawOutlineShader(1)
-				SetEntityDrawOutline(entity, true)
-			end
-		end
+		local outline, shownHint = Editor.outliner(), nil
 
 		while true do
 			Wait(0)
@@ -564,7 +653,7 @@ local function adjustRack()
 end
 
 local function listEntries()
-	local names = { product = 'Ware', register = 'Kasse', basket = 'Korbständer', store = 'Laden', assign = 'Prop-Zuordnung', showcase = 'Waffenvitrine', rack = 'Kühlschrank-Fächer', weapon = 'Waffe' }
+	local names = { product = 'Ware', register = 'Kasse', basket = 'Korbständer', store = 'Laden', assign = 'Prop-Zuordnung', showcase = 'Waffenvitrine', rack = 'Kühlschrank-Fächer', weapon = 'Waffe', prop = 'Prop' }
 	local coords = GetEntityCoords(cache.ped)
 	local options = {}
 
@@ -572,9 +661,9 @@ local function listEntries()
 		local data = entry.data
 		local distance = data.x and #(coords - vec3(data.x, data.y, data.z))
 
-		if not data.hidden and (not distance or distance < 60.0) then
+		if names[entry.kind] and not data.hidden and (not distance or distance < 60.0) then
 			options[#options + 1] = {
-				title = ('%s: %s'):format(names[entry.kind], data.item and context.labelOf(data.item) or data.label or ('Nr. %d'):format(id)),
+				title = ('%s: %s'):format(names[entry.kind], data.item and context.labelOf(data.item) or data.label or data.name or ('Nr. %d'):format(id)),
 				description = distance and ('%.1f m entfernt. Anklicken zum Löschen.'):format(distance) or 'Anklicken zum Löschen.',
 				icon = 'trash',
 				distance = distance or 0.0,
@@ -612,6 +701,12 @@ function Editor.show()
 		title = 'Ladeneditor',
 		options = {
 			{ title = 'Ware ins Regal stellen', icon = 'jar', onSelect = placeProduct },
+			{
+				title = 'Props tauschen, verschieben, entfernen', icon = 'up-down-left-right', description = 'Regal, Kasse oder Ware anschauen und ein anderes Prop auswählen.',
+				onSelect = function() PropEditor.edit(context) end,
+			},
+			{ title = 'Neues Prop hinstellen', icon = 'plus', description = 'Regale, Kühlschränke, Kassen, Deko', onSelect = function() PropEditor.place(context) end },
+			{ title = 'Entfernte Props zurückholen', icon = 'rotate-left', onSelect = function() PropEditor.restore(context) end },
 			{ title = 'Vorhandenes Prop als Ware', icon = 'hand-pointer', description = 'Alle gleichen Props in allen Läden werden zu dieser Ware.', onSelect = assignProp },
 			{ title = 'Kasse setzen', icon = 'cash-register', onSelect = function() placePoint('register', 'Auf die Kasse schauen') end },
 			{ title = 'Korbständer setzen', icon = 'basket-shopping', onSelect = function() placePoint('basket', 'Dahin schauen, wo man den Korb bekommt') end },
@@ -646,7 +741,7 @@ end
 
 ---Ein einzelnes Werkzeug aus /shopscreator heraus benutzen.
 ---@param data table
----@param tool 'register' | 'basket' | 'product' | 'showcase' | 'weapon' | 'weapons'
+---@param tool 'register' | 'basket' | 'product' | 'showcase' | 'weapon' | 'weapons' | 'props'
 ---@param onDone fun()
 ---@param item string? bei 'weapon'
 function Editor.use(data, tool, onDone, item)
@@ -654,6 +749,8 @@ function Editor.use(data, tool, onDone, item)
 
 	if tool == 'product' then
 		placeProduct()
+	elseif tool == 'props' then
+		PropEditor.edit(data)
 	elseif tool == 'weapon' then
 		addWeapon(data.getStore(), item)
 	elseif tool == 'weapons' then
@@ -666,5 +763,11 @@ function Editor.use(data, tool, onDone, item)
 		placePoint('register', 'Auf die Kasse schauen')
 	end
 end
+
+Editor.movePiece = movePiece
+Editor.save = save
+Editor.hint = hint
+Editor.aim = aim
+Editor.notify = notify
 
 return Editor

@@ -385,6 +385,7 @@ function register(store)
 		{ title = 'Kartensymbol', icon = 'map-pin', onSelect = function() askBlip(store) end },
 		{ title = 'Kasse setzen', icon = 'cash-register', onSelect = function() place(store, 'register') end },
 		{ title = 'Ware ins Regal stellen', icon = 'jar', onSelect = function() place(store, 'product') end },
+		{ title = 'Props tauschen und entfernen', icon = 'up-down-left-right', onSelect = function() place(store, 'props') end },
 	}
 
 	if Stores.sellsWeapons(store) then

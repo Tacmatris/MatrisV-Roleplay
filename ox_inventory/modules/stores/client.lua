@@ -26,8 +26,8 @@ local current
 local cart
 local selected = 1
 local busy = false
----true = der Ladeneditor ist offen, 'weapons' = jemand verschiebt gerade Waffen
----@type boolean | 'weapons'
+---true = der Ladeneditor ist offen, 'weapons' / 'props' = jemand verschiebt gerade Waffen oder Props
+---@type boolean | 'weapons' | 'props'
 local editing = false
 ---@type string? diese Waffe haengt gerade am Blick des Admins
 local movingPiece
@@ -214,6 +214,71 @@ local function setHidden(entity, state)
 	end
 end
 
+---Vom Admin entfernte Props: Model -> Stellen
+---@type table<number, { coords: vector3, index?: number }[]>
+local removedProps = {}
+---Props, die das Spiel gerade fuer uns ausblendet
+---@type table<number, { model: number, coords: vector3 }>
+local modelHides = {}
+---@type table<number, boolean> ausgeblendet, weil ein Admin sie entfernt hat
+local erased = {}
+
+local function indexRemoved()
+	table.wipe(removedProps)
+
+	for _, entry in pairs(entries) do
+		if entry.kind == 'hide' then
+			local data = entry.data
+			local model = DropRules.hash(data.model)
+			local list = removedProps[model] or {}
+
+			list[#list + 1] = { coords = vec3(data.x, data.y, data.z), index = data.index }
+			removedProps[model] = list
+		end
+	end
+end
+
+---Hat ein Admin dieses Prop entfernt?
+---@param model number
+---@param coords vector3
+---@param index number?
+---@return boolean
+local function isRemoved(model, coords, index)
+	local list = removedProps[model]
+
+	for i = 1, list and #list or 0 do
+		if list[i].index == index and #(coords - list[i].coords) < 0.05 then return true end
+	end
+
+	return false
+end
+
+---Props aus der Map blendet das Spiel selbst aus, auch wenn sie neu geladen werden.
+---@param store table? nil = alles wieder zeigen
+local function syncHides(store)
+	for id, hide in pairs(modelHides) do
+		if not store or not entries[id] then
+			RemoveModelHide(hide.coords.x, hide.coords.y, hide.coords.z, 0.05, hide.model, false)
+			modelHides[id] = nil
+		end
+	end
+
+	if not store then return end
+
+	for id, entry in pairs(entries) do
+		if entry.kind == 'hide' and not entry.data.index and not modelHides[id] then
+			local coords = vec3(entry.data.x, entry.data.y, entry.data.z)
+
+			if #(coords - store.coords) <= store.radius + 3.0 then
+				local model = DropRules.hash(entry.data.model)
+
+				modelHides[id] = { model = model, coords = coords }
+				CreateModelHideExcludingScriptObjects(coords.x, coords.y, coords.z, 0.05, model, false)
+			end
+		end
+	end
+end
+
 ---Was fuer ein Prop ist das?
 ---  single  ein einzelnes Produkt: verschwindet, wenn es jemand nimmt
 ---  row     eine Reihe gleicher Produkte: wird durch einzelne Props ersetzt
@@ -226,6 +291,9 @@ end
 
 ---@type table<number, StoreLayout>
 local layouts = {}
+
+---@type StoreLayout
+local BULK = { kind = 'bulk' }
 
 ---@param model number
 ---@param item string
@@ -342,7 +410,7 @@ local function buildRow(entity, model, position, layout)
 		local prop = row[index]
 		local exists = prop and DoesEntityExist(prop)
 
-		if isTaken(model, position, index) then
+		if isTaken(model, position, index) or isRemoved(model, position, index) then
 			if exists then Utils.DeleteEntity(prop) end
 
 			row[index] = nil
@@ -400,7 +468,7 @@ local function buildRack(entity, model, position)
 		local prop = row[index]
 		local exists = prop and DoesEntityExist(prop)
 
-		if isTaken(model, position, index) then
+		if isTaken(model, position, index) or isRemoved(model, position, index) then
 			if exists then Utils.DeleteEntity(prop) end
 
 			row[index] = nil
@@ -467,9 +535,11 @@ end
 
 ---@param entry table
 local function spawnPlaced(entry)
-	local model = Drops.getModel(entry.data.item)
+	local model = entry.data.model and DropRules.hash(entry.data.model)
 
-	if not model or not pcall(lib.requestModel, model, 3000) then return end
+	-- Das gewaehlte Prop gibt es hier nicht: dann wenigstens das uebliche fuer diese Ware
+	if (not model or not IsModelInCdimage(model)) and entry.kind == 'product' then model = Drops.getModel(entry.data.item) end
+	if not model or not IsModelInCdimage(model) or not pcall(lib.requestModel, model, 3000) then return end
 	if placed[entry.id] or not current or not entries[entry.id] then return end
 
 	local data = entry.data
@@ -481,7 +551,7 @@ local function spawnPlaced(entry)
 
 	placed[entry.id] = entity
 	SetEntityAsMissionEntity(entity, true, true)
-	SetEntityHeading(entity, data.h or 0.0)
+	SetEntityRotation(entity, data.rx or 0.0, data.ry or 0.0, data.rz or data.h or 0.0, 2, false)
 	FreezeEntityPosition(entity, true)
 	SetEntityInvincible(entity, true)
 end
@@ -499,6 +569,8 @@ end
 local function collect(store)
 	local found, hasGoods, hasRegister = {}, false, false
 	local own, mixed = {}, {}
+	---@type table<number, table> vom Admin hingestellte Props, sie zaehlen wie welche aus der Map
+	local deco = {}
 	local lists = Stores.listsOf(store)
 	local only = cfg.types[store.type].only
 	local hasBasket = Stores.hasBasket(store)
@@ -506,7 +578,14 @@ local function collect(store)
 	for _, entry in pairs(entries) do
 		local data = entry.data
 
-		if entry.kind == 'product' and #(vec3(data.x, data.y, data.z) - store.coords) <= store.radius + 3.0 then
+		if entry.kind == 'prop' and #(vec3(data.x, data.y, data.z) - store.coords) <= store.radius + 3.0 then
+			if not placed[entry.id] or not DoesEntityExist(placed[entry.id]) then
+				placed[entry.id] = nil
+				spawnPlaced(entry)
+			end
+
+			if placed[entry.id] then deco[placed[entry.id]] = entry end
+		elseif entry.kind == 'product' and #(vec3(data.x, data.y, data.z) - store.coords) <= store.radius + 3.0 then
 			hasGoods = true
 
 			if taken[('placed:%d'):format(entry.id)] then
@@ -537,17 +616,57 @@ local function collect(store)
 		if not entries[id] then removePlaced(id) end
 	end
 
+	syncHides(store)
+
 	for entity in pairs(rows) do
 		if not DoesEntityExist(entity) then removeRow(entity) end
 	end
 
+	local objects = {}
+
 	for _, entity in ipairs(GetGamePool('CObject')) do
+		if not own[entity] and not deco[entity] and DoesEntityExist(entity) then
+			local model = DropRules.hash(GetEntityModel(entity))
+			local gone = removedProps[model] and not IsEntityAMissionEntity(entity) and isRemoved(model, GetEntityCoords(entity))
+
+			if gone then
+				removeRow(entity)
+				erased[entity] = true
+				setHidden(entity, true)
+			else
+				if erased[entity] then
+					erased[entity] = nil
+					setHidden(entity, false)
+				end
+
+				objects[#objects + 1] = entity
+			end
+		end
+	end
+
+	for entity in pairs(deco) do objects[#objects + 1] = entity end
+
+	for _, entity in ipairs(objects) do
+		local extra = deco[entity]
+
 		-- Was Scripts hinstellen (z.B. weggeworfene Items), ist keine Ware
-		if not own[entity] and DoesEntityExist(entity) and (not IsEntityAMissionEntity(entity) or racks[DropRules.hash(GetEntityModel(entity))]) then
+		if DoesEntityExist(entity) and (extra or not IsEntityAMissionEntity(entity) or racks[DropRules.hash(GetEntityModel(entity))]) then
 			local model = DropRules.hash(GetEntityModel(entity))
 			local item = assigned[model] or propItems[model]
 			local list = shelfLists[model]
 			local rack = racks[model]
+			local isRegister, isBasket = registers[model], basketStands[model]
+			local stand = false
+
+			if extra and not (item or list or rack or isRegister or isBasket) then
+				-- Ersatz fuer etwas aus der Map: Es hat noch dieselbe Aufgabe
+				local role = extra.data.role
+
+				if role == 'register' then isRegister = true elseif role == 'basket' then isBasket = true else list = role end
+
+				item = extra.data.item
+				stand = item ~= nil
+			end
 
 			if only then
 				-- Eigener Laden: Was nicht eingetragen ist, gibt es nicht. Die Regale zeigen dafuer die eigenen Abteilungen.
@@ -560,14 +679,14 @@ local function collect(store)
 				end
 			end
 
-			if (item or list or rack or registers[model] or basketStands[model] and hasBasket) and not IsEntityAttached(entity) then
+			if (item or list or rack or isRegister or isBasket and hasBasket) and not IsEntityAttached(entity) then
 				local position = GetEntityCoords(entity)
 
 				if #(position - store.coords) <= store.radius then
 					local centre, radius = boundsOf(entity)
 
 					if item then
-						local layout = layoutOf(model, item)
+						local layout = stand and BULK or layoutOf(model, item)
 						local row = layout.kind == 'row' and buildRow(entity, model, position, layout)
 
 						hasGoods = true
@@ -585,7 +704,7 @@ local function collect(store)
 
 							if not gone then found[#found + 1] = { entity = entity, kind = 'prop', item = item, model = model, coords = centre, origin = position, radius = radius } end
 						else
-							found[#found + 1] = { entity = entity, kind = 'bulk', item = item, model = model, coords = centre, origin = position, radius = radius }
+							found[#found + 1] = { entity = entity, kind = 'bulk', item = item, id = extra?.id, model = model, coords = centre, origin = position, radius = radius }
 						end
 					elseif rack then
 						local row = buildRack(entity, model, position)
@@ -614,7 +733,7 @@ local function collect(store)
 							hasGoods = true
 							found[#found + 1] = spot
 						end
-					elseif registers[model] then
+					elseif isRegister then
 						hasRegister = true
 						found[#found + 1] = { entity = entity, kind = 'register', coords = centre, radius = radius }
 					else
@@ -1104,7 +1223,7 @@ local function optionsFor(spot)
 
 				if spot.kind == 'placed' then return take({ kind = 'placed', item = spot.item, id = spot.id }, spot.coords) end
 
-				take({ kind = 'prop', item = spot.item, model = spot.model, coords = spot.origin, index = spot.index, bulk = spot.kind == 'bulk' }, point)
+				take({ kind = 'prop', item = spot.item, model = spot.model, coords = spot.origin, index = spot.index, id = spot.id, bulk = spot.kind == 'bulk' }, point)
 			end),
 		}
 	elseif spot.kind == 'shelf' then
@@ -1179,6 +1298,8 @@ local function leave()
 	for entity in pairs(rows) do removeRow(entity) end
 	Showcase.clear()
 	for entity in pairs(hidden) do setHidden(entity, false) end
+	table.wipe(erased)
+	syncHides()
 end
 
 ---@param store table
@@ -1272,6 +1393,7 @@ local function load(data)
 		if entry.kind == 'rack' then rackSettings[DropRules.hash(entry.data.model)] = entry.data end
 	end
 
+	indexRemoved()
 	Racks.configure(rackSettings)
 	Stores.licenses = data.licenses or {}
 
@@ -1285,15 +1407,26 @@ RegisterNetEvent('ox_inventory:storeData', function(data)
 	if source ~= '' then load(data) end
 end)
 
----Eine Waffe wurde platziert, verschoben oder weggenommen.
+---Ein Prop oder eine Waffe wurde platziert, verschoben, getauscht oder entfernt.
 ---@param removed number[]
----@param entry table?
-RegisterNetEvent('ox_inventory:storeWeapons', function(removed, entry)
+---@param added table[]
+---@param prices table<string, number>
+RegisterNetEvent('ox_inventory:storeEntries', function(removed, added, prices)
 	if source == '' then return end
 
-	for i = 1, #removed do entries[removed[i]] = nil end
+	for i = 1, #removed do
+		entries[removed[i]] = nil
+		taken[('placed:%d'):format(removed[i])] = nil
+	end
 
-	if entry then entries[entry.id] = entry end
+	for i = 1, #added do entries[added[i].id] = added[i] end
+
+	table.wipe(Stores.customPrices)
+
+	for name, price in pairs(prices or {}) do Stores.customPrices[name] = price end
+
+	indexRemoved()
+
 	if current then CreateThread(scan) end
 end)
 
@@ -1380,6 +1513,102 @@ RegisterNetEvent('ox_inventory:theftAlert', function(data)
 	SetTimeout(cfg.theft.blipSeconds * 1000, function() RemoveBlip(blip) end)
 end)
 
+---Alles, was ein Admin in diesem Laden anfassen kann: Props aus der Map, einzelne Ware in Reihen und Selbstgestelltes.
+---@return StoreTarget[]
+local function editTargets()
+	local targets, known = {}, {}
+	local ped = GetEntityCoords(cache.ped)
+
+	if not current then return targets end
+
+	---@param entity number
+	---@param entry table?
+	---@return StoreTarget
+	local function describe(entity, entry)
+		local model = DropRules.hash(GetEntityModel(entity))
+		local rack = racks[model]
+		local item = assigned[model] or propItems[model]
+		local role = registers[model] and 'register' or basketStands[model] and 'basket' or shelfLists[model] or rack and rack.list or nil
+		local centre, radius = boundsOf(entity)
+		local bulk = false
+
+		if entry then
+			if entry.kind == 'product' then
+				item, role = entry.data.item, nil
+			elseif not item and not role then
+				item, role, bulk = entry.data.item, entry.data.role, entry.data.item ~= nil
+			end
+		end
+
+		if item and entry?.kind ~= 'product' and not bulk then bulk = layoutOf(model, item).kind ~= 'single' end
+
+		return {
+			entity = entity, id = entry?.id, product = entry?.kind == 'product', model = model, origin = GetEntityCoords(entity), item = item, role = role, bulk = bulk,
+			name = entry?.data.name or GetEntityArchetypeName(entity), coords = centre, radius = radius,
+		}
+	end
+
+	for id, entity in pairs(placed) do
+		if entries[id] and DoesEntityExist(entity) then known[entity] = describe(entity, entries[id]) end
+	end
+
+	for _, entity in ipairs(GetGamePool('CObject')) do
+		if not known[entity] and DoesEntityExist(entity) and not erased[entity] and (not hidden[entity] or rows[entity]) and not IsEntityAMissionEntity(entity)
+			and not IsEntityAttached(entity) and #(GetEntityCoords(entity) - current.coords) <= current.radius + 3.0 then
+			known[entity] = describe(entity)
+		end
+	end
+
+	for entity, target in pairs(known) do
+		local row = rows[entity]
+
+		if row then
+			local places = rackPlaces[entity]
+
+			target.parts = {}
+
+			for index, prop in pairs(row) do
+				if DoesEntityExist(prop) then
+					local centre, radius = boundsOf(prop)
+
+					target.parts[#target.parts + 1] = prop
+					targets[#targets + 1] = {
+						entity = prop, whole = target, index = index, model = target.model, origin = target.origin, coords = centre, radius = radius,
+						item = places and places[index]?.item or not places and target.item or nil, name = GetEntityArchetypeName(prop),
+					}
+				end
+			end
+		end
+
+		-- Eine zerlegte Reihe ist selbst unsichtbar, man trifft nur ihre Teile
+		if not hidden[entity] then targets[#targets + 1] = target end
+	end
+
+	for i = #targets, 1, -1 do
+		if #(targets[i].coords - ped) > 8.0 + targets[i].radius then table.remove(targets, i) end
+	end
+
+	return targets
+end
+
+---Blendet ein Prop aus, solange seine Kopie am Blick haengt.
+---@param target StoreTarget
+---@param state boolean
+local function showTarget(target, state)
+	local list = { target.entity }
+
+	for i = 1, target.parts and #target.parts or 0 do list[#list + 1] = target.parts[i] end
+
+	for i = 1, #list do
+		if DoesEntityExist(list[i]) and not hidden[list[i]] then
+			SetEntityVisible(list[i], state, false)
+
+			-- Einzelne Ware in Reihen hat nie eine Kollision
+			if i == 1 and not target.index then SetEntityCollision(list[i], state, true) end
+		end
+	end
+end
+
 ---@param creator boolean? /shopscreator statt /ladeneditor
 RegisterNetEvent('ox_inventory:storeEditor', function(creator)
 	if source == '' or editing then return end
@@ -1400,6 +1629,8 @@ RegisterNetEvent('ox_inventory:storeEditor', function(creator)
 		end,
 		getStore = function() return current end,
 		weaponEntries = weaponEntries,
+		editTargets = editTargets,
+		showTarget = showTarget,
 		hitBox = hitBox,
 		cameraRay = cameraRay,
 		labelOf = labelOf,

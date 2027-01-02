@@ -17,6 +17,7 @@ Probier es erst auf einem Testserver aus.
 | `data/shops.lua` | Alte Shops einzeln wieder einschalten, z.B. `local aktiv = { 'PoliceArmoury' }` |
 | `data/stores.lua` | Neue Läden: Preise, Regal-Props, Koordinaten, Alarm, Korb, Kartenleser |
 | `data/magazines.lua` | Welches Magazin passt in welche Waffe, Größe, Preis |
+| `data/shopprops.lua` | Props, die der Ladeneditor zur Auswahl anbietet |
 | `data/throwing.lua` | Wurfweiten nach Gewicht, was zerbricht, was zu schwer ist |
 | `data/moneybags.lua` | Beträge, Platz und Props der Geldtaschen |
 | `data/items_extra.lua` | Die neuen Items (Lebensmittel, Haushalt, Taschen) |
@@ -113,6 +114,26 @@ Läden aus `data/stores.lua` lassen sich nicht löschen, aber mit „Änderungen
 ### /ladeneditor (Admin)
 
 Damit stellst du eigene Ware in Regale, setzt Kassen und Körbe, ordnest Props einem Item zu, und richtest Waffenvitrinen und Kühlschrank-Fächer ein. Nötig für eigene MLOs, in denen das Script keine bekannten Props findet.
+
+**Props tauschen, verschieben, entfernen:** Regal, Kühlschrank, Kasse, Deko oder einzelne Ware anschauen.
+
+| Taste | Wirkung |
+| --- | --- |
+| E | anfassen, danach mit E wieder ablegen |
+| Q / R | beim Anfassen: vorheriges / nächstes Prop |
+| H | beim Anfassen: Prop aus der Liste wählen oder Model-Namen eingeben |
+| Entf | entfernen |
+| G | beim Anschauen: nur ein Teil oder das ganze Regal. Beim Anfassen: aufrecht oder liegend |
+| Rücktaste | abbrechen, fertig |
+
+Drehen und schieben geht wie bei den Waffen.
+
+- Ein getauschtes Regal verkauft weiter, eine getauschte Kasse bleibt Kasse, getauschte Ware bleibt dieselbe Ware.
+- „Neues Prop hinstellen“: bekannte Regale, Kühlschränke und Kassen funktionieren sofort, alles andere ist Deko.
+- „Ware ins Regal stellen“: Auch hier wählst du mit Q, R und H ein anderes Prop.
+- „Entfernte Props zurückholen“ stellt Props aus der Map wieder hin, einzeln oder alle. Selbst hingestellte Props sind nach dem Entfernen gelöscht.
+- Eigene Props für die Auswahl trägst du in `data/shopprops.lua` ein.
+- Was fest zur Map gehört (Wände, manche eingebauten Regale), kann das Script nicht ändern. Der Editor sagt das beim Anschauen.
 
 ## Magazine
 
