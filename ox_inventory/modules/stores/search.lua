@@ -190,16 +190,17 @@ end
 
 ---Alle Items, die mit Preis zuerst.
 ---@param value fun(name: string): any
+---@param store table? nur die Ware aus diesem Spielerladen
 ---@return SearchEntry[]
-function Search.items(value)
+function Search.items(value, store)
 	local entries = {}
 
 	for name, item in pairs(Items) do
-		if type(item) == 'table' and item.label then
-			local product = Stores.product(name)
+		if type(item) == 'table' and item.label and (not store or Stores.product(name, store)) then
+			local product = Stores.product(name, store)
 			local entry = Search.entry(item.label, value(name), Search.wordsFor(name))
 
-			entry.description = product and ('%d $'):format(product.price) or 'Noch ohne Preis'
+			entry.description = store and ('%d $, %d im Lager'):format(product.price, Stores.stock(store, name)) or product and ('%d $'):format(product.price) or 'Noch ohne Preis'
 			entry.icon = imageOf(name)
 			entry.first = product ~= nil
 			entries[#entries + 1] = entry
@@ -211,9 +212,10 @@ end
 
 ---Ware nach Namen aussuchen.
 ---@param title string
+---@param store table?
 ---@return string? item
-function Search.item(title)
-	return Search.pick(title, Search.items(function(name) return name end))
+function Search.item(title, store)
+	return Search.pick(title, Search.items(function(name) return name end, store))
 end
 
 return Search

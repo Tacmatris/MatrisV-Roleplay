@@ -137,6 +137,10 @@ Drehen und schieben geht wie bei den Waffen. Das Prop steht danach genau so, wie
 - Eigene Props für die Auswahl trägst du in `data/shopprops.lua` ein.
 - Was fest zur Map gehört (Wände, manche eingebauten Regale), kann das Script nicht ändern. Der Editor sagt das beim Anschauen.
 
+### Läden, die Spielern gehören
+
+Dafür gibt es das eigene Script `playershops` mit eigener Anleitung (`playershops/ANLEITUNG.md`). Es benutzt die Regale, den Korb und die Kasse von hier. Ein Spielerladen erscheint nicht im `/shopscreator`, sondern nur in `/playershops`. Wie viel ein Besitzer hinstellen darf, steht in `data/stores.lua` bei `playerStores`.
+
 ## Magazine
 
 - Magazin **oder** Munition benutzen, Anzahl wählen: So viele Schuss hast du danach.

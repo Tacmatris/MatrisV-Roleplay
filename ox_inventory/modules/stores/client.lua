@@ -44,6 +44,8 @@ local hidden = {}
 
 ---@type table<number, RackPlace[]> gefuellter Kuehlschrank -> was wo steht
 local rackPlaces = {}
+---@type table<number, string> fuer diese Ware ist der Kuehlschrank eingeraeumt
+local rackKeys = {}
 
 local propItems, shelfLists, registers, basketStands = {}, {}, {}, {}
 
@@ -203,14 +205,15 @@ end
 
 ---@param entity number
 ---@param state boolean
-local function setHidden(entity, state)
+---@param solid boolean? false = das Prop hat nie eine Kollision
+local function setHidden(entity, state, solid)
 	if state == (hidden[entity] or false) then return end
 
 	hidden[entity] = state or nil
 
 	if DoesEntityExist(entity) then
 		SetEntityVisible(entity, not state, false)
-		SetEntityCollision(entity, not state, true)
+		if solid ~= false then SetEntityCollision(entity, not state, true) end
 	end
 end
 
@@ -445,7 +448,8 @@ local function buildRack(entity, model, position)
 	local places = rackPlaces[entity]
 
 	if not places then
-		places = Racks.places(entity, model, racks[model])
+		-- Im Spielerladen steht nur darin, was es dort gibt
+		places = Racks.places(entity, model, racks[model], current and current.managed and function(name) return Stores.product(name, current) ~= nil end or nil)
 
 		if not places or not places[1] then return end
 
@@ -564,6 +568,66 @@ local function removePlaced(id)
 	if entity and DoesEntityExist(entity) then Utils.DeleteEntity(entity) end
 end
 
+---@type table<number, boolean> leere Plaetze, die der Besitzer beim Einraeumen blass sieht
+local faded = {}
+
+---Im Spielerladen steht nur so viel im Regal, wie noch da ist. Die Plaetze leeren sich von einer Seite her,
+---nach der Position sortiert sieht das jeder Spieler gleich.
+---@param store table
+---@param found table[]
+---@return table[] found
+local function applyStock(store, found)
+	local groups, left = {}, {}
+	-- Beim Einraeumen sieht man auch die leeren Plaetze
+	local arranging = editing == 'props'
+
+	for i = 1, #found do
+		local spot = found[i]
+
+		if spot.kind == 'placed' or spot.kind == 'prop' then
+			local group = groups[spot.item] or {}
+
+			group[#group + 1] = spot
+			groups[spot.item] = group
+		else
+			left[#left + 1] = spot
+		end
+	end
+
+	for item, group in pairs(groups) do
+		local stock = Stores.stock(store, item)
+
+		table.sort(group, function(a, b)
+			if math.abs(a.coords.z - b.coords.z) > 0.05 then return a.coords.z > b.coords.z end
+			if math.abs(a.coords.x - b.coords.x) > 0.01 then return a.coords.x < b.coords.x end
+			if math.abs(a.coords.y - b.coords.y) > 0.01 then return a.coords.y < b.coords.y end
+
+			return (a.id or 0) < (b.id or 0)
+		end)
+
+		for i = 1, #group do
+			local spot = group[i]
+			local empty = i > stock
+
+			setHidden(spot.entity, empty and not arranging, spot.index == nil)
+
+			if (empty and arranging or false) ~= (faded[spot.entity] or false) then
+				faded[spot.entity] = empty and arranging or nil
+
+				if faded[spot.entity] then SetEntityAlpha(spot.entity, 130, false) else ResetEntityAlpha(spot.entity) end
+			end
+
+			if not empty or arranging then left[#left + 1] = spot end
+		end
+	end
+
+	for entity in pairs(faded) do
+		if not DoesEntityExist(entity) then faded[entity] = nil end
+	end
+
+	return left
+end
+
 ---Alles, was man in diesem Laden gerade anfassen kann.
 ---@param store table
 local function collect(store)
@@ -574,6 +638,8 @@ local function collect(store)
 	local lists = Stores.listsOf(store)
 	local only = cfg.types[store.type].only
 	local hasBasket = Stores.hasBasket(store)
+	local owned = store.managed
+	local arranging = editing == 'props'
 
 	for _, entry in pairs(entries) do
 		local data = entry.data
@@ -588,7 +654,7 @@ local function collect(store)
 		elseif entry.kind == 'product' and #(vec3(data.x, data.y, data.z) - store.coords) <= store.radius + 3.0 then
 			hasGoods = true
 
-			if taken[('placed:%d'):format(entry.id)] then
+			if taken[('placed:%d'):format(entry.id)] or owned and not arranging and Stores.stock(store, data.item) < 1 then
 				removePlaced(entry.id)
 			else
 				if not placed[entry.id] or not DoesEntityExist(placed[entry.id]) then
@@ -668,7 +734,16 @@ local function collect(store)
 				stand = item ~= nil
 			end
 
-			if only then
+			if owned then
+				-- Ein Regal fuer Bier zeigt das Bier des Besitzers. Gibt es keins, kommt eine andere Abteilung hinein.
+				if list and list ~= 'sortiment' then
+					local sells = false
+
+					for _, name in ipairs(cfg.lists[list].items) do sells = sells or store.own?[name] ~= nil end
+
+					if not sells then list = 'sortiment' end
+				end
+			elseif only then
 				-- Eigener Laden: Was nicht eingetragen ist, gibt es nicht. Die Regale zeigen dafuer die eigenen Abteilungen.
 				if item and not Stores.sells(store, item) then item = nil end
 
@@ -687,11 +762,18 @@ local function collect(store)
 
 					if item then
 						local layout = stand and BULK or layoutOf(model, item)
-						local row = layout.kind == 'row' and buildRow(entity, model, position, layout)
+						-- Ausverkauft oder nie eingekauft: Die Plaetze sind leer, groessere Staender bleiben stehen
+						local empty = owned and not arranging and layout.kind ~= 'bulk' and Stores.stock(store, item) < 1
+
+						if empty then removeRow(entity) end
+
+						local row = not empty and layout.kind == 'row' and buildRow(entity, model, position, layout)
 
 						hasGoods = true
 
-						if row then
+						if empty then
+							setHidden(entity, true)
+						elseif row then
 							for index, prop in pairs(row) do
 								local middle, size = boundsOf(prop)
 
@@ -700,13 +782,22 @@ local function collect(store)
 						elseif layout.kind == 'single' then
 							local gone = isTaken(model, position)
 
-							setHidden(entity, gone)
+							-- Im Spielerladen entscheidet am Ende der Bestand
+							if gone or not owned then setHidden(entity, gone) end
 
 							if not gone then found[#found + 1] = { entity = entity, kind = 'prop', item = item, model = model, coords = centre, origin = position, radius = radius } end
-						else
+						elseif Stores.product(item, store) then
 							found[#found + 1] = { entity = entity, kind = 'bulk', item = item, id = extra?.id, model = model, coords = centre, origin = position, radius = radius }
 						end
 					elseif rack then
+						local filled = owned and store.goodsKey or nil
+
+						-- Der Besitzer fuehrt jetzt andere Getraenke: neu einraeumen
+						if rackKeys[entity] ~= filled then
+							removeRow(entity)
+							rackKeys[entity] = filled
+						end
+
 						local row = buildRack(entity, model, position)
 
 						hasGoods = true
@@ -721,7 +812,7 @@ local function collect(store)
 									found[#found + 1] = { entity = prop, kind = 'prop', item = places[index].item, model = model, coords = middle, origin = position, index = index, radius = size }
 								end
 							end
-						else
+						elseif not owned then
 							found[#found + 1] = { entity = entity, kind = 'shelf', list = rack.list, coords = centre, radius = radius }
 						end
 					elseif list then
@@ -768,11 +859,11 @@ local function collect(store)
 	-- Im Ladeneditor zeigt die Vitrine gerade eine Vorschau
 	if editing ~= true and Stores.sellsWeapons(store) then
 		local pieces = Showcase.sync(showcaseSpot(store), weaponEntries(store), function(key)
-			return key == movingPiece or taken[('display:%s:%s'):format(store.id, key)] ~= nil
+			return key == movingPiece or taken[('display:%s:%s'):format(store.id, key)] ~= nil or Stores.stock(store, key:match('^[^:]+')) < 1
 		end, function() return current == store and editing ~= true end)
 
 		for key, piece in pairs(pieces) do
-			if not taken[('display:%s:%s'):format(store.id, key)] then
+			if not taken[('display:%s:%s'):format(store.id, key)] and Stores.stock(store, piece.item) > 0 then
 				local centre, radius = boundsOf(piece.entity)
 
 				found[#found + 1] = { entity = piece.entity, kind = 'display', item = piece.item, id = piece.id, coords = centre, radius = radius }
@@ -787,7 +878,7 @@ local function collect(store)
 	if current ~= store then return end
 
 	store.hasGoods = hasGoods
-	spots = found
+	spots = owned and applyStock(store, found) or found
 end
 
 local scanning, again = false, false
@@ -1003,10 +1094,14 @@ local function openList(key, coords)
 
 		if product and Items[name] then
 			local license = product.license or current and current.license
+			local stock = Stores.stock(current, name)
+			local price = license and ('%s, %s nötig'):format(money(product.price), Stores.licenseLabel(license)) or money(product.price)
+
 			options[#options + 1] = {
 				title = labelOf(name),
-				description = license and ('%s, %s nötig'):format(money(product.price), Stores.licenseLabel(license)) or money(product.price),
+				description = stock < 1 and ('%s, ausverkauft'):format(price) or stock <= 5 and ('%s, noch %d da'):format(price, stock) or price,
 				icon = imageOf(name),
+				disabled = stock < 1,
 				onSelect = function()
 					take({ kind = 'list', item = name }, coords)
 
@@ -1204,6 +1299,16 @@ end
 ---@param spot table
 ---@return table[]
 local function optionsFor(spot)
+	if current.managed and not current.open then
+		-- Wer noch etwas im Korb hat, darf es bezahlen
+		if spot.kind ~= 'register' then return {} end
+		if not cart then
+			local text = current.closedText or 'Der Laden hat geschlossen.'
+
+			return { option(text, 'lock', function() notify('inform', text) end) }
+		end
+	end
+
 	if spot.kind == 'display' then
 		local weapon = Stores.isWeapon(spot.item)
 		local price = money(Stores.product(spot.item, current)?.price or 0)
@@ -1255,6 +1360,8 @@ function setFocus(spot, point)
 	local key = spot and ('%s|%s|%s|%s|%s|%s|%s'):format(spot.kind, spot.entity or '', spot.id or '', spot.item or '', cart and cart.basket and 1 or 0,
 		cart and Stores.total(cart, current) or 0, cart and Stores.count(cart) or 0) or nil
 
+	if key and current.managed then key = ('%s|%s|%s'):format(key, current.open, spot.item and Stores.product(spot.item, current)?.price or current.goodsKey) end
+
 	if key == zoneKey then return end
 
 	zoneKey = key
@@ -1264,10 +1371,10 @@ function setFocus(spot, point)
 		zone = nil
 	end
 
-	-- Ganze Regale bekommen keinen Rahmen, nur das Produkt, das man auch bekommt
-	outline(spot and (spot.kind == 'prop' or spot.kind == 'placed' or spot.kind == 'display') and spot.entity or nil)
-
 	local options = spot and optionsFor(spot)
+
+	-- Ganze Regale bekommen keinen Rahmen, nur das Produkt, das man auch bekommt
+	outline(options and options[1] and (spot.kind == 'prop' or spot.kind == 'placed' or spot.kind == 'display') and spot.entity or nil)
 
 	if options and #options > 0 then
 		zone = exports.ox_target:addSphereZone({ coords = point, radius = 15.0, options = options })
@@ -1299,6 +1406,8 @@ local function leave()
 	Showcase.clear()
 	for entity in pairs(hidden) do setHidden(entity, false) end
 	table.wipe(erased)
+	table.wipe(faded)
+	table.wipe(rackKeys)
 	syncHides()
 end
 
@@ -1342,6 +1451,7 @@ local function enter(store)
 end
 
 local blips = {}
+local keyGoods
 
 local function createBlips()
 	for i = 1, #blips do RemoveBlip(blips[i]) end
@@ -1383,7 +1493,11 @@ local function load(data)
 
 	local rackSettings = {}
 
-	for id, store in pairs(data.stores) do stores[id] = store end
+	for id, store in pairs(data.stores) do
+		stores[id] = store
+		keyGoods(store)
+	end
+
 	for name, price in pairs(data.prices or {}) do Stores.customPrices[name] = price end
 
 	for _, entry in pairs(data.entries) do
@@ -1428,6 +1542,60 @@ RegisterNetEvent('ox_inventory:storeEntries', function(removed, added, prices)
 	indexRemoved()
 
 	if current then CreateThread(scan) end
+end)
+
+---Merkt sich, was ein Spielerladen fuehrt. Aendert sich das, wird neu eingeraeumt.
+---@param store table
+function keyGoods(store)
+	local names = {}
+
+	for name in pairs(store.managed and store.own or {}) do names[#names + 1] = name end
+
+	table.sort(names)
+	store.goodsKey = table.concat(names, ',')
+end
+
+---Ein Spielerladen wurde geaendert: Preise, Ware, offen oder zu. Der Rest bleibt bei allen stehen.
+---@param storeId string
+---@param store table
+RegisterNetEvent('ox_inventory:storeManaged', function(storeId, store)
+	if source == '' then return end
+
+	local old = stores[storeId]
+	local replaced = store.replaces and stores[store.replaces]
+
+	if replaced then
+		if current == replaced then leave() end
+
+		stores[store.replaces] = nil
+	end
+
+	keyGoods(store)
+
+	if old then
+		-- Dieselbe Tabelle weiterbenutzen, sonst muesste der Laden neu aufgebaut werden
+		store.hasGoods, store.shown = old.hasGoods, old.shown
+		table.wipe(old)
+
+		for key, value in pairs(store) do old[key] = value end
+	else
+		stores[storeId] = store
+	end
+
+	createBlips()
+
+	if cart and cart.store == storeId then sendCart() end
+	if current and current.id == storeId then CreateThread(scan) end
+end)
+
+---@param storeId string
+---@param stock table<string, number>
+RegisterNetEvent('ox_inventory:storeStock', function(storeId, stock)
+	if source == '' or not stores[storeId] then return end
+
+	stores[storeId].stock = stock
+
+	if current and current.id == storeId then CreateThread(scan) end
 end)
 
 RegisterNetEvent('ox_inventory:storeProp', function(key, record)
@@ -1609,19 +1777,18 @@ local function showTarget(target, state)
 	end
 end
 
----@param creator boolean? /shopscreator statt /ladeneditor
-RegisterNetEvent('ox_inventory:storeEditor', function(creator)
-	if source == '' or editing then return end
-
-	local Editor = require(creator and 'modules.stores.creator' or 'modules.stores.editor')
-
-	Editor.open({
+---@param owner { store: string, furniture: boolean }?
+---@return table
+local function editorContext(owner)
+	return {
+		owner = owner,
 		stores = stores,
 		entries = entries,
 		setEditing = function(state)
 			editing = state
 
 			if state then setFocus() end
+			if current and current.managed then CreateThread(scan) end
 		end,
 		setMoving = function(key)
 			movingPiece = key
@@ -1629,12 +1796,41 @@ RegisterNetEvent('ox_inventory:storeEditor', function(creator)
 		end,
 		getStore = function() return current end,
 		weaponEntries = weaponEntries,
-		editTargets = editTargets,
+		editTargets = function()
+			local targets = editTargets()
+
+			-- Der Besitzer darf nur Ware und seine eigenen Props anfassen
+			for i = owner and #targets or 0, 1, -1 do
+				local entry = entries[(targets[i].whole or targets[i]).id]
+
+				if not entry or entry.kind ~= 'product' and not entry.data.own or entry.data.store and entry.data.store ~= owner.store then table.remove(targets, i) end
+			end
+
+			return targets
+		end,
 		showTarget = showTarget,
 		hitBox = hitBox,
 		cameraRay = cameraRay,
 		labelOf = labelOf,
-	})
+	}
+end
+
+---@param creator boolean? /shopscreator statt /ladeneditor
+---@param owner { store: string, furniture: boolean }? Spielerladen: nur das, was der Besitzer darf
+RegisterNetEvent('ox_inventory:storeEditor', function(creator, owner)
+	if source == '' or editing then return end
+
+	require(creator and 'modules.stores.creator' or 'modules.stores.editor').open(editorContext(owner))
+end)
+
+---Ein Prop frei drehen und hinstellen, fuer andere Scripts. Gespeichert wird nichts.
+---@param label string
+---@param models string[] zum Blaettern, das erste haelt man zuerst in der Hand
+---@return { model: number, name?: string, x: number, y: number, z: number, rx: number, ry: number, rz: number }?
+exports('placeObject', function(label, models)
+	if editing then return end
+
+	return require('modules.stores.editor').placeObject(editorContext(), label, models)
 end)
 
 AddEventHandler('onResourceStop', function(resource)

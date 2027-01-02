@@ -131,9 +131,10 @@ end
 ---@return table? choice geaenderte Felder fuer Editor.movePiece
 local function pick(goods)
 	local entries, used = {}, {}
+	local owner = PropEditor.owner
 
 	if goods then
-		entries = Search.items(function(name) return { item = name } end)
+		entries = Search.items(function(name) return { item = name } end, owner)
 
 		for i = #entries, 1, -1 do
 			local entry = entries[i]
@@ -184,7 +185,7 @@ local function pick(goods)
 	end
 
 	local picked = Search.pick(goods and 'Ware oder Prop suchen' or 'Prop suchen', entries, {
-		label = 'Name oder Model-Name', placeholder = goods and 'z.B. Cola' or 'z.B. Kühlschrank', direct = byModel,
+		label = 'Name oder Model-Name', placeholder = goods and 'z.B. Cola' or 'z.B. Kühlschrank', direct = not owner and byModel or nil,
 	})
 
 	if not picked or not picked.item then return picked end
@@ -200,12 +201,31 @@ local function pickGoods()
 	return pick(true)
 end
 
+---@return table?
+function PropEditor.pick()
+	PropEditor.owner = nil
+
+	return pick()
+end
+
+PropEditor.nameOf = nameOf
+
+---@param model number
+---@return string?
+function PropEditor.knownName(model)
+	return names[model]
+end
+
 ---@param context table
 ---@return table? store
 local function storeHere(context)
 	local store = context.getStore()
 
-	if not store then require('modules.stores.editor').notify('error', 'Geh dafür in einen Laden.') end
+	-- Ein Besitzer sucht nur in seiner eigenen Ware
+	PropEditor.owner = context.owner and store or nil
+
+	if context.owner and store and store.id ~= context.owner.store then store = nil end
+	if not store then require('modules.stores.editor').notify('error', context.owner and 'Geh dafür in deinen Laden.' or 'Geh dafür in einen Laden.') end
 
 	return store
 end
@@ -351,7 +371,9 @@ function PropEditor.edit(context)
 	Editor.run('props', function()
 		local outline, shownHint = Editor.outliner(), nil
 		local targets, refreshed = {}, 0
-		local whole = false
+		-- Der Besitzer fasst Reihen nur als Ganzes an
+		local owner = context.owner ~= nil
+		local whole = owner
 
 		while context.getStore() do
 			Wait(0)
@@ -364,7 +386,7 @@ function PropEditor.edit(context)
 
 			local looked, fixed = lookedAt(context, targets)
 
-			if looked?.whole and IsDisabledControlJustPressed(0, 47) then whole = not whole end
+			if looked?.whole and not owner and IsDisabledControlJustPressed(0, 47) then whole = not whole end
 
 			local target = whole and looked?.whole or looked
 
@@ -376,9 +398,9 @@ function PropEditor.edit(context)
 				local label = target.item and not target.parts and context.labelOf(target.item) or target.role == 'register' and 'Kasse' or target.parts and 'Ganzes Regal' or 'Prop'
 
 				text = ('%s  \n%s  \n[E] Tauschen oder verschieben  \n[Entf] Entfernen%s  \n[Rücktaste] Fertig'):format(
-					label, titles[target.index and DropRules.hash(GetEntityModel(target.entity)) or target.model] or target.name or nameOf(target.model), looked.whole and (whole and '  \n[G] Nur ein Teil davon' or '  \n[G] Ganzes Regal auswählen') or '')
+					label, titles[target.index and DropRules.hash(GetEntityModel(target.entity)) or target.model] or target.name or nameOf(target.model), looked.whole and not owner and (whole and '  \n[G] Nur ein Teil davon' or '  \n[G] Ganzes Regal auswählen') or '')
 			else
-				text = (fixed and 'Das ist fest in der Map  \nund lässt sich nicht ändern.' or 'Ein Prop anschauen') .. '  \n[Rücktaste] Fertig'
+				text = (owner and 'Ware oder eigenes Prop anschauen' or fixed and 'Das ist fest in der Map  \nund lässt sich nicht ändern.' or 'Ein Prop anschauen') .. '  \n[Rücktaste] Fertig'
 			end
 
 			if text ~= shownHint then

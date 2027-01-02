@@ -438,6 +438,14 @@ return {
 	},
 
 	-- ------------------------------------------------------------------------
+	--  Spielerlaeden (Script "playershops"): So viel darf ein Besitzer selbst hinstellen
+	-- ------------------------------------------------------------------------
+	playerStores = {
+		maxGoods = 300,
+		maxProps = 80,
+	},
+
+	-- ------------------------------------------------------------------------
 	--  Laeden. coords = Kasse (Ersatz, falls dort kein Kassen-Prop steht), radius = Groesse des Ladens in Metern.
 	--  Weitere Laeden gehen auch im Spiel mit /shopscreator. Was du dort aenderst, gilt vor dem, was hier steht.
 	--  Moeglich sind auch: label = 'Name', license = 'weapon' (ganzer Laden nur mit Lizenz), blip = false,

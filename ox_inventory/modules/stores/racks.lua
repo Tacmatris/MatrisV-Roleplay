@@ -184,8 +184,9 @@ end
 ---@param entity number
 ---@param model number
 ---@param rack { list: string }
+---@param filter (fun(name: string): boolean)?
 ---@return RackPlace[]?
-function Racks.places(entity, model, rack)
+function Racks.places(entity, model, rack, filter)
 	local values = Racks.measure(entity, model)
 
 	if not values then return end
@@ -197,7 +198,7 @@ function Racks.places(entity, model, rack)
 	local goods = {}
 
 	for _, name in ipairs(cfg.lists[rack.list].items) do
-		local product = Stores.product(name) and Drops.getModel(name)
+		local product = (not filter or filter(name)) and Stores.product(name) and Drops.getModel(name)
 
 		if product and pcall(lib.requestModel, product, 3000) then
 			local low, high = GetModelDimensions(product)

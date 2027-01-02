@@ -28,6 +28,58 @@ local carts = {}
 
 local MAX_TAKEN = 4000
 
+---Laeden, die ein anderes Script verwaltet (playershops). Der Bestand ist endlich.
+---stock = alles, was dem Laden gehoert, auch was Kunden gerade in der Hand haben
+---@type table<string, { def: table, resource: string, stock: table<string, number> }>
+local managed = {}
+
+---So viel davon ist noch zu haben, also ohne das, was schon in Koerben liegt.
+---@param storeId string
+---@param name string
+---@return number
+local function available(storeId, name)
+	local count = managed[storeId] and managed[storeId].stock[name] or 0
+
+	for _, cart in pairs(carts) do
+		if cart.store == storeId then
+			for i = 1, #cart.items do
+				if cart.items[i].name == name then count -= cart.items[i].count end
+			end
+		end
+	end
+
+	return math.max(0, count)
+end
+
+---@param storeId string
+---@return table<string, number>
+local function availableAll(storeId)
+	local list = {}
+
+	for name in pairs(managed[storeId].stock) do list[name] = available(storeId, name) end
+
+	return list
+end
+
+---@param storeId string
+local function syncStock(storeId)
+	if not managed[storeId] or not stores[storeId] then return end
+
+	stores[storeId].stock = availableAll(storeId)
+	TriggerClientEvent('ox_inventory:storeStock', -1, storeId, stores[storeId].stock)
+end
+
+---@param storeId string
+---@return table store
+local function buildManaged(storeId)
+	local def = managed[storeId].def
+
+	return Stores.prepare({
+		id = storeId, type = 'eigen', label = def.label, coords = def.coords, radius = def.radius, goods = def.goods, blip = def.blip, basket = def.basket,
+		managed = true, open = def.open == true, closedText = def.closedText, replaces = def.replaces, stock = availableAll(storeId),
+	})
+end
+
 -- ---------------------------------------------------------------------------
 -- Laeden zusammenstellen
 -- ---------------------------------------------------------------------------
@@ -63,6 +115,13 @@ local function rebuild()
 	end
 
 	for _, store in pairs(stores) do Stores.prepare(store) end
+
+	for storeId, entry in pairs(managed) do
+		stores[storeId] = buildManaged(storeId)
+
+		-- Ein Spieler hat diesen Laden uebernommen
+		if entry.def.replaces then stores[entry.def.replaces] = nil end
+	end
 end
 
 ---@type table<string, string> Lizenz -> Name
@@ -159,7 +218,14 @@ end
 ---Verkaufte oder geklaute Ware steht nach einer Weile wieder da.
 ---@param cart table
 local function sold(cart)
-	local expires = os.time() + cfg.restockMinutes * 60
+	local owned = managed[cart.store]
+	local expires = os.time() + (owned and owned.def.refillMinutes or cfg.restockMinutes) * 60
+
+	for i = 1, owned and #cart.items or 0 do
+		local entry = cart.items[i]
+
+		owned.stock[entry.name] = math.max(0, (owned.stock[entry.name] or 0) - entry.count)
+	end
 
 	for i = 1, #cart.items do
 		for _, key in ipairs(cart.items[i].keys) do
@@ -188,6 +254,7 @@ local function dropCart(source, returnGoods)
 		sold(cart)
 	end
 
+	syncStock(cart.store)
 	syncCart(source)
 end
 
@@ -336,6 +403,8 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 	local item = name and Items(name)
 
 	if not product or not item then return false, 'Das gibt es hier nicht zu kaufen.' end
+	if store.managed and not store.open then return false, store.closedText or 'Der Laden hat geschlossen.' end
+	if store.managed and available(storeId, name) < 1 then return false, 'Das ist ausverkauft.' end
 	if key and taken[key] then return false, 'Das hat gerade jemand genommen.' end
 
 	local allowed, message = Stores.canTake(cart, name, store)
@@ -343,13 +412,14 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 	if not allowed then return false, message end
 
 	local light = data.light == true and Stores.isWeapon(name) and Items(cfg.showcase.light) and Stores.product(cfg.showcase.light, store)
-		and Stores.sells(store, cfg.showcase.light) and cfg.showcase.light or nil
+		and Stores.sells(store, cfg.showcase.light) and (not store.managed or available(storeId, cfg.showcase.light) > 0) and cfg.showcase.light or nil
 	local missing = missingLicense(inventory, store, { name, light })
 
 	if missing then return false, ('Dafür brauchst du: %s.'):format(missing) end
 
 	-- Waehrend der Datenbankabfrage kann sich etwas geaendert haben
 	if carts[source] and carts[source] ~= cart or key and taken[key] or not Stores.canTake(cart, name, store) then return false end
+	if store.managed and (stores[storeId] ~= store or not store.open or available(storeId, name) < 1 or light and available(storeId, light) < 1) then return false end
 
 	if key then
 		local count = 0
@@ -371,6 +441,7 @@ lib.callback.register('ox_inventory:storeTake', function(source, storeId, data)
 	end
 
 	carts[source] = cart
+	syncStock(storeId)
 	syncCart(source)
 
 	return true
@@ -404,6 +475,7 @@ lib.callback.register('ox_inventory:storeReturn', function(source, name)
 	end
 	if #cart.items == 0 and not cart.basket then carts[source] = nil end
 
+	syncStock(cart.store)
 	syncCart(source)
 
 	return true
@@ -417,6 +489,7 @@ lib.callback.register('ox_inventory:storeBasket', function(source, storeId, take
 
 	if take then
 		if not Stores.hasBasket(store) then return false, 'Hier gibt es keine Körbe.' end
+		if store.managed and not store.open then return false, store.closedText or 'Der Laden hat geschlossen.' end
 		if cart.basket then return false end
 
 		cart.basket = true
@@ -558,6 +631,8 @@ lib.callback.register('ox_inventory:storeCheckout', function(source, storeId, me
 		return false, 'Du hast nicht genug Bargeld dabei.'
 	end
 
+	cart.shown = total
+
 	return total
 end)
 
@@ -596,6 +671,9 @@ lib.callback.register('ox_inventory:storePay', function(source, storeId, method)
 
 	if not cart then return false, message end
 
+	-- Der Besitzer hat den Preis geaendert, waehrend der Kunde an der Kasse steht
+	if managed[storeId] and cart.shown ~= total then return false, 'Der Preis hat sich gerade geändert. Versuch es noch einmal.' end
+
 	cart.busy = true
 
 	local ok, paid = pcall(charge, inventory, method, total)
@@ -609,13 +687,12 @@ lib.callback.register('ox_inventory:storePay', function(source, storeId, method)
 
 	-- Erst den Korb leeren, dann uebergeben: So kann nichts doppelt ausgegeben werden
 	dropCart(source, false)
+	TriggerEvent('ox_inventory:storePaid', source, { store = storeId, total = total, method = method, items = Stores.summary(cart) })
 	handOver(source, inventory, cart)
 
 	if server.loglevel > 0 then
 		lib.logger(inventory.owner, 'buyItem', ('"%s" bought %d items for %d$ (%s)'):format(inventory.label, Stores.count(cart), total, method), ('store:%s'):format(storeId))
 	end
-
-	TriggerEvent('ox_inventory:storePaid', source, { store = storeId, total = total, method = method })
 
 	return total
 end)
@@ -638,7 +715,7 @@ local function theft(source, cart, store)
 	if inventory and cfg.theft.keepItems then handOver(source, inventory, cart) end
 
 	local label = store.label or cfg.types[store.type].label
-	local payload = { store = store.id, label = label, coords = store.coords, count = count, value = value }
+	local payload = { store = store.id, label = label, coords = store.coords, count = count, value = value, items = Stores.summary(cart) }
 
 	for _, playerId in ipairs(GetPlayers()) do
 		playerId = tonumber(playerId) --[[@as number]]
@@ -702,6 +779,8 @@ AddEventHandler('playerDropped', function()
 			if key then restore(key) end
 		end
 	end
+
+	syncStock(cart.store)
 end)
 
 ---Wer stirbt, laesst die Ware im Laden.
@@ -870,9 +949,6 @@ local function validateStore(input)
 	return data
 end
 
----@param kind string
----@param input table
----@return table? data, string? error
 ---@param model any
 ---@return number?
 local function propModel(model)
@@ -899,7 +975,11 @@ local function insideAny(coords)
 	return false
 end
 
-local function validate(kind, input)
+---@param kind string
+---@param input table
+---@param owned table? Spielerladen, in dem das Prop steht
+---@return table? data, string? error
+local function validate(kind, input, owned)
 	if kind == 'store' then return validateStore(input) end
 
 	if kind == 'weapon' then
@@ -1009,7 +1089,8 @@ local function validate(kind, input)
 
 		data.item = Items(input.item).name
 
-		if not cfg.products[data.item] then
+		-- Den Preis in einem Spielerladen bestimmt sein Besitzer
+		if not cfg.products[data.item] and not owned then
 			data.price = number(input.price, 0, 10000000)
 			data.price = data.price and math.floor(data.price) or Stores.customPrices[data.item]
 
@@ -1059,13 +1140,134 @@ local function syncSingle(removed, added)
 	TriggerClientEvent('ox_inventory:storeEntries', -1, removed, added, Stores.customPrices)
 end
 
+-- ---------------------------------------------------------------------------
+-- Spielerlaeden: Der Besitzer raeumt selbst ein
+-- ---------------------------------------------------------------------------
+---Wer gerade welchen Laden einrichten darf. Das vergibt das Script, dem der Laden gehoert.
+---@type table<number, { store: string, furniture: boolean }>
+local editors = {}
+
+---@type table<number, boolean>? Props, die ein Besitzer hinstellen darf
+local ownerModels
+
+---@param model number
+---@return boolean
+local function isOwnerModel(model)
+	if not ownerModels then
+		ownerModels = {}
+
+		for _, group in ipairs(lib.load('data.shopprops')) do
+			for _, entry in ipairs(group.props) do ownerModels[DropRules.hash(type(entry) == 'table' and entry[1] or entry)] = true end
+		end
+
+		for name in pairs(cfg.props) do ownerModels[DropRules.hash(name)] = true end
+
+		for name, item in pairs(Items()) do
+			for _, prop in ipairs(type(item) == 'table' and DropRules.candidates(name) or {}) do
+				if type(prop) == 'string' or type(prop) == 'number' then ownerModels[DropRules.hash(prop)] = true end
+			end
+		end
+	end
+
+	return ownerModels[DropRules.hash(model)] == true
+end
+
+---@param coords vector3
+---@param extra number?
+---@return table? store
+local function managedAt(coords, extra)
+	local nearest, distance
+
+	for storeId in pairs(managed) do
+		local store = stores[storeId]
+		local away = store and #(coords - store.coords)
+
+		if away and away <= store.radius + (extra or 0.0) and (not distance or away < distance) then nearest, distance = store, away end
+	end
+
+	return nearest
+end
+
+---Darf der Besitzer diesen Eintrag anfassen? Was der Admin hingestellt hat, bleibt stehen, nur Ware darf er immer umraeumen.
+---@param entry table?
+---@param store table
+---@return boolean
+local function ownsEntry(entry, store)
+	if not entry or entry.kind ~= 'product' and entry.kind ~= 'prop' then return false end
+	if entry.kind == 'prop' and not entry.data.own then return false end
+	if entry.data.store then return entry.data.store == store.id end
+
+	return entry.kind == 'product' and #(vec3(entry.data.x, entry.data.y, entry.data.z) - store.coords) <= store.radius
+end
+
+---@param source number
+---@return table? store, table? editor
+local function editorStore(source)
+	local editor = editors[source]
+	local store = editor and managed[editor.store] and stores[editor.store]
+
+	if store and inside(source, store) then return store, editor end
+end
+
+---@param source number
+---@param kind string
+---@param input table
+---@return table? input, string? error
+local function checkOwner(source, kind, input)
+	local store, editor = editorStore(source)
+
+	if not store or not editor then return nil, 'Das geht nur in deinem eigenen Laden.' end
+	if kind ~= 'product' and not (kind == 'prop' and editor.furniture) or input.hide ~= nil then return nil, 'Das darf nur ein Admin ändern.' end
+	if input.id ~= nil and not ownsEntry(entries[input.id], store) then return nil, 'Das gehört nicht zu deinem Laden.' end
+
+	local coords = DropRules.vector(input)
+
+	if not coords or #(coords - store.coords) > store.radius then return nil, 'Das ist außerhalb von deinem Laden.' end
+	if kind == 'product' and (type(input.item) ~= 'string' or not store.own?[input.item]) then return nil, 'Diese Ware führst du nicht.' end
+	if input.model ~= nil and (math.type(input.model) ~= 'integer' or not isOwnerModel(input.model)) or kind == 'prop' and input.model == nil then return nil, 'Dieses Prop geht hier nicht.' end
+
+	local count = 0
+
+	for id, entry in pairs(entries) do
+		if id ~= input.id and entry.kind == kind and entry.data.store == store.id and (kind == 'product' or entry.data.own) then count += 1 end
+	end
+
+	local limit = kind == 'product' and cfg.playerStores.maxGoods or cfg.playerStores.maxProps
+
+	if count >= limit then return nil, ('Mehr als %d gehen in einem Laden nicht.'):format(limit) end
+
+	input = table.clone(input)
+	-- Was ein Prop kann, steckt beim Besitzer nur im Model selbst
+	input.role, input.price = nil, nil
+
+	if kind == 'prop' then input.item = nil end
+
+	return input
+end
+
 lib.callback.register('ox_inventory:storeEdit', function(source, kind, input)
-	if not isAdmin(source) then return false, 'Keine Berechtigung.' end
 	if not KINDS[kind] or type(input) ~= 'table' then return false, 'Ungültige Daten.' end
 
-	local data, err = validate(kind, input)
+	local own = not isAdmin(source)
+
+	if own then
+		if not editors[source] then return false, 'Keine Berechtigung.' end
+
+		local checked, message = checkOwner(source, kind, input)
+
+		if not checked then return false, message end
+
+		input = checked
+	end
+
+	local point = (kind == 'product' or kind == 'prop') and DropRules.vector(input)
+	local owned = point and managedAt(point, 3.0) or nil
+	local data, err = validate(kind, input, owned)
 
 	if not data then return false, err end
+
+	-- So verschwindet es wieder, wenn der Laden den Besitzer wechselt oder geloescht wird
+	if owned then data.store, data.own = owned.id, own or input.id and entries[input.id]?.data.own or nil end
 
 	-- Ein Prop aus der Map wird ersetzt: Das alte verschwindet im selben Schritt
 	local hide
@@ -1153,6 +1355,7 @@ lib.callback.register('ox_inventory:shopSave', function(source, storeId, input)
 	local store = storeId and stores[storeId]
 
 	if storeId and not store then return false, 'Diesen Laden gibt es nicht mehr.' end
+	if store and store.managed then return false, 'Das ist ein Spielerladen. Den bearbeitest du mit /playershops.' end
 
 	local data, err = validateStore(input)
 
@@ -1214,7 +1417,13 @@ lib.callback.register('ox_inventory:shopLicenseAdd', function(source, label)
 end)
 
 lib.callback.register('ox_inventory:storeDelete', function(source, id)
-	if not isAdmin(source) or not entries[id] then return false end
+	if not entries[id] then return false end
+
+	if not isAdmin(source) then
+		local store = editorStore(source)
+
+		if not store or not ownsEntry(entries[id], store) then return false end
+	end
 
 	local entry = entries[id]
 
@@ -1239,6 +1448,188 @@ lib.callback.register('ox_inventory:storeDelete', function(source, id)
 	sync()
 
 	return true
+end)
+
+-- ---------------------------------------------------------------------------
+-- Schnittstelle fuer das Script "playershops"
+-- ---------------------------------------------------------------------------
+---Laden anlegen oder aendern. Beim ersten Mal gilt def.stock, danach zaehlt ox_inventory selbst weiter (addStoreStock).
+---@param storeId string
+---@param def { label: string, coords: vector3, radius: number, goods: table[], stock?: table<string, number>, open?: boolean, closedText?: string, blip?: table | false, basket?: boolean, replaces?: string, refillMinutes?: number }
+---@return boolean
+exports('setPlayerStore', function(storeId, def)
+	local old = managed[storeId]
+
+	if stores[storeId] and not old or type(def) ~= 'table' or not def.coords or not def.radius then return false end
+
+	managed[storeId] = { def = def, resource = GetInvokingResource() or cache.resource, stock = old and old.stock or def.stock and table.clone(def.stock) or {} }
+
+	if old and old.def.replaces ~= def.replaces then
+		sync()
+		return true
+	end
+
+	if def.replaces then stores[def.replaces] = nil end
+
+	stores[storeId] = buildManaged(storeId)
+	checkCarts()
+	TriggerClientEvent('ox_inventory:storeManaged', -1, storeId, stores[storeId])
+
+	return true
+end)
+
+---@param storeId string
+exports('removePlayerStore', function(storeId)
+	if not managed[storeId] then return end
+
+	managed[storeId] = nil
+	sync()
+end)
+
+---Bestand aendern. Was Kunden schon in der Hand haben, kann niemand mehr wegnehmen.
+---@param storeId string
+---@param name string
+---@param amount number
+---@return boolean success
+exports('addStoreStock', function(storeId, name, amount)
+	local entry = managed[storeId]
+
+	if not entry or not Items(name) or math.type(amount) ~= 'integer' or available(storeId, name) + amount < 0 then return false end
+
+	entry.stock[name] = (entry.stock[name] or 0) + amount
+	syncStock(storeId)
+
+	return true
+end)
+
+---@param storeId string
+---@param stock table<string, number>
+exports('setStoreStock', function(storeId, stock)
+	if not managed[storeId] then return end
+
+	managed[storeId].stock = table.clone(stock)
+	syncStock(storeId)
+end)
+
+---Leere Plaetze im Regal wieder auffuellen, so weit der Bestand reicht.
+---@param storeId string
+---@return number count
+exports('refillStore', function(storeId)
+	local count = 0
+
+	for key, record in pairs(table.clone(taken)) do
+		if record.store == storeId and record.expires then
+			restore(key)
+			count += 1
+		end
+	end
+
+	return count
+end)
+
+---Der Spieler darf in diesem Laden Ware hinstellen und umraeumen, bis closeStoreEditor kommt.
+---@param source number
+---@param storeId string
+---@param furniture boolean auch Regale und Deko
+---@return boolean
+exports('openStoreEditor', function(source, storeId, furniture)
+	if not managed[storeId] or not stores[storeId] or not inside(source, stores[storeId]) then return false end
+
+	editors[source] = { store = storeId, furniture = furniture == true }
+	TriggerClientEvent('ox_inventory:storeEditor', source, false, { store = storeId, furniture = furniture == true })
+
+	return true
+end)
+
+---@param source number
+---@param storeId string?
+exports('closeStoreEditor', function(source, storeId)
+	if editors[source] and (not storeId or editors[source].store == storeId) then editors[source] = nil end
+end)
+
+AddEventHandler('playerDropped', function() editors[source] = nil end)
+
+---Alles wegraeumen, was in diesem Laden hingestellt wurde.
+---@param storeId string
+---@param ownOnly boolean nur, was der Besitzer selbst hingestellt hat
+exports('clearStoreEntries', function(storeId, ownOnly)
+	local removed = {}
+
+	for id, entry in pairs(entries) do
+		if SINGLE[entry.kind] and entry.data.store == storeId and (not ownOnly or entry.data.own) then removed[#removed + 1] = id end
+	end
+
+	for i = 1, #removed do
+		entries[removed[i]] = nil
+		MySQL.update(('DELETE FROM `%s` WHERE `id` = ?'):format(TABLE), { removed[i] })
+	end
+
+	if #removed > 0 then syncSingle(removed, {}) end
+end)
+
+---@return { id: string, label: string, coords: vector3, radius: number }[]
+exports('getStoreList', function()
+	local list = {}
+
+	for id, store in pairs(stores) do
+		if not store.managed then list[#list + 1] = { id = id, label = store.label or cfg.types[store.type].label, coords = store.coords, radius = store.radius } end
+	end
+
+	return list
+end)
+
+---Alle Waren mit Preis, nach Abteilungen sortiert.
+---@return { key: string, label: string, items: { name: string, label: string, price: number, pack: number, license?: string, weapon?: boolean }[] }[]
+exports('getStoreCatalog', function()
+	local catalog, seen = {}, {}
+
+	local function add(key, label, names)
+		local group = { key = key, label = label, items = {} }
+
+		for _, name in ipairs(names) do
+			local product, item = Stores.product(name), Items(name)
+
+			if product and item and not seen[item.name] then
+				seen[item.name] = true
+				group.items[#group.items + 1] = {
+					name = item.name, label = item.label, price = product.price, pack = product.pack,
+					license = product.license and (licenses[product.license] or product.license) or nil, weapon = Stores.isWeapon(item.name) or nil,
+				}
+			end
+		end
+
+		if group.items[1] then catalog[#catalog + 1] = group end
+	end
+
+	local keys = {}
+
+	for key in pairs(cfg.lists) do keys[#keys + 1] = key end
+
+	table.sort(keys, function(a, b) return cfg.lists[a].label < cfg.lists[b].label end)
+
+	for _, key in ipairs(keys) do add(key, cfg.lists[key].label, cfg.lists[key].items) end
+
+	local rest = {}
+
+	for name in pairs(cfg.products) do rest[#rest + 1] = name end
+
+	table.sort(rest)
+	add('weiteres', 'Weiteres', rest)
+
+	return catalog
+end)
+
+AddEventHandler('onResourceStop', function(resource)
+	local found = false
+
+	for storeId, entry in pairs(managed) do
+		if entry.resource == resource then
+			managed[storeId] = nil
+			found = true
+		end
+	end
+
+	if found and resource ~= cache.resource then sync() end
 end)
 
 local groups = {}

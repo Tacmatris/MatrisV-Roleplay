@@ -49,6 +49,9 @@ function Stores.product(name, store)
 
 	if not entry and not own then return end
 
+	-- Ein Spielerladen verkauft nur, was sein Besitzer eingelagert hat
+	if store and store.managed and not own then return end
+
 	local product = type(entry) == 'table' and entry or { price = entry }
 	local pack = cfg.packs[name] or 1
 
@@ -280,6 +283,16 @@ function Stores.count(cart)
 end
 
 ---@param cart table
+---@return { name: string, count: number }[]
+function Stores.summary(cart)
+	local list = {}
+
+	for i = 1, #cart.items do list[i] = { name = cart.items[i].name, count = cart.items[i].count } end
+
+	return list
+end
+
+---@param cart table
 ---@param store table? Laden, in dem der Korb gefuellt wurde
 ---@return number
 function Stores.total(cart, store)
@@ -292,6 +305,16 @@ function Stores.total(cart, store)
 	end
 
 	return total
+end
+
+---So viel davon hat ein Spielerladen noch. Andere Laeden haben immer genug.
+---@param store table?
+---@param name string
+---@return number
+function Stores.stock(store, name)
+	if not store or not store.managed then return math.huge end
+
+	return store.stock and store.stock[name] or 0
 end
 
 ---Gibt es in diesem Laden einen Einkaufskorb?

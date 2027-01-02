@@ -55,7 +55,7 @@ end
 ---@param name string
 ---@return boolean ok, number? price
 function Editor.askPrice(name)
-	if Stores.product(name) then return true end
+	if context.owner or Stores.product(name) then return true end
 
 	local input = lib.inputDialog(('Preis für %s'):format(Items[name].label), {
 		{ type = 'number', label = 'Preis in $', min = 0, default = 5, required = true },
@@ -70,7 +70,7 @@ end
 ---@param title string
 ---@return string? item, number? price
 local function pickItem(title)
-	local name = Search.item(title)
+	local name = Search.item(title, context.owner and context.stores[context.owner.store])
 
 	if not name then return end
 
@@ -683,6 +683,21 @@ local function listEntries()
 	lib.showContext('ox_inventory_store_entries')
 end
 
+---Der Besitzer eines Spielerladens raeumt selbst ein.
+local function showOwner()
+	local options = {
+		{ title = 'Ware ins Regal stellen', icon = 'jar', description = 'Jedes Teil ist ein Platz. Er füllt sich aus dem Lager.', onSelect = placeProduct },
+		{ title = 'Umräumen und wegnehmen', icon = 'up-down-left-right', description = 'Ware oder eigenes Prop anschauen', onSelect = function() PropEditor.edit(context) end },
+	}
+
+	if context.owner.furniture then
+		table.insert(options, 2, { title = 'Regal, Kasse oder Deko hinstellen', icon = 'plus', onSelect = function() PropEditor.place(context) end })
+	end
+
+	lib.registerContext({ id = 'ox_inventory_store_owner', title = 'Laden einräumen', options = options })
+	lib.showContext('ox_inventory_store_owner')
+end
+
 function Editor.show()
 	if back then
 		local action = back
@@ -691,6 +706,8 @@ function Editor.show()
 
 		return action()
 	end
+
+	if context.owner then return showOwner() end
 
 	lib.registerContext({
 		id = 'ox_inventory_store_editor',
@@ -733,6 +750,49 @@ end
 function Editor.open(data)
 	context, back = data, nil
 	Editor.show()
+end
+
+---Ein Prop hinstellen und nur sagen, wo es steht.
+---@param data table
+---@param label string
+---@param models string[]
+---@return table?
+function Editor.placeObject(data, label, models)
+	local hashes, names, first = {}, {}, nil
+
+	for i = 1, #models do
+		local model = DropRules.hash(models[i])
+
+		if IsModelInCdimage(model) then
+			hashes[#hashes + 1] = model
+			names[model] = models[i]
+			first = first or model
+		end
+	end
+
+	if not first then
+		notify('error', 'Dieses Prop gibt es hier nicht.')
+		return
+	end
+
+	context = data
+	context.setEditing('props')
+
+	local ok, result, entity = pcall(movePiece, nil, nil, {
+		label = label, model = first, models = hashes, pick = PropEditor.pick, nameOf = function(model) return names[model] or PropEditor.nameOf(model) end,
+	})
+
+	context.setEditing(false)
+	lib.hideTextUI()
+
+	if entity then Utils.DeleteEntity(entity) end
+	if not ok then warn(('Prop hinstellen: %s'):format(result)) end
+	if not ok or type(result) ~= 'table' then return end
+
+	return {
+		model = result.model, name = names[result.model] or PropEditor.knownName(result.model),
+		x = result.origin.x, y = result.origin.y, z = result.origin.z, rx = result.rotation.x, ry = result.rotation.y, rz = result.rotation.z,
+	}
 end
 
 ---Ein einzelnes Werkzeug aus /shopscreator heraus benutzen.

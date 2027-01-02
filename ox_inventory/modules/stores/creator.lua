@@ -504,7 +504,10 @@ end
 function Creator.register()
 	local list = {}
 
-	for _, store in pairs(context.stores) do list[#list + 1] = { store = store, distance = distanceTo(store) } end
+	-- Spielerlaeden haben ihren eigenen Creator: /playershops
+	for _, store in pairs(context.stores) do
+		if not store.managed then list[#list + 1] = { store = store, distance = distanceTo(store) } end
+	end
 
 	table.sort(list, function(a, b) return a.distance < b.distance end)
 
