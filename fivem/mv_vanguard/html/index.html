@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Vanguard</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="hud">
+  <div id="compass"><div id="tape"></div><i></i></div>
+  <div id="cross"></div>
+  <div id="left">
+    <div class="read"><b id="speed">0</b><span>km/h</span></div>
+    <div class="read"><b id="alt">0</b><span>m Höhe</span></div>
+  </div>
+  <div id="right">
+    <div id="mode">Am Boden</div>
+    <div id="sub"></div>
+  </div>
+  <div id="bottom">
+    <div id="bars">
+      <label>Energie</label><div class="bar"><div id="energy"></div></div>
+      <label>Hülle</label><div class="bar"><div id="health"></div></div>
+    </div>
+    <div id="weapons"></div>
+  </div>
+  <div id="keys">
+    <p><kbd>Leertaste 2x</kbd> Abheben</p>
+    <p><kbd>Umschalt</kbd> + <kbd>W</kbd> Schub</p>
+    <p><kbd>Strg</kbd> Sinken, Landen</p>
+    <p><kbd>Mausrad</kbd> oder <kbd>1</kbd> bis <kbd>5</kbd> Waffe</p>
+    <p><kbd>Q</kbd> EMP</p>
+    <p><kbd>H</kbd> Sichtmodus</p>
+    <p><kbd>F 3x</kbd> Aussteigen</p>
+  </div>
+</div>
+<div id="shutter"><div></div><div></div></div>
+<div id="note"></div>
+<script src="app.js"></script>
+</body>
+</html>
